@@ -1,0 +1,88 @@
+# CLAUDE.md
+
+Guidance for Claude Code working in this repository. Read this before making changes.
+
+## Project
+
+Final Year Project (APU, solo developer: Lee). A Flutter app that coaches corrective exercises for people who already notice a minor postural concern (v1 regions: shoulders/upper back and hips). Flow: onboarding → intake questionnaire with red-flag routing → rule-based programme with visible reasons → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → session history on the device.
+
+The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in the Claude Project doc "Requirements Specification — Posture Exercise Coaching App". Reference requirement IDs in commits and PRs where relevant.
+
+## Hard rules
+
+- **No diagnosis or treatment claims.** The app never names a cause, condition or cure. Intake answers tune programme *emphasis*; they never output "you have X". Flag any copy, feature or code that drifts toward diagnosis.
+- **Red flags stop the flow.** Any red-flag answer routes to "see a professional" and generates no programme. There must be no code path around this (NF-7).
+- **On-device only.** Camera frames and landmark streams are never stored or sent anywhere (NF-4). No network calls during coaching.
+- **Rule-based only.** Pose estimation (ML Kit) is the only ML component. Do not propose or add ML recommenders, classifiers or adaptive models.
+- **No invented clinical thresholds.** Form-rule thresholds come from the Increment 2 baseline, literature, or physiotherapist review. If a threshold is needed and unknown, leave it as a clearly marked placeholder (`// TODO(threshold): source needed`) and say so.
+
+## Architecture
+
+```
+packages/coach_core/   # pure Dart: NO Flutter, NO plugin imports
+  lib/pose/            # PoseFrame, Landmark, Joint, smoothing
+  lib/geometry/        # angles, distances
+  lib/coaching/        # rep state machines, form rule evaluation, CoachingSession
+  lib/rules/           # programme rule engine (intake → programme)
+lib/                   # Flutter app
+  app/                 # router (go_router), theme, root providers
+  features/            # intake/, programme/, coaching/, history/ (UI + Riverpod providers)
+  platform/            # camera, ML Kit adapter, TTS, storage implementations
+```
+
+- `coach_core` must stay pure Dart so it compiles and tests without a device. If a change needs Flutter or a plugin inside `coach_core`, stop and propose an alternative.
+- ML Kit types never cross into `coach_core`. The adapter in `lib/platform/` converts ML Kit poses into `PoseFrame`.
+- Storage sits behind repository interfaces (e.g. `SessionRepository`); providers depend on interfaces, never on a concrete database. v1 is local-only; cloud sync is future work.
+- Exercises, form rules, red-flag questions and cue text are data (versioned JSON assets), not code (RE-3).
+
+## Pose pipeline conventions
+
+- Process camera frames with a busy flag: **drop** frames while the detector is busy, never queue them.
+- Detector: `PoseDetectionMode.stream`, base model unless testing shows otherwise.
+- Landmarks stay in **image pixel coordinates** (upright orientation). Never normalise x and y separately before computing angles.
+- Angles are **2D** (camera plane) for now; z is stored but not used.
+- `Joint.leftX` always means the user's **anatomical** left. Handle front-camera mirroring once, in the adapter.
+- Smooth landmarks with EMA before computing angles; the smoothing factor depends on elapsed time between frames, not a fixed per-frame value.
+- Functions that cannot measure (missing or low-likelihood landmark, zero-length segment) return `null` rather than throwing. Callers treat `null` as "not measurable this frame".
+
+## Code conventions
+
+- Dart null safety throughout; prefer immutable value classes.
+- Riverpod for state. Keep business logic out of widgets and providers; it belongs in `coach_core`.
+- Every `coach_core` behaviour gets unit tests. Recorded landmark fixtures (JSON lists of `PoseFrame`) are the basis for testing smoothing, rep counting and form rules.
+- When changing existing code, show the diff or the changed function, not whole files, unless asked.
+- Small, focused commits with clear messages (e.g. `feat(core): add rep state machine for split squat (FC-6)`).
+
+## Commands
+
+```bash
+# core logic tests (fast, no device)
+cd packages/coach_core && dart test
+
+# app
+flutter analyze
+flutter test
+flutter run            # physical iPhone needed for the camera; simulators have no camera feed
+```
+
+## Out of scope (do not add)
+
+Diagnosis or root-cause features; camera-based screening as a decision input (FMS or similar); equipment-based or heavily occluded floor exercises; accounts, cloud sync, clinician dashboard; multi-language; wearables; ML-based recommendation.
+
+## Working style
+
+- Prioritise risk-first work (pose accuracy, frame pipeline, coachability) over UI polish.
+- For anything touching an open decision (below), propose options with trade-offs before building.
+- Be direct about problems in the design or code.
+
+## Open decisions
+
+- Rep state machine and form-rule data format (being designed)
+- Fixture recording format (being designed)
+- Front vs rear camera default (front proposed; to be measured in the pose spike)
+- Local storage package (needed by Increment 4)
+- Final exercise list and thresholds (pending physiotherapist review)
+
+## Test devices
+
+- Physical iPhone (primary). Android support is required (NF-12) but is not yet tested on a physical device.

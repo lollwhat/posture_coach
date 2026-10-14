@@ -65,6 +65,8 @@ flutter test
 flutter run            # physical iPhone needed for the camera; simulators have no camera feed
 ```
 
+- If an app is running under `flutter run`, hot reload via the Dart MCP server after UI-only edits in `lib/features/`. Ask before hot restart; never reload during a live coaching test.
+
 ## Out of scope (do not add)
 
 Diagnosis or root-cause features; camera-based screening as a decision input (FMS or similar); equipment-based or heavily occluded floor exercises; accounts, cloud sync, clinician dashboard; multi-language; wearables; ML-based recommendation.

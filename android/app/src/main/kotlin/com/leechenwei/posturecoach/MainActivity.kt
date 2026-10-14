@@ -1,4 +1,4 @@
-package com.yourname.posture_coach
+package com.leechenwei.posturecoach
 
 import io.flutter.embedding.android.FlutterActivity
 

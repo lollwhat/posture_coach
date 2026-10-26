@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'app/build_flags.dart';
 import 'features/coaching/pose_spike/pose_spike_screen.dart';
+import 'features/recording/recording_screen.dart';
 
 void main() {
   runApp(const PostureCoachApp());
@@ -28,11 +30,31 @@ class _DevHome extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Posture Coach (dev)')),
       body: Center(
-        child: FilledButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const PoseSpikeScreen()),
-          ),
-          child: const Text('Pose spike'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            FilledButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PoseSpikeScreen(),
+                ),
+              ),
+              child: const Text('Pose spike'),
+            ),
+            // Compile-time constant: absent from normal builds (D10, NF-4).
+            if (kRecordingMode)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RecordingScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.fiber_manual_record),
+                label: const Text('Record fixture'),
+              ),
+          ],
         ),
       ),
     );

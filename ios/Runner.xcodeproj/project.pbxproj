@@ -205,6 +205,7 @@
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
+				5A1F0C3E2D7B4E8F9A0B1C2D /* Recording File Sharing */,
 				0CA6ECA8DB34A3AC55CC2729 /* [CP] Embed Pods Frameworks */,
 				EA27778017D71DD6F8C4BBA3 /* [CP] Copy Pods Resources */,
 			);
@@ -316,6 +317,22 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" embed_and_thin";
+		};
+		5A1F0C3E2D7B4E8F9A0B1C2D /* Recording File Sharing */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}",
+			);
+			name = "Recording File Sharing";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"${SRCROOT}/scripts/recording_file_sharing.sh\"\n";
 		};
 		6567905A3EB88DFEA2D3E6DE /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;

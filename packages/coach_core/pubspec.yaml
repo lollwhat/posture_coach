@@ -1,0 +1,11 @@
+name: coach_core
+description: Pure Dart core logic for Posture Coach (pose types, geometry, coaching, rules). No Flutter or plugin imports.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.12.2
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.31.0

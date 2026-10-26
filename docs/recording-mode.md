@@ -1,0 +1,36 @@
+# Recording mode (D10) and landmark fixtures (D11)
+
+Recording mode records raw landmark streams as fixtures for automated tests (`docs/requirements.md` sections 8.1 and 8.2). It exists only in builds made with a flag:
+
+```bash
+flutter run --profile --dart-define=RECORDING_MODE=true
+```
+
+## How the flag keeps it out of normal builds (NF-4)
+
+- `kRecordingMode` (`lib/app/build_flags.dart`) is a compile-time constant. The only entry point, the "Record fixture" button on the dev home, sits behind it, so a normal build compiles the recording screen out. A widget test checks that a normal build shows no entry.
+- The Files-app keys (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`) are added to the built `Info.plist` only when the flag is set, by the Xcode build phase `ios/scripts/recording_file_sharing.sh`. Normal builds do not expose the app's Documents folder.
+- No network and no video: only the landmarks that the adapter produces (before smoothing) are written, to `Documents/fixtures/`.
+
+## Recording
+
+1. Pick a script (`assets/recording_scripts/`). Scripts say what to do (good reps, then reps with a deliberate fault). Fault names are labels of what the person did, not thresholds.
+2. Pick the camera, the countdown and the auto-stop length (at least 30 s), then start the countdown. The phone speaks the countdown, "Go" and "Stop", so the rear camera works without watching the screen.
+3. While recording (red banner and border), a helper taps anywhere on the screen once per rep to add a marker. Stopping early needs a long press on "Hold to stop".
+4. Review, set the subject (`developer`, or an anonymous code like `P01`; names are rejected), add notes (light, distance, anything off-script) and save.
+
+## Copying fixtures off the phone
+
+Either use the Files app (On My iPhone → Posture Coach → fixtures) and AirDrop, or copy from a Mac:
+
+```bash
+xcrun devicectl device copy from --device <UDID> --domain-type appDataContainer --domain-identifier com.leechenwei.posturecoach --source Documents/fixtures --destination ./fixtures-from-phone
+```
+
+Only the developer's own recordings are committed, under `packages/coach_core/test/fixtures/recorded/`. Participant recordings are never committed (8.1). `recorded_fixtures_test.dart` checks every committed fixture loads, is the developer, and is at least 30 s long.
+
+Visibility report for fixtures (same levels as the pose spike):
+
+```bash
+cd packages/coach_core && dart run tool/fixture_report.dart test/fixtures/recorded/*.json
+```

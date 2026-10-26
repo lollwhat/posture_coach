@@ -280,8 +280,11 @@ void main() {
       );
     });
 
-    test('allows equal consecutive timestamps', () {
-      expect(fixture(frames: [frame(0), frame(0)]).frames, hasLength(2));
+    test('rejects equal consecutive timestamps', () {
+      expect(
+        () => fixture(frames: [frame(0), frame(0)]),
+        throwsA(formatError('frame 1 timestamp')),
+      );
     });
 
     test('rejects a frame whose image size differs from the header', () {

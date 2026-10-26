@@ -12,11 +12,13 @@ flutter run --profile --dart-define=RECORDING_MODE=true
 - The Files-app keys (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`) are added to the built `Info.plist` only when the flag is set, by the Xcode build phase `ios/scripts/recording_file_sharing.sh`. Normal builds do not expose the app's Documents folder.
 - No network and no video: only the landmarks that the adapter produces (before smoothing) are written, to `Documents/fixtures/`.
 
+Flutter stores the last `--dart-define`s in `ios/Flutter/Generated.xcconfig`, and Xcode reuses them. After a recording-mode run, make release or demo builds with `flutter build ipa` (no flag), never by archiving straight from Xcode. The build phase prints a warning if a Release build has the flag on.
+
 ## Recording
 
 1. Pick a script (`assets/recording_scripts/`). Scripts say what to do (good reps, then reps with a deliberate fault). Fault names are labels of what the person did, not thresholds.
 2. Pick the camera, the countdown and the auto-stop length (at least 30 s), then start the countdown. The phone speaks the countdown, "Go" and "Stop", so the rear camera works without watching the screen.
-3. While recording (red banner and border), a helper taps anywhere on the screen once per rep to add a marker. Stopping early needs a long press on "Hold to stop".
+3. While recording (red banner and border), a helper taps anywhere on the screen once per rep to add a marker. With no helper, leave markers empty: walking to the phone to tap puts unscripted movement into the stream. Choose an auto-stop long enough for every rep in the script (about 90 s for 11 reps). Stopping early needs a long press on "Hold to stop".
 4. Review, set the subject (`developer`, or an anonymous code like `P01`; names are rejected), add notes (light, distance, anything off-script) and save.
 
 ## Copying fixtures off the phone

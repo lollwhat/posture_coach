@@ -144,10 +144,11 @@ final class PoseFixture {
     }
     var previous = Duration.zero;
     for (final (i, f) in frames.indexed) {
-      if (f.timestamp < previous) {
+      // Strictly increasing so time-based smoothing never sees dt == 0.
+      if (i == 0 ? f.timestamp < previous : f.timestamp <= previous) {
         throw FormatException(
-          'PoseFixture: frame $i timestamp ${f.timestamp} is before '
-          '$previous; timestamps must be >= 0 and non-decreasing',
+          'PoseFixture: frame $i timestamp ${f.timestamp} is not after '
+          '$previous; timestamps must be >= 0 and strictly increasing',
         );
       }
       previous = f.timestamp;

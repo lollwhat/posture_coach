@@ -26,3 +26,6 @@ for key in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
   fi
 done
 echo "Recording file sharing: ${enabled}"
+if [ "${enabled}" = YES ] && [ "${CONFIGURATION}" = Release ]; then
+  echo "warning: Release build with RECORDING_MODE=true. Rebuild with flutter build (no flag) for a normal release."
+fi

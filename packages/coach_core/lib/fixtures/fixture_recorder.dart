@@ -55,6 +55,11 @@ final class FixtureRecorder {
     }
     _imageWidth = imageWidth;
     _imageHeight = imageHeight;
+    // Keep timestamps strictly increasing (PoseFixture requires it).
+    if (_frames.isNotEmpty &&
+        capturedAt - startedAt <= _frames.last.timestamp) {
+      return;
+    }
     if (frame != null) _framesWithPose++;
     _frames.add(
       PoseFrame(

@@ -287,8 +287,10 @@ class _ScriptDetails extends StatelessWidget {
           script.setup,
           for (final s in script.segments)
             '• ${s.reps} × ${s.fault ?? 'good'}: ${s.instruction}',
-          'Expected reps: ${script.expectedRepCount}. '
-              'A helper taps the screen once per rep.',
+          'Expected reps: ${script.expectedRepCount}. Do every rep before '
+              'the auto-stop. A helper taps the screen once per rep; '
+              'with no helper, leave markers empty rather than walking '
+              'to the phone.',
         ].join('\n'),
         style: const TextStyle(fontSize: 13),
       ),

@@ -63,6 +63,21 @@ void main() {
     expect(r.stopped, isTrue);
   });
 
+  test('keeps a frame in flight at stop and drops a repeated timestamp', () {
+    final r = FixtureRecorder(startedAt: start);
+    add(r, start + const Duration(milliseconds: 960));
+    r.mark(start + const Duration(milliseconds: 990));
+    r.stop(start + const Duration(seconds: 1));
+    // Captured before stop, processed after it.
+    add(r, start + const Duration(milliseconds: 995));
+    add(r, start + const Duration(milliseconds: 995));
+    expect(r.frames.map((f) => f.timestamp), [
+      const Duration(milliseconds: 960),
+      const Duration(milliseconds: 995),
+    ]);
+    expect(r.markers.single, lessThanOrEqualTo(r.frames.last.timestamp));
+  });
+
   test('keeps the first stop time', () {
     final r = FixtureRecorder(startedAt: start)
       ..stop(start + const Duration(seconds: 1))

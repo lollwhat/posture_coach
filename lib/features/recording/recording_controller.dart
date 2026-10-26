@@ -57,7 +57,7 @@ class RecordingController extends ChangeNotifier {
   late final StreamSubscription<PipelineEvent> _sub;
 
   static const countdownChoices = [5, 10, 15, 20];
-  static const lengthChoices = [30, 45, 60, 90];
+  static const lengthChoices = [45, 60, 90, 120];
 
   /// The latest detected frame, for the overlay. `null` while no pose.
   final ValueNotifier<PoseFrame?> latestFrame = ValueNotifier(null);
@@ -67,7 +67,7 @@ class RecordingController extends ChangeNotifier {
   RecordingScript? script;
   CameraFacing facing = CameraFacing.front;
   int countdownSeconds = 10;
-  int lengthSeconds = 60;
+  int lengthSeconds = 90;
 
   /// Seconds left in the countdown.
   int countdownLeft = 0;
@@ -266,13 +266,31 @@ class RecordingController extends ChangeNotifier {
       :final imageHeight,
     )) {
       latestFrame.value = frame;
-      if (phase == RecordingPhase.recording) {
-        _recorder?.addFrame(
+      // Frames still in the detector at stop arrive during review; the
+      // recorder keeps those captured before the stop time.
+      final r = _recorder;
+      if (r == null ||
+          (phase != RecordingPhase.recording &&
+              phase != RecordingPhase.review)) {
+        return;
+      }
+      try {
+        r.addFrame(
           capturedAt: capturedAt,
           frame: frame,
           imageWidth: imageWidth,
           imageHeight: imageHeight,
         );
+      } on StateError catch (e) {
+        error = 'Recording discarded: ${e.message}';
+        _timer?.cancel();
+        discard();
+        return;
+      }
+      if (phase == RecordingPhase.review) {
+        if (r.frames.isNotEmpty) elapsed = r.frames.last.timestamp;
+        notifyListeners();
+      } else {
         _checkTime(capturedAt);
       }
     }

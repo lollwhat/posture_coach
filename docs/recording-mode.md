@@ -29,7 +29,7 @@ Either use the Files app (On My iPhone → Posture Coach → fixtures) and AirDr
 xcrun devicectl device copy from --device <UDID> --domain-type appDataContainer --domain-identifier com.leechenwei.posturecoach --source Documents/fixtures --destination ./fixtures-from-phone
 ```
 
-Only the developer's own recordings are committed, under `packages/coach_core/test/fixtures/recorded/`. Participant recordings are never committed (8.1). `recorded_fixtures_test.dart` checks every committed fixture loads, is the developer, and is at least 20 s long (one 11-rep script at the developer's pace).
+Only the developer's own recordings are committed, under `packages/coach_core/test/fixtures/recorded/`. Participant recordings are never committed (8.1). `recorded_fixtures_test.dart` checks every committed fixture loads, is the developer, and is at least 1 s long per scripted rep (the developer's reps take 1 to 2 s).
 
 If a take ends with you walking to the phone, cut that tail before committing; the cut is written into the header notes and the remaining frames are unchanged:
 

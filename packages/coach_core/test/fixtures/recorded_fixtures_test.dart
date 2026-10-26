@@ -22,12 +22,17 @@ void main() {
         expect(f.header.subject, 'developer');
       });
 
-      // Sanity checks that the take holds a whole script with the person in
-      // frame; not PP-2 thresholds. 11 reps at the developer's pace take
-      // about 20 s, so 20 s (not the 30 s first planned) was accepted on
-      // 26 Oct 2026.
-      test('is at least 20 s long with poses in most frames', () {
-        expect(f.duration, greaterThanOrEqualTo(const Duration(seconds: 20)));
+      // Sanity checks that the take could hold the whole script with the
+      // person in frame; not PP-2 thresholds. The developer's reps take
+      // 1 to 2 s, so 30 s per take (first planned) was dropped for at least
+      // 1 s per scripted rep on 26 Oct 2026.
+      test('is long enough for the script, with poses in most frames', () {
+        expect(
+          f.duration,
+          greaterThanOrEqualTo(
+            Duration(seconds: f.labels.script.expectedRepCount),
+          ),
+        );
         expect(f.framesWithPose / f.frames.length, greaterThan(0.5));
       });
 

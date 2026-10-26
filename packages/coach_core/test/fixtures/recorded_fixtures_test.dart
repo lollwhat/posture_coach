@@ -23,7 +23,8 @@ void main() {
       });
 
       // Sanity checks that the take could hold the whole script with the
-      // person in frame; not PP-2 thresholds. The developer's reps take
+      // person in frame; not PP-2 thresholds, and not evidence that every
+      // scripted rep was done (that comes from the rep traces). The developer's reps take
       // 1 to 2 s, so 30 s per take (first planned) was dropped for at least
       // 1 s per scripted rep on 26 Oct 2026.
       test('is long enough for the script, with poses in most frames', () {
@@ -36,6 +37,7 @@ void main() {
         expect(f.framesWithPose / f.frames.length, greaterThan(0.5));
       });
 
+      // Passes trivially for fixtures recorded without a helper (no markers).
       test('markers fall inside the recording', () {
         // A tap just before stop can follow the last processed frame by up
         // to a frame interval plus detector time.

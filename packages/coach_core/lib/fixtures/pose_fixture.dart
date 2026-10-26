@@ -98,6 +98,44 @@ final class PoseFixture {
   /// Frames in which the detector found a pose.
   int get framesWithPose => frames.where((f) => f.landmarks.isNotEmpty).length;
 
+  /// A copy keeping only frames and markers at or before [end], with the
+  /// cut and [reason] appended to the header notes. Frames are unchanged.
+  ///
+  /// Only for removing movement after the script ended (e.g. walking to the
+  /// phone), never frames from the middle of a take. Throws [ArgumentError]
+  /// if [end] is negative or not before [duration].
+  PoseFixture trimmedAt(Duration end, {required String reason}) {
+    if (end < Duration.zero || end >= duration) {
+      throw ArgumentError.value(
+        end,
+        'end',
+        'must be >= 0 and before the fixture duration $duration',
+      );
+    }
+    String s(Duration d) => (d.inMilliseconds / 1000).toStringAsFixed(2);
+    final note = 'Trimmed after ${s(end)} s (was ${s(duration)} s): $reason';
+    final h = header;
+    return PoseFixture(
+      header: FixtureHeader(
+        exercise: h.exercise,
+        cameraView: h.cameraView,
+        camera: h.camera,
+        device: h.device,
+        os: h.os,
+        recordedAt: h.recordedAt,
+        subject: h.subject,
+        imageWidth: h.imageWidth,
+        imageHeight: h.imageHeight,
+        notes: [h.notes, note].where((n) => n.isNotEmpty).join(' '),
+      ),
+      labels: FixtureLabels(
+        script: labels.script,
+        markers: [...labels.markers.where((m) => m <= end)],
+      ),
+      frames: [...frames.where((f) => f.timestamp <= end)],
+    );
+  }
+
   /// Readable JSON: header and labels indented, then one frame per line so
   /// the file stays diffable and easy to skim.
   String encode() {

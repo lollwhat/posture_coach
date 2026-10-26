@@ -24,8 +24,11 @@ final class FixtureRecorder {
 
   bool get stopped => _stoppedAt != null;
 
-  /// Frames recorded so far, rebased to start at zero.
+  /// Frames recorded so far, rebased to start at zero. Copies the list.
   List<PoseFrame> get frames => List.unmodifiable(_frames);
+
+  /// Number of frames recorded so far, without copying.
+  int get frameCount => _frames.length;
 
   /// Marker times so far, rebased to start at zero.
   List<Duration> get markers => List.unmodifiable(_markers);

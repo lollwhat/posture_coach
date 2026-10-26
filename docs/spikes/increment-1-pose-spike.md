@@ -137,7 +137,7 @@ How mirroring and rotation are handled:
 
 ## Follow-up: split squat front vs rear camera, from fixtures (26 Oct)
 
-This is the controlled re-test that the default-camera recommendation asked for. It uses the first recorded fixtures (step 3a, `packages/coach_core/test/fixtures/recorded/`, format D11). Both takes were recorded on the same day, iPhone 16 Plus, 480x640, base model.
+This is the controlled re-test that the default-camera recommendation asked for. It uses the first recorded fixtures (step 3a, `packages/coach_core/test/fixtures/recorded/`, format D11). Both takes were recorded on the same day, iPhone 16 Plus, 480x640, base model. The plan asked for at least 30 s per take. These have about 12 to 19 s of reps because the developer's reps take 1 to 2 s; the developer accepted the shorter takes.
 
 **Setup.** Split squat, side view, left side to the camera, 11 reps per the script `split_squat_side_v1`. Same taped foot positions, phone position, distance and room light for both takes; only the camera changed, with the phone upright in portrait. One take per camera, about 12 to 19 s of reps each. The rear take was faster (reps about 1.2 s against about 1.8 s).
 
@@ -145,7 +145,7 @@ This is the controlled re-test that the default-camera recommendation asked for.
 
 | | Front camera (2.0 to 21.0 s, 465 frames) | Rear camera (3.0 to 15.8 s, 307 frames) |
 | --- | --- | --- |
-| Frames with a pose | 100 % | 86 % |
+| Frames with a pose | 100 % | 87 % |
 | Each knee | 100 / 100 / 100 / 100 % | 87 / 87 / 87 / 87 % |
 | Each ankle | 100 / 100 / 100 / 100 % | 87 / 87 / 87 / 87 % |
 | All 8 split squat joints | 100 / 100 / 100 / 100 % | 87 / 87 / 87 / 87 % |
@@ -153,7 +153,7 @@ This is the controlled re-test that the default-camera recommendation asked for.
 
 What this shows:
 - **Ankle visibility is no longer the limiting factor on the front camera.** In the spike, all required joints cleared 0.9 in only 18 % of front-camera frames, with the ankles limiting. Here every joint cleared 0.9 in every frame. The spike's distance and framing were not controlled, and this take had the whole body in frame from the start, so framing is the likely cause. That is a hypothesis, not a measurement.
-- **The rear camera did worse, not better,** reversing the spike's tentative result. It lost the pose in 14 % of rep-window frames. In 26 % of its pose frames, the facing direction flipped, which is a likely left/right swap, yet likelihood stayed near 1.
+- **The rear camera did worse, not better,** reversing the spike's tentative result. It lost the pose in 13 % of rep-window frames. In 26 % of its pose frames, the facing direction flipped, which is a likely left/right swap, yet likelihood stayed near 1.
 - **Likelihood was close to all-or-nothing in both takes.** The levels from 0.5 to 0.9 give the same shares. So, with these takes, the PP-2 threshold choice matters little, and likelihood does not catch wrong estimates such as left/right swaps. A plausibility check (for example, near-side joints staying on the expected side) may be needed alongside it. That is a design question, not a threshold.
 - **Recommendation unchanged: keep the front camera as the default.** These takes add evidence for it. They are still one take per camera, by one person.
 
@@ -165,7 +165,9 @@ Also seen in the fixtures:
   - Partial range is modest and visible only in reps 10 and 11, not rep 9: wrists peaked about 32 to 35 px above the shoulders, against about 40 to 43 px.
   - The developer's comfortable range topped out with the wrists at about nose height, not overhead.
 
-Figures are from the committed fixtures, with the rep window chosen by eye from the knee-angle trace. The per-joint tables come from `dart run tool/fixture_report.dart`.
+The rep-window figures were computed from the committed fixture JSON over the windows stated in the table, chosen by eye from the knee-angle trace. `dart run tool/fixture_report.dart` gives whole-take figures, including the standing time at the start and end.
+
+The pixel distances and angles above describe one person at one distance, so they don't carry over to other distances or bodies. They show only whether a deliberate fault is visible in 2D. **They are not candidate thresholds.** Form-rule thresholds stay `TODO(threshold)` until the baseline and physiotherapist review set them.
 
 ## Appendix: raw reports
 

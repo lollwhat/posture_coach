@@ -151,6 +151,39 @@ void main() {
     });
   });
 
+  group('trimmedAt', () {
+    test('keeps the frames and markers up to end, unchanged', () {
+      final f = fixture();
+      final t = f.trimmedAt(
+        const Duration(milliseconds: 40),
+        reason: 'walked to phone.',
+      );
+      expect(t.frames, f.frames.take(2).toList());
+      expect(t.labels.markers, [const Duration(milliseconds: 30)]);
+      expect(t.labels.script.toJson(), f.labels.script.toJson());
+      expect(
+        t.header.notes,
+        'Room light, 2 m. Trimmed after 0.04 s (was 0.08 s): walked to phone.',
+      );
+      expect(t.header.recordedAt, f.header.recordedAt);
+    });
+
+    test('rejects an end that is negative or cuts nothing', () {
+      final f = fixture();
+      for (final end in [
+        const Duration(milliseconds: -1),
+        const Duration(milliseconds: 80),
+        const Duration(seconds: 1),
+      ]) {
+        expect(
+          () => f.trimmedAt(end, reason: 'x'),
+          throwsArgumentError,
+          reason: '$end',
+        );
+      }
+    });
+  });
+
   group('version check', () {
     Map<String, Object?> json() => fixture().toJson();
 

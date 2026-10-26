@@ -17,30 +17,9 @@ void main(List<String> args) {
     return;
   }
   final f = PoseFixture.decode(File(args[0]).readAsStringSync());
-  final end = Duration(milliseconds: int.parse(args[2]));
-  final h = f.header;
-  final note =
-      'Trimmed after ${(end.inMilliseconds / 1000).toStringAsFixed(2)} s '
-      '(was ${(f.duration.inMilliseconds / 1000).toStringAsFixed(2)} s): '
-      '${args[3]}';
-  final trimmed = PoseFixture(
-    header: FixtureHeader(
-      exercise: h.exercise,
-      cameraView: h.cameraView,
-      camera: h.camera,
-      device: h.device,
-      os: h.os,
-      recordedAt: h.recordedAt,
-      subject: h.subject,
-      imageWidth: h.imageWidth,
-      imageHeight: h.imageHeight,
-      notes: [h.notes, note].where((n) => n.isNotEmpty).join(' '),
-    ),
-    labels: FixtureLabels(
-      script: f.labels.script,
-      markers: [...f.labels.markers.where((m) => m <= end)],
-    ),
-    frames: [...f.frames.where((fr) => fr.timestamp <= end)],
+  final trimmed = f.trimmedAt(
+    Duration(milliseconds: int.parse(args[2])),
+    reason: args[3],
   );
   File(args[1]).writeAsStringSync(trimmed.encode());
   stdout.writeln(

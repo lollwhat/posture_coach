@@ -17,7 +17,7 @@ Flutter stores the last `--dart-define`s in `ios/Flutter/Generated.xcconfig`, an
 ## Recording
 
 1. Pick a script (`assets/recording_scripts/`). Scripts say what to do (good reps, then reps with a deliberate fault). Fault names are labels of what the person did, not thresholds.
-2. Pick the camera, the countdown and the auto-stop length (at least 30 s), then start the countdown. The phone speaks the countdown, "Go" and "Stop", so the rear camera works without watching the screen.
+2. Pick the camera, the countdown and the auto-stop length (45 to 120 s, long enough for the whole script), then start the countdown. The phone speaks the countdown, "Go" and "Stop", so the rear camera works without watching the screen.
 3. While recording (red banner and border), a helper taps anywhere on the screen once per rep to add a marker. With no helper, leave markers empty: walking to the phone to tap puts unscripted movement into the stream. Choose an auto-stop long enough for every rep in the script (45 s fits 11 reps at about 2 to 3 s each, with stillness at both ends). Stopping early needs a long press on "Hold to stop".
 4. Review, set the subject (`developer`, or an anonymous code like `P01`; names are rejected), add notes (light, distance, anything off-script) and save.
 
@@ -31,7 +31,7 @@ xcrun devicectl device copy from --device <UDID> --domain-type appDataContainer 
 
 Only the developer's own recordings are committed, under `packages/coach_core/test/fixtures/recorded/`. Participant recordings are never committed (8.1). `recorded_fixtures_test.dart` checks every committed fixture loads, is the developer, and is at least 1 s long per scripted rep (the developer's reps take 1 to 2 s).
 
-If a take ends with you walking to the phone, cut that tail before committing; the cut is written into the header notes and the remaining frames are unchanged:
+If a take ends with you walking to the phone, cut that tail before committing. Trim only movement after the script ends, never frames from the middle of a take; the cut is written into the header notes and the remaining frames are unchanged:
 
 ```bash
 cd packages/coach_core && dart run tool/trim_fixture.dart <in.json> <out.json> <end-ms> "<reason>"

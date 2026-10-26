@@ -274,6 +274,7 @@ class RecordingController extends ChangeNotifier {
               phase != RecordingPhase.review)) {
         return;
       }
+      final before = r.frameCount;
       try {
         r.addFrame(
           capturedAt: capturedAt,
@@ -288,8 +289,11 @@ class RecordingController extends ChangeNotifier {
         return;
       }
       if (phase == RecordingPhase.review) {
-        if (r.frames.isNotEmpty) elapsed = r.frames.last.timestamp;
-        notifyListeners();
+        // Only late in-flight frames change anything during review.
+        if (r.frameCount != before) {
+          elapsed = r.frames.last.timestamp;
+          notifyListeners();
+        }
       } else {
         _checkTime(capturedAt);
       }

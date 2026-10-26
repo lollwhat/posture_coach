@@ -1,5 +1,7 @@
 # posture_coach
 
+[![CI](https://github.com/lollwhat/posture_coach/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lollwhat/posture_coach/actions/workflows/ci.yml)
+
 Final Year Project (APU). A Flutter app that coaches corrective exercises for people who already notice a minor postural concern (v1 regions: shoulders/upper back and hips).
 
 Flow: onboarding → intake questionnaire with red-flag routing → rule-based programme with visible reasons → live on-device pose coaching (skeleton overlay, voice cues, reps and holds) → session history stored on the device.

@@ -79,7 +79,7 @@ The wall slide joints (shoulders, elbows, wrists, hips) were at 94 to 100 % at e
 
 - **Upper-body joints split cleanly into high and low.** For shoulders, elbows, wrists and hips, the share barely changes between 0.5 and 0.9, so the gating threshold matters little for wall slide.
 - **Ankles, and to a lesser degree knees, vary across the whole range.** For split squat the threshold choice decides how often coaching can run. On the front camera, all required joints clear 0.9 in only 18 % of frames, and 0.5 in 68 %. The ankle is the limiting joint, and the knee angle needs it.
-- **Likelihood does not detect occlusion.** In side views the far-side joints (hidden behind the body) scored as high as the near side, for example 100 % for both elbows in wall slide side view. ML Kit's likelihood means "in frame", not "visible", so far-side positions in a side view are estimates. Side-view rules must use only the near side, chosen by the setup (PP-1 placement guidance), not by likelihood.
+- **Likelihood does not detect occlusion.** In side views the far-side joints (hidden behind the body) scored as high as the near side, for example 100 % for both elbows in wall slide side view. ML Kit's likelihood means "in frame", not "visible", so far-side positions in a side view are estimates. The subject confirmed being fully side-on, with the far arm hidden behind the body, for the side-view runs. Side-view rules must use only the near side, chosen by the setup (PP-1 placement guidance), not by likelihood.
 
 ## Overlay alignment, rotation and mirroring (FC-1)
 

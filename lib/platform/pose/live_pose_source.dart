@@ -105,7 +105,9 @@ class LivePoseSource {
   /// denied.
   Future<void> start(CameraFacing facing, CaptureResolution resolution) async {
     await stop();
-    final generation = _generation;
+    // Claim a new generation so an overlapping start() always loses and
+    // disposes its controller at the check below.
+    final generation = ++_generation;
     final cameras = await availableCameras();
     final wanted = facing == CameraFacing.front
         ? CameraLensDirection.front
@@ -156,7 +158,8 @@ class LivePoseSource {
       if (controller.value.isStreamingImages) {
         await controller.stopImageStream();
       }
-      await _inFlight;
+      // A failed detection must not block teardown.
+      await _inFlight?.catchError((Object _) {});
       await controller.dispose();
     }
   }
@@ -199,16 +202,16 @@ class LivePoseSource {
   ) async {
     final camera = _camera;
     if (camera == null) return;
-    final geometry = FrameGeometry.forBuffer(
-      isIOS: Platform.isIOS,
-      facing: _facingOf(camera),
-      sensorOrientation: camera.sensorOrientation,
-      bufferWidth: image.width,
-      bufferHeight: image.height,
-    );
-    final input = _toInputImage(image, geometry);
-    if (input == null) return;
     try {
+      final geometry = FrameGeometry.forBuffer(
+        isIOS: Platform.isIOS,
+        facing: _facingOf(camera),
+        sensorOrientation: camera.sensorOrientation,
+        bufferWidth: image.width,
+        bufferHeight: image.height,
+      );
+      final input = _toInputImage(image, geometry);
+      if (input == null) return;
       final watch = Stopwatch()..start();
       final poses = await _detector.processImage(input);
       final latency = watch.elapsed;
@@ -226,8 +229,9 @@ class LivePoseSource {
                 ),
         ),
       );
-    } on PlatformException catch (e) {
-      debugPrint('LivePoseSource: detector error: ${e.code} ${e.message}');
+    } on Object catch (e) {
+      // One bad frame must not stop the stream; the next frame is retried.
+      debugPrint('LivePoseSource: detection failed: $e');
     }
   }
 

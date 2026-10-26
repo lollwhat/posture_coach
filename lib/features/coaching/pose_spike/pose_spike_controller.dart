@@ -103,10 +103,7 @@ class PoseSpikeController extends ChangeNotifier {
     final m = _measurement;
     if (m == null) return null;
     _measurement = null;
-    final frame = latestFrame.value;
-    final report = m.report(
-      image: frame == null ? '-' : '${frame.imageWidth}x${frame.imageHeight}',
-    );
+    final report = m.report();
     // Aggregates only (NF-4).
     for (final line in report.split('\n')) {
       debugPrint(line);
@@ -186,7 +183,13 @@ class _Measurement {
   int get elapsedSeconds =>
       (_first == null || _last == null) ? 0 : (_last! - _first!).inSeconds;
 
+  /// Upright image size of the first frame with a pose, for the report.
+  String _image = '-';
+
   void add(PipelineEvent event) {
+    if (event case FrameProcessed(frame: final f?) when _image == '-') {
+      _image = '${f.imageWidth}x${f.imageHeight}';
+    }
     if (event case FrameDelivered(:final at)) {
       _first ??= at;
       _last = at;
@@ -196,7 +199,7 @@ class _Measurement {
     right.addEvent(event);
   }
 
-  String report({required String image}) {
+  String report() {
     const levels = [0.5, 0.7, 0.8, 0.9];
     String side(PoseStreamStats s) => levels
         .map(
@@ -207,7 +210,7 @@ class _Measurement {
     return [
       '=== POSE_SPIKE_REPORT ===',
       'setup: ${setup.name} camera: ${facing.name} '
-          'resolution: ${resolution.name} image: $image',
+          'resolution: ${resolution.name} image: $_image',
       'os: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
       all.summary().toReport(levels: levels).trimRight(),
       '  ALL left side: ${side(left)}',

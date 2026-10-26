@@ -19,7 +19,7 @@ Date: 26 Oct 2026. Branch: `claude/pose-adapter-spike-7c0fe1`.
 Only aggregate metrics were kept (counts, latency percentiles, likelihood histograms). No frames or landmark streams were stored or sent (NF-4).
 
 How each metric is measured:
-- **Processed fps** is detector results per second. `min 1s` is the lowest count in any whole 1-second window, which is the "sustained" figure for NF-1.
+- **Processed fps** is detector results per second. Means divide the frame count by the time from first to last frame, which overstates fps by about one frame per run (about 0.05 fps on a 20 s run). `min 1s` is the lowest count in any whole 1-second window, which is the "sustained" figure for NF-1.
 - **Latency** is the time from handing a frame to ML Kit to receiving its result. It includes the plugin's platform-channel copy and image conversion.
 - **Visibility** is the share of processed frames in which a joint's likelihood was at or above a level. Frames with no pose count as not visible. "All" means every required joint cleared the level in the same frame.
 
@@ -34,8 +34,8 @@ How each metric is measured:
 | Wall slide, side, front cam | 25.0 | 25.0 | 24 | 0 | 21.9 / 25.1 / 27.9 |
 | Wall slide, side, rear cam | 24.2 | 24.1 | 24 | 0 | 23.5 / 27.5 / 36.2 |
 
-- **NF-1 (≥ 20 fps sustained, provisional) is met** on this device in every run. The lowest whole second was 23 fps.
-- **The camera, not the detector, limits the rate.** Detector latency (p95 ≤ 27.5 ms) is well under the ~40 ms between frames, so almost no frames were dropped. The camera delivered only 24 to 26.5 fps, likely because auto-exposure lengthens frame time in indoor light. The margin over 20 fps is therefore small and depends on lighting, not on processing.
+- **NF-1 (≥ 20 fps sustained, provisional) is met under spike conditions** on this device in every run: the lowest whole second was 23 fps. Spike conditions means pose detection and overlay only, with no smoothing, rules or voice cues running yet, and six runs of 21 s or less. NF-1 is defined "during coaching", so it must be re-checked once those are in.
+- **The camera, not the detector, limits the rate.** Detector latency (p95 ≤ 27.5 ms) is well under the ~40 ms between frames, so almost no frames were dropped. The camera delivered only 24 to 26.5 fps. A likely cause, not yet tested, is auto-exposure lengthening frame time in indoor light; a run in bright light would confirm it. The margin over 20 fps is therefore small and depends on lighting, not on processing.
 - Detector latency of about 17 to 24 ms leaves room for smoothing, angles and rules inside the frame budget. This is not cue latency (NF-2); that is measured once cues exist.
 
 ## Landmark visibility
@@ -102,6 +102,7 @@ How mirroring and rotation are handled:
 5. **Portrait only.** FC-1's acceptance mentions both orientations. Landscape needs rotation handling for the iOS bytes path and is not done.
 6. **Untethered testing needs a profile build.** A debug build depends on the Mac connection, which dropped once over Wi-Fi.
 7. **Minor:** a run can count one more processed frame than delivered frames, when a frame delivered just before Measure finishes after it. This is negligible.
+9. **Fixed after the runs** (from code review): two overlapping camera starts, such as a quick double tap on Switch camera, could leave an old camera streaming; a non-platform detection error could block camera teardown; and a report's `image` field showed `-` if nobody was in frame when Stop was pressed (two of the appendix reports). None of these affected the measured numbers.
 8. **Plugin overhead:** the ML Kit iOS plugin copies each frame and builds a `CIContext` per call. That cost is inside the measured latency, which is still well within budget.
 
 ## Recommendations

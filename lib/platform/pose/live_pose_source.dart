@@ -1,0 +1,254 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:camera/camera.dart';
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
+
+import 'frame_geometry.dart';
+import 'mlkit_pose_converter.dart';
+
+export 'frame_geometry.dart' show CameraFacing;
+
+/// Camera capture size. Our own type so plugin types stay in `lib/platform/`.
+enum CaptureResolution {
+  /// 480x640 on iOS.
+  medium,
+
+  /// 720x1280 on iOS.
+  high,
+}
+
+/// Something that happened in the live pose pipeline.
+sealed class PipelineEvent {
+  const PipelineEvent();
+}
+
+/// A camera frame arrived at [at] (stream-relative).
+final class FrameDelivered extends PipelineEvent {
+  const FrameDelivered(this.at);
+  final Duration at;
+}
+
+/// A camera frame was dropped because the detector was still busy.
+final class FrameDropped extends PipelineEvent {
+  const FrameDropped();
+}
+
+/// The detector finished a frame at [at] after [latency]. [frame] is `null`
+/// when no pose was found.
+final class FrameProcessed extends PipelineEvent {
+  const FrameProcessed({
+    required this.at,
+    required this.latency,
+    required this.frame,
+  });
+  final Duration at;
+  final Duration latency;
+  final PoseFrame? frame;
+}
+
+/// Live camera frames run through ML Kit pose detection, emitted as
+/// [PipelineEvent]s carrying [PoseFrame]s. No ML Kit or camera types leave
+/// this class.
+///
+/// Frames that arrive while the detector is busy are **dropped**, never
+/// queued, so latency cannot build up. Camera frames are held only for the
+/// duration of one detector call and never stored or sent anywhere (NF-4).
+class LivePoseSource {
+  LivePoseSource()
+    : _detector = PoseDetector(
+        options: PoseDetectorOptions(
+          mode: PoseDetectionMode.stream,
+          model: PoseDetectionModel.base,
+        ),
+      );
+
+  final PoseDetector _detector;
+  final _events = StreamController<PipelineEvent>.broadcast();
+  final _clock = Stopwatch();
+
+  CameraController? _controller;
+  CameraDescription? _camera;
+  bool _busy = false;
+  Future<void>? _inFlight;
+
+  /// Bumped on every start/stop so frames from an old controller are ignored.
+  int _generation = 0;
+
+  Stream<PipelineEvent> get events => _events.stream;
+
+  /// The facing of the running camera, or `null` if stopped.
+  CameraFacing? get facing => switch (_camera) {
+    final c? => _facingOf(c),
+    null => null,
+  };
+
+  static CameraFacing _facingOf(CameraDescription c) =>
+      c.lensDirection == CameraLensDirection.front
+      ? CameraFacing.front
+      : CameraFacing.back;
+
+  /// Starts (or restarts) the camera facing [facing].
+  ///
+  /// Throws [CameraException] if the camera is unavailable or permission is
+  /// denied.
+  Future<void> start(CameraFacing facing, CaptureResolution resolution) async {
+    await stop();
+    final generation = _generation;
+    final cameras = await availableCameras();
+    final wanted = facing == CameraFacing.front
+        ? CameraLensDirection.front
+        : CameraLensDirection.back;
+    final camera = cameras.firstWhere(
+      (c) => c.lensDirection == wanted,
+      orElse: () => throw CameraException('noCamera', 'No $facing camera'),
+    );
+    final controller = CameraController(
+      camera,
+      switch (resolution) {
+        CaptureResolution.medium => ResolutionPreset.medium,
+        CaptureResolution.high => ResolutionPreset.high,
+      },
+      enableAudio: false,
+      imageFormatGroup: Platform.isIOS
+          ? ImageFormatGroup.bgra8888
+          : ImageFormatGroup.nv21,
+    );
+    await controller.initialize();
+    // Keep buffers upright regardless of how the phone is tilted; see
+    // FrameGeometry.
+    await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
+    if (generation != _generation) {
+      // stop() or another start() ran while we were initialising.
+      await controller.dispose();
+      return;
+    }
+    _controller = controller;
+    _camera = camera;
+    _clock
+      ..reset()
+      ..start();
+    await controller.startImageStream((image) => _onImage(image, generation));
+  }
+
+  /// Stops the camera and waits for any in-flight detection to finish.
+  Future<void> stop() async {
+    _generation++;
+    final controller = _controller;
+    _controller = null;
+    _camera = null;
+    if (controller != null) {
+      if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+      await _inFlight;
+      await controller.dispose();
+    }
+    _clock.stop();
+  }
+
+  Future<void> dispose() async {
+    await stop();
+    await _detector.close();
+    await _events.close();
+  }
+
+  /// The live preview with [overlay] stacked exactly on top of it, sized to
+  /// the preview's aspect ratio. Empty until started.
+  Widget buildPreview({Widget? overlay}) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) {
+      return const SizedBox.shrink();
+    }
+    return CameraPreview(controller, child: overlay);
+  }
+
+  void _onImage(CameraImage image, int generation) {
+    if (generation != _generation || _events.isClosed) return;
+    _events.add(FrameDelivered(_clock.elapsed));
+    if (_busy) {
+      _events.add(const FrameDropped());
+      return;
+    }
+    _busy = true;
+    _inFlight = _process(image, generation, _clock.elapsed).whenComplete(() {
+      _busy = false;
+    });
+  }
+
+  Future<void> _process(
+    CameraImage image,
+    int generation,
+    Duration capturedAt,
+  ) async {
+    final camera = _camera;
+    if (camera == null) return;
+    final geometry = FrameGeometry.forBuffer(
+      isIOS: Platform.isIOS,
+      facing: _facingOf(camera),
+      sensorOrientation: camera.sensorOrientation,
+      bufferWidth: image.width,
+      bufferHeight: image.height,
+    );
+    final input = _toInputImage(image, geometry);
+    if (input == null) return;
+    try {
+      final watch = Stopwatch()..start();
+      final poses = await _detector.processImage(input);
+      final latency = watch.elapsed;
+      if (generation != _generation || _events.isClosed) return;
+      _events.add(
+        FrameProcessed(
+          at: _clock.elapsed,
+          latency: latency,
+          frame: poses.isEmpty
+              ? null
+              : poseFrameFromMlKit(
+                  poses.first,
+                  timestamp: capturedAt,
+                  geometry: geometry,
+                ),
+        ),
+      );
+    } on PlatformException catch (e) {
+      debugPrint('LivePoseSource: detector error: ${e.code} ${e.message}');
+    }
+  }
+
+  bool _warnedFormat = false;
+
+  InputImage? _toInputImage(CameraImage image, FrameGeometry geometry) {
+    final format = InputImageFormatValue.fromRawValue(image.format.raw as int);
+    final rotation = InputImageRotationValue.fromRawValue(
+      geometry.rotationDegrees,
+    );
+    final supported = Platform.isIOS
+        ? format == InputImageFormat.bgra8888
+        : format == InputImageFormat.nv21;
+    // Both formats arrive as a single plane.
+    if (!supported || rotation == null || image.planes.length != 1) {
+      if (!_warnedFormat) {
+        _warnedFormat = true;
+        debugPrint(
+          'LivePoseSource: unsupported frame format=${image.format.raw} '
+          'planes=${image.planes.length} rotation=${geometry.rotationDegrees}',
+        );
+      }
+      return null;
+    }
+    final plane = image.planes.single;
+    return InputImage.fromBytes(
+      bytes: plane.bytes,
+      metadata: InputImageMetadata(
+        // Buffer size, before rotation.
+        size: Size(image.width.toDouble(), image.height.toDouble()),
+        rotation: rotation,
+        format: format!,
+        bytesPerRow: plane.bytesPerRow,
+      ),
+    );
+  }
+}

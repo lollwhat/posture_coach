@@ -64,6 +64,7 @@ class PoseSpikeController extends ChangeNotifier {
     }
     latestFrame.value = null;
     live = null;
+    _liveStats = PoseStreamStats(trackedJoints: const []);
     _liveWindowStart = null;
     notifyListeners();
   }

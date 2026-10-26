@@ -76,6 +76,18 @@ void main() {
       expect(stats.summary().windowFps, [1, 0, 1]);
     });
 
+    test('timestamps earlier than the first are skipped, not thrown', () {
+      // E.g. a clock that restarted mid-session.
+      final stats = PoseStreamStats(trackedJoints: const [])
+        ..recordProcessed(at: ms(9000), latency: ms(1))
+        ..recordProcessed(at: ms(9500), latency: ms(1))
+        ..recordProcessed(at: ms(100), latency: ms(1))
+        ..recordProcessed(at: ms(10200), latency: ms(1));
+      final s = stats.summary();
+      expect(s.windowFps, [2]);
+      expect(s.processedFrames, 4);
+    });
+
     test('latency percentiles use nearest rank', () {
       final stats = PoseStreamStats(trackedJoints: const []);
       for (var i = 1; i <= 20; i++) {

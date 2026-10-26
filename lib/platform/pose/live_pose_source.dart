@@ -64,10 +64,14 @@ class LivePoseSource {
           mode: PoseDetectionMode.stream,
           model: PoseDetectionModel.base,
         ),
-      );
+      ) {
+    _clock.start();
+  }
 
   final PoseDetector _detector;
   final _events = StreamController<PipelineEvent>.broadcast();
+
+  /// Monotonic across camera restarts, so event timestamps never go back.
   final _clock = Stopwatch();
 
   CameraController? _controller;
@@ -133,9 +137,6 @@ class LivePoseSource {
     _controller = controller;
     _camera = camera;
     _previewController.value = controller;
-    _clock
-      ..reset()
-      ..start();
     await controller.startImageStream((image) => _onImage(image, generation));
   }
 
@@ -158,7 +159,6 @@ class LivePoseSource {
       await _inFlight;
       await controller.dispose();
     }
-    _clock.stop();
   }
 
   Future<void> dispose() async {

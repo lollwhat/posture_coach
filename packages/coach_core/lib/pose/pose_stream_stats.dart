@@ -100,11 +100,14 @@ final class PoseStreamStats {
 
   /// Processed frames counted in consecutive whole 1-second windows from the
   /// first processed frame. The trailing partial window is excluded.
+  /// Timestamps should be non-decreasing; any earlier than the first one are
+  /// left out of the windows rather than throwing.
   List<int> _windowFps() {
     if (_processedAt.isEmpty) return const [];
     final start = _processedAt.first;
     final counts = <int>[];
     for (final t in _processedAt) {
+      if (t < start) continue;
       final i = (t - start).inMicroseconds ~/ Duration.microsecondsPerSecond;
       while (counts.length <= i) {
         counts.add(0);

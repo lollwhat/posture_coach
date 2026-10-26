@@ -6,7 +6,7 @@ Guidance for Claude Code working in this repository. Read this before making cha
 
 Final Year Project (APU, solo developer: Lee). A Flutter app that coaches corrective exercises for people who already notice a minor postural concern (v1 regions: shoulders/upper back and hips). Flow: onboarding → intake questionnaire with red-flag routing → rule-based programme with visible reasons → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → session history on the device.
 
-The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in the Claude Project doc "Requirements Specification — Posture Exercise Coaching App". Reference requirement IDs in commits and PRs where relevant.
+The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the increment plan (Increment 1 is the pose pipeline). Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
 
 ## Hard rules
 
@@ -14,7 +14,7 @@ The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in the Claude Proje
 - **Red flags stop the flow.** Any red-flag answer routes to "see a professional" and generates no programme. There must be no code path around this (NF-7).
 - **On-device only.** Camera frames and landmark streams are never stored or sent anywhere (NF-4). No network calls during coaching.
 - **Rule-based only.** Pose estimation (ML Kit) is the only ML component. Do not propose or add ML recommenders, classifiers or adaptive models.
-- **No invented clinical thresholds.** Form-rule thresholds come from the Increment 2 baseline, literature, or physiotherapist review. If a threshold is needed and unknown, leave it as a clearly marked placeholder (`// TODO(threshold): source needed`) and say so.
+- **No invented clinical thresholds.** Form-rule thresholds come from the Increment 1 baseline, literature, or physiotherapist review. If a threshold is needed and unknown, leave it as a clearly marked placeholder (`// TODO(threshold): source needed`) and say so.
 
 ## Architecture
 
@@ -76,6 +76,7 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 - Prioritise risk-first work (pose accuracy, frame pipeline, coachability) over UI polish.
 - For anything touching an open decision (below), propose options with trade-offs before building.
 - Be direct about problems in the design or code.
+- Don't edit the tests to make them pass.
 
 ## Open decisions
 

@@ -67,7 +67,7 @@ class RecordingController extends ChangeNotifier {
   RecordingScript? script;
   CameraFacing facing = CameraFacing.front;
   int countdownSeconds = 10;
-  int lengthSeconds = 90;
+  int lengthSeconds = 45;
 
   /// Seconds left in the countdown.
   int countdownLeft = 0;

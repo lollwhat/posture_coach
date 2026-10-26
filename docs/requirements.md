@@ -20,6 +20,7 @@ v0.2 (23 Oct 2026): increments reordered so the pose pipeline comes first (D8), 
 | D8 | Build the pose pipeline first (was Increment 2), then intake and rule engine | Agreed 23 Oct | Pose accuracy and frame rate are the risks that can change the exercise list; intake and rule engine are pure Dart and low risk |
 | D9 | Compress to 8 remaining weeks: about 4 exercises (2 per region) in v1; HE-4 and HE-5 deferred unless time allows; evaluation is never cut | Agreed 23 Oct | ~2.5 weeks of the original 10–11 went to the pivot and setup. Exercises that fail coachability testing are dropped first; push-up plus and W-pull are the likeliest (see 7.1 known risks) |
 | D10 | Normal app builds never store camera frames or landmark streams; a separate recording mode, used only for testing and evaluation, may record landmarks and video with consent (section 8.1) | Agreed 26 Oct | Fixtures (PP-3, FC-2, FC-3, FC-6) need recorded landmarks, and O3 needs video so the physiotherapist can rate reps |
+| D11 | Landmark fixture format: one JSON file per recording with a header, raw frames and script-based labels (section 8.2) | Agreed 26 Oct | Tests need to know what a recording contains and the expected answers; raw frames keep real timing so smoothing can be tested |
 
 ## 1. Introduction
 
@@ -252,6 +253,16 @@ The rules above apply to every normal build. A separate recording mode exists on
 - **Evaluation video (O3).** Video of evaluation participants doing the exercises, recorded only with written informed consent under the ethics approval, so the physiotherapist can rate each rep. Whether the app records the video itself or a second camera films alongside it is decided in Increment 4.
 - **No network.** The app never uploads recordings. Files are moved off the device manually and stored, shared (with the physiotherapist rater only) and deleted as the ethics approval specifies.
 - **Separate from user data.** Recordings are not session history, and HE-3 (delete all data) and the normal privacy statement (ON-3) do not describe them; the participant consent form does.
+
+### 8.2 Landmark fixture format (D11)
+
+- **One JSON file per recording**: a header, the frames, and labels.
+- **Header**: format version, exercise, camera view, front or rear camera, device and OS, recording date, subject (`developer` or an anonymous participant code), image size, notes.
+- **Frames**: raw landmarks before smoothing, in the existing `PoseFrame` JSON form, with real capture timestamps.
+- **Labels**: the script followed while recording (e.g. 5 good reps, then 3 with trunk lean), giving the expected rep count and which reps contain which error, plus marker timestamps the recorder tapped at each rep.
+- **Encoding**: readable JSON; compress only if files become large.
+- **Location**: the developer's own recordings are committed under `packages/coach_core/test/fixtures/` for tests and CI. Participant recordings are never committed to the repository (8.1).
+- **Transfer**: saved to the app's folder in the Files app and copied off manually; the app never sends them.
 
 **Static content** (exercises, rules, red-flag questions, cue text) ships as versioned JSON assets.
 

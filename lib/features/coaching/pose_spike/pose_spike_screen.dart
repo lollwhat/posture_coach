@@ -219,6 +219,17 @@ class _Controls extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               IconButton.filledTonal(
+                tooltip: 'Copy reports',
+                onPressed: c.reports.isEmpty
+                    ? null
+                    : () => _copyReports(context, c.reports),
+                icon: Badge.count(
+                  count: c.reports.length,
+                  isLabelVisible: c.reports.isNotEmpty,
+                  child: const Icon(Icons.copy_all),
+                ),
+              ),
+              IconButton.filledTonal(
                 tooltip: 'Switch camera',
                 onPressed: locked ? null : c.switchCamera,
                 icon: const Icon(Icons.cameraswitch),
@@ -246,4 +257,13 @@ class _Controls extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _copyReports(BuildContext context, List<String> reports) async {
+  // Aggregate metrics only; goes to the local clipboard, never the network.
+  await Clipboard.setData(ClipboardData(text: reports.join('\n\n')));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text('Copied ${reports.length} report(s)')));
 }

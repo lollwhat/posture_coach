@@ -50,8 +50,9 @@ class PoseSpikeController extends ChangeNotifier {
   /// Seconds measured so far, refreshed once per second.
   int measuredSeconds = 0;
 
-  /// The last finished measurement report.
-  String? lastReport;
+  /// Finished measurement reports, oldest first. Held in memory only so
+  /// they survive a dropped debugger connection; lost when the app closes.
+  final List<String> reports = [];
 
   Future<void> start() async {
     error = null;
@@ -109,7 +110,7 @@ class PoseSpikeController extends ChangeNotifier {
     for (final line in report.split('\n')) {
       debugPrint(line);
     }
-    lastReport = report;
+    reports.add(report);
     notifyListeners();
     return report;
   }

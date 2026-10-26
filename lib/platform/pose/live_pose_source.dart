@@ -72,6 +72,10 @@ class LivePoseSource {
 
   CameraController? _controller;
   CameraDescription? _camera;
+
+  /// The controller the preview shows. Cleared, and a frame awaited, before
+  /// a controller is disposed so the preview never builds a disposed one.
+  final _previewController = ValueNotifier<CameraController?>(null);
   bool _busy = false;
   Future<void>? _inFlight;
 
@@ -128,6 +132,7 @@ class LivePoseSource {
     }
     _controller = controller;
     _camera = camera;
+    _previewController.value = controller;
     _clock
       ..reset()
       ..start();
@@ -141,6 +146,12 @@ class LivePoseSource {
     _controller = null;
     _camera = null;
     if (controller != null) {
+      _previewController.value = null;
+      // No frames are produced while the app is backgrounded; don't wait.
+      await WidgetsBinding.instance.endOfFrame.timeout(
+        const Duration(milliseconds: 200),
+        onTimeout: () {},
+      );
       if (controller.value.isStreamingImages) {
         await controller.stopImageStream();
       }
@@ -154,17 +165,19 @@ class LivePoseSource {
     await stop();
     await _detector.close();
     await _events.close();
+    _previewController.dispose();
   }
 
   /// The live preview with [overlay] stacked exactly on top of it, sized to
   /// the preview's aspect ratio. Empty until started.
-  Widget buildPreview({Widget? overlay}) {
-    final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) {
-      return const SizedBox.shrink();
-    }
-    return CameraPreview(controller, child: overlay);
-  }
+  Widget buildPreview({Widget? overlay}) =>
+      ValueListenableBuilder<CameraController?>(
+        valueListenable: _previewController,
+        builder: (context, controller, _) =>
+            controller == null || !controller.value.isInitialized
+            ? const SizedBox.shrink()
+            : CameraPreview(controller, child: overlay),
+      );
 
   void _onImage(CameraImage image, int generation) {
     if (generation != _generation || _events.isClosed) return;

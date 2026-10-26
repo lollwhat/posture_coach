@@ -1,0 +1,76 @@
+# Continuous integration (NF-10).
+#
+# Runs automatically on every push (any branch) and on every pull request
+# into main. It only checks the code: nothing is built for a device, signed,
+# deployed or uploaded, and no secrets are used.
+#
+# Two jobs run in parallel:
+#   1. coach_core - the pure-Dart logic package (fast, no Flutter needed).
+#   2. app        - the Flutter app at the repo root (analyze + widget tests).
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+# Read-only access to the repo is all these jobs need.
+permissions:
+  contents: read
+
+# If you push again while CI is still running on the same branch/PR,
+# cancel the old run instead of letting both finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coach_core:
+    name: coach_core (format, analyze, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/coach_core
+    steps:
+      - uses: actions/checkout@v4
+
+      # Plain Dart SDK, same version that ships with Flutter 3.44.3.
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.12.2
+
+      # Reuse downloaded packages between runs. The cache is refreshed
+      # whenever coach_core's pubspec.yaml changes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-dart-${{ runner.os }}-${{ hashFiles('packages/coach_core/pubspec.yaml') }}
+          restore-keys: pub-dart-${{ runner.os }}-
+
+      - run: dart pub get
+      # Fails if any file is not formatted with `dart format`.
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze
+      - run: dart test
+
+  app:
+    name: app (flutter analyze, flutter test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pinned to the Flutter version used for development.
+      # `cache: true` caches both the Flutter SDK and pub packages.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.3
+          cache: true
+
+      - run: flutter pub get
+      # `flutter analyze` at the root also analyses packages/coach_core,
+      # so that package's dependencies must be fetched too.
+      - run: dart pub get
+        working-directory: packages/coach_core
+      - run: flutter analyze
+      - run: flutter test

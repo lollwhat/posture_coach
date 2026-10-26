@@ -44,10 +44,21 @@ final class FrameProcessed extends PipelineEvent {
     required this.at,
     required this.latency,
     required this.frame,
+    required this.capturedAt,
+    required this.imageWidth,
+    required this.imageHeight,
   });
   final Duration at;
   final Duration latency;
   final PoseFrame? frame;
+
+  /// When the camera frame arrived (stream-relative); equals
+  /// `frame.timestamp` when a pose was found.
+  final Duration capturedAt;
+
+  /// Upright image size, known even when no pose was found.
+  final int imageWidth;
+  final int imageHeight;
 }
 
 /// Live camera frames run through ML Kit pose detection, emitted as
@@ -87,6 +98,9 @@ class LivePoseSource {
   int _generation = 0;
 
   Stream<PipelineEvent> get events => _events.stream;
+
+  /// Current time on the clock that event timestamps use.
+  Duration get now => _clock.elapsed;
 
   /// The facing of the running camera, or `null` if stopped.
   CameraFacing? get facing => switch (_camera) {
@@ -220,6 +234,9 @@ class LivePoseSource {
         FrameProcessed(
           at: _clock.elapsed,
           latency: latency,
+          capturedAt: capturedAt,
+          imageWidth: geometry.uprightWidth,
+          imageHeight: geometry.uprightHeight,
           frame: poses.isEmpty
               ? null
               : poseFrameFromMlKit(

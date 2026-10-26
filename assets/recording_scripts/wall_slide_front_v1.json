@@ -1,0 +1,24 @@
+{
+  "id": "wall_slide_front_v1",
+  "exercise": "wall_slide",
+  "cameraView": "front",
+  "title": "Wall slide, front view: good, uneven elbows, half range",
+  "setup": "Back against a wall, facing the camera, about 2 m away. Frame from above your raised hands down to your knees. Start with upper arms at shoulder height, elbows bent, forearms against the wall. After \"Go\", stand still for about 5 s, do the reps, then stand still until \"Stop\".",
+  "segments": [
+    {
+      "reps": 5,
+      "fault": null,
+      "instruction": "From the start position, slide both arms up the wall towards overhead as far as is comfortable, then back to the start, at your normal pace."
+    },
+    {
+      "reps": 3,
+      "fault": "unevenElbowHeight",
+      "instruction": "Keep one elbow clearly lower than the other for the whole rep. Make it obvious, more than feels natural."
+    },
+    {
+      "reps": 3,
+      "fault": "partialRange",
+      "instruction": "Slide only about half way up, then back to the start. Make it obvious, more than feels natural."
+    }
+  ]
+}

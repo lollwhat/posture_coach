@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "header": {
+    "exercise": "wall_slide",
+    "cameraView": "front",
+    "camera": "front",
+    "device": "hand-made",
+    "os": "none",
+    "recordedAt": "2026-10-26T09:00:00.000Z",
+    "subject": "developer",
+    "imageWidth": 480,
+    "imageHeight": 640,
+    "notes": "Hand-written test fixture, not a recording. Frame 2 has no pose."
+  },
+  "labels": {
+    "script": {
+      "id": "tiny_v1",
+      "exercise": "wall_slide",
+      "cameraView": "front",
+      "title": "Tiny test script",
+      "setup": "None.",
+      "segments": [
+        {"reps": 1, "fault": null, "instruction": "One good rep."},
+        {"reps": 2, "fault": "unevenElbowHeight", "instruction": "Two reps with one elbow lower."}
+      ]
+    },
+    "markerTimestampsUs": [40000, 120000]
+  },
+  "frames": [
+    {"timestampUs": 0, "imageWidth": 480, "imageHeight": 640, "landmarks": {"leftShoulder": {"x": 300.5, "y": 200.25, "z": -10.0, "likelihood": 0.99}, "rightShoulder": {"x": 180.0, "y": 201.0, "z": -9.5, "likelihood": 0.98}}},
+    {"timestampUs": 40000, "imageWidth": 480, "imageHeight": 640, "landmarks": {"leftShoulder": {"x": 301.0, "y": 199.75, "z": -10.0, "likelihood": 0.97}, "leftAnkle": {"x": 290.0, "y": 610.0, "likelihood": 0.31}}},
+    {"timestampUs": 80000, "imageWidth": 480, "imageHeight": 640, "landmarks": {}},
+    {"timestampUs": 120000, "imageWidth": 480, "imageHeight": 640, "landmarks": {"rightShoulder": {"x": 179.5, "y": 202.0, "z": -9.0, "likelihood": 0.95}}}
+  ]
+}

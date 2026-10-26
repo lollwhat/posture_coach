@@ -1,0 +1,24 @@
+{
+  "id": "split_squat_side_v1",
+  "exercise": "split_squat",
+  "cameraView": "side",
+  "title": "Split squat, side view: good, trunk lean, half depth",
+  "setup": "Stay on this one side for the whole take; record the other side as a separate take. Left side to the camera, about 2.5 m away, whole body and both feet in frame. Split stance with the left foot forward, hands on hips. For a front-vs-rear camera comparison, tape your foot positions and keep the phone, distance and lighting the same for both recordings. After \"Go\", stand still for about 5 s, do the reps, then stand still until \"Stop\".",
+  "segments": [
+    {
+      "reps": 5,
+      "fault": null,
+      "instruction": "Lower straight down until the back knee is close to the floor, then rise, at your normal pace."
+    },
+    {
+      "reps": 3,
+      "fault": "trunkLean",
+      "instruction": "Let your trunk tip forward as you lower. Make it obvious, more than feels natural."
+    },
+    {
+      "reps": 3,
+      "fault": "partialDepth",
+      "instruction": "Lower only about half way, then rise. Make it obvious, more than feels natural."
+    }
+  ]
+}

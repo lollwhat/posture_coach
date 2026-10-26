@@ -1,6 +1,9 @@
 /// Pure Dart core logic for Posture Coach. No Flutter or plugin imports.
 library;
 
+export 'fixtures/fixture_recorder.dart';
+export 'fixtures/pose_fixture.dart';
+export 'fixtures/recording_script.dart';
 export 'pose/joint.dart';
 export 'pose/landmark.dart';
 export 'pose/pose_frame.dart';

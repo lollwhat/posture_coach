@@ -12,7 +12,7 @@ The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requireme
 
 - **No diagnosis or treatment claims.** The app never names a cause, condition or cure. Intake answers tune programme *emphasis*; they never output "you have X". Flag any copy, feature or code that drifts toward diagnosis.
 - **Red flags stop the flow.** Any red-flag answer routes to "see a professional" and generates no programme. There must be no code path around this (NF-7).
-- **On-device only.** Camera frames and landmark streams are never stored or sent anywhere (NF-4). No network calls during coaching.
+- **On-device only.** In normal builds, camera frames and landmark streams are never stored or sent anywhere (NF-4). No network calls during coaching. The one exception is the testing and evaluation recording mode in `docs/requirements.md` section 8.1 (D10): build-flag only, never reachable in a normal build, and never uploads anything.
 - **Rule-based only.** Pose estimation (ML Kit) is the only ML component. Do not propose or add ML recommenders, classifiers or adaptive models.
 - **No invented clinical thresholds.** Form-rule thresholds come from the Increment 1 baseline, literature, or physiotherapist review. If a threshold is needed and unknown, leave it as a clearly marked placeholder (`// TODO(threshold): source needed`) and say so.
 

@@ -19,6 +19,7 @@ v0.2 (23 Oct 2026): increments reordered so the pose pipeline comes first (D8), 
 | D7 | Progress tracking snapshot (posture or reach angles) | Proposed, Could-have | First feature cut if time runs short |
 | D8 | Build the pose pipeline first (was Increment 2), then intake and rule engine | Agreed 23 Oct | Pose accuracy and frame rate are the risks that can change the exercise list; intake and rule engine are pure Dart and low risk |
 | D9 | Compress to 8 remaining weeks: about 4 exercises (2 per region) in v1; HE-4 and HE-5 deferred unless time allows; evaluation is never cut | Agreed 23 Oct | ~2.5 weeks of the original 10–11 went to the pivot and setup. Exercises that fail coachability testing are dropped first; push-up plus and W-pull are the likeliest (see 7.1 known risks) |
+| D10 | Normal app builds never store camera frames or landmark streams; a separate recording mode, used only for testing and evaluation, may record landmarks and video with consent (section 8.1) | Agreed 26 Oct | Fixtures (PP-3, FC-2, FC-3, FC-6) need recorded landmarks, and O3 needs video so the physiotherapist can rate reps |
 
 ## 1. Introduction
 
@@ -119,7 +120,7 @@ Priorities use MoSCoW: M = Must, S = Should, C = Could. Every Must has a testabl
 | --- | --- | --- | --- |
 | ON-1 | Show a disclaimer that the app is not diagnosis or treatment; user must accept before continuing | M | No screen past onboarding is reachable without acceptance |
 | ON-2 | Confirm the user is 18 or older | M | Selecting under 18 ends onboarding with an explanation |
-| ON-3 | Explain that camera frames are processed on the device and never stored or sent | M | Explanation shown before the camera permission request |
+| ON-3 | Explain that camera frames are processed on the device and never stored or sent (true for every normal build; evaluation participants get a separate consent form, see 8.1) | M | Explanation shown before the camera permission request |
 | ON-4 | Request camera permission only when first needed; handle denial gracefully | M | Denial shows how to enable it; app does not crash |
 
 ### 5.2 Intake questionnaire (IQ)
@@ -187,7 +188,7 @@ Numeric targets marked *provisional* are engineering targets, set before measure
 | NF-1 | Performance | Pose processing rate on the reference device during coaching | ≥ 20 fps sustained (*provisional*) |
 | NF-2 | Performance | Delay from a form error held for its minimum duration to the cue starting | ≤ 500 ms (*provisional*) |
 | NF-3 | Accuracy | In-plane joint angle error against a reference (goniometer or annotated video) | Mean absolute error reported per joint; ≤ 10° (*provisional*) |
-| NF-4 | Privacy | No camera frames stored or transmitted; all pose processing on device | Verified by code review and no network permission use during coaching |
+| NF-4 | Privacy | No camera frames stored or transmitted; all pose processing on device. Only the recording mode in 8.1 may store data, and it is absent from normal builds | Verified by code review, no network permission use during coaching, and a check that a normal build contains no recording code path |
 | NF-5 | Privacy | All user data stored locally and deletable by the user | HE-3 passes |
 | NF-6 | Safety | No screen, cue or report claims a diagnosis, cause or cure | Copy review checklist before each release |
 | NF-7 | Safety | Red-flag routing cannot be bypassed | No path from a red-flag answer to a programme (test) |
@@ -230,7 +231,7 @@ Each form rule is one data record: exercise id, movement phase, measurement (ang
 
 ## 8. Data requirements and storage
 
-All data lives on the device (D3, agreed). No camera frames or landmark streams are persisted; only session summaries are kept.
+All data lives on the device (D3, agreed). In normal builds no camera frames or landmark streams are persisted; only session summaries are kept (recording for testing and evaluation: 8.1).
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
@@ -241,6 +242,16 @@ All data lives on the device (D3, agreed). No camera frames or landmark streams 
 | FormEvent | exercise result id, rep number, rule id, timestamp | Supports rep-level correctness and the report |
 | Snapshot (Could) | date, measurement name, value | For HE-5 tracking |
 | Settings | audio on/off, speech rate, disclaimer accepted | Single record |
+
+### 8.1 Recording for testing and evaluation (D10)
+
+The rules above apply to every normal build. A separate recording mode exists only for development and evaluation:
+
+- **Off in normal builds.** Enabled only by a build-time flag; a normal build has no way to turn it on. A visible indicator shows whenever recording is active.
+- **Landmark fixtures.** Landmark streams (no images) recorded from the developer, or from consenting participants, as JSON lists of `PoseFrame` for automated tests.
+- **Evaluation video (O3).** Video of evaluation participants doing the exercises, recorded only with written informed consent under the ethics approval, so the physiotherapist can rate each rep. Whether the app records the video itself or a second camera films alongside it is decided in Increment 4.
+- **No network.** The app never uploads recordings. Files are moved off the device manually and stored, shared (with the physiotherapist rater only) and deleted as the ethics approval specifies.
+- **Separate from user data.** Recordings are not session history, and HE-3 (delete all data) and the normal privacy statement (ON-3) do not describe them; the participant consent form does.
 
 **Static content** (exercises, rules, red-flag questions, cue text) ships as versioned JSON assets.
 
@@ -318,7 +329,7 @@ Weeks 7–8 are for report writing and the presentation; bug fixes only, no new 
 - [ ] Set form-rule thresholds after the Increment 1 baseline
 - [ ] Decide wall slide camera view
 - [ ] Update IR problem statements and objectives to match this spec
-- [ ] Confirm ethics approval covers O3 rep recording and O4 (30+ students), or apply now
+- [ ] Confirm ethics approval covers O3 video recording of participants (consent form, storage, physiotherapist access, deletion) and O4 (30+ students), or apply now
 - [ ] Draft red-flag questions from a published source for physiotherapist confirmation
 - [ ] Replace the illustrative emphasis rules (7.2) with the real rule table before Increment 2
 - [ ] Set up CI to run `coach_core` tests on every push (NF-10)

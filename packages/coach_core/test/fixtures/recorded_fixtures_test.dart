@@ -22,9 +22,12 @@ void main() {
         expect(f.header.subject, 'developer');
       });
 
-      // A sanity check that the person was in frame, not a PP-2 threshold.
-      test('is at least 30 s long with poses in most frames', () {
-        expect(f.duration, greaterThanOrEqualTo(const Duration(seconds: 30)));
+      // Sanity checks that the take holds a whole script with the person in
+      // frame; not PP-2 thresholds. 11 reps at the developer's pace take
+      // about 20 s, so 20 s (not the 30 s first planned) was accepted on
+      // 26 Oct 2026.
+      test('is at least 20 s long with poses in most frames', () {
+        expect(f.duration, greaterThanOrEqualTo(const Duration(seconds: 20)));
         expect(f.framesWithPose / f.frames.length, greaterThan(0.5));
       });
 

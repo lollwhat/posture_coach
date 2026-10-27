@@ -25,7 +25,8 @@ import 'measurement.dart';
 ///
 /// Returns the near side that depth implies, or `null` if a shoulder or hip
 /// is not measurable, has a non-finite z, or the two sides are at equal
-/// depth.
+/// depth. Frames without z (which [Landmark] reads as 0) are therefore always
+/// implausible in a side view; real ML Kit frames carry z.
 Side? nearSideFromDepth(
   PoseFrame frame, {
   double minLikelihood = PoseFrame.defaultMinLikelihood,

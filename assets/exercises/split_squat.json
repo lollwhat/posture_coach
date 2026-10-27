@@ -1,0 +1,14 @@
+{
+  "id": "split_squat",
+  "cameraView": "side",
+  "movement": {
+    "type": "reps",
+    "notes": "Driver: near-side knee angle (the near side is fixed at setup). Top is standing; bottom is the lowered position.",
+    "driver": {"type": "jointAngle", "points": ["hip", "knee", "ankle"], "side": "near"},
+    "direction": "decreasing",
+    "topLevel": 118,
+    "bottomLevel": 108,
+    "status": "provisional",
+    "source": "Increment 1 baseline fixtures, 26 Oct 2026, developer only (split_squat_side_v1, front camera, right side near). Rep detection only, not a form threshold."
+  }
+}

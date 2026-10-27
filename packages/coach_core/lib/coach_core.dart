@@ -1,7 +1,10 @@
 /// Pure Dart core logic for Posture Coach. No Flutter or plugin imports.
 library;
 
+export 'coaching/coaching_session.dart';
+export 'coaching/exercise.dart';
 export 'coaching/measurement.dart';
+export 'coaching/movement.dart';
 export 'coaching/plausibility.dart';
 export 'fixtures/fixture_recorder.dart';
 export 'fixtures/pose_fixture.dart';

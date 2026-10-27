@@ -67,6 +67,7 @@ flutter:
   # Recording scripts for the build-flag recording mode (D10, D11). Plain
   # data; the code that uses them is compiled out of normal builds.
   assets:
+    - assets/exercises/
     - assets/recording_scripts/
 
   # An image asset can refer to one or more resolution-specific "variants", see

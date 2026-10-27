@@ -80,7 +80,7 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 
 ## Open decisions
 
-- Rep state machine and form-rule data format (being designed)
+- Rep state machine and form-rule data format: decided, see `docs/requirements.md` 7.4 (D12)
 - Fixture recording format: decided, see `docs/requirements.md` 8.2 (D11)
 - Front vs rear camera default (front proposed; to be measured in the pose spike)
 - Local storage package (needed by Increment 4)

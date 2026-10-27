@@ -21,6 +21,7 @@ v0.2 (23 Oct 2026): increments reordered so the pose pipeline comes first (D8), 
 | D9 | Compress to 8 remaining weeks: about 4 exercises (2 per region) in v1; HE-4 and HE-5 deferred unless time allows; evaluation is never cut | Agreed 23 Oct | ~2.5 weeks of the original 10–11 went to the pivot and setup. Exercises that fail coachability testing are dropped first; push-up plus and W-pull are the likeliest (see 7.1 known risks) |
 | D10 | Normal app builds never store camera frames or landmark streams; a separate recording mode, used only for testing and evaluation, may record landmarks and video with consent (section 8.1) | Agreed 26 Oct | Fixtures (PP-3, FC-2, FC-3, FC-6) need recorded landmarks, and O3 needs video so the physiotherapist can rate reps |
 | D11 | Landmark fixture format: one JSON file per recording with a header, raw frames and script-based labels (section 8.2) | Agreed 26 Oct | Tests need to know what a recording contains and the expected answers; raw frames keep real timing so smoothing can be tested |
+| D12 | Rep detection and form rules: a generic data-driven engine; reps follow one driver measurement through phases with hysteresis; side views use a fixed near side plus a plausibility check (section 7.4) | Agreed 27 Oct | Real-time, deterministic and explainable; RE-3 (new exercise = new data file). Fixtures showed likelihood stays high on left/right swaps and pixel distances depend on camera distance |
 
 ## 1. Introduction
 
@@ -229,6 +230,18 @@ Chosen for evidence and for camera coachability: standing or side-on, bodyweight
 ### 7.3 Form rule schema
 
 Each form rule is one data record: exercise id, movement phase, measurement (angle or landmark relation), comparator, threshold, minimum duration, cue text, priority, and source (literature reference or physiotherapist review). Thresholds stay empty until set from the Increment 1 baseline and physiotherapist input; none are invented in this spec.
+
+### 7.4 Rep detection and rule engine (D12)
+
+- **Driver measurement and phases.** Each exercise names one driver measurement (e.g. the near-side knee angle for split squat). A rep is one pass through the phases top → descending → bottom → ascending → top. Hold exercises instead run a timer while an "in position" condition holds.
+- **Hysteresis.** Separate top and bottom levels with a gap, applied to EMA-smoothed values, so jitter cannot double-count a rep.
+- **Rep thresholds** only decide when a rep happened, not whether it was correct. They are engineering settings taken from the Increment 1 baseline fixtures, marked provisional, with a source field.
+- **Measurement types in code, combinations in data.** Code provides a fixed set: joint angle, segment tilt from vertical, vertical offset between two joints, and left–right difference. Exercise files combine them; only a new kind of measurement needs code.
+- **Scale-free distances.** Distances are divided by a body-size reference (shoulder width in front view, torso length in side view), never used as raw pixels.
+- **Side views.** The near side is fixed at setup (PP-1 tells the user which side faces the camera), and rules refer to the near side. A plausibility check (e.g. the facing direction is as expected) marks implausible frames as not measurable, because likelihood does not catch left/right swaps.
+- **Form rule record** (extends 7.3): id, exercise, active phases, measurement, comparator, threshold, minimum duration (FC-3), cool-down (FC-5), priority, cue id, joints to highlight (FC-4), status (`provisional`, `reviewed` or `not_measurable_in_view`) and source. A rule with no threshold is disabled; it is never given a guessed value.
+- **Per-rep correctness (FC-7).** A rep is flagged if any rule fired during it, recording which rules.
+- **Files.** One JSON file per exercise (rep definition and rules), all under one rule-table version (RE-5).
 
 ## 8. Data requirements and storage
 

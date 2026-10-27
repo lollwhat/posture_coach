@@ -49,6 +49,8 @@ enum BodyPoint {
   elbow,
   wrist,
   pinky,
+
+  /// The index fingertip: [Joint.leftIndex] or [Joint.rightIndex].
   indexFinger,
   thumb,
   hip,

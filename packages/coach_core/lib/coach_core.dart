@@ -2,6 +2,7 @@
 library;
 
 export 'coaching/measurement.dart';
+export 'coaching/plausibility.dart';
 export 'fixtures/fixture_recorder.dart';
 export 'fixtures/pose_fixture.dart';
 export 'fixtures/recording_script.dart';

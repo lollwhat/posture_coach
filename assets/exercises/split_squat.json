@@ -3,7 +3,7 @@
   "cameraView": "side",
   "movement": {
     "type": "reps",
-    "notes": "Driver: near-side knee angle (the near side is fixed at setup). Top is standing; bottom is the lowered position.",
+    "notes": "Driver: near-side knee angle (the near side is fixed at setup). Top is standing; bottom is the lowered position. The levels were derived with the BACK leg nearest the camera (right side near, left foot forward); whether they carry over when the front leg is nearest is not yet checked.",
     "driver": {
       "type": "jointAngle",
       "points": [
@@ -17,7 +17,7 @@
     "topLevel": 118,
     "bottomLevel": 108,
     "status": "provisional",
-    "source": "Increment 1 baseline fixtures, 26 Oct 2026, developer only (split_squat_side_v1, front camera, right side near). Rep detection only, not a form threshold."
+    "source": "Increment 1 baseline fixtures, 26 Oct 2026, developer only (split_squat_side_v1, front camera; recorded right side to the camera with the left foot forward, so the near knee was the back knee). Rep detection only, not a form threshold."
   },
   "rules": [
     {

@@ -133,6 +133,23 @@ void main() {
       },
     );
 
+    test('a non-finite z passes through and does not stick', () {
+      final s = LandmarkSmoother(timeConstant: Duration(milliseconds: 100));
+      Landmark z(double x, double z) =>
+          Landmark(x: x, y: 0, z: z, likelihood: 1);
+      s.smooth(frame(0, {Joint.nose: z(0, double.nan)}));
+      final a = 1 - math.exp(-1);
+      // x still smooths; z restarts from the first finite value.
+      final first = s.smooth(frame(100, {Joint.nose: z(100, 10)}));
+      expect(first.landmarks[Joint.nose]!.x, closeTo(100 * a, 1e-9));
+      expect(first.landmarks[Joint.nose]!.z, 10);
+      final nan = s.smooth(frame(200, {Joint.nose: z(100, double.nan)}));
+      expect(nan.landmarks[Joint.nose]!.z, isNaN);
+      // The NaN frame left the z state at 10, so z smooths from there.
+      final next = s.smooth(frame(300, {Joint.nose: z(100, 20)}));
+      expect(next.landmarks[Joint.nose]!.z, closeTo(10 + 10 * a, 1e-9));
+    });
+
     test('a non-increasing timestamp restarts the joint', () {
       final s = LandmarkSmoother();
       s.smooth(frame(100, {Joint.nose: at(0, 0)}));

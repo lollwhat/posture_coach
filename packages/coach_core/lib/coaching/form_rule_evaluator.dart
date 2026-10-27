@@ -47,10 +47,14 @@ final class FormUpdate {
 /// - A frame rule reads frames in its active phases and **fires** once its
 ///   condition has held, without a break, for its minimum duration (FC-3).
 ///   A frame outside the active phases, or where the measurement is not
-///   measurable, breaks the run.
+///   measurable, breaks the run. (So frequent unmeasurable frames, as on
+///   the rear-camera fixture, delay firing; tolerating short gaps is a
+///   possible later change.)
 /// - A rep rule ([RuleEvaluation.repMinimum] / [RuleEvaluation.repMaximum])
 ///   tracks the extreme value over the rep's frames in its active phases
-///   and is checked once, when the rep completes.
+///   and is checked once, when the rep completes. If its cue is blocked on
+///   that frame (cool-down or [cueGap]), the cue is dropped, not queued;
+///   the rep is still flagged.
 /// - A rule that fires during a rep flags that rep (FC-7). A rep's window
 ///   runs from the previous rep's completion to its own, so firings at the
 ///   top between reps go to the next rep.

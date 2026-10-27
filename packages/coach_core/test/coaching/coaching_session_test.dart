@@ -4,28 +4,40 @@ import 'dart:math' as math;
 import 'package:coach_core/coach_core.dart';
 import 'package:test/test.dart';
 
+import 'swap.dart';
+
 import 'shipped_exercises.dart';
 
-Landmark p(double x, double y) => Landmark(x: x, y: y, likelihood: 1);
+Landmark p(double x, double y, [double z = 0]) =>
+    Landmark(x: x, y: y, z: z, likelihood: 1);
 
 /// Near-right side view with the knee bent to [kneeDeg] (hip straight above
-/// the knee, ankle swung forward), facing +x. With [flipped], the nose
-/// is behind the shoulders, as in a left/right swap.
-PoseFrame sideFrame(int ms, double kneeDeg, {bool flipped = false}) {
+/// the knee, ankle swung forward); the far (left) leg stays straight. With
+/// [swapped], every left/right label is exchanged, as in an ML Kit swap:
+/// positions and depths stay, names change.
+PoseFrame sideFrame(int ms, double kneeDeg, {bool swapped = false}) {
   final r = (180 - kneeDeg) * math.pi / 180;
   final ankleX = 300 + 100 * math.sin(r);
   final ankleY = 400 + 100 * math.cos(r);
+  // Right side 50 depth units closer than the left.
+  final landmarks = {
+    Joint.nose: p(330, 80),
+    Joint.rightShoulder: p(300, 100, -50),
+    Joint.rightHip: p(300, 300, -50),
+    Joint.rightKnee: p(300, 400, -50),
+    Joint.rightAnkle: p(ankleX, ankleY, -50),
+    Joint.leftShoulder: p(305, 100, 50),
+    Joint.leftHip: p(305, 300, 50),
+    Joint.leftKnee: p(305, 400, 50),
+    Joint.leftAnkle: p(305, 500, 50),
+  };
   return PoseFrame(
     timestamp: Duration(milliseconds: ms),
     imageWidth: 480,
     imageHeight: 640,
     landmarks: {
-      Joint.nose: p(flipped ? 270 : 330, 80),
-      Joint.leftShoulder: p(300, 100),
-      Joint.rightShoulder: p(300, 100),
-      Joint.rightHip: p(300, 300),
-      Joint.rightKnee: p(300, 400),
-      Joint.rightAnkle: p(ankleX, ankleY),
+      for (final MapEntry(:key, :value) in landmarks.entries)
+        (swapped ? mirrorJoint(key) : key): value,
     },
   );
 }
@@ -37,6 +49,16 @@ void main() {
   test('a side view needs the near side from setup', () {
     expect(
       () => CoachingSession(exercise: table.exercises['split_squat']!),
+      throwsArgumentError,
+    );
+  });
+
+  test('the smoother must use the session likelihood cutoff', () {
+    expect(
+      () => CoachingSession(
+        exercise: table.exercises['wall_slide']!,
+        smoother: LandmarkSmoother(minLikelihood: 0.9),
+      ),
       throwsArgumentError,
     );
   });
@@ -61,11 +83,11 @@ void main() {
       nearSide: Side.right,
     );
     s.addFrame(sideFrame(0, 170));
-    final r = s.addFrame(sideFrame(40, 80, flipped: true));
+    final r = s.addFrame(sideFrame(40, 80, swapped: true));
     expect(r.plausible, isFalse);
     expect(r.driver, isNull);
     expect(r.phase, MovementPhase.top);
-    // The flipped frame never reached the smoother, so the next frame
+    // The swapped frame never reached the smoother, so the next frame
     // smooths from the 170 degree pose only.
     final next = s.addFrame(sideFrame(80, 170));
     expect(next.driver, closeTo(170, 1e-6));
@@ -89,9 +111,10 @@ void main() {
   // FC-6: rep counts match the script on every recorded fixture.
   group('FC-6 on recorded fixtures', () {
     // Near side per take. Both split squat takes were scripted "left side to
-    // the camera", but facing direction and ML Kit depth both say the right
-    // side was nearest (see plausibility_test.dart), so the takes are run
-    // with the side the data shows.
+    // the camera", but depth, facing direction and foot order all say right
+    // side to the camera with the left foot forward (see
+    // plausibility_test.dart), so the takes run with the side the data
+    // shows. The near knee they follow is therefore the back leg.
     const nearSides = {'split_squat_side_v1': Side.right};
 
     final files =
@@ -122,14 +145,15 @@ void main() {
       test(
         '$name counts ${script.expectedRepCount} reps',
         () => expect(count(), script.expectedRepCount),
-        // Known failure, not tuned away: in this rear-camera take the
-        // standing frames between most reps fail the facing check (about a
-        // third of pose frames) or lose the pose, so 6 of 11 returns to the
-        // top are never seen. The front camera is the default
-        // (docs/spikes/increment-1-pose-spike.md); re-record before relying
-        // on the rear camera.
+        // Known failure, not tuned away. This rear-camera take loses the
+        // pose in 46 frames and fails the depth plausibility check (or
+        // misses a shoulder or hip) in 28 more, and its landmarks drift while
+        // standing (docs/spikes/increment-1-pose-spike.md, fixture
+        // follow-up), so 3 of 11 returns to the top are missed. Even with no
+        // plausibility check it counts only 9. The front camera is the
+        // default; re-record before relying on the rear camera.
         skip: isRearSplitSquat
-            ? 'rear take: top positions not measurable (counts 5 of 11)'
+            ? 'rear take: pose lost or implausible at top (counts 8 of 11)'
             : false,
       );
 

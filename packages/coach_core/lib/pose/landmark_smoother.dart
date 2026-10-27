@@ -17,7 +17,8 @@ import 'pose_frame.dart';
 /// is and does not update the joint's state (the measurement layer treats it
 /// as "not measurable"). [Landmark.likelihood] is always the current frame's
 /// value, never averaged, so likelihood gating reacts at once. [Landmark.z]
-/// is smoothed like x and y.
+/// is smoothed like x and y; a non-finite z passes through unsmoothed and
+/// does not disturb the z state.
 ///
 /// Feed frames in capture order. A timestamp at or before the joint's last
 /// update restarts that joint from the new value.
@@ -58,23 +59,31 @@ final class LandmarkSmoother {
       }
       final s = _state[joint];
       final dt = s == null ? Duration.zero : raw.timestamp - s.at;
-      if (s == null || dt <= Duration.zero || !l.z.isFinite) {
-        _state[joint] = _JointState(raw.timestamp, l.x, l.y, l.z);
+      final zOk = l.z.isFinite;
+      if (s == null || dt <= Duration.zero) {
+        _state[joint] = _JointState(raw.timestamp, l.x, l.y, zOk ? l.z : null);
         out[joint] = l;
         continue;
       }
       final a = alphaFor(dt);
+      // A non-finite z passes through without touching the z state, so it
+      // never sticks; z restarts from the next finite value.
+      final z = !zOk
+          ? s.z
+          : s.z == null
+          ? l.z
+          : s.z! + a * (l.z - s.z!);
       final next = _JointState(
         raw.timestamp,
         s.x + a * (l.x - s.x),
         s.y + a * (l.y - s.y),
-        s.z + a * (l.z - s.z),
+        z,
       );
       _state[joint] = next;
       out[joint] = Landmark(
         x: next.x,
         y: next.y,
-        z: next.z,
+        z: zOk ? z! : l.z,
         likelihood: l.likelihood,
       );
     }
@@ -101,5 +110,7 @@ final class _JointState {
   final Duration at;
   final double x;
   final double y;
-  final double z;
+
+  /// `null` until a finite z has been seen.
+  final double? z;
 }

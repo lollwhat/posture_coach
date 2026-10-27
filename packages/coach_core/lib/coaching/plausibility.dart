@@ -5,30 +5,43 @@ import 'measurement.dart';
 /// Side-view plausibility check (D12).
 ///
 /// ML Kit's likelihood stays high when it swaps left and right in a side
-/// view, so likelihood cannot catch it. This check uses the facing
-/// direction instead: the nose sits in front of the shoulders.
+/// view, so likelihood cannot catch it. A label swap also leaves every 2D
+/// position where it was (only the names change), so no check on x and y
+/// alone can see it. This check uses ML Kit's relative depth (z, smaller is
+/// closer) instead: the near-side shoulder and hip should be closer to the
+/// camera than the far-side ones. A swapped frame, or a person standing the
+/// other way round from the setup, fails it.
 ///
-/// Frames are in non-mirrored camera coordinates (the adapter un-mirrors
-/// the front camera). Seen from the camera, a person with their **right**
-/// side nearest faces image right (+x); with their **left** side nearest
-/// they face image left (-x). A frame whose facing direction disagrees with
-/// the near side fixed at setup is implausible and treated as not
-/// measurable.
+/// z is used only for this yes/no check, never in angles or distances,
+/// which stay 2D.
 ///
-/// Returns the near side the frame's facing direction implies, or `null` if
-/// the nose or either shoulder is not measurable, or the nose is exactly
-/// level with the shoulder midpoint.
-Side? nearSideFromFacing(
+/// Measured on the Increment 1 split squat fixtures (26 Oct 2026): the
+/// front-camera take passes in every pose frame; the rear-camera take fails
+/// in 28 of its 386 pose frames (21 on depth order, 7 with a shoulder or hip
+/// below the likelihood gate). An earlier facing-direction check (nose against the
+/// shoulder midpoint) failed in 143 of 386 there, mostly good frames,
+/// because the nose leads the shoulders by only about 9 px when upright,
+/// and it could not detect swaps at all.
+///
+/// Returns the near side that depth implies, or `null` if a shoulder or hip
+/// is not measurable, has a non-finite z, or the two sides are at equal
+/// depth.
+Side? nearSideFromDepth(
   PoseFrame frame, {
   double minLikelihood = PoseFrame.defaultMinLikelihood,
 }) {
-  final nose = frame.landmark(Joint.nose, minLikelihood: minLikelihood);
-  final l = frame.landmark(Joint.leftShoulder, minLikelihood: minLikelihood);
-  final r = frame.landmark(Joint.rightShoulder, minLikelihood: minLikelihood);
-  if (nose == null || l == null || r == null) return null;
-  final ahead = nose.x - (l.x + r.x) / 2;
-  if (ahead == 0) return null;
-  return ahead > 0 ? Side.right : Side.left;
+  double? depth(Joint shoulder, Joint hip) {
+    final s = frame.landmark(shoulder, minLikelihood: minLikelihood);
+    final h = frame.landmark(hip, minLikelihood: minLikelihood);
+    if (s == null || h == null) return null;
+    final z = s.z + h.z;
+    return z.isFinite ? z : null;
+  }
+
+  final left = depth(Joint.leftShoulder, Joint.leftHip);
+  final right = depth(Joint.rightShoulder, Joint.rightHip);
+  if (left == null || right == null || left == right) return null;
+  return left < right ? Side.left : Side.right;
 }
 
 /// Whether [frame] looks like a side view with [nearSide] nearest the
@@ -38,4 +51,4 @@ bool isPlausibleSideView(
   PoseFrame frame, {
   required Side nearSide,
   double minLikelihood = PoseFrame.defaultMinLikelihood,
-}) => nearSideFromFacing(frame, minLikelihood: minLikelihood) == nearSide;
+}) => nearSideFromDepth(frame, minLikelihood: minLikelihood) == nearSide;

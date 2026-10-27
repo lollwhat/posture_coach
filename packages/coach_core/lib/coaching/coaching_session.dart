@@ -10,10 +10,10 @@ import 'plausibility.dart';
 /// (side views), EMA smoothing, driver measurement, rep counting or hold
 /// timing, and form rules with cues and per-rep flags.
 ///
-/// Frames go in raw, in capture order, straight from the adapter. A side
-/// view frame whose facing direction disagrees with [nearSide] is not
-/// measurable and is kept out of the smoother, so a left/right swap never
-/// leaks into the smoothed positions.
+/// Frames go in raw, in capture order, straight from the adapter. A side-view
+/// frame that fails the plausibility check (its depth order disagrees with
+/// [nearSide], e.g. a left/right swap) is not measurable and is kept out of
+/// the smoother, so it never leaks into the smoothed positions.
 final class CoachingSession {
   CoachingSession({
     required ExerciseDefinition exercise,
@@ -33,7 +33,7 @@ final class CoachingSession {
     this.context,
     LandmarkSmoother smoother,
     Duration cueGap,
-  ) : _smoother = smoother,
+  ) : _smoother = _checked(smoother, context),
       _rules = FormRuleEvaluator(
         rules: exercise.rules,
         cueTexts: exercise.cues,
@@ -111,6 +111,17 @@ final class CoachingSession {
       completedRep: completed,
       cue: form.cue,
     );
+  }
+
+  static LandmarkSmoother _checked(LandmarkSmoother s, MeasureContext c) {
+    if (s.minLikelihood != c.minLikelihood) {
+      throw ArgumentError.value(
+        s.minLikelihood,
+        'smoother.minLikelihood',
+        'must match the session minLikelihood ${c.minLikelihood}',
+      );
+    }
+    return s;
   }
 
   static MeasureContext _context(

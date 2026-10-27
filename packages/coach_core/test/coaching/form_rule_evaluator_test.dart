@@ -252,6 +252,27 @@ void main() {
       expect(complete(e, 500, 0).repFlags, isEmpty);
     });
 
+    test('a rep rule cue blocked by its cool-down is dropped, not queued', () {
+      final e = evaluator([
+        rule(
+          id: 'depth',
+          evaluation: 'repMinimum',
+          phases: const ['bottom'],
+          threshold: 0.2,
+          minMs: null,
+          coolMs: 1000,
+        ),
+      ]);
+      feed(e, [0.5]);
+      expect(complete(e, 40, 0).cue?.ruleId, 'depth');
+      feed(e, [0.5], startMs: 80);
+      final second = complete(e, 120, 0);
+      expect(second.cue, isNull);
+      expect(second.repFlags, ['depth']);
+      // Nothing is given later either.
+      expect(feed(e, [0.5, 0.5], startMs: 2000), isEmpty);
+    });
+
     test('repMinimum checks the lowest value over the rep', () {
       final e = evaluator([
         rule(
@@ -420,7 +441,9 @@ void main() {
       expect(lean.status, ThresholdStatus.notMeasurableInView);
     });
 
-    test('no cue or flag fires on any recorded fixture', () {
+    // Smoke test: holds trivially while every shipped rule is disabled; it
+    // will start to mean something once thresholds are set.
+    test('smoke: no cue or flag on any recorded fixture', () {
       for (final file in Directory(
         'test/fixtures/recorded',
       ).listSync().whereType<File>()) {
@@ -442,64 +465,57 @@ void main() {
   // between the scripted full-depth and half-depth reps of this one
   // recording. It shows the session flags the right reps; it is not a
   // candidate threshold (one person, one distance, one take).
-  test('FC-7 end to end: test-only depth rule flags the half-depth reps', () {
-    final f = PoseFixture.decode(
-      File(
-        'test/fixtures/recorded/'
-        'split_squat_side_v1_front_developer_20261026T094146Z.json',
-      ).readAsStringSync(),
-    );
-    final shipped = ExerciseDefinition.fromJson({
-      'id': 'split_squat',
-      'cameraView': 'side',
-      'movement': {
-        'type': 'reps',
-        'driver': {
-          'type': 'jointAngle',
-          'points': ['hip', 'knee', 'ankle'],
-          'side': 'near',
-        },
-        'direction': 'decreasing',
-        'topLevel': 118,
-        'bottomLevel': 108,
-        'status': 'provisional',
-        'source': 'copy of the shipped levels',
-      },
-      'rules': [
-        {
-          'id': 'partial_depth',
-          'evaluation': 'repMinimum',
-          'activePhases': ['descending', 'bottom', 'ascending'],
-          'measurement': {
-            'type': 'jointAngle',
-            'points': ['hip', 'knee', 'ankle'],
-            'side': 'near',
-          },
-          'comparison': 'greaterThan',
-          'threshold': 96, // synthetic, test only
-          'minDurationMs': null,
-          'coolDownMs': 0, // synthetic, test only
-          'priority': 1,
-          'cue': 'lower_further',
-          'highlight': [
-            {'point': 'knee', 'side': 'near'},
-          ],
-          'status': 'provisional',
-          'source': 'synthetic, test only',
-        },
-      ],
-      'cues': {'lower_further': 'Lower a little further.'},
-    });
-    final s = CoachingSession(exercise: shipped, nearSide: Side.right);
-    f.frames.forEach(s.addFrame);
-    final faults = f.labels.script.repFaults;
-    expect(s.repCount, faults.length);
-    for (final rep in s.reps) {
-      expect(
-        rep.flagged,
-        faults[rep.number - 1] == 'partialDepth',
-        reason: 'rep ${rep.number}',
+  test(
+    'FC-7 end to end: test-only depth rule flags the half-depth reps',
+    () async {
+      final f = PoseFixture.decode(
+        File(
+          'test/fixtures/recorded/'
+          'split_squat_side_v1_front_developer_20261026T094146Z.json',
+        ).readAsStringSync(),
       );
-    }
-  });
+      final table = await loadShipped();
+      final real = table.exercises['split_squat']!;
+      final shipped = ExerciseDefinition(
+        id: real.id,
+        cameraView: real.cameraView,
+        movement: real.movement,
+        rules: [
+          FormRule.fromJson({
+            'id': 'partial_depth',
+            'evaluation': 'repMinimum',
+            'activePhases': ['descending', 'bottom', 'ascending'],
+            'measurement': {
+              'type': 'jointAngle',
+              'points': ['hip', 'knee', 'ankle'],
+              'side': 'near',
+            },
+            'comparison': 'greaterThan',
+            'threshold': 96, // synthetic, test only
+            'minDurationMs': null,
+            'coolDownMs': 0, // synthetic, test only
+            'priority': 1,
+            'cue': 'lower_further',
+            'highlight': [
+              {'point': 'knee', 'side': 'near'},
+            ],
+            'status': 'provisional',
+            'source': 'synthetic, test only',
+          }),
+        ],
+        cues: real.cues,
+      );
+      final s = CoachingSession(exercise: shipped, nearSide: Side.right);
+      f.frames.forEach(s.addFrame);
+      final faults = f.labels.script.repFaults;
+      expect(s.repCount, faults.length);
+      for (final rep in s.reps) {
+        expect(
+          rep.flagged,
+          faults[rep.number - 1] == 'partialDepth',
+          reason: 'rep ${rep.number}',
+        );
+      }
+    },
+  );
 }

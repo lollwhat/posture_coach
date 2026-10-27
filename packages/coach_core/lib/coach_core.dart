@@ -6,5 +6,6 @@ export 'fixtures/pose_fixture.dart';
 export 'fixtures/recording_script.dart';
 export 'pose/joint.dart';
 export 'pose/landmark.dart';
+export 'pose/landmark_smoother.dart';
 export 'pose/pose_frame.dart';
 export 'pose/pose_stream_stats.dart';

@@ -40,7 +40,7 @@ lib/                   # Flutter app
 - Process camera frames with a busy flag: **drop** frames while the detector is busy, never queue them.
 - Detector: `PoseDetectionMode.stream`, base model unless testing shows otherwise.
 - Landmarks stay in **image pixel coordinates** (upright orientation). Never normalise x and y separately before computing angles.
-- Angles are **2D** (camera plane) for now; z is stored but not used.
+- Angles and distances are **2D** (camera plane). z is used only as a near/far yes-no signal in the side-view plausibility check (D13); never in angles or distances.
 - `Joint.leftX` always means the user's **anatomical** left. Handle front-camera mirroring once, in the adapter.
 - Smooth landmarks with EMA before computing angles; the smoothing factor depends on elapsed time between frames, not a fixed per-frame value.
 - Functions that cannot measure (missing or low-likelihood landmark, zero-length segment) return `null` rather than throwing. Callers treat `null` as "not measurable this frame".
@@ -82,7 +82,7 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 
 - Rep state machine and form-rule data format: decided, see `docs/requirements.md` 7.4 (D12)
 - Fixture recording format: decided, see `docs/requirements.md` 8.2 (D11)
-- Front vs rear camera default (front proposed; to be measured in the pose spike)
+- Front vs rear camera: decided, front camera only for coaching in v1 (D14)
 - Local storage package (needed by Increment 4)
 - Final exercise list and thresholds (pending physiotherapist review)
 

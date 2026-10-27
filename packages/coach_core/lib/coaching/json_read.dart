@@ -30,3 +30,9 @@ double? readOptionalDouble(
   final num v => v.toDouble(),
   _ => throw FormatException('$type: "$key" must be a number or null', json),
 };
+
+List<Object?> readList(Map<String, Object?> json, String key, String type) =>
+    switch (json[key]) {
+      final List<Object?> l => l,
+      _ => throw FormatException('$type: "$key" must be a list', json),
+    };

@@ -1,38 +1,85 @@
 import 'dart:convert';
 
 import '../fixtures/recording_script.dart';
+import 'form_rule.dart';
 import 'json_read.dart';
 import 'movement.dart';
 
-/// One exercise's coaching data: camera view and rep or hold detection
-/// (D12). Loaded from one JSON file per exercise (RE-3).
+/// One exercise's coaching data: camera view, rep or hold detection, form
+/// rules and cue texts (D12). Loaded from one JSON file per exercise (RE-3).
 final class ExerciseDefinition {
   ExerciseDefinition({
     required this.id,
     required this.cameraView,
     required this.movement,
-  }) {
+    List<FormRule> rules = const [],
+    Map<String, String> cues = const {},
+  }) : rules = List.unmodifiable(rules),
+       cues = Map.unmodifiable(cues) {
     if (!_idPattern.hasMatch(id)) {
       throw FormatException('Exercise: "id" must be snake_case', id);
     }
-    if (cameraView == CameraView.front && movement.driver.usesNearOrFar) {
+    final front = cameraView == CameraView.front;
+    if (front && movement.driver.usesNearOrFar) {
       throw FormatException(
         'Exercise $id: a front view has no near or far side',
       );
     }
+    final ids = <String>{};
+    for (final r in this.rules) {
+      if (!ids.add(r.id)) {
+        throw FormatException('Exercise $id: rule "${r.id}" repeats');
+      }
+      if (!this.cues.containsKey(r.cueId)) {
+        throw FormatException(
+          'Exercise $id: rule "${r.id}" has no text for cue "${r.cueId}"',
+        );
+      }
+      if (front && r.usesNearOrFar) {
+        throw FormatException(
+          'Exercise $id: rule "${r.id}" uses near or far in a front view',
+        );
+      }
+      if (movement is HoldDefinition && r.evaluation != RuleEvaluation.frame) {
+        throw FormatException(
+          'Exercise $id: rule "${r.id}" is per rep, but this is a hold',
+        );
+      }
+    }
   }
 
   /// Throws [FormatException] if [json] is malformed.
-  factory ExerciseDefinition.fromJson(Map<String, Object?> json) =>
-      ExerciseDefinition(
-        id: readString(json, 'id', 'Exercise'),
-        cameraView: CameraView.fromName(
-          readString(json, 'cameraView', 'Exercise'),
-        ),
-        movement: MovementDefinition.fromJson(
-          readMap(json, 'movement', 'Exercise'),
-        ),
-      );
+  factory ExerciseDefinition.fromJson(Map<String, Object?> json) {
+    final cues = switch (json['cues']) {
+      null => const <String, String>{},
+      final Map<String, Object?> m => {
+        for (final MapEntry(:key, :value) in m.entries)
+          key: switch (value) {
+            final String s when s.isNotEmpty => s,
+            _ => throw FormatException('Exercise: cue "$key" must be text'),
+          },
+      },
+      _ => throw const FormatException('Exercise: "cues" must be a map'),
+    };
+    return ExerciseDefinition(
+      id: readString(json, 'id', 'Exercise'),
+      cameraView: CameraView.fromName(
+        readString(json, 'cameraView', 'Exercise'),
+      ),
+      movement: MovementDefinition.fromJson(
+        readMap(json, 'movement', 'Exercise'),
+      ),
+      rules: [
+        if (json.containsKey('rules'))
+          for (final r in readList(json, 'rules', 'Exercise'))
+            switch (r) {
+              final Map<String, Object?> m => FormRule.fromJson(m),
+              _ => throw const FormatException('Exercise: rules must be maps'),
+            },
+      ],
+      cues: cues,
+    );
+  }
 
   /// Stable identifier, e.g. `wall_slide`; matches the file name.
   final String id;
@@ -41,6 +88,12 @@ final class ExerciseDefinition {
   final CameraView cameraView;
 
   final MovementDefinition movement;
+
+  /// Form rules in data order, including disabled ones.
+  final List<FormRule> rules;
+
+  /// Cue texts by cue id.
+  final Map<String, String> cues;
 
   /// Whether a session needs a near side from setup.
   bool get needsNearSide => cameraView == CameraView.side;

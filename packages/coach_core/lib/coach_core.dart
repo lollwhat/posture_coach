@@ -3,6 +3,8 @@ library;
 
 export 'coaching/coaching_session.dart';
 export 'coaching/exercise.dart';
+export 'coaching/form_rule.dart';
+export 'coaching/form_rule_evaluator.dart';
 export 'coaching/measurement.dart';
 export 'coaching/movement.dart';
 export 'coaching/plausibility.dart';

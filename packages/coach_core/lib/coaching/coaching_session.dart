@@ -1,13 +1,14 @@
 import '../pose/landmark_smoother.dart';
 import '../pose/pose_frame.dart';
 import 'exercise.dart';
+import 'form_rule_evaluator.dart';
 import 'measurement.dart';
 import 'movement.dart';
 import 'plausibility.dart';
 
 /// Runs one exercise over a stream of raw pose frames: plausibility check
-/// (side views), EMA smoothing, driver measurement and rep counting or hold
-/// timing.
+/// (side views), EMA smoothing, driver measurement, rep counting or hold
+/// timing, and form rules with cues and per-rep flags.
 ///
 /// Frames go in raw, in capture order, straight from the adapter. A side
 /// view frame whose facing direction disagrees with [nearSide] is not
@@ -15,24 +16,43 @@ import 'plausibility.dart';
 /// leaks into the smoothed positions.
 final class CoachingSession {
   CoachingSession({
-    required this.exercise,
+    required ExerciseDefinition exercise,
     Side? nearSide,
     LandmarkSmoother? smoother,
     double minLikelihood = PoseFrame.defaultMinLikelihood,
-  }) : context = _context(exercise, nearSide, minLikelihood),
-       _smoother = smoother ?? LandmarkSmoother(minLikelihood: minLikelihood),
-       _reps = switch (exercise.movement) {
-         final RepCycle c => RepCounter(c),
-         HoldDefinition() => null,
-       },
-       _hold = switch (exercise.movement) {
-         final HoldDefinition h => HoldTimer(h),
-         RepCycle() => null,
-       };
+    Duration cueGap = Duration.zero,
+  }) : this._(
+         exercise,
+         _context(exercise, nearSide, minLikelihood),
+         smoother ?? LandmarkSmoother(minLikelihood: minLikelihood),
+         cueGap,
+       );
+
+  CoachingSession._(
+    this.exercise,
+    this.context,
+    LandmarkSmoother smoother,
+    Duration cueGap,
+  ) : _smoother = smoother,
+      _rules = FormRuleEvaluator(
+        rules: exercise.rules,
+        cueTexts: exercise.cues,
+        context: context,
+        cueGap: cueGap,
+      ),
+      _reps = switch (exercise.movement) {
+        final RepCycle c => RepCounter(c),
+        HoldDefinition() => null,
+      },
+      _hold = switch (exercise.movement) {
+        final HoldDefinition h => HoldTimer(h),
+        RepCycle() => null,
+      };
 
   final ExerciseDefinition exercise;
   final MeasureContext context;
   final LandmarkSmoother _smoother;
+  final FormRuleEvaluator _rules;
   final RepCounter? _reps;
   final HoldTimer? _hold;
   final List<RepResult> _completed = [];
@@ -61,14 +81,26 @@ final class CoachingSession {
     final value = smoothed == null
         ? null
         : exercise.movement.driver.measure(smoothed, context);
-    RepResult? completed;
+    var repDone = false;
     if (_reps case final reps?) {
-      if (reps.update(value)) {
-        completed = RepResult(number: reps.count, completedAt: raw.timestamp);
-        _completed.add(completed);
-      }
+      repDone = reps.update(value);
     } else {
       _hold!.update(raw.timestamp, value);
+    }
+    final form = _rules.update(
+      at: raw.timestamp,
+      frame: smoothed,
+      phase: phase,
+      repCompleted: repDone,
+    );
+    RepResult? completed;
+    if (repDone) {
+      completed = RepResult(
+        number: _reps!.count,
+        completedAt: raw.timestamp,
+        flaggedRules: form.repFlags!,
+      );
+      _completed.add(completed);
     }
     return FrameResult(
       timestamp: raw.timestamp,
@@ -77,6 +109,7 @@ final class CoachingSession {
       phase: phase,
       repCount: repCount,
       completedRep: completed,
+      cue: form.cue,
     );
   }
 
@@ -100,9 +133,13 @@ final class CoachingSession {
   }
 }
 
-/// A completed rep.
+/// A completed rep with its form flags (FC-7).
 final class RepResult {
-  const RepResult({required this.number, required this.completedAt});
+  RepResult({
+    required this.number,
+    required this.completedAt,
+    required List<String> flaggedRules,
+  }) : flaggedRules = List.unmodifiable(flaggedRules);
 
   /// 1-based rep number within the session.
   final int number;
@@ -110,8 +147,15 @@ final class RepResult {
   /// Timestamp of the frame that returned to the top.
   final Duration completedAt;
 
+  /// Ids of the form rules that fired during the rep, in rule order. Empty
+  /// for a rep with no flags.
+  final List<String> flaggedRules;
+
+  bool get flagged => flaggedRules.isNotEmpty;
+
   @override
-  String toString() => 'RepResult(#$number at $completedAt)';
+  String toString() =>
+      'RepResult(#$number at $completedAt, flags: $flaggedRules)';
 }
 
 /// What one frame did.
@@ -123,6 +167,7 @@ final class FrameResult {
     required this.phase,
     required this.repCount,
     this.completedRep,
+    this.cue,
   });
 
   final Duration timestamp;
@@ -139,4 +184,7 @@ final class FrameResult {
 
   /// Set on the frame that completed a rep.
   final RepResult? completedRep;
+
+  /// The cue to give on this frame, if any (FC-4, FC-5).
+  final Cue? cue;
 }

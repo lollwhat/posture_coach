@@ -1,0 +1,95 @@
+{
+  "id": "split_squat",
+  "cameraView": "side",
+  "movement": {
+    "type": "reps",
+    "notes": "Driver: near-side knee angle (the near side is fixed at setup). Top is standing; bottom is the lowered position. The levels were derived with the BACK leg nearest the camera (right side near, left foot forward); whether they carry over when the front leg is nearest is not yet checked.",
+    "driver": {
+      "type": "jointAngle",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "side": "near"
+    },
+    "direction": "decreasing",
+    "topLevel": 118,
+    "bottomLevel": 108,
+    "status": "provisional",
+    "source": "Increment 1 baseline fixtures, 26 Oct 2026, developer only (split_squat_side_v1, front camera; recorded right side to the camera with the left foot forward, so the near knee was the back knee). Rep detection only, not a form threshold."
+  },
+  "rules": [
+    {
+      "id": "partial_depth",
+      "evaluation": "repMinimum",
+      "activePhases": [
+        "descending",
+        "bottom",
+        "ascending"
+      ],
+      "measurement": {
+        "type": "jointAngle",
+        "points": [
+          "hip",
+          "knee",
+          "ankle"
+        ],
+        "side": "near"
+      },
+      "comparison": "greaterThan",
+      "threshold": null,
+      "minDurationMs": null,
+      "coolDownMs": null,
+      "priority": 1,
+      "cue": "lower_further",
+      "highlight": [
+        {
+          "point": "knee",
+          "side": "near"
+        }
+      ],
+      "status": "provisional",
+      "source": "TODO(threshold): source needed. Set from the Increment 1 baseline and physiotherapist review (D5); disabled until then. Increment 1 fixtures (26 Oct 2026) show partial depth is visible in side view; those angles are not a threshold."
+    },
+    {
+      "id": "trunk_lean",
+      "evaluation": "frame",
+      "activePhases": [
+        "descending",
+        "bottom",
+        "ascending"
+      ],
+      "measurement": {
+        "type": "segmentTilt",
+        "points": [
+          "hip",
+          "shoulder"
+        ],
+        "side": "near"
+      },
+      "comparison": "greaterThan",
+      "threshold": null,
+      "minDurationMs": null,
+      "coolDownMs": null,
+      "priority": 2,
+      "cue": "keep_chest_tall",
+      "highlight": [
+        {
+          "point": "shoulder",
+          "side": "near"
+        },
+        {
+          "point": "hip",
+          "side": "near"
+        }
+      ],
+      "status": "not_measurable_in_view",
+      "source": "Increment 1 fixtures (26 Oct 2026, developer only): deliberate trunk-lean reps showed 8 to 21 degrees of trunk tilt, the same range as good reps, so lean is not distinguishable in a 2D side view. Disabled; give it as an instruction instead."
+    }
+  ],
+  "cues": {
+    "lower_further": "Lower a little further, if it feels comfortable.",
+    "keep_chest_tall": "Keep your chest tall."
+  }
+}

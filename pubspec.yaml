@@ -64,9 +64,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Recording scripts for the build-flag recording mode (D10, D11). Plain
+  # Exercise data (RE-3, D12): rep detection, form rules and cue texts.
+  # Recording scripts for the build-flag recording mode (D10, D11) are plain
   # data; the code that uses them is compiled out of normal builds.
   assets:
+    - assets/exercises/
     - assets/recording_scripts/
 
   # An image asset can refer to one or more resolution-specific "variants", see

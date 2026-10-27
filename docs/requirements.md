@@ -22,6 +22,9 @@ v0.2 (23 Oct 2026): increments reordered so the pose pipeline comes first (D8), 
 | D10 | Normal app builds never store camera frames or landmark streams; a separate recording mode, used only for testing and evaluation, may record landmarks and video with consent (section 8.1) | Agreed 26 Oct | Fixtures (PP-3, FC-2, FC-3, FC-6) need recorded landmarks, and O3 needs video so the physiotherapist can rate reps |
 | D11 | Landmark fixture format: one JSON file per recording with a header, raw frames and script-based labels (section 8.2) | Agreed 26 Oct | Tests need to know what a recording contains and the expected answers; raw frames keep real timing so smoothing can be tested |
 | D12 | Rep detection and form rules: a generic data-driven engine; reps follow one driver measurement through phases with hysteresis; side views use a fixed near side plus a plausibility check (section 7.4) | Agreed 27 Oct | Real-time, deterministic and explainable; RE-3 (new exercise = new data file). Fixtures showed likelihood stays high on left/right swaps and pixel distances depend on camera distance |
+| D13 | Amendments to D12: (a) `repMinimum`/`repMaximum` rules, checked once per completed rep, for depth and range; (b) the side-view plausibility check uses ML Kit z as a near/far yes-no signal only; angles and distances stay 2D | Agreed 27 Oct | Depth and range are facts about the whole rep; a left/right swap renames landmarks without moving them, so x/y alone cannot detect it. z ordering is unverified on Android (NF-12) |
+| D14 | Front camera only for coaching in v1 | Agreed 27 Oct | Spike and fixtures: front camera kept the pose in every frame; rear camera lost it and swapped sides, and its split squat take counted 8 of 11 reps. Rear camera is future work |
+| D15 | Split squat setup: the leading (front) leg is the side nearest the camera; PP-1 guidance states both the near side and the leading foot. Re-record split squat this way and re-derive its rep levels | Agreed 27 Oct | Depth is judged at the front knee, and the near side is the reliably visible one. The first takes had the back leg nearest the camera |
 
 ## 1. Introduction
 
@@ -351,7 +354,7 @@ Weeks 7–8 are for report writing and the presentation; bug fixes only, no new 
 - [ ] Choose the local storage package (section 8)
 - [ ] Physiotherapist review of exercises, red-flag questions and form cues
 - [ ] Set form-rule thresholds after the Increment 1 baseline
-- [ ] Decide wall slide camera view
+- [x] Decide wall slide camera view: front view (spike, 26 Oct)
 - [ ] Update IR problem statements and objectives to match this spec
 - [ ] Confirm ethics approval covers O3 video recording of participants (consent form, storage, physiotherapist access, deletion) and O4 (30+ students), or apply now
 - [ ] Draft red-flag questions from a published source for physiotherapist confirmation

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import '../fixtures/recording_script.dart';
 import 'form_rule.dart';
 import 'json_read.dart';
@@ -121,7 +119,7 @@ final class ExerciseTable {
     String indexSource,
     Future<String> Function(String fileName) readFile,
   ) async {
-    final index = _decodeMap(indexSource, 'rule table index');
+    final index = decodeJsonMap(indexSource, 'rule table index');
     final version = readString(index, 'ruleTableVersion', 'rule table index');
     if (version.isEmpty) {
       throw const FormatException('rule table index: empty version');
@@ -144,7 +142,9 @@ final class ExerciseTable {
     for (final file in files) {
       final ExerciseDefinition e;
       try {
-        e = ExerciseDefinition.fromJson(_decodeMap(await readFile(file), file));
+        e = ExerciseDefinition.fromJson(
+          decodeJsonMap(await readFile(file), file),
+        );
       } on FormatException catch (err) {
         throw FormatException('$file: ${err.message}');
       }
@@ -164,17 +164,4 @@ final class ExerciseTable {
 
   /// By exercise id. Unmodifiable.
   final Map<String, ExerciseDefinition> exercises;
-}
-
-Map<String, Object?> _decodeMap(String source, String what) {
-  final Object? json;
-  try {
-    json = jsonDecode(source);
-  } on FormatException catch (e) {
-    throw FormatException('$what: not valid JSON: ${e.message}');
-  }
-  return switch (json) {
-    final Map<String, Object?> m => m,
-    _ => throw FormatException('$what: top level must be a map'),
-  };
 }

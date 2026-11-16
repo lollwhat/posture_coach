@@ -1,0 +1,151 @@
+{
+  "ruleTableVersion": "0.1.0",
+  "status": "placeholder",
+  "notes": "TODO(content): pending physiotherapist review. PLACEHOLDER rule table for building and testing the rule engine; not for users. Exercises are the provisional list in spec 7.1; rules are the illustrative ones in spec 7.2. Every set, rep and hold figure is a stand-in, not a prescription. The 7.2 rule 'has 10 minutes or less: use the shortest programme variant' is not a rule entry: the engine trims every programme to the stated session time (RE-4).",
+  "timing": {
+    "secondsPerRep": 4,
+    "restSecondsBetweenSets": 30,
+    "setupSecondsPerExercise": 30,
+    "status": "placeholder",
+    "source": "TODO(content): developer's rough engineering estimate, used only to estimate session length (RE-4). Replace with times measured in Increment 3 sessions."
+  },
+  "exercises": [
+    {
+      "id": "push_up_plus",
+      "name": "Incline or wall push-up plus",
+      "region": "shoulders",
+      "block": "strengthening",
+      "dosage": { "sets": 2, "minSets": 1, "reps": 8 },
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Exercise from spec 7.1; dosage is a stand-in."
+    },
+    {
+      "id": "scapular_retraction",
+      "name": "Standing scapular retraction (W-pull)",
+      "region": "shoulders",
+      "block": "strengthening",
+      "dosage": { "sets": 2, "minSets": 1, "reps": 8 },
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Exercise from spec 7.1; dosage is a stand-in."
+    },
+    {
+      "id": "wall_slide",
+      "name": "Wall slide",
+      "region": "shoulders",
+      "block": "mobility",
+      "dosage": { "sets": 2, "minSets": 1, "reps": 8 },
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Exercise from spec 7.1, which lists it as strengthening / mobility; block and dosage are stand-ins."
+    },
+    {
+      "id": "split_squat",
+      "name": "Split squat",
+      "region": "hips",
+      "block": "strengthening",
+      "dosage": { "sets": 2, "minSets": 1, "reps": 8, "perSide": true },
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Exercise from spec 7.1; dosage is a stand-in."
+    },
+    {
+      "id": "glute_bridge",
+      "name": "Glute bridge",
+      "region": "hips",
+      "block": "strengthening",
+      "dosage": { "sets": 2, "minSets": 1, "reps": 8 },
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Exercise from spec 7.1; dosage is a stand-in."
+    },
+    {
+      "id": "hip_flexor_stretch",
+      "name": "Half-kneeling hip flexor stretch",
+      "region": "hips",
+      "block": "stretching",
+      "dosage": { "sets": 2, "minSets": 1, "holdSeconds": 20, "perSide": true },
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Exercise from spec 7.1; dosage is a stand-in."
+    },
+    {
+      "id": "desk_break_placeholder",
+      "name": "PLACEHOLDER – short desk-break routine pending physiotherapist review",
+      "region": null,
+      "block": "mobility",
+      "dosage": { "sets": 1, "minSets": 1, "holdSeconds": 60 },
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Spec 7.2 names a 'short desk-break routine' but does not say what is in it."
+    }
+  ],
+  "basePrograms": {
+    "shoulders": [
+      {
+        "exercise": "push_up_plus",
+        "reason": "Because you said your shoulders and upper back are a concern."
+      },
+      {
+        "exercise": "scapular_retraction",
+        "reason": "Because you said your shoulders and upper back are a concern."
+      }
+    ],
+    "hips": [
+      {
+        "exercise": "split_squat",
+        "reason": "Because you said your hips are a concern."
+      },
+      {
+        "exercise": "glute_bridge",
+        "reason": "Because you said your hips are a concern."
+      },
+      {
+        "exercise": "hip_flexor_stretch",
+        "reason": "Because you said your hips are a concern."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "overhead_stiff_adds_shoulder_mobility",
+      "when": { "question": "shoulders_overhead_stiff", "anyOf": ["yes"] },
+      "then": [{ "action": "addExercise", "exercise": "wall_slide" }],
+      "reason": "Because you said reaching overhead feels stiff.",
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Illustrative rule from spec 7.2."
+    },
+    {
+      "id": "upper_back_tires_adds_shoulder_strengthening",
+      "when": { "question": "shoulders_upper_back_tires", "anyOf": ["yes"] },
+      "then": [
+        {
+          "action": "addSets",
+          "region": "shoulders",
+          "block": "strengthening",
+          "sets": 1
+        }
+      ],
+      "reason": "Because you said your upper back feels tired by the end of the day.",
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Illustrative rule from spec 7.2."
+    },
+    {
+      "id": "long_sitting_adds_desk_break",
+      "when": { "question": "sitting_time", "anyOf": ["six_hours_or_more"] },
+      "then": [{ "action": "addExercise", "exercise": "desk_break_placeholder" }],
+      "reason": "Because you said you sit for 6 hours or more a day.",
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Illustrative rule from spec 7.2."
+    },
+    {
+      "id": "hips_placeholder_rule_1",
+      "when": { "question": "hips_emphasis_placeholder_1", "anyOf": ["yes"] },
+      "then": [
+        {
+          "action": "addSets",
+          "region": "hips",
+          "block": "stretching",
+          "sets": 1
+        }
+      ],
+      "reason": "Because you said yes to the placeholder hips question.",
+      "status": "placeholder",
+      "source": "TODO(content): pending physiotherapist review. Stand-in so the hips region has an emphasis rule (IQ-4); spec 7.2 has no hips example."
+    }
+  ]
+}

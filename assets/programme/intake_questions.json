@@ -1,0 +1,79 @@
+{
+  "questionnaireVersion": "0.1.0",
+  "status": "placeholder",
+  "notes": "TODO(content): pending physiotherapist review. PLACEHOLDER content for building and testing the rule engine; not for users. Red-flag questions must be drafted from a published source and confirmed by a physiotherapist (D5, spec 5.2). Emphasis questions come from the illustrative examples in spec 5.2 and 7.2.",
+  "regions": [
+    { "id": "shoulders", "label": "Shoulders and upper back" },
+    { "id": "hips", "label": "Hips" }
+  ],
+  "redFlagQuestions": [
+    {
+      "id": "rf_placeholder_1",
+      "text": "PLACEHOLDER – red-flag question pending published source and physiotherapist confirmation",
+      "status": "placeholder",
+      "source": "TODO(content): pending published source and physiotherapist review"
+    },
+    {
+      "id": "rf_placeholder_2",
+      "text": "PLACEHOLDER – red-flag question pending published source and physiotherapist confirmation",
+      "status": "placeholder",
+      "source": "TODO(content): pending published source and physiotherapist review"
+    }
+  ],
+  "questions": [
+    {
+      "id": "sitting_time",
+      "status": "provisional",
+      "kind": "context",
+      "text": "About how long do you sit on a typical day?",
+      "options": [
+        { "id": "under_six_hours", "label": "Less than 6 hours" },
+        { "id": "six_hours_or_more", "label": "6 hours or more" }
+      ]
+    },
+    {
+      "id": "session_time",
+      "status": "provisional",
+      "kind": "sessionTime",
+      "text": "How much time do you have for each session?",
+      "options": [
+        { "id": "ten_minutes", "label": "10 minutes or less", "minutes": 10 },
+        { "id": "twenty_minutes", "label": "About 20 minutes", "minutes": 20 },
+        { "id": "thirty_minutes", "label": "30 minutes or more", "minutes": 30 }
+      ]
+    },
+    {
+      "id": "shoulders_overhead_stiff",
+      "status": "provisional",
+      "kind": "emphasis",
+      "region": "shoulders",
+      "text": "Does reaching overhead feel stiff?",
+      "options": [
+        { "id": "yes", "label": "Yes" },
+        { "id": "no", "label": "No" }
+      ]
+    },
+    {
+      "id": "shoulders_upper_back_tires",
+      "status": "provisional",
+      "kind": "emphasis",
+      "region": "shoulders",
+      "text": "Does your upper back feel tired by the end of the day?",
+      "options": [
+        { "id": "yes", "label": "Yes" },
+        { "id": "no", "label": "No" }
+      ]
+    },
+    {
+      "id": "hips_emphasis_placeholder_1",
+      "status": "placeholder",
+      "kind": "emphasis",
+      "region": "hips",
+      "text": "PLACEHOLDER – hips emphasis question pending physiotherapist review",
+      "options": [
+        { "id": "yes", "label": "Yes" },
+        { "id": "no", "label": "No" }
+      ]
+    }
+  ]
+}

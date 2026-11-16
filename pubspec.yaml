@@ -69,6 +69,7 @@ flutter:
   # data; the code that uses them is compiled out of normal builds.
   assets:
     - assets/exercises/
+    - assets/programme/
     - assets/recording_scripts/
 
   # An image asset can refer to one or more resolution-specific "variants", see

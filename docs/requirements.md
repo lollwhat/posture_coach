@@ -25,6 +25,10 @@ v0.2 (23 Oct 2026): increments reordered so the pose pipeline comes first (D8), 
 | D13 | Amendments to D12: (a) `repMinimum`/`repMaximum` rules, checked once per completed rep, for depth and range; (b) the side-view plausibility check uses ML Kit z as a near/far yes-no signal only; angles and distances stay 2D | Agreed 27 Oct | Depth and range are facts about the whole rep; a left/right swap renames landmarks without moving them, so x/y alone cannot detect it. z ordering is unverified on Android (NF-12) |
 | D14 | Front camera only for coaching in v1 | Agreed 27 Oct | Spike and fixtures: front camera kept the pose in every frame; rear camera lost it and swapped sides, and its split squat take counted 8 of 11 reps. Rear camera is future work |
 | D15 | Split squat setup: the leading (front) leg is the side nearest the camera; PP-1 guidance states both the near side and the leading foot. Re-record split squat this way and re-derive its rep levels | Agreed 27 Oct | Depth is judged at the front knee, and the near side is the reliably visible one. The first takes had the back leg nearest the camera |
+| D16 | A programme only offers exercises that have coaching data (rep definition and form rules); the final v1 exercise list is set in the re-plan | Agreed 16 Nov | The programme catalogue has 7 entries but only wall slide and split squat can be coached so far; the app must not prescribe what it cannot coach |
+| D17 | Session-time trimming order (RE-4): rule-added sets first, then mobility and stretching exercises, then sets down to each exercise's minimum, then strengthening exercises; the first base exercise per region always stays | Agreed 16 Nov, provisional | Follows "strengthening is core" (section 7); to be confirmed by the physiotherapist |
+| D18 | Two content versions: the form-rule table version (`assets/exercises/`) and the programme rule-table version (`assets/programme/`); a programme records the latter (RE-5) | Agreed 16 Nov | They change for different reasons |
+| D19 | Placeholder guard: release builds refuse to run intake on content marked `placeholder`, and a content load failure stops the flow; there is never a default programme | Agreed 16 Nov | Placeholder red-flag and rule content must never reach a user (NF-6, NF-7); built with the intake screens |
 
 ## 1. Introduction
 
@@ -245,7 +249,7 @@ Each form rule is one data record: exercise id, movement phase, measurement (ang
 - **Form rule record** (extends 7.3): id, exercise, evaluation, active phases, measurement, comparator, threshold, minimum duration (FC-3), cool-down (FC-5), priority, cue id, joints to highlight (FC-4), status (`provisional`, `reviewed` or `not_measurable_in_view`) and source. A rule with no threshold is disabled; it is never given a guessed value.
 - **Evaluation.** `frame` rules are checked every frame in their active phases and fire after the minimum duration. `repMinimum` and `repMaximum` rules check the lowest or highest value over a rep's active frames once, when the rep completes; this is for depth and range, which are facts about the whole rep.
 - **Per-rep correctness (FC-7).** A rep is flagged if any rule fired during it, recording which rules.
-- **Files.** One JSON file per exercise (rep definition and rules), all under one rule-table version (RE-5).
+- **Files.** One JSON file per exercise (rep definition and rules), all under one form-rule table version. Programme rules have their own version, which is the one a programme records (RE-5, D18).
 
 ## 8. Data requirements and storage
 
@@ -359,5 +363,7 @@ Weeks 7–8 are for report writing and the presentation; bug fixes only, no new 
 - [ ] Update IR problem statements and objectives to match this spec
 - [ ] Confirm ethics approval covers O3 video recording of participants (consent form, storage, physiotherapist access, deletion) and O4 (30+ students), or apply now
 - [ ] Draft red-flag questions from a published source for physiotherapist confirmation
-- [ ] Replace the illustrative emphasis rules (7.2) with the real rule table before Increment 2
+- [ ] Replace the placeholder programme content in `assets/programme/` (red-flag questions, hips emphasis question, dosage, base programmes, rules, reason wording) with reviewed content; the list is in PR #6
+- [ ] Build the placeholder guard with the intake screens (D19)
+- [ ] Re-plan the remaining weeks and set the final v1 exercise list (D16)
 - [ ] Set up CI to run `coach_core` tests on every push (NF-10)

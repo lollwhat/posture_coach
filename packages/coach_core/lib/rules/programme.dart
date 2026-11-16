@@ -94,8 +94,10 @@ final class Programme {
     required this.sessionSeconds,
     required List<ProgrammeExercise> exercises,
     List<String> omittedForTime = const [],
+    List<String> omittedWithoutCoaching = const [],
   }) : exercises = List.unmodifiable(exercises),
-       omittedForTime = List.unmodifiable(omittedForTime);
+       omittedForTime = List.unmodifiable(omittedForTime),
+       omittedWithoutCoaching = List.unmodifiable(omittedWithoutCoaching);
 
   /// The rule table this programme was built from (RE-5).
   final String ruleTableVersion;
@@ -103,12 +105,17 @@ final class Programme {
   /// The session time the user stated, in seconds (RE-4).
   final int sessionSeconds;
 
-  /// In the order they are done. Unmodifiable.
+  /// In the order they are done. Unmodifiable. Empty when none of the
+  /// exercises the rules chose can be coached (D16).
   final List<ProgrammeExercise> exercises;
 
   /// Ids of exercises the rules chose but that were left out to fit
   /// [sessionSeconds]. Unmodifiable.
   final List<String> omittedForTime;
+
+  /// Ids of exercises the rules chose but that were left out because the app
+  /// has no coaching data for them (D16). Unmodifiable.
+  final List<String> omittedWithoutCoaching;
 
   /// Estimated length of the whole session. The rule engine never builds a
   /// programme where this is above [sessionSeconds] (RE-4).
@@ -121,7 +128,8 @@ final class Programme {
       other.ruleTableVersion == ruleTableVersion &&
       other.sessionSeconds == sessionSeconds &&
       _listEquals(other.exercises, exercises) &&
-      _listEquals(other.omittedForTime, omittedForTime);
+      _listEquals(other.omittedForTime, omittedForTime) &&
+      _listEquals(other.omittedWithoutCoaching, omittedWithoutCoaching);
 
   @override
   int get hashCode => Object.hash(
@@ -129,6 +137,7 @@ final class Programme {
     sessionSeconds,
     Object.hashAll(exercises),
     Object.hashAll(omittedForTime),
+    Object.hashAll(omittedWithoutCoaching),
   );
 
   @override

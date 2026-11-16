@@ -51,6 +51,65 @@ void main() {
     });
   });
 
+  group('setup guidance (PP-1)', () {
+    late ExerciseTable table;
+    setUpAll(() async => table = await loadShipped());
+
+    test('every shipped exercise has a name and setup steps', () {
+      for (final e in table.exercises.values) {
+        expect(e.name, isNot(e.id), reason: e.id);
+        expect(e.setup.steps, isNotEmpty, reason: e.id);
+        expect(
+          e.setup.steps.join(' '),
+          contains('phone upright'),
+          reason: e.id,
+        );
+      }
+    });
+
+    test('split squat states the near side and the leading foot (D15)', () {
+      final setup = table.exercises['split_squat']!.setup;
+      expect(setup.leadingFoot, SideSelector.near);
+      expect(setup.leadingFootFor(Side.left), Side.left);
+      expect(setup.leadingFootFor(Side.right), Side.right);
+      final steps = setup.stepsFor(Side.left).join(' ');
+      expect(steps, contains('left side facing the phone'));
+      expect(steps, contains('left foot forward'));
+      expect(steps, isNot(contains('{')));
+      expect(
+        setup.stepsFor(Side.right).join(' '),
+        contains('right foot forward'),
+      );
+      expect(() => setup.stepsFor(null), throwsArgumentError);
+    });
+
+    test('a front view cannot name near or far in its setup', () {
+      expect(
+        () => ExerciseDefinition.fromJson({
+          ...exerciseJson(),
+          'setup': {
+            'steps': ['Turn your {near} side to the phone.'],
+          },
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => ExerciseDefinition.fromJson({
+          ...exerciseJson(),
+          'setup': {'leadingFoot': 'near', 'steps': <String>[]},
+        }),
+        throwsFormatException,
+      );
+    });
+
+    test('the leading foot is near or far, never left or right', () {
+      expect(
+        () => SetupGuide.fromJson({'leadingFoot': 'left', 'steps': <String>[]}),
+        throwsFormatException,
+      );
+    });
+  });
+
   group('ExerciseDefinition', () {
     test('a front view cannot use near or far', () {
       expect(

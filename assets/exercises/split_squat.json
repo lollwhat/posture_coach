@@ -1,6 +1,16 @@
 {
   "id": "split_squat",
+  "name": "Split squat",
   "cameraView": "side",
+  "setup": {
+    "leadingFoot": "near",
+    "steps": [
+      "Prop the phone upright, about 2.5 metres away, so your whole body and both feet are in the picture.",
+      "Stand side-on, with your {near} side facing the phone.",
+      "Step your {near} foot forward into a split stance. The foot nearest the phone is your front foot.",
+      "Put your hands on your hips and stand tall."
+    ]
+  },
   "movement": {
     "type": "reps",
     "notes": "Driver: near-side knee angle (the near side is fixed at setup). Top is standing; bottom is the lowered position. The levels were derived with the BACK leg nearest the camera (right side near, left foot forward); whether they carry over when the front leg is nearest is not yet checked.",

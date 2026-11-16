@@ -1,0 +1,24 @@
+{
+  "id": "split_squat_side_v2",
+  "exercise": "split_squat",
+  "cameraView": "side",
+  "title": "Split squat, side view, front leg nearest the camera (D15): good, trunk lean, half depth",
+  "setup": "Front camera, phone upright (portrait), about 2.5 m away, whole body and both feet in frame. NEAR SIDE: LEFT. Turn so your left shoulder and left hip point at the phone. LEADING FOOT: LEFT. Your left foot is the front foot and your right foot is behind, so the knee nearest the phone is the front knee. Hands on hips. Stay on this side for the whole take. After \"Go\", stand still in the split stance for about 5 s, do the reps, then stand still until \"Stop\".",
+  "segments": [
+    {
+      "reps": 5,
+      "fault": null,
+      "instruction": "Lower straight down until the back knee is close to the floor, then rise, at your normal pace."
+    },
+    {
+      "reps": 3,
+      "fault": "trunkLean",
+      "instruction": "Let your trunk tip forward as you lower. Make it obvious, more than feels natural."
+    },
+    {
+      "reps": 3,
+      "fault": "partialDepth",
+      "instruction": "Lower only about half way, then rise. Make it obvious, more than feels natural."
+    }
+  ]
+}

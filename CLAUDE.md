@@ -84,8 +84,8 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 - Fixture recording format: decided, see `docs/requirements.md` 8.2 (D11)
 - Front vs rear camera: decided, front camera only for coaching in v1 (D14)
 - Local storage package (needed by Increment 4)
-- Final exercise list and thresholds (pending physiotherapist review)
+- Final exercise list: wall slide and split squat are Must; hip flexor stretch and W-pull are decided by 29 Nov (D22). Thresholds come from the developer's baseline and literature; no physiotherapist is available (D21)
 
 ## Test devices
 
-- Physical iPhone (primary). Android support is required (NF-12) but is not yet tested on a physical device.
+- Physical iPhone (primary). Android support is required (NF-12); the developer has an Android phone, and the smoke test is planned for the week of 30 Nov.

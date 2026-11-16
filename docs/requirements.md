@@ -1,16 +1,18 @@
 # Requirements Specification — Posture Exercise Coaching App
 
-Oct 6, 2026 · @Lee · updated Oct 23, 2026
+Oct 6, 2026 · @Lee · updated Nov 16, 2026
 
 ## 0. Status and pending decisions
 
-Draft v0.2. This spec reflects the pivot agreed on 6 Oct 2026: the app coaches corrective exercises for concerns the user already notices; it no longer screens or diagnoses. Items marked **Proposed** need confirmation before they are built on.
+Draft v0.3. This spec reflects the pivot agreed on 6 Oct 2026: the app coaches corrective exercises for concerns the user already notices; it no longer screens or diagnoses. Items marked **Proposed** need confirmation before they are built on.
 
 v0.2 (23 Oct 2026): increments reordered so the pose pipeline comes first (D8), and the plan compressed to the 8 weeks remaining (D9). Increment numbers throughout this document follow the new order.
 
+v0.3 (16 Nov 2026): re-plan after a two-week gap (D20–D23). The supervisor approved the pivot. No physiotherapist is available and the ethics approval covers surveys only, so the evaluation changes (section 10) and the plan in 11.1 is replaced.
+
 | # | Decision | Status | Note |
 | --- | --- | --- | --- |
-| D1 | Pivot from FMS screening and root-cause diagnosis to exercise coaching | Agreed with Lee; supervisor sign-off needed | IR problem statement 1, section 2.2.7 and the IR's Increment 3 (old numbering) need updating |
+| D1 | Pivot from FMS screening and root-cause diagnosis to exercise coaching | Agreed; supervisor approved (reported 16 Nov) | IR problem statement 1, section 2.2.7 and the IR's Increment 3 (old numbering) need updating |
 | D2 | Two concern regions in v1: shoulders (upper back) and hips | Proposed | Matches the developer's own concerns; each region adds form-rule work per exercise; v1 targets 2 exercises per region (D9) |
 | D3 | Offline-first local storage, no account, no cloud sync in v1 | Agreed | Resolves the IR's Supabase vs on-device inconsistency; Supabase sync moves to future work |
 | D4 | Questions tune programme emphasis; they never name a cause | Agreed | Avoids diagnostic claims |
@@ -29,6 +31,10 @@ v0.2 (23 Oct 2026): increments reordered so the pose pipeline comes first (D8), 
 | D17 | Session-time trimming order (RE-4): rule-added sets first, then mobility and stretching exercises, then sets down to each exercise's minimum, then strengthening exercises; the first base exercise per region always stays | Agreed 16 Nov, provisional | Follows "strengthening is core" (section 7); to be confirmed by the physiotherapist |
 | D18 | Two content versions: the form-rule table version (`assets/exercises/`) and the programme rule-table version (`assets/programme/`); a programme records the latter (RE-5) | Agreed 16 Nov | They change for different reasons |
 | D19 | Placeholder guard: release builds refuse to run intake on content marked `placeholder`, and a content load failure stops the flow; there is never a default programme | Agreed 16 Nov | Placeholder red-flag and rule content must never reach a user (NF-6, NF-7); built with the intake screens |
+| D20 | Re-plan to the 4 weeks and 4 days left (16 Nov to 18 Dec): feature freeze on 2 Dec; plan in 11.1 | Agreed 16 Nov | No work landed between 27 Oct and 16 Nov |
+| D21 | Evaluation without a physiotherapist or participant recordings: thresholds from the developer's baseline and literature; red-flag questions from a published source, unconfirmed; O3 compares the app with the developer's own labels on recordings of the developer; O4 becomes UAT with 3 participants, with SUS deferred | Agreed 16 Nov | No physiotherapist available; ethics covers surveys only; the report requires 3 for UAT. All are reported as limitations |
+| D22 | v1 exercises: wall slide and split squat (Must); half-kneeling hip flexor stretch and standing W-pull (Should, decided by 29 Nov); push-up plus and glute bridge dropped | Agreed 16 Nov | The first two are built and recorded; the stretch is the only hold exercise; the W-pull reuses wall slide's measurement types; the dropped two carry the visibility and occlusion risks in 7.1 |
+| D23 | Scope cuts: HE-4, HE-5 and the evaluation export are dropped; participants are never recorded (no video, no landmarks); FC-1 is portrait-only. Cut next if time runs short: IQ-5, FC-8, PP-6 | Agreed 16 Nov | Time, and the ethics approval covers surveys only |
 
 ## 1. Introduction
 
@@ -169,7 +175,7 @@ Red-flag questions and their wording are drafted by the developer and confirmed 
 
 | ID | Requirement | Pri | Acceptance criterion |
 | --- | --- | --- | --- |
-| FC-1 | Draw a skeleton overlay on the live camera view | M | Overlay aligned with the body in both orientations |
+| FC-1 | Draw a skeleton overlay on the live camera view | M | Overlay aligned with the body in portrait (D23) |
 | FC-2 | Evaluate each exercise's form rules every frame | M | Rules fire on recorded fixtures that contain the target error |
 | FC-3 | Require a rule to hold for a minimum duration before cueing, to avoid flicker | M | No cue fires from a single-frame spike in fixtures |
 | FC-4 | On a form error, highlight the offending joint and speak a short corrective cue | M | Visual and audio cue both triggered for each fired rule |
@@ -201,7 +207,7 @@ Numeric targets marked *provisional* are engineering targets, set before measure
 | NF-5 | Privacy | All user data stored locally and deletable by the user | HE-3 passes |
 | NF-6 | Safety | No screen, cue or report claims a diagnosis, cause or cure | Copy review checklist before each release |
 | NF-7 | Safety | Red-flag routing cannot be bypassed | No path from a red-flag answer to a programme (test) |
-| NF-8 | Usability | Usable by a first-time user without help | System Usability Scale mean ≥ 68 in evaluation |
+| NF-8 | Usability | Usable by a first-time user without help | UAT task completion with 3 participants (D21); System Usability Scale deferred |
 | NF-9 | Usability | Coaching usable without looking at the screen | Every cue has an audio form |
 | NF-10 | Maintainability | Pure Dart logic (angles, smoothing, rules, rep detection) is unit tested | Tests run in CI on every push |
 | NF-11 | Maintainability | Rules and content editable without code changes | RE-3 passes |
@@ -218,11 +224,11 @@ Chosen for evidence and for camera coachability: standing or side-on, bodyweight
 
 | Exercise | Region | Block | Camera view | Main things tracked | Known risk |
 | --- | --- | --- | --- | --- | --- |
-| Incline or wall push-up plus | Shoulders | Strengthening | Side | Elbow angle, shoulder–hip–ankle line, extra protraction at top | Protraction is subtle from landmarks |
+| Incline or wall push-up plus | Shoulders | Strengthening | Side | Elbow angle, shoulder–hip–ankle line, extra protraction at top | Dropped from v1 (D22). Protraction is subtle from landmarks |
 | Wall slide | Shoulders | Strengthening / mobility | Front or side (TBD) | Arm elevation angle, elbow height symmetry | Wall contact not visible |
 | Standing scapular retraction (W-pull) | Shoulders | Strengthening | Front | Elbow height and symmetry, shoulder shrug (ear–shoulder distance) | Retraction itself not directly visible |
 | Half-kneeling hip flexor stretch with pelvic tuck | Hips | Stretching | Side | Knee angles, trunk upright, hip extension | Pelvic tilt not measurable from landmarks |
-| Glute bridge, progressing to single-leg | Hips | Strengthening | Side | Hip extension at top, knee angle, pelvis level (single-leg) | Floor position; check occlusion |
+| Glute bridge, progressing to single-leg | Hips | Strengthening | Side | Hip extension at top, knee angle, pelvis level (single-leg) | Dropped from v1 (D22). Floor position; check occlusion |
 | Split squat | Hips | Strengthening | Side | Front knee angle, trunk lean, depth | Low |
 
 ### 7.2 Example emphasis rules (illustrative only)
@@ -271,7 +277,7 @@ The rules above apply to every normal build. A separate recording mode exists on
 
 - **Off in normal builds.** Enabled only by a build-time flag; a normal build has no way to turn it on. A visible indicator shows whenever recording is active.
 - **Landmark fixtures.** Landmark streams (no images) recorded from the developer, or from consenting participants, as JSON lists of `PoseFrame` for automated tests.
-- **Evaluation video (O3).** Video of evaluation participants doing the exercises, recorded only with written informed consent under the ethics approval, so the physiotherapist can rate each rep. Whether the app records the video itself or a second camera films alongside it is decided in Increment 4.
+- **Evaluation video (O3).** *Not used in v1 (D21, D23): the ethics approval covers surveys only, so participants are never recorded; only the developer is.* Original text: Video of evaluation participants doing the exercises, recorded only with written informed consent under the ethics approval, so the physiotherapist can rate each rep. Whether the app records the video itself or a second camera films alongside it is decided in Increment 4.
 - **No network.** The app never uploads recordings. Files are moved off the device manually and stored, shared (with the physiotherapist rater only) and deleted as the ethics approval specifies.
 - **Separate from user data.** Recordings are not session history, and HE-3 (delete all data) and the normal privacy statement (ON-3) do not describe them; the participant consent form does.
 
@@ -289,16 +295,16 @@ The rules above apply to every normal build. A separate recording mode exists on
 
 **Storage option to confirm.** SQLite via a Dart wrapper suits the relational history queries; Hive is simpler for key–value settings. A reasonable split is SQLite for sessions and Hive or shared preferences for settings.
 
-**Designed for later sync.** All storage sits behind repository interfaces (e.g. `SessionRepository`, `ProgrammeRepository`) with local implementations. Riverpod providers depend on the interfaces only, so optional Supabase sync can be added later as a new implementation without changing app logic. If the evaluation needs participants' session data, it is collected through a minimal export (the evaluation-only part of HE-4, built in Increment 4 even if the rest of HE-4 is deferred), not cloud sync.
+**Designed for later sync.** All storage sits behind repository interfaces (e.g. `SessionRepository`, `ProgrammeRepository`) with local implementations. Riverpod providers depend on the interfaces only, so optional Supabase sync can be added later as a new implementation without changing app logic. If the evaluation needs participants' session data, it is collected through a minimal export (the evaluation-only part of HE-4, built in Increment 4 even if the rest of HE-4 is deferred), not cloud sync. (Superseded by D23: v1 collects no participant data, so the export is dropped.)
 
 ## 9. Constraints, assumptions and dependencies
 
 **Constraints**
 
-- Solo developer, no funding; as of 23 Oct 2026, about 8 weeks remain for development and report writing combined (deadline around 18 Dec 2026)
+- Solo developer, no funding; as of 16 Nov 2026, 4 weeks and 4 days remain for development and report writing combined (deadline around 18 Dec 2026)
 - Single monocular phone camera; depth is estimated, so out-of-plane angles are less reliable
 - Pose landmarks give no spine, scapula or pelvis-orientation points
-- Must stay within the ethics approval: adult university students, convenience sample
+- Must stay within the ethics approval: adult university students, convenience sample, surveys only (no recording of participants)
 
 **Assumptions**
 
@@ -322,8 +328,8 @@ These objectives replace the IR's non-measurable ones. Each maps to requirements
 | --- | --- | --- | --- |
 | O1 | Joint angles are accurate enough to coach | Compare app angles with a goniometer or manually annotated video on fixed poses | Mean absolute error per joint; ≤ 10° in-plane (*provisional*) (NF-3) |
 | O2 | Coaching runs in real time on a mid-range phone | Log frame rate and cue latency during sessions | ≥ 20 fps; cue latency ≤ 500 ms (*provisional*) (NF-1, NF-2) |
-| O3 | The app judges rep form like a physiotherapist | Physiotherapist and app independently label recorded reps correct or incorrect | Cohen's kappa per exercise; moderate agreement or better (κ ≥ 0.41) |
-| O4 | Users find the app usable | 30+ students use it, then complete the System Usability Scale | Mean SUS ≥ 68 (NF-8) |
+| O3 | The app judges rep form consistently with a human rater | The developer performs scripted good and faulty reps; the app and the developer's labels are compared per rep. If possible a second person labels video of the developer independently | Cohen's kappa per exercise; moderate agreement or better (κ ≥ 0.41). Limitation: no physiotherapist (D21) |
+| O4 | Users can complete the app's main tasks | UAT: 3 participants follow a task list (onboarding and intake, programme, one coached exercise, history); each task is recorded as completed or not | Task completion per scenario (NF-8). SUS deferred (D21) |
 | O5 | The rule engine is correct and safe | Unit tests over every rule-table entry and every red-flag path | 100% pass (RE-1, NF-7) |
 
 O3 follows the design of a published validation of a commercial motion coach, where physiotherapists and the system rated the same exercises. If no physiotherapist is available, O3 becomes agreement with the developer's own labels and is reported as a limitation.
@@ -332,38 +338,37 @@ O3 follows the design of a published validation of a commercial motion coach, wh
 
 ### 11.1 Requirements by increment
 
-Weeks are counted from Mon 26 Oct 2026 (D8, D9). Setup (repo scaffold, CLAUDE.md, `coach_core` pose types) was done before week 1.
+Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 1 steps 1 to 3b (PRs #1–#5) and the Increment 2 rule engine (PR #6).
 
-| Increment | Weeks | Requirements | Exit criterion |
+| Week | Build | Evaluation and report | Exit criterion |
 | --- | --- | --- | --- |
-| 1. Pose pipeline, risk-first | 1–2 | PP-1–6, FC-1–3, FC-6 for one shoulder and one hip exercise; form rules use `TODO(threshold)` placeholders until the baseline is measured; NF-10 (CI) | O1 baseline measured; O2 met on reference device |
-| 2. Onboarding, intake, rule engine | 3 | ON-1–4, IQ-1–5, RE-1–5 | Rule engine tests pass; red-flag paths blocked |
-| 3. Coaching for remaining exercises | 4–5 | FC-1–8 for all v1 exercises (about 4), HE-2; FC-7 and FC-8 held in memory until storage lands in Increment 4 | Every exercise has working rules and cues on fixtures |
-| 4. History and evaluation | 6 | HE-1, HE-3, minimal evaluation export, O3, O4 (rest of HE-4 and HE-5 only if time allows) | Evaluation data collected |
-
-Weeks 7–8 are for report writing and the presentation; bug fixes only, no new features. Supervisor, physiotherapist and ethics actions start in week 1 because O3 and O4 depend on them.
+| 1 (16–22 Nov) | Re-record split squat (D15); live coaching screen (FC-1, FC-4, FC-5, PP-1, PP-2, PP-5); onboarding and intake screens with the placeholder guard (ON-1–4, IQ-1–4, D19) | Draft red-flag questions and dosage from published sources | Coaching runs end to end on the iPhone for wall slide and split squat |
+| 2 (23–29 Nov) | O1 angle baseline and O2 with coaching running; thresholds set; Should exercises (D22); history and delete-data (HE-1, HE-3) | Start the design chapters | O1 and O2 measured; exercise list final |
+| 3 (30 Nov–6 Dec) | Feature freeze on 2 Dec; Android smoke test (NF-12); bug fixes only | UAT with 3 participants (O4); record and label the developer's reps (O3) | Evaluation data collected |
+| 4 (7–13 Dec) | Bug fixes only | Analyse results; write the report | Report draft |
+| 5 (14–18 Dec) | None | Finish the report; presentation | Submitted |
 
 ### 11.2 Key risks
 
 | Risk | Effect | Mitigation |
 | --- | --- | --- |
 | Some exercises cannot be coached reliably by camera | Fewer exercises in v1 | Test coachability in Increment 1; drop or replace weak exercises early |
-| No physiotherapist available | Weaker validity claim | Contact several early; fall back to literature and state the limitation |
+| No physiotherapist available | Weaker validity claim | Happened (16 Nov): fall back to literature and the developer's baseline, and state the limitation (D21) |
 | Pelvic tilt and scapular motion not visible | Some cues unavailable | Cue only what landmarks support; give those cues as instructions instead |
 | Supervisor rejects the pivot | Rework | Raise it by 30 Oct 2026 with the feasibility and survey evidence |
 | Timeline slips | Unfinished features | Cut Could-haves first; never cut evaluation |
 
 ### 11.3 Open items
 
-- [ ] Supervisor approval of the pivot (D1)
+- [x] Supervisor approval of the pivot (D1)
 - [ ] Choose the local storage package (section 8)
-- [ ] Physiotherapist review of exercises, red-flag questions and form cues
+- [ ] Draft red-flag questions, dosage and form thresholds from published sources, each with a citation (no physiotherapist review, D21)
 - [ ] Set form-rule thresholds after the Increment 1 baseline
 - [x] Decide wall slide camera view: front view (spike, 26 Oct)
 - [ ] Update IR problem statements and objectives to match this spec
-- [ ] Confirm ethics approval covers O3 video recording of participants (consent form, storage, physiotherapist access, deletion) and O4 (30+ students), or apply now
+- [ ] Recruit 3 UAT participants for the week of 30 Nov; check with the supervisor whether a second rater labelling video of the developer (O3) needs any approval
 - [ ] Draft red-flag questions from a published source for physiotherapist confirmation
 - [ ] Replace the placeholder programme content in `assets/programme/` (red-flag questions, hips emphasis question, dosage, base programmes, rules, reason wording) with reviewed content; the list is in PR #6
 - [ ] Build the placeholder guard with the intake screens (D19)
-- [ ] Re-plan the remaining weeks and set the final v1 exercise list (D16)
+- [x] Re-plan the remaining weeks and set the v1 exercise list (D20, D22)
 - [ ] Set up CI to run `coach_core` tests on every push (NF-10)

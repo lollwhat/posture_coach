@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,71 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/coaching/debug_thresholds.dart';
-import 'package:posture_coach/platform/pose/live_pose_source.dart';
-import 'package:posture_coach/platform/pose/pose_source.dart';
-import 'package:posture_coach/platform/speech/speaker.dart';
 
-class FakePoseSource implements PoseSource {
-  final _events = StreamController<PipelineEvent>.broadcast(sync: true);
-  bool running = false;
-  int starts = 0;
-
-  /// Camera access is off for the app (ON-4).
-  bool denyAccess = false;
-
-  /// Emits one detector result at [at]; [frame] `null` means no pose.
-  void emit(Duration at, PoseFrame? frame) {
-    _events
-      ..add(FrameDelivered(at))
-      ..add(
-        FrameProcessed(
-          at: at,
-          latency: const Duration(milliseconds: 20),
-          frame: frame,
-          capturedAt: at,
-          imageWidth: 480,
-          imageHeight: 640,
-        ),
-      );
-  }
-
-  @override
-  Stream<PipelineEvent> get events => _events.stream;
-
-  @override
-  CameraFacing? get facing => running ? CameraFacing.front : null;
-
-  @override
-  Future<void> start(CameraFacing facing, CaptureResolution resolution) async {
-    expect(facing, CameraFacing.front, reason: 'D14');
-    if (denyAccess) throw const CameraAccessDenied('test');
-    running = true;
-    starts++;
-  }
-
-  @override
-  Future<void> stop() async => running = false;
-
-  @override
-  Future<void> dispose() async {
-    running = false;
-    await _events.close();
-  }
-
-  @override
-  Widget buildPreview({Widget? overlay}) =>
-      SizedBox(width: 240, height: 320, child: overlay);
-}
-
-class FakeSpeaker implements Speaker {
-  final said = <String>[];
-
-  @override
-  Future<void> say(String text) async => said.add(text);
-
-  @override
-  Future<void> dispose() async {}
-}
+import '../../support/coaching_fakes.dart';
 
 void main() {
   final wallSlide = PoseFixture.decode(

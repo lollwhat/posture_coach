@@ -8,7 +8,7 @@ void main() {
   test('every bundled recording script loads and is labelled', () async {
     final scripts = await loadRecordingScripts(rootBundle);
     expect(scripts.map((s) => s.id), [
-      'split_squat_side_v1',
+      'split_squat_side_v2',
       'wall_slide_front_v1',
     ]);
     for (final s in scripts) {

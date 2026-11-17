@@ -1,6 +1,14 @@
 {
   "id": "wall_slide",
+  "name": "Wall slide",
   "cameraView": "front",
+  "setup": {
+    "steps": [
+      "Prop the phone upright, about 2 metres away, so the picture shows you from above your raised hands down to your knees.",
+      "Stand with your back against a wall, facing the phone.",
+      "Start with your elbows bent and your hands at about shoulder height, forearms against the wall."
+    ]
+  },
   "movement": {
     "type": "reps",
     "notes": "Driver: how far the wrists are above the shoulders (mean of both sides), in shoulder widths. Top is the start position (arms low); bottom is the far end of the slide (arms raised).",

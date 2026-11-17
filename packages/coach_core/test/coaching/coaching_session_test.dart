@@ -110,12 +110,21 @@ void main() {
 
   // FC-6: rep counts match the script on every recorded fixture.
   group('FC-6 on recorded fixtures', () {
-    // Near side per take. Both split squat takes were scripted "left side to
-    // the camera", but depth, facing direction and foot order all say right
-    // side to the camera with the left foot forward (see
-    // plausibility_test.dart), so the takes run with the side the data
-    // shows. The near knee they follow is therefore the back leg.
-    const nearSides = {'split_squat_side_v1': Side.right};
+    // Near side per take.
+    // - split_squat_side_v2 (17 Nov 2026) is the supported setup (D15): left
+    //   side to the camera with the left foot forward, so the near knee is
+    //   the front knee. The rep levels are derived from it.
+    // - split_squat_side_v1 (26 Oct 2026) was scripted "left side to the
+    //   camera", but depth, facing direction and foot order all say right
+    //   side to the camera with the left foot forward (see
+    //   plausibility_test.dart), so the near knee is the BACK knee. That
+    //   setup is retired (D15). The takes are kept, run with the side the
+    //   data shows, as a second check that the levels are not tuned to one
+    //   recording; they are not evidence about the supported setup.
+    const nearSides = {
+      'split_squat_side_v1': Side.right,
+      'split_squat_side_v2': Side.left,
+    };
 
     final files =
         Directory('test/fixtures/recorded')
@@ -149,11 +158,11 @@ void main() {
         // pose in 46 frames and fails the depth plausibility check (or
         // misses a shoulder or hip) in 28 more, and its landmarks drift while
         // standing (docs/spikes/increment-1-pose-spike.md, fixture
-        // follow-up), so 3 of 11 returns to the top are missed. Even with no
-        // plausibility check it counts only 9. The front camera is the
-        // default; re-record before relying on the rear camera.
+        // follow-up), so reps are missed: 9 of 11 are counted with the
+        // 17 Nov 2026 levels (8 of 11 with the earlier 118/108). The rear
+        // camera is not used in v1 (D14).
         skip: isRearSplitSquat
-            ? 'rear take: pose lost or implausible at top (counts 8 of 11)'
+            ? 'rear take: pose lost or implausible at top (counts 9 of 11)'
             : false,
       );
 

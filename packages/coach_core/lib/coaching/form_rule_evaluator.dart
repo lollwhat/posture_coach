@@ -166,6 +166,15 @@ final class FormRuleEvaluator {
     );
   }
 
+  /// Forgets the rep in progress (running violations, extremes and flags)
+  /// for a break in the frame stream (PP-5). Cool-downs are kept, so a
+  /// pause never brings a cue back sooner.
+  void breakContinuity() {
+    _violatingSince.clear();
+    _extreme.clear();
+    _firedThisRep.clear();
+  }
+
   /// Forgets all timing and per-rep state, e.g. when a new set starts.
   void reset() {
     _violatingSince.clear();

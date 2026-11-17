@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../platform/pose/live_pose_source.dart';
+import '../coaching_debug_entry.dart';
 import 'pose_spike_controller.dart';
 import 'skeleton_painter.dart';
 import 'spike_setup.dart';
@@ -230,6 +231,11 @@ class _Controls extends StatelessWidget {
                 ),
               ),
               IconButton.filledTonal(
+                tooltip: 'Coaching',
+                onPressed: locked ? null : () => _openCoaching(context, c),
+                icon: const Icon(Icons.fitness_center),
+              ),
+              IconButton.filledTonal(
                 tooltip: 'Switch camera',
                 onPressed: locked ? null : c.switchCamera,
                 icon: const Icon(Icons.cameraswitch),
@@ -266,4 +272,27 @@ Future<void> _copyReports(BuildContext context, List<String> reports) async {
   ScaffoldMessenger.of(
     context,
   ).showSnackBar(SnackBar(content: Text('Copied ${reports.length} report(s)')));
+}
+
+/// Opens the coaching dev entry with the spike's camera off, since only one
+/// camera session can run at a time.
+Future<void> _openCoaching(
+  BuildContext context,
+  PoseSpikeController controller,
+) async {
+  controller.suspended = true;
+  try {
+    await controller.pause();
+    if (context.mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const CoachingDebugEntry()),
+      );
+    }
+  } finally {
+    controller.suspended = false;
+    // The coaching screen unlocks orientation when it closes; this screen
+    // needs portrait (FrameGeometry).
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    await controller.start();
+  }
 }

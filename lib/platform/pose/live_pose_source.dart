@@ -9,6 +9,7 @@ import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
 import 'frame_geometry.dart';
 import 'mlkit_pose_converter.dart';
+import 'pose_source.dart';
 
 export 'frame_geometry.dart' show CameraFacing;
 
@@ -68,7 +69,7 @@ final class FrameProcessed extends PipelineEvent {
 /// Frames that arrive while the detector is busy are **dropped**, never
 /// queued, so latency cannot build up. Camera frames are held only for the
 /// duration of one detector call and never stored or sent anywhere (NF-4).
-class LivePoseSource {
+class LivePoseSource implements PoseSource {
   LivePoseSource()
     : _detector = PoseDetector(
         options: PoseDetectorOptions(
@@ -97,12 +98,14 @@ class LivePoseSource {
   /// Bumped on every start/stop so frames from an old controller are ignored.
   int _generation = 0;
 
+  @override
   Stream<PipelineEvent> get events => _events.stream;
 
   /// Current time on the clock that event timestamps use.
   Duration get now => _clock.elapsed;
 
   /// The facing of the running camera, or `null` if stopped.
+  @override
   CameraFacing? get facing => switch (_camera) {
     final c? => _facingOf(c),
     null => null,
@@ -117,6 +120,7 @@ class LivePoseSource {
   ///
   /// Throws [CameraException] if the camera is unavailable or permission is
   /// denied.
+  @override
   Future<void> start(CameraFacing facing, CaptureResolution resolution) async {
     await stop();
     // Claim a new generation so an overlapping start() always loses and
@@ -157,6 +161,7 @@ class LivePoseSource {
   }
 
   /// Stops the camera and waits for any in-flight detection to finish.
+  @override
   Future<void> stop() async {
     _generation++;
     final controller = _controller;
@@ -178,6 +183,7 @@ class LivePoseSource {
     }
   }
 
+  @override
   Future<void> dispose() async {
     await stop();
     await _detector.close();
@@ -187,6 +193,7 @@ class LivePoseSource {
 
   /// The live preview with [overlay] stacked exactly on top of it, sized to
   /// the preview's aspect ratio. Empty until started.
+  @override
   Widget buildPreview({Widget? overlay}) =>
       ValueListenableBuilder<CameraController?>(
         valueListenable: _previewController,

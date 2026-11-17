@@ -417,8 +417,21 @@ class CoachingController extends Notifier<CoachingState> {
     }
 
     final rep = update.result?.completedRep;
-    if (rep != null && cue == null) {
+    // Ends by itself at the prescribed reps or hold time.
+    final reachedTarget = switch (coach.exercise.movement) {
+      HoldDefinition() => switch (args.targetHoldSeconds) {
+        final t? => coach.session.held.inSeconds >= t,
+        null => false,
+      },
+      _ => switch (args.targetReps) {
+        final t? => coach.session.repCount >= t,
+        null => false,
+      },
+    };
+    if (rep != null && cue == null && !reachedTarget) {
       // Count aloud (NF-9), unless a cue is probably still being spoken.
+      // The last rep is counted in "N. Done." instead, so it is not said
+      // twice.
       final last = _lastCueAt;
       if (last == null || at - last >= coach.settings.cueGap) {
         unawaited(_speaker.say('${rep.number}'));
@@ -435,17 +448,6 @@ class CoachingController extends Notifier<CoachingState> {
       cueText: () => _cueUntil == null ? null : (cue?.text ?? state.cueText),
     );
 
-    // Ends by itself at the prescribed reps or hold time.
-    final reachedTarget = switch (coach.exercise.movement) {
-      HoldDefinition() => switch (args.targetHoldSeconds) {
-        final t? => coach.session.held.inSeconds >= t,
-        null => false,
-      },
-      _ => switch (args.targetReps) {
-        final t? => coach.session.repCount >= t,
-        null => false,
-      },
-    };
     if (reachedTarget) {
       unawaited(_speaker.say(rep != null ? '${rep.number}. Done.' : 'Done.'));
       unawaited(finish());

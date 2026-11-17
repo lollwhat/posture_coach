@@ -335,6 +335,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('3 reps'), findsOneWidget);
     expect(speaker.said.last, '3. Done.');
+    // The last rep is counted once, in "3. Done.", not also as "3".
+    expect(speaker.said, containsAllInOrder(['1', '2', '3. Done.']));
+    expect(speaker.said, isNot(contains('3')));
   });
 
   testWidgets('a hold ends by itself at the target time', (tester) async {

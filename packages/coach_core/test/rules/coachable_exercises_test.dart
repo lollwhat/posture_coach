@@ -109,6 +109,36 @@ void main() {
   });
 
   group('shipped content', () {
+    test('with the shipped coaching data, every intake gets a programme with '
+        'an exercise in each selected region (D16)', () {
+      final engine = ProgrammeRuleEngine(
+        questionnaire: IntakeQuestionnaire.parse(shippedQuestionnaireSource()),
+        table: ProgrammeRuleTable.parse(shippedRuleTableSource()),
+        coachableExerciseIds: {'wall_slide', 'split_squat'},
+      );
+      for (final response in allClearedResponses(engine.questionnaire)) {
+        final p = programmeFor(engine, response);
+        expect(p.exercises, isNotEmpty);
+        expect(
+          {for (final e in p.exercises) e.region},
+          containsAll(response.regions),
+          reason: '${response.regions} ${response.answers}',
+        );
+      }
+    });
+
+    test('the first base exercise of each region has coaching data', () {
+      final table = ProgrammeRuleTable.parse(shippedRuleTableSource());
+      for (final MapEntry(key: region, value: base)
+          in table.basePrograms.entries) {
+        expect(
+          {'wall_slide', 'split_squat'},
+          contains(base.first.exerciseId),
+          reason: region,
+        );
+      }
+    });
+
     final questionnaire = IntakeQuestionnaire.parse(
       shippedQuestionnaireSource(),
     );

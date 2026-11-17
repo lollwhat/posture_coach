@@ -1,0 +1,157 @@
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'programme_content.dart';
+
+/// The pages of the intake, in order. Red-flag questions come before every
+/// other question (IQ-2).
+enum IntakeStep { regions, redFlags, questions }
+
+/// The intake so far, and its outcome once the rule engine has given one.
+final class IntakeState {
+  IntakeState({
+    this.step = IntakeStep.regions,
+    Set<String> regions = const {},
+    Map<String, bool> redFlagAnswers = const {},
+    Map<String, String> answers = const {},
+    this.result,
+  }) : regions = Set.unmodifiable(regions),
+       redFlagAnswers = Map.unmodifiable(redFlagAnswers),
+       answers = Map.unmodifiable(answers);
+
+  final IntakeStep step;
+  final Set<String> regions;
+
+  /// By red-flag question id; true is "yes".
+  final Map<String, bool> redFlagAnswers;
+
+  /// Chosen option id by question id.
+  final Map<String, String> answers;
+
+  /// What the rule engine returned: null while the intake is unfinished,
+  /// otherwise a [ProfessionalAdvice] or a [ProgrammeGenerated]. Only the
+  /// engine can create either.
+  final ProgrammeResult? result;
+
+  /// A red-flag question was answered "yes". The intake is over for this
+  /// run of the app and no programme can follow (NF-7).
+  bool get advisedToSeeProfessional => result is ProfessionalAdvice;
+
+  /// The programme, if the engine generated one.
+  Programme? get programme => switch (result) {
+    ProgrammeGenerated(:final programme) => programme,
+    _ => null,
+  };
+
+  bool get canLeaveRegions =>
+      regions.isNotEmpty && regions.length <= IntakeResponse.maxRegions;
+
+  IntakeState _with({
+    IntakeStep? step,
+    Set<String>? regions,
+    Map<String, bool>? redFlagAnswers,
+    Map<String, String>? answers,
+    ProgrammeResult? result,
+  }) => IntakeState(
+    step: step ?? this.step,
+    regions: regions ?? this.regions,
+    redFlagAnswers: redFlagAnswers ?? this.redFlagAnswers,
+    answers: answers ?? this.answers,
+    result: result ?? this.result,
+  );
+}
+
+/// Collects the intake answers and asks the rule engine for the outcome.
+///
+/// It holds no rules of its own: whether a programme or professional advice
+/// follows is decided by [ProgrammeRuleEngine.generate] alone. Once the
+/// engine has given a result the state never changes again, so a red-flag
+/// "yes" cannot be taken back in this run of the app (NF-7).
+final class IntakeController extends Notifier<IntakeState> {
+  @override
+  IntakeState build() => IntakeState();
+
+  /// Throws [StateError] unless the content gate lets intake run (D19).
+  ProgrammeRuleEngine get _engine =>
+      switch (ref.read(contentGateProvider).value) {
+        ContentReady(:final engine) => engine,
+        _ => throw StateError('Intake content is not available'),
+      };
+
+  bool get _finished => state.result != null;
+
+  /// Selects or clears a region. A third region is not accepted (IQ-1).
+  void toggleRegion(String regionId) {
+    if (_finished) return;
+    final regions = {...state.regions};
+    if (!regions.remove(regionId)) {
+      if (regions.length >= IntakeResponse.maxRegions) return;
+      regions.add(regionId);
+    }
+    final asked = {
+      for (final q in _engine.questionnaire.questionsFor(regions)) q.id,
+    };
+    state = state._with(
+      regions: regions,
+      // Drop answers to questions that are no longer asked.
+      answers: {
+        for (final MapEntry(:key, :value) in state.answers.entries)
+          if (asked.contains(key)) key: value,
+      },
+    );
+  }
+
+  void submitRegions() {
+    if (_finished || !state.canLeaveRegions) return;
+    state = state._with(step: IntakeStep.redFlags);
+  }
+
+  void answerRedFlag(String questionId, {required bool yes}) {
+    if (_finished) return;
+    state = state._with(
+      redFlagAnswers: {...state.redFlagAnswers, questionId: yes},
+    );
+  }
+
+  void answer(String questionId, String optionId) {
+    if (_finished) return;
+    state = state._with(answers: {...state.answers, questionId: optionId});
+  }
+
+  /// One page back; nothing once there is a result.
+  void back() {
+    if (_finished || state.step == IntakeStep.regions) return;
+    state = state._with(step: IntakeStep.values[state.step.index - 1]);
+  }
+
+  /// Hands the answers so far to the rule engine. Called at the end of the
+  /// red-flag page and at the end of the questions page.
+  void submit() {
+    if (_finished || !state.canLeaveRegions) return;
+    final engine = _engine;
+    final result = engine.generate(
+      IntakeResponse(
+        answeredAt: DateTime.now(),
+        regions: state.regions,
+        redFlagAnswers: state.redFlagAnswers,
+        answers: state.answers,
+      ),
+    );
+    switch (result) {
+      case ProfessionalAdvice() || ProgrammeGenerated():
+        state = state._with(result: result);
+      case IntakeIncomplete(:final unansweredQuestionIds):
+        final redFlagIds = {
+          for (final q in engine.questionnaire.redFlagQuestions) q.id,
+        };
+        // The other questions are only shown once every red-flag question
+        // has an answer and none is "yes".
+        if (!unansweredQuestionIds.any(redFlagIds.contains)) {
+          state = state._with(step: IntakeStep.questions);
+        }
+    }
+  }
+}
+
+final intakeControllerProvider =
+    NotifierProvider<IntakeController, IntakeState>(IntakeController.new);

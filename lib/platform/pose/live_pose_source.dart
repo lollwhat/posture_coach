@@ -124,7 +124,28 @@ class LivePoseSource implements PoseSource {
   /// Throws [CameraAccessDenied] if access is denied or restricted, and
   /// [CameraException] if the camera is otherwise unavailable.
   @override
-  Future<void> start(CameraFacing facing, CaptureResolution resolution) async {
+  Future<void> start(CameraFacing facing, CaptureResolution resolution) =>
+      _serially(() => _startMappingErrors(facing, resolution));
+
+  /// Camera starts and stops run one at a time, in call order. Without
+  /// this, a stop and restart arriving while a start is still waiting (the
+  /// first start waits on the iOS permission prompt, which makes the app
+  /// inactive and then resumed) overlapped it: the first start disposed its
+  /// controller while the second was opening the same camera, which left a
+  /// preview with no frames.
+  Future<void> _queue = Future.value();
+
+  Future<void> _serially(Future<void> Function() op) {
+    final next = _queue.then((_) => op());
+    // A failed operation must not block the ones after it.
+    _queue = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _startMappingErrors(
+    CameraFacing facing,
+    CaptureResolution resolution,
+  ) async {
     try {
       await _start(facing, resolution);
     } on CameraException catch (e) {
@@ -145,9 +166,9 @@ class LivePoseSource implements PoseSource {
   };
 
   Future<void> _start(CameraFacing facing, CaptureResolution resolution) async {
-    await stop();
-    // Claim a new generation so an overlapping start() always loses and
-    // disposes its controller at the check below.
+    await _stop();
+    // Claim a new generation; frames from an older controller are ignored.
+    // (Starts and stops are serial, so the check below is only a guard.)
     final generation = ++_generation;
     final cameras = await availableCameras();
     final wanted = facing == CameraFacing.front
@@ -191,7 +212,9 @@ class LivePoseSource implements PoseSource {
 
   /// Stops the camera and waits for any in-flight detection to finish.
   @override
-  Future<void> stop() async {
+  Future<void> stop() => _serially(_stop);
+
+  Future<void> _stop() async {
     _generation++;
     final controller = _controller;
     _controller = null;

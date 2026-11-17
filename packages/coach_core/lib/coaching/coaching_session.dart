@@ -113,6 +113,17 @@ final class CoachingSession {
     );
   }
 
+  /// Tells the session that frames stopped arriving (coaching paused,
+  /// PP-5). Completed reps and hold time are kept; the rep or unbroken hold
+  /// in progress is dropped, so nothing that happened unseen is counted:
+  /// the next rep starts from the top, and the hold timer restarts from the
+  /// next in-position frame.
+  void breakContinuity() {
+    _reps?.breakContinuity();
+    _hold?.breakContinuity();
+    _rules.breakContinuity();
+  }
+
   static LandmarkSmoother _checked(LandmarkSmoother s, MeasureContext c) {
     if (s.minLikelihood != c.minLikelihood) {
       throw ArgumentError.value(

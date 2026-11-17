@@ -8,6 +8,9 @@ const leftSideColor = Colors.orange;
 const rightSideColor = Colors.lightBlueAccent;
 const midlineColor = Colors.white;
 
+/// Ring colour for joints a form cue points at (FC-4).
+const highlightColor = Colors.redAccent;
+
 Color sideColor(Joint joint) => joint.name.startsWith('left')
     ? leftSideColor
     : joint.name.startsWith('right')
@@ -53,12 +56,21 @@ const _bones = <(Joint, Joint)>[
 
 /// Draws the skeleton for the latest frame. Landmarks below
 /// [PoseFrame.defaultMinLikelihood] are drawn faint so dropouts are visible.
+///
+/// Joints in [highlight] are ringed in [highlightColor] (FC-4).
 class SkeletonPainter extends CustomPainter {
-  SkeletonPainter(this.frame, {required this.mirrorDisplay})
-    : super(repaint: frame);
+  SkeletonPainter(this.frame, {required this.mirrorDisplay, this.highlight})
+    : super(
+        repaint: highlight == null
+            ? frame
+            : Listenable.merge([frame, highlight]),
+      );
 
   final ValueListenable<PoseFrame?> frame;
   final bool mirrorDisplay;
+
+  /// Joints a form rule is pointing at right now, or `null` for none.
+  final ValueListenable<Set<Joint>>? highlight;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -99,9 +111,29 @@ class SkeletonPainter extends CustomPainter {
           ..color = sideColor(joint).withValues(alpha: strong(l) ? 1 : 0.3),
       );
     }
+    for (final joint in highlight?.value ?? const <Joint>{}) {
+      final l = f.landmarks[joint];
+      if (l == null) continue;
+      canvas
+        ..drawCircle(
+          at(l),
+          18,
+          Paint()..color = highlightColor.withValues(alpha: 0.35),
+        )
+        ..drawCircle(
+          at(l),
+          18,
+          Paint()
+            ..color = highlightColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4,
+        );
+    }
   }
 
   @override
   bool shouldRepaint(SkeletonPainter old) =>
-      old.frame != frame || old.mirrorDisplay != mirrorDisplay;
+      old.frame != frame ||
+      old.mirrorDisplay != mirrorDisplay ||
+      old.highlight != highlight;
 }

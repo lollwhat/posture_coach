@@ -242,6 +242,11 @@ final class RepCounter {
     return true;
   }
 
+  /// Forgets the rep in progress but keeps the count, for a break in the
+  /// frame stream (PP-5): the next rep must start from the top again, so a
+  /// movement the counter did not see is never completed as a rep.
+  void breakContinuity() => _phase = MovementPhase.waiting;
+
   void reset() {
     _phase = MovementPhase.waiting;
     _count = 0;
@@ -281,6 +286,13 @@ final class HoldTimer {
     if (_last case final last? when at > last) _held += at - last;
     _inPositionSince ??= at;
     _last = at;
+  }
+
+  /// Ends the current unbroken hold but keeps [held], for a break in the
+  /// frame stream (PP-5): the time until the next frame is never added.
+  void breakContinuity() {
+    _inPositionSince = null;
+    _last = null;
   }
 
   void reset() {

@@ -1,6 +1,8 @@
 import '../fixtures/recording_script.dart';
+import '../pose/joint.dart';
 import 'form_rule.dart';
 import 'json_read.dart';
+import 'measurement.dart';
 import 'movement.dart';
 
 /// One exercise's coaching data: camera view, rep or hold detection, form
@@ -10,14 +12,23 @@ final class ExerciseDefinition {
     required this.id,
     required this.cameraView,
     required this.movement,
+    String? name,
+    SetupGuide? setup,
     List<FormRule> rules = const [],
     Map<String, String> cues = const {},
-  }) : rules = List.unmodifiable(rules),
+  }) : name = name ?? id,
+       setup = setup ?? SetupGuide(),
+       rules = List.unmodifiable(rules),
        cues = Map.unmodifiable(cues) {
     if (!_idPattern.hasMatch(id)) {
       throw FormatException('Exercise: "id" must be snake_case', id);
     }
     final front = cameraView == CameraView.front;
+    if (front && this.setup.usesNearOrFar) {
+      throw FormatException(
+        'Exercise $id: setup uses near or far in a front view',
+      );
+    }
     if (front && movement.driver.usesNearOrFar) {
       throw FormatException(
         'Exercise $id: a front view has no near or far side',
@@ -67,6 +78,16 @@ final class ExerciseDefinition {
       movement: MovementDefinition.fromJson(
         readMap(json, 'movement', 'Exercise'),
       ),
+      name: switch (json['name']) {
+        null => null,
+        final String s when s.isNotEmpty => s,
+        _ => throw const FormatException('Exercise: "name" must be text'),
+      },
+      setup: switch (json['setup']) {
+        null => null,
+        final Map<String, Object?> m => SetupGuide.fromJson(m),
+        _ => throw const FormatException('Exercise: "setup" must be a map'),
+      },
       rules: [
         if (json.containsKey('rules'))
           for (final r in readList(json, 'rules', 'Exercise'))
@@ -82,8 +103,14 @@ final class ExerciseDefinition {
   /// Stable identifier, e.g. `wall_slide`; matches the file name.
   final String id;
 
+  /// Display name, e.g. "Wall slide"; the [id] when the data gives none.
+  final String name;
+
   /// The camera view the exercise is coached from (PP-1).
   final CameraView cameraView;
+
+  /// Placement and starting-position guidance shown before coaching (PP-1).
+  final SetupGuide setup;
 
   final MovementDefinition movement;
 
@@ -96,7 +123,99 @@ final class ExerciseDefinition {
   /// Whether a session needs a near side from setup.
   bool get needsNearSide => cameraView == CameraView.side;
 
+  /// The joints that must be measurable before coaching starts (PP-2) and
+  /// while it runs (PP-5): everything the driver reads, everything the form
+  /// rules read (except rules that cannot be measured in this view), and
+  /// what the view itself needs: both shoulders in a front view (the
+  /// body-size reference), and both shoulders and hips in a side view (the
+  /// plausibility check and the body-size reference).
+  ///
+  /// Rules without a threshold yet are included, so that setting a threshold
+  /// later does not change what "in frame" means.
+  Set<Joint> requiredJoints(MeasureContext context) => {
+    ...movement.driver.joints(context),
+    for (final r in rules)
+      if (r.status != ThresholdStatus.notMeasurableInView)
+        ...r.measurement.joints(context),
+    Joint.leftShoulder,
+    Joint.rightShoulder,
+    if (cameraView == CameraView.side) ...[Joint.leftHip, Joint.rightHip],
+  };
+
   static final _idPattern = RegExp(r'^[a-z][a-z0-9_]*$');
+}
+
+/// What the person is told before an exercise starts (PP-1): where the
+/// phone goes, which side faces it and, for split stances, which foot leads
+/// (D15). Text is data, like cue text.
+final class SetupGuide {
+  SetupGuide({this.leadingFoot, List<String> steps = const []})
+    : steps = List.unmodifiable(steps) {
+    if (leadingFoot != null &&
+        leadingFoot != SideSelector.near &&
+        leadingFoot != SideSelector.far) {
+      throw FormatException(
+        'setup: "leadingFoot" must be near or far, was ${leadingFoot!.name}',
+      );
+    }
+    if (steps.any((s) => s.isEmpty)) {
+      throw const FormatException('setup: steps must not be empty text');
+    }
+  }
+
+  /// Throws [FormatException] if [json] is malformed.
+  factory SetupGuide.fromJson(Map<String, Object?> json) => SetupGuide(
+    leadingFoot: switch (json['leadingFoot']) {
+      null => null,
+      final String s => SideSelector.fromName(s),
+      _ => throw const FormatException('setup: "leadingFoot" must be a name'),
+    },
+    steps: [
+      for (final s in readList(json, 'steps', 'setup'))
+        switch (s) {
+          final String t => t,
+          _ => throw const FormatException('setup: steps must be text'),
+        },
+    ],
+  );
+
+  /// Which foot is in front in a split stance, relative to the camera:
+  /// [SideSelector.near] or [SideSelector.far]. `null` when the feet are
+  /// level.
+  final SideSelector? leadingFoot;
+
+  /// Instructions in order. `{near}` and `{far}` stand for the side facing
+  /// the camera and the other one; see [stepsFor].
+  final List<String> steps;
+
+  /// Whether the guide refers to near or far sides, which only a side view
+  /// has.
+  bool get usesNearOrFar =>
+      leadingFoot != null ||
+      steps.any((s) => s.contains('{near}') || s.contains('{far}'));
+
+  /// The leading foot as an anatomical side, given the side that faces the
+  /// camera.
+  Side? leadingFootFor(Side nearSide) => switch (leadingFoot) {
+    null => null,
+    SideSelector.near => nearSide,
+    _ => nearSide.other,
+  };
+
+  /// [steps] with `{near}` and `{far}` replaced by "left" or "right".
+  /// [nearSide] is required when the guide [usesNearOrFar].
+  List<String> stepsFor(Side? nearSide) {
+    if (!usesNearOrFar) return steps;
+    if (nearSide == null) {
+      throw ArgumentError.notNull('nearSide');
+    }
+    return [
+      for (final s in steps)
+        s
+            .replaceAll('{near}', nearSide.name)
+            .replaceAll('{far}', nearSide.other.name),
+    ];
+  }
 }
 
 /// All exercise data shipped together under one rule-table version (RE-5).

@@ -15,6 +15,15 @@ void main() {
     expect(locationOf(container), Routes.dev);
   });
 
+  testWidgets('the real provider enables developer tools in a debug build', (
+    tester,
+  ) async {
+    // Tests run in debug mode, with no override of the provider.
+    final container = await pumpApp(tester, devTools: null);
+    expect(find.byTooltip('Developer tools'), findsOneWidget);
+    expect(allRoutePaths(container), contains(Routes.dev));
+  });
+
   testWidgets('a normal build offers no recording mode (D10, NF-4)', (
     tester,
   ) async {

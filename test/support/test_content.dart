@@ -169,7 +169,7 @@ Future<ProviderContainer> pumpApp(
   OnboardingRecord onboarding = completedOnboarding,
   AssetReader? assets,
   bool allowPlaceholder = false,
-  bool devTools = false,
+  bool? devTools = false,
   SettingsRepository? settings,
 }) async {
   await tester.pumpWidget(
@@ -181,7 +181,9 @@ Future<ProviderContainer> pumpApp(
         initialOnboardingProvider.overrideWithValue(onboarding),
         assetReaderProvider.overrideWithValue(assets ?? reviewedContent()),
         allowPlaceholderContentProvider.overrideWithValue(allowPlaceholder),
-        devToolsEnabledProvider.overrideWithValue(devTools),
+        // Null leaves the real, build-mode based provider in place.
+        if (devTools != null)
+          devToolsEnabledProvider.overrideWithValue(devTools),
       ],
       child: const PostureCoachApp(),
     ),

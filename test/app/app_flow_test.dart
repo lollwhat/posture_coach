@@ -382,9 +382,12 @@ void main() {
           expect(find.text("The app can't continue"), findsOneWidget);
           expect(find.byType(IntakeScreen), findsNothing);
           expect(find.bySubtype<ButtonStyleButton>(), findsNothing);
+          // The controller has no engine to work with.
           expect(
-            () => container.read(intakeControllerProvider.notifier).submit(),
-            returnsNormally,
+            () => container
+                .read(intakeControllerProvider.notifier)
+                .toggleRegion('shoulders'),
+            throwsStateError,
           );
           expect(container.read(intakeControllerProvider).result, isNull);
           routerOf(container).go(Routes.programme);

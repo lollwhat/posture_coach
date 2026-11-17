@@ -10,6 +10,7 @@ import 'package:posture_coach/platform/speech/speaker.dart';
 class FakePoseSource implements PoseSource {
   final _events = StreamController<PipelineEvent>.broadcast(sync: true);
   bool running = false;
+  bool disposed = false;
   int starts = 0;
 
   /// Camera access is off for the app (ON-4).
@@ -51,6 +52,7 @@ class FakePoseSource implements PoseSource {
   @override
   Future<void> dispose() async {
     running = false;
+    disposed = true;
     await _events.close();
   }
 

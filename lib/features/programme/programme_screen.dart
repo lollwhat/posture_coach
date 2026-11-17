@@ -17,8 +17,8 @@ class ProgrammeScreen extends StatelessWidget {
 
   final Programme programme;
 
-  /// Exercises coached in this run, by exercise id, with their summaries.
-  final Map<String, ExerciseSummary> completed;
+  /// Sets coached in this run, by exercise id, with their summaries.
+  final Map<String, List<ExerciseSummary>> completed;
 
   /// Opens coaching for one exercise.
   final void Function(BuildContext context, ProgrammeExercise exercise)
@@ -62,7 +62,7 @@ class ProgrammeScreen extends StatelessWidget {
                     for (final exercise in programme.exercises)
                       _ExerciseCard(
                         exercise: exercise,
-                        done: completed[exercise.exerciseId],
+                        done: completed[exercise.exerciseId] ?? const [],
                         onStart: () => onStartExercise(context, exercise),
                       ),
                     if (programme.omittedForTime.isNotEmpty)
@@ -90,17 +90,28 @@ class ProgrammeScreen extends StatelessWidget {
   }
 }
 
-/// "Done: 8 reps, 2 with a form cue" or "Done: held for 0:20" (FC-7).
-String doneText(ExerciseSummary s) {
+/// What one coached set did: "8 reps", "8 reps, 2 with a form cue" or
+/// "held for 0:20" (FC-7). Says nothing about form when no cue fired: with
+/// rule thresholds still unset, no cue does not mean good form.
+String setText(ExerciseSummary s) {
   if (s.isHold) {
     final t = s.held.inSeconds;
-    return 'Done: held for ${t ~/ 60}:${(t % 60).toString().padLeft(2, '0')}';
+    return 'held for ${t ~/ 60}:${(t % 60).toString().padLeft(2, '0')}';
   }
   final reps = '${s.repCount} ${s.repCount == 1 ? 'rep' : 'reps'}';
-  final flagged = s.flaggedRepCount == 0
-      ? 'no form cues'
-      : '${s.flaggedRepCount} with a form cue';
-  return 'Done: $reps, $flagged';
+  return s.flaggedRepCount == 0
+      ? reps
+      : '$reps, ${s.flaggedRepCount} with a form cue';
+}
+
+/// Progress on [e] in this run: "Set 1 of 2 done: 8 reps" or "All 2 sets
+/// done. Last set: 8 reps". Each Start coaches one set; a per-side
+/// exercise is coached on one side only (D15).
+String progressText(ProgrammeExercise e, List<ExerciseSummary> done) {
+  final last = setText(done.last);
+  return done.length >= e.sets
+      ? 'All ${e.sets} ${e.sets == 1 ? 'set' : 'sets'} done. Last set: $last'
+      : 'Set ${done.length} of ${e.sets} done: $last';
 }
 
 /// "2 × 8 reps each side" or "2 × 20 second hold".
@@ -121,8 +132,8 @@ class _ExerciseCard extends StatelessWidget {
 
   final ProgrammeExercise exercise;
 
-  /// The summary if it was coached in this run.
-  final ExerciseSummary? done;
+  /// The sets coached in this run, in order.
+  final List<ExerciseSummary> done;
   final VoidCallback onStart;
 
   @override
@@ -146,12 +157,12 @@ class _ExerciseCard extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                if (done case final done?) ...[
+                if (done.isNotEmpty) ...[
                   Icon(Icons.check_circle, color: colors.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      doneText(done),
+                      progressText(exercise, done),
                       key: ValueKey('done_${exercise.exerciseId}'),
                       style: text.bodyMedium,
                     ),
@@ -159,15 +170,18 @@ class _ExerciseCard extends StatelessWidget {
                 ] else
                   const Spacer(),
                 const SizedBox(width: 8),
-                done == null
-                    ? FilledButton(
-                        onPressed: onStart,
-                        child: const Text('Start'),
-                      )
-                    : OutlinedButton(
-                        onPressed: onStart,
-                        child: const Text('Do again'),
-                      ),
+                if (done.isEmpty)
+                  FilledButton(onPressed: onStart, child: const Text('Start'))
+                else if (done.length < exercise.sets)
+                  FilledButton(
+                    onPressed: onStart,
+                    child: Text('Start set ${done.length + 1}'),
+                  )
+                else
+                  OutlinedButton(
+                    onPressed: onStart,
+                    child: const Text('Do another set'),
+                  ),
               ],
             ),
           ],

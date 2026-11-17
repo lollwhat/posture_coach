@@ -105,15 +105,35 @@ void main() {
     await tapText(tester, 'Done');
     expect(locationOf(container), Routes.programme);
     expect(find.byType(CoachingScreen), findsNothing);
+    // One Start coaches one set of the two prescribed.
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('done_wall_slide'))).data,
-      'Done: 8 reps, no form cues',
+      'Set 1 of 2 done: 8 reps',
     );
-    expect(find.text('Do again'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Start'), findsNothing);
-    expect(container.read(programmeRunProvider)['wall_slide']!.repCount, 8);
-    // The camera was released.
-    expect(source.running, isFalse);
+    expect(find.text('Start set 2'), findsOneWidget);
+    expect(
+      container.read(programmeRunProvider)['wall_slide']!.single.repCount,
+      8,
+    );
+    // Leaving the screen disposed the camera source.
+    expect(source.disposed, isTrue);
+  });
+
+  testWidgets('a quick double tap on Start opens coaching once', (
+    tester,
+  ) async {
+    final container = await openProgramme(tester);
+    final startButton = find.widgetWithText(FilledButton, 'Start');
+    await tester.tap(startButton);
+    await tester.tap(startButton, warnIfMissed: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      routerOf(container).routerDelegate.currentConfiguration.matches
+          .where((m) => m.matchedLocation == Routes.coach('wall_slide'))
+          .length,
+      1,
+    );
   });
 
   testWidgets('leaving from the setup step does not mark the exercise done', (
@@ -128,25 +148,38 @@ void main() {
     expect(container.read(programmeRunProvider), isEmpty);
   });
 
-  test('doneText reports reps with form cues, and hold time', () {
+  test('progress text reports sets, reps, form cues and hold time', () {
     RepResult rep(int n, {bool flagged = false}) => RepResult(
       number: n,
       completedAt: Duration(seconds: n),
       flaggedRules: flagged ? const ['r'] : const [],
     );
-    expect(
-      doneText(
-        ExerciseSummary(
-          exerciseId: 'x',
-          isHold: false,
-          reps: [rep(1), rep(2, flagged: true)],
-          held: Duration.zero,
-        ),
-      ),
-      'Done: 2 reps, 1 with a form cue',
+    final set = ExerciseSummary(
+      exerciseId: 'x',
+      isHold: false,
+      reps: [rep(1), rep(2, flagged: true)],
+      held: Duration.zero,
+    );
+    expect(setText(set), '2 reps, 1 with a form cue');
+    final twoSets = ProgrammeExercise(
+      exerciseId: 'x',
+      name: 'X',
+      block: ExerciseBlock.strengthening,
+      sets: 2,
+      reps: 2,
+      reasons: const ['Because.'],
+      estimatedSeconds: 10,
     );
     expect(
-      doneText(
+      progressText(twoSets, [set]),
+      'Set 1 of 2 done: 2 reps, 1 with a form cue',
+    );
+    expect(
+      progressText(twoSets, [set, set]),
+      'All 2 sets done. Last set: 2 reps, 1 with a form cue',
+    );
+    expect(
+      setText(
         ExerciseSummary(
           exerciseId: 'x',
           isHold: true,
@@ -154,7 +187,7 @@ void main() {
           held: const Duration(seconds: 65),
         ),
       ),
-      'Done: held for 1:05',
+      'held for 1:05',
     );
   });
 }

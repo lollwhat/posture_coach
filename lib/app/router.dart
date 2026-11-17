@@ -1,3 +1,4 @@
+import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -107,11 +108,32 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-class _ProgrammeRoute extends ConsumerWidget {
+class _ProgrammeRoute extends ConsumerStatefulWidget {
   const _ProgrammeRoute();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ProgrammeRoute> createState() => _ProgrammeRouteState();
+}
+
+class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
+  /// A coaching route is open; a second tap on Start (before the first push
+  /// has shown) must not open another on top of it.
+  bool _coaching = false;
+
+  Future<void> _start(BuildContext context, ProgrammeExercise exercise) async {
+    if (_coaching) return;
+    _coaching = true;
+    try {
+      // The coaching screen asks for camera access when it first needs the
+      // camera (ON-4).
+      await context.push<void>(Routes.coach(exercise.exerciseId));
+    } finally {
+      _coaching = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final programme = ref.watch(intakeControllerProvider).programme;
     // The redirect only lets this route open with a programme.
     if (programme == null) return const SizedBox.shrink();
@@ -120,10 +142,7 @@ class _ProgrammeRoute extends ConsumerWidget {
       programme: programme,
       showPlaceholderBanner: gate is ContentReady && gate.showPlaceholderBanner,
       completed: ref.watch(programmeRunProvider),
-      // The coaching screen asks for camera access when it first needs the
-      // camera (ON-4).
-      onStartExercise: (context, exercise) =>
-          context.push(Routes.coach(exercise.exerciseId)),
+      onStartExercise: _start,
     );
   }
 }

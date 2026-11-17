@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 
 import 'coaching_screen.dart';
 
-/// Developer entry to the coaching flow, until the programme screen starts
-/// it: pick an exercise, the side facing the camera and a rep target.
+/// Developer entry to the coaching flow, outside the programme: pick an
+/// exercise, the side facing the camera (including the untested right side)
+/// and a rep target.
 class CoachingDebugEntry extends StatefulWidget {
   const CoachingDebugEntry({super.key});
 

@@ -12,9 +12,13 @@ class ProgrammeScreen extends StatelessWidget {
     required this.programme,
     required this.onStartExercise,
     this.showPlaceholderBanner = false,
+    this.completed = const {},
   });
 
   final Programme programme;
+
+  /// Exercises coached in this run, by exercise id, with their summaries.
+  final Map<String, ExerciseSummary> completed;
 
   /// Opens coaching for one exercise.
   final void Function(BuildContext context, ProgrammeExercise exercise)
@@ -58,6 +62,7 @@ class ProgrammeScreen extends StatelessWidget {
                     for (final exercise in programme.exercises)
                       _ExerciseCard(
                         exercise: exercise,
+                        done: completed[exercise.exerciseId],
                         onStart: () => onStartExercise(context, exercise),
                       ),
                     if (programme.omittedForTime.isNotEmpty)
@@ -85,6 +90,19 @@ class ProgrammeScreen extends StatelessWidget {
   }
 }
 
+/// "Done: 8 reps, 2 with a form cue" or "Done: held for 0:20" (FC-7).
+String doneText(ExerciseSummary s) {
+  if (s.isHold) {
+    final t = s.held.inSeconds;
+    return 'Done: held for ${t ~/ 60}:${(t % 60).toString().padLeft(2, '0')}';
+  }
+  final reps = '${s.repCount} ${s.repCount == 1 ? 'rep' : 'reps'}';
+  final flagged = s.flaggedRepCount == 0
+      ? 'no form cues'
+      : '${s.flaggedRepCount} with a form cue';
+  return 'Done: $reps, $flagged';
+}
+
 /// "2 × 8 reps each side" or "2 × 20 second hold".
 String dosageText(ProgrammeExercise e) {
   final amount = switch (e) {
@@ -95,14 +113,22 @@ String dosageText(ProgrammeExercise e) {
 }
 
 class _ExerciseCard extends StatelessWidget {
-  const _ExerciseCard({required this.exercise, required this.onStart});
+  const _ExerciseCard({
+    required this.exercise,
+    required this.done,
+    required this.onStart,
+  });
 
   final ProgrammeExercise exercise;
+
+  /// The summary if it was coached in this run.
+  final ExerciseSummary? done;
   final VoidCallback onStart;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     return Card(
       key: ValueKey('exercise_${exercise.exerciseId}'),
       margin: const EdgeInsets.only(top: 16),
@@ -118,12 +144,31 @@ class _ExerciseCard extends StatelessWidget {
             for (final reason in exercise.reasons)
               Text(reason, style: text.bodyMedium),
             const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: onStart,
-                child: const Text('Start'),
-              ),
+            Row(
+              children: [
+                if (done case final done?) ...[
+                  Icon(Icons.check_circle, color: colors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      doneText(done),
+                      key: ValueKey('done_${exercise.exerciseId}'),
+                      style: text.bodyMedium,
+                    ),
+                  ),
+                ] else
+                  const Spacer(),
+                const SizedBox(width: 8),
+                done == null
+                    ? FilledButton(
+                        onPressed: onStart,
+                        child: const Text('Start'),
+                      )
+                    : OutlinedButton(
+                        onPressed: onStart,
+                        child: const Text('Do again'),
+                      ),
+              ],
             ),
           ],
         ),

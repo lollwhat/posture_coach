@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/router.dart';
 import 'package:posture_coach/app/routes.dart';
+import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/intake/intake_controller.dart';
 import 'package:posture_coach/features/intake/intake_screen.dart';
 import 'package:posture_coach/features/intake/professional_advice_screen.dart';
@@ -26,7 +27,18 @@ const _everyLocation = [
   Routes.intake,
   Routes.professionalAdvice,
   Routes.programme,
+  Routes.coachPattern,
+  '/coach/wall_slide',
+  '/coach/split_squat',
+  '/coach/no_such_exercise',
   Routes.dev,
+];
+
+/// Every registered route, plus concrete coaching paths.
+List<String> _pathsToTry(ProviderContainer container) => [
+  ...allRoutePaths(container),
+  Routes.coach('wall_slide'),
+  Routes.coach('split_squat'),
 ];
 
 /// Every onboarding record that is not complete.
@@ -171,6 +183,47 @@ void main() {
       );
     });
 
+    test(
+      'coaching opens only for an exercise in the generated programme',
+      () async {
+        for (final id in ['wall_slide', 'split_squat']) {
+          expect(
+            redirectFor(
+              location: Routes.coach(id),
+              onboarding: done,
+              intake: IntakeState(),
+            ),
+            Routes.intake,
+            reason: id,
+          );
+        }
+        // A shoulders-only programme: wall slide.
+        final intake = await _intake(redFlag: false);
+        expect(intake.programme!.exercises.map((e) => e.exerciseId), [
+          'wall_slide',
+        ]);
+        expect(
+          redirectFor(
+            location: Routes.coach('wall_slide'),
+            onboarding: done,
+            intake: intake,
+          ),
+          isNull,
+        );
+        for (final location in [
+          Routes.coach('split_squat'),
+          Routes.coach('no_such_exercise'),
+          Routes.coachPattern,
+        ]) {
+          expect(
+            redirectFor(location: location, onboarding: done, intake: intake),
+            Routes.programme,
+            reason: location,
+          );
+        }
+      },
+    );
+
     test('professional advice is not reachable without a red flag', () {
       expect(
         redirectFor(
@@ -192,14 +245,19 @@ void main() {
         devTools: true,
       );
       expect(find.byType(DisclaimerScreen), findsOneWidget);
-      for (final path in allRoutePaths(container)) {
-        routerOf(container).go(path);
-        await tester.pumpAndSettle();
-        expect(locationOf(container), Routes.disclaimer, reason: path);
-        expect(find.byType(DisclaimerScreen), findsOneWidget);
-        routerOf(container).push(path);
-        await tester.pumpAndSettle();
-        expect(locationOf(container), Routes.disclaimer, reason: path);
+      expect(allRoutePaths(container), contains(Routes.coachPattern));
+      for (final path in _pathsToTry(container)) {
+        for (final navigate in [
+          routerOf(container).go,
+          routerOf(container).push,
+          routerOf(container).replace,
+        ]) {
+          navigate(path);
+          await tester.pumpAndSettle();
+          expect(locationOf(container), Routes.disclaimer, reason: path);
+          expect(find.byType(DisclaimerScreen), findsOneWidget);
+          expect(find.byType(CoachingScreen), findsNothing);
+        }
       }
     });
 
@@ -215,7 +273,8 @@ void main() {
 
       expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
       expect(allRoutePaths(container), contains(Routes.programme));
-      for (final path in allRoutePaths(container)) {
+      expect(allRoutePaths(container), contains(Routes.coachPattern));
+      for (final path in _pathsToTry(container)) {
         for (final navigate in [
           routerOf(container).go,
           routerOf(container).push,
@@ -227,6 +286,7 @@ void main() {
           expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
           expect(find.byType(ProgrammeScreen), findsNothing);
           expect(find.byType(IntakeScreen), findsNothing);
+          expect(find.byType(CoachingScreen), findsNothing);
         }
       }
 
@@ -269,6 +329,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(locationOf(container), Routes.intake);
       expect(find.byType(ProgrammeScreen), findsNothing);
+    });
+
+    testWidgets('the coaching route is closed until a programme exists', (
+      tester,
+    ) async {
+      final container = await pumpApp(tester);
+      for (final navigate in [
+        routerOf(container).go,
+        routerOf(container).push,
+        routerOf(container).replace,
+      ]) {
+        navigate(Routes.coach('wall_slide'));
+        await tester.pumpAndSettle();
+        expect(locationOf(container), Routes.intake);
+        expect(find.byType(CoachingScreen), findsNothing);
+      }
     });
 
     testWidgets('placeholder content keeps the programme route closed in a '

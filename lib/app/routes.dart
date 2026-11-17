@@ -8,6 +8,12 @@ abstract final class Routes {
   static const professionalAdvice = '/professional-advice';
   static const programme = '/programme';
 
+  /// Live coaching for one exercise of the programme: [coach] gives the
+  /// path for an exercise id.
+  static const coachPattern = '/coach/:exerciseId';
+  static const coachPrefix = '/coach/';
+  static String coach(String exerciseId) => '$coachPrefix$exerciseId';
+
   /// Developer screens; only registered in debug and recording builds.
   static const dev = '/dev';
 

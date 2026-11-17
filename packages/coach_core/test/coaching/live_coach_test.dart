@@ -349,6 +349,22 @@ void main() {
       }
     });
 
+    test('the second take, with its own still start, runs live as '
+        'recorded: starts once, never pauses, counts every rep', () {
+      final second = PoseFixture.decode(
+        File(
+          'test/fixtures/recorded/'
+          'split_squat_side_v2_front_developer_20261117T075158Z.json',
+        ).readAsStringSync(),
+      );
+      final c = LiveCoach(exercise: splitSquat, nearSide: Side.left);
+      final events = [
+        for (final f in second.frames) ?c.addFrame(f.timestamp, f).event,
+      ];
+      expect(events, [CoachEvent.started]);
+      expect(c.session.repCount, second.labels.script.expectedRepCount);
+    });
+
     test('run live: starts once, never pauses, and counts every rep after '
         'a still start', () {
       final c = LiveCoach(exercise: splitSquat, nearSide: Side.left);

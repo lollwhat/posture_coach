@@ -27,7 +27,7 @@
     "topLevel": 122,
     "bottomLevel": 115,
     "status": "provisional",
-    "source": "Increment 1 baseline fixtures, developer only: one front-camera take of split_squat_side_v2 (17 Nov 2026, left side to the camera, left foot forward, D15). On it the knee stayed at or above 127.5 degrees between reps and the shallowest scripted rep reached 111.7 degrees, so the margins are small (about 5 and 3 degrees) and rest on a single take; re-derive when more takes exist. The 26 Oct front-camera take (back leg nearest the camera) also counts 11 of 11 with these levels. Rep detection only, not a form threshold."
+    "source": "Increment 1 baseline fixtures, developer only: two front-camera takes of split_squat_side_v2 (17 Nov 2026, left side to the camera, left foot forward, D15). Between reps the knee stayed at or above 127.5 degrees, and the shallowest scripted rep reached 111.7 degrees on the first take and 101.7 on the second, so the smallest margins are about 5 degrees at the top and 3 at the bottom, both on the first take. The 26 Oct front-camera take (back leg nearest the camera) also counts 11 of 11 with these levels. Rep detection only, not a form threshold."
   },
   "rules": [
     {

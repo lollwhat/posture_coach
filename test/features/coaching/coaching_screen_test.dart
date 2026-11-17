@@ -19,6 +19,9 @@ class FakePoseSource implements PoseSource {
   bool running = false;
   int starts = 0;
 
+  /// Camera access is off for the app (ON-4).
+  bool denyAccess = false;
+
   /// Emits one detector result at [at]; [frame] `null` means no pose.
   void emit(Duration at, PoseFrame? frame) {
     _events
@@ -44,6 +47,7 @@ class FakePoseSource implements PoseSource {
   @override
   Future<void> start(CameraFacing facing, CaptureResolution resolution) async {
     expect(facing, CameraFacing.front, reason: 'D14');
+    if (denyAccess) throw const CameraAccessDenied('test');
     running = true;
     starts++;
   }
@@ -106,9 +110,12 @@ void main() {
     String exerciseId = 'wall_slide',
     Side? nearSide,
     int? targetReps,
+    int? targetHoldSeconds,
     Map<String, double> wallSlideThresholds = const {},
+    ExerciseTable? table,
+    bool denyAccess = false,
   }) async {
-    source = FakePoseSource();
+    source = FakePoseSource()..denyAccess = denyAccess;
     speaker = FakeSpeaker();
     // Asset futures cached by an earlier test never complete in this one.
     rootBundle.clear();
@@ -119,6 +126,8 @@ void main() {
           speakerFactoryProvider.overrideWithValue(() => speaker),
           // Test-only thresholds, to exercise the cue path: every shipped
           // threshold is still null.
+          if (table != null)
+            exerciseTableProvider.overrideWith((ref) async => table),
           if (wallSlideThresholds.isNotEmpty)
             exerciseTableProvider.overrideWith(
               (ref) async => ExerciseTable(
@@ -144,6 +153,7 @@ void main() {
             exerciseId: exerciseId,
             nearSide: nearSide,
             targetReps: targetReps,
+            targetHoldSeconds: targetHoldSeconds,
           ),
         ),
       ),
@@ -181,6 +191,69 @@ void main() {
     expect(find.text('Stand side-on to the phone'), findsOneWidget);
     expect(find.text('Left side faces the phone'), findsOneWidget);
     expect(find.text('Left foot in front'), findsOneWidget);
+  });
+
+  testWidgets('without a near side, split squat uses the side its data '
+      'names: left side to the phone, left foot forward (D15)', (tester) async {
+    await pumpScreen(tester, exerciseId: 'split_squat');
+    expect(find.text('Left side faces the phone'), findsOneWidget);
+    expect(find.text('Left foot in front'), findsOneWidget);
+    expect(find.textContaining('left side facing the phone'), findsOneWidget);
+  });
+
+  group('camera access (ON-4)', () {
+    testWidgets('is not asked for on the setup step', (tester) async {
+      await pumpScreen(tester);
+      expect(source.starts, 0);
+    });
+
+    testWidgets('a denial shows how to turn it on, without crashing, and '
+        'Try again starts coaching once it is allowed', (tester) async {
+      await pumpScreen(tester, denyAccess: true);
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Camera access is off'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('camera-denied-steps'))).data,
+        contains('Settings'),
+      );
+      expect(source.running, isFalse);
+      expect(speaker.said, isEmpty);
+
+      // Still denied: the same help, no crash.
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(find.text('Camera access is off'), findsOneWidget);
+
+      source.denyAccess = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(find.text('Camera access is off'), findsNothing);
+      expect(source.running, isTrue);
+      expect(find.text('Getting ready'), findsOneWidget);
+      expect(
+        speaker.said,
+        contains('Get into position. I will start when I can see you.'),
+      );
+    });
+
+    testWidgets('coming back from Settings tries again by itself', (
+      tester,
+    ) async {
+      await pumpScreen(tester, denyAccess: true);
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      expect(find.text('Camera access is off'), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      source.denyAccess = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(source.running, isTrue);
+      expect(find.text('Getting ready'), findsOneWidget);
+    });
   });
 
   testWidgets('does not start while no pose is seen (PP-2)', (tester) async {
@@ -326,6 +399,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('3 reps'), findsOneWidget);
     expect(speaker.said.last, '3. Done.');
+  });
+
+  testWidgets('a hold ends by itself at the target time', (tester) async {
+    // Test-only hold that the recorded wall slide frames are always "in
+    // position" for; it checks the timing path, not a real exercise.
+    final hold = ExerciseDefinition.fromJson({
+      'id': 'demo_hold',
+      'name': 'Demo hold',
+      'cameraView': 'front',
+      'movement': {
+        'type': 'hold',
+        'driver': {
+          'type': 'verticalOffset',
+          'points': ['shoulder', 'wrist'],
+          'side': 'mean',
+        },
+        'inPositionWhen': 'greaterThan',
+        'level': -100,
+        'status': 'provisional',
+        'source': 'test',
+      },
+    });
+    await pumpScreen(
+      tester,
+      exerciseId: 'demo_hold',
+      targetHoldSeconds: 3,
+      table: ExerciseTable(version: 'test', exercises: {'demo_hold': hold}),
+    );
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await play(tester, liveTake);
+    await tester.pumpAndSettle();
+    expect(find.text('Held for 0:03'), findsOneWidget);
+    expect(speaker.said.last, 'Done.');
   });
 
   testWidgets('an unknown exercise shows an error, not a crash', (

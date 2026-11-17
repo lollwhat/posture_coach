@@ -13,7 +13,7 @@
   },
   "movement": {
     "type": "reps",
-    "notes": "Driver: near-side knee angle (the near side is fixed at setup). Top is standing; bottom is the lowered position. The levels were derived with the BACK leg nearest the camera (right side near, left foot forward); whether they carry over when the front leg is nearest is not yet checked.",
+    "notes": "Driver: near-side knee angle. The near side is fixed at setup and is the leading (front) leg (D15). Top is standing in the split stance; bottom is the lowered position.",
     "driver": {
       "type": "jointAngle",
       "points": [
@@ -24,10 +24,10 @@
       "side": "near"
     },
     "direction": "decreasing",
-    "topLevel": 118,
-    "bottomLevel": 108,
+    "topLevel": 122,
+    "bottomLevel": 115,
     "status": "provisional",
-    "source": "Increment 1 baseline fixtures, 26 Oct 2026, developer only (split_squat_side_v1, front camera; recorded right side to the camera with the left foot forward, so the near knee was the back knee). Rep detection only, not a form threshold."
+    "source": "Increment 1 baseline fixtures, developer only: one front-camera take of split_squat_side_v2 (17 Nov 2026, left side to the camera, left foot forward, D15). On it the knee stayed at or above 127.5 degrees between reps and the shallowest scripted rep reached 111.7 degrees, so the margins are small (about 5 and 3 degrees) and rest on a single take; re-derive when more takes exist. The 26 Oct front-camera take (back leg nearest the camera) also counts 11 of 11 with these levels. Rep detection only, not a form threshold."
   },
   "rules": [
     {

@@ -1,0 +1,502 @@
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'coaching_controller.dart';
+import 'debug_thresholds.dart';
+import 'pose_spike/skeleton_painter.dart';
+
+/// Coaches one exercise live: setup guidance (PP-1), framing check (PP-2),
+/// skeleton overlay with reps or hold time (FC-1, FC-6), cues (FC-4, FC-5),
+/// pause when out of frame (PP-5) and an end-of-exercise summary (FC-7).
+///
+/// Front camera, portrait only (D14, D23). Self-contained: it brings its own
+/// provider scope, so it works with or without one above it.
+class CoachingScreen extends StatelessWidget {
+  const CoachingScreen({
+    super.key,
+    required this.exerciseId,
+    this.nearSide,
+    this.targetReps,
+    this.onFinished,
+  });
+
+  /// An id from `assets/exercises/`, e.g. `wall_slide`.
+  final String exerciseId;
+
+  /// The side facing the camera; required for side-view exercises.
+  final Side? nearSide;
+
+  /// Ends the exercise by itself after this many reps; `null` leaves it to
+  /// the Finish button.
+  final int? targetReps;
+
+  /// Called with the summary when the person leaves the summary step.
+  /// Defaults to popping the route with the summary as its result.
+  final void Function(ExerciseSummary summary)? onFinished;
+
+  @override
+  Widget build(BuildContext context) => ProviderScope(
+    child: _CoachingView(
+      args: (
+        exerciseId: exerciseId,
+        nearSide: nearSide,
+        targetReps: targetReps,
+      ),
+      onFinished: onFinished,
+    ),
+  );
+}
+
+class _CoachingView extends ConsumerStatefulWidget {
+  const _CoachingView({required this.args, this.onFinished});
+
+  final CoachingArgs args;
+  final void Function(ExerciseSummary summary)? onFinished;
+
+  @override
+  ConsumerState<_CoachingView> createState() => _CoachingViewState();
+}
+
+class _CoachingViewState extends ConsumerState<_CoachingView>
+    with WidgetsBindingObserver {
+  CoachingController get _controller =>
+      ref.read(coachingControllerProvider(widget.args).notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // FrameGeometry assumes a portrait-up UI (D23).
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.inactive || AppLifecycleState.paused:
+        _controller.onInterrupted();
+      case AppLifecycleState.resumed:
+        _controller.onResumed();
+      default:
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    SystemChrome.setPreferredOrientations([]);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(coachingControllerProvider(widget.args));
+    final exercise = state.exercise;
+    if (state.error != null && state.step != CoachingStep.summary) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(state.error!),
+        ),
+      );
+    }
+    if (exercise == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return switch (state.step) {
+      CoachingStep.setup => _SetupStep(
+        exercise: exercise,
+        nearSide: widget.args.nearSide,
+        onStart: _controller.startLive,
+      ),
+      CoachingStep.live => _LiveStep(
+        state: state,
+        controller: _controller,
+        nearSide: widget.args.nearSide,
+      ),
+      CoachingStep.summary => _SummaryStep(
+        exercise: exercise,
+        state: state,
+        onDone: () {
+          final summary = state.summary!;
+          if (widget.onFinished case final f?) {
+            f(summary);
+          } else {
+            Navigator.of(context).pop(summary);
+          }
+        },
+      ),
+    };
+  }
+}
+
+String _viewLabel(CameraView view) => switch (view) {
+  CameraView.front => 'Face the phone',
+  CameraView.side => 'Stand side-on to the phone',
+};
+
+/// PP-1: the required view, which side faces the camera, the leading foot
+/// and phone placement, before every exercise.
+class _SetupStep extends StatelessWidget {
+  const _SetupStep({
+    required this.exercise,
+    required this.nearSide,
+    required this.onStart,
+  });
+
+  final ExerciseDefinition exercise;
+  final Side? nearSide;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final leading = nearSide == null
+        ? null
+        : exercise.setup.leadingFootFor(nearSide!);
+    final facts = [
+      (Icons.videocam, _viewLabel(exercise.cameraView)),
+      if (nearSide case final side?)
+        (Icons.switch_left, '${_cap(side.name)} side faces the phone'),
+      if (leading != null)
+        (Icons.directions_walk, '${_cap(leading.name)} foot in front'),
+      (Icons.stay_current_portrait, 'Phone upright, front camera'),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: Text(exercise.name)),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Set up', style: theme.textTheme.headlineSmall),
+              const SizedBox(height: 12),
+              for (final (icon, text) in facts)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(icon, color: theme.colorScheme.primary),
+                  title: Text(text, style: theme.textTheme.titleMedium),
+                ),
+              const Divider(),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final (i, step)
+                        in exercise.setup.stepsFor(nearSide).indexed)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          '${i + 1}. $step',
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Counting starts by itself once the camera can see '
+                      'you. Nothing from the camera is saved or sent.',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton(onPressed: onStart, child: const Text("I'm set up")),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _cap(String s) => s[0].toUpperCase() + s.substring(1);
+
+/// `leftAnkle` → "left ankle".
+String jointLabel(Joint joint) => joint.name.replaceAllMapped(
+  RegExp('[A-Z]'),
+  (m) => ' ${m[0]!.toLowerCase()}',
+);
+
+class _LiveStep extends StatelessWidget {
+  const _LiveStep({
+    required this.state,
+    required this.controller,
+    required this.nearSide,
+  });
+
+  final CoachingState state;
+  final CoachingController controller;
+  final Side? nearSide;
+
+  @override
+  Widget build(BuildContext context) {
+    final exercise = state.exercise!;
+    final isHold = exercise.movement is HoldDefinition;
+    final coaching = state.stage == CoachStage.coaching;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: controller.buildPreview(
+              overlay: CustomPaint(
+                painter: SkeletonPainter(
+                  controller.latestFrame,
+                  mirrorDisplay: controller.previewMirrored,
+                  highlight: controller.highlight,
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (kDebugThresholdsEnabled)
+                    const _Banner(
+                      color: Colors.purple,
+                      text: 'DEBUG THRESHOLDS: made-up test values',
+                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _Panel(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                exercise.name,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                ),
+                              ),
+                              Text(
+                                switch (state.stage) {
+                                  CoachStage.framing => 'Getting ready',
+                                  CoachStage.paused => 'Paused',
+                                  CoachStage.coaching => _phaseLabel(
+                                    state.phase,
+                                  ),
+                                },
+                                key: const Key('phase'),
+                                style: const TextStyle(color: Colors.white70),
+                              ),
+                              if (!kReleaseMode)
+                                Text(
+                                  '${state.processedFps ?? '-'} fps',
+                                  style: const TextStyle(
+                                    color: Colors.white54,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      _Panel(
+                        child: Column(
+                          children: [
+                            Text(
+                              isHold
+                                  ? _clock(state.heldSeconds)
+                                  : '${state.repCount}',
+                              key: const Key('count'),
+                              style: TextStyle(
+                                color: coaching ? Colors.white : Colors.white54,
+                                fontSize: 64,
+                                fontWeight: FontWeight.bold,
+                                height: 1,
+                              ),
+                            ),
+                            Text(
+                              isHold ? 'held' : 'reps',
+                              style: const TextStyle(color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (!coaching)
+                    _Banner(
+                      color: state.stage == CoachStage.paused
+                          ? Colors.red.shade700
+                          : Colors.amber.shade800,
+                      text: _framingText(state, nearSide),
+                    ),
+                  const Spacer(),
+                  if (state.cueText case final cue?)
+                    _Banner(color: Colors.redAccent.shade700, text: cue),
+                  const SizedBox(height: 8),
+                  FilledButton.tonal(
+                    onPressed: controller.finish,
+                    child: const Text('Finish'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _framingText(CoachingState state, Side? nearSide) {
+  final lead = state.stage == CoachStage.paused ? 'Paused. ' : '';
+  return switch (state.problem) {
+    FramingProblem.none => '${lead}Hold still, starting…',
+    FramingProblem.wrongSide =>
+      '$lead${framingPrompt(state.problem, nearSide)}',
+    FramingProblem.notInFrame =>
+      '$lead${framingPrompt(state.problem, nearSide)}'
+          '${state.missing.isEmpty || state.missing.length > 4 ? '' : '\nCannot see: ${state.missing.map(jointLabel).join(', ')}'}',
+  };
+}
+
+String _phaseLabel(MovementPhase phase) => switch (phase) {
+  MovementPhase.waiting => 'Go to the start position',
+  MovementPhase.top => 'Start position',
+  MovementPhase.descending => 'Moving out',
+  MovementPhase.bottom => 'End position',
+  MovementPhase.ascending => 'Coming back',
+  MovementPhase.holding => 'Holding',
+};
+
+String _clock(int seconds) =>
+    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(
+      color: Colors.black54,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: child,
+  );
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({required this.color, required this.text});
+
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(12),
+    margin: const EdgeInsets.only(bottom: 8),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
+
+/// FC-7: reps (or hold time) and the reps each rule flagged. In memory
+/// only; nothing is stored yet.
+class _SummaryStep extends StatelessWidget {
+  const _SummaryStep({
+    required this.exercise,
+    required this.state,
+    required this.onDone,
+  });
+
+  final ExerciseDefinition exercise;
+  final CoachingState state;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final summary = state.summary!;
+    final byRule = summary.flaggedRepsByRule;
+    final rulesById = {for (final r in exercise.rules) r.id: r};
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(exercise.name),
+        automaticallyImplyLeading: false,
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                summary.isHold
+                    ? 'Held for ${_clock(summary.held.inSeconds)}'
+                    : '${summary.repCount} reps',
+                key: const Key('summary-count'),
+                style: theme.textTheme.displaySmall,
+              ),
+              const SizedBox(height: 8),
+              if (!summary.isHold)
+                Text(
+                  summary.flaggedRepCount == 0
+                      ? 'No form cues were given.'
+                      : '${summary.flaggedRepCount} of ${summary.repCount} '
+                            'reps had a form cue:',
+                  style: theme.textTheme.titleMedium,
+                ),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final MapEntry(key: id, value: n) in byRule.entries)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(exercise.cues[rulesById[id]?.cueId] ?? id),
+                        trailing: Text(
+                          '$n ${n == 1 ? 'rep' : 'reps'}',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                    if (!kReleaseMode && state.performance != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: SelectableText(
+                          state.performance!,
+                          style: const TextStyle(
+                            fontFamily: 'Courier',
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              FilledButton(onPressed: onDone, child: const Text('Done')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

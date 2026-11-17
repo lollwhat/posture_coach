@@ -54,7 +54,11 @@ class PoseSpikeController extends ChangeNotifier {
   /// they survive a dropped debugger connection; lost when the app closes.
   final List<String> reports = [];
 
+  /// While `true`, [start] does nothing: another screen owns the camera.
+  bool suspended = false;
+
   Future<void> start() async {
+    if (suspended) return;
     error = null;
     notifyListeners();
     try {

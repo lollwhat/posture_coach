@@ -1,0 +1,453 @@
+import 'dart:async';
+
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../platform/pose/live_pose_source.dart';
+import '../../platform/pose/pose_source.dart';
+import '../../platform/speech/speaker.dart';
+import 'coaching_providers.dart';
+
+/// What to coach: the exercise, the side facing the camera (side views
+/// only) and, optionally, the number of reps after which the exercise ends
+/// by itself.
+typedef CoachingArgs = ({String exerciseId, Side? nearSide, int? targetReps});
+
+/// The three steps of one coached exercise.
+enum CoachingStep {
+  /// Placement guidance (PP-1); the camera is off.
+  setup,
+
+  /// Camera on: framing check, then coaching.
+  live,
+
+  /// End-of-exercise summary (FC-7).
+  summary,
+}
+
+/// What the framing check asks the person to fix.
+enum FramingProblem { none, notInFrame, wrongSide }
+
+/// Display settings (not clinical, provisional).
+abstract final class CoachingUi {
+  /// How long a cue's text and joint highlight stay on screen (FC-4).
+  static const cueShownFor = Duration(milliseconds: 2500);
+
+  /// How long a framing problem must last before it is spoken, and the
+  /// minimum time between two spoken framing prompts.
+  static const promptAfter = Duration(seconds: 2);
+  static const promptEvery = Duration(seconds: 8);
+}
+
+/// Everything the coaching screen shows, except the per-frame skeleton and
+/// highlight, which go through [CoachingController.latestFrame] and
+/// [CoachingController.highlight] so they repaint without rebuilding.
+@immutable
+class CoachingState {
+  const CoachingState({
+    this.step = CoachingStep.setup,
+    this.exercise,
+    this.error,
+    this.stage = CoachStage.framing,
+    this.problem = FramingProblem.none,
+    this.missing = const {},
+    this.phase = MovementPhase.waiting,
+    this.repCount = 0,
+    this.heldSeconds = 0,
+    this.cueText,
+    this.processedFps,
+    this.summary,
+    this.performance,
+  });
+
+  final CoachingStep step;
+
+  /// `null` until the exercise data has loaded.
+  final ExerciseDefinition? exercise;
+
+  /// A load or camera error to show instead of the flow.
+  final String? error;
+
+  final CoachStage stage;
+  final FramingProblem problem;
+
+  /// Required joints the camera cannot see right now.
+  final Set<Joint> missing;
+
+  final MovementPhase phase;
+  final int repCount;
+  final int heldSeconds;
+
+  /// The cue on screen, or `null`.
+  final String? cueText;
+
+  /// Detector results in the last whole second (development readout).
+  final int? processedFps;
+
+  final ExerciseSummary? summary;
+
+  /// Frame-rate report for the coaching stage (NF-1); aggregates only.
+  final String? performance;
+
+  CoachingState copyWith({
+    CoachingStep? step,
+    ExerciseDefinition? exercise,
+    String? Function()? error,
+    CoachStage? stage,
+    FramingProblem? problem,
+    Set<Joint>? missing,
+    MovementPhase? phase,
+    int? repCount,
+    int? heldSeconds,
+    String? Function()? cueText,
+    int? processedFps,
+    ExerciseSummary? summary,
+    String? performance,
+  }) => CoachingState(
+    step: step ?? this.step,
+    exercise: exercise ?? this.exercise,
+    error: error == null ? this.error : error(),
+    stage: stage ?? this.stage,
+    problem: problem ?? this.problem,
+    missing: missing ?? this.missing,
+    phase: phase ?? this.phase,
+    repCount: repCount ?? this.repCount,
+    heldSeconds: heldSeconds ?? this.heldSeconds,
+    cueText: cueText == null ? this.cueText : cueText(),
+    processedFps: processedFps ?? this.processedFps,
+    summary: summary ?? this.summary,
+    performance: performance ?? this.performance,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is CoachingState &&
+      other.step == step &&
+      other.exercise == exercise &&
+      other.error == error &&
+      other.stage == stage &&
+      other.problem == problem &&
+      setEquals(other.missing, missing) &&
+      other.phase == phase &&
+      other.repCount == repCount &&
+      other.heldSeconds == heldSeconds &&
+      other.cueText == cueText &&
+      other.processedFps == processedFps &&
+      other.summary == summary &&
+      other.performance == performance;
+
+  @override
+  int get hashCode => Object.hash(
+    step,
+    exercise,
+    error,
+    stage,
+    problem,
+    Object.hashAllUnordered(missing),
+    phase,
+    repCount,
+    heldSeconds,
+    cueText,
+    processedFps,
+    summary,
+    performance,
+  );
+}
+
+final coachingControllerProvider = NotifierProvider.autoDispose
+    .family<CoachingController, CoachingState, CoachingArgs>(
+      CoachingController.new,
+    );
+
+/// Runs one exercise: feeds the live pose stream into a [LiveCoach] and
+/// turns its results into screen state and speech. The coaching decisions
+/// themselves (framing, reps, rules, cue spacing) are made in `coach_core`.
+///
+/// Frames and landmarks are shown and then dropped; only counts, flags and
+/// frame-rate aggregates are kept, in memory (NF-4).
+class CoachingController extends Notifier<CoachingState> {
+  CoachingController(this.args);
+
+  final CoachingArgs args;
+
+  /// The latest raw frame, for the overlay. `null` while no pose.
+  final ValueNotifier<PoseFrame?> latestFrame = ValueNotifier(null);
+
+  /// Joints the current cue points at (FC-4).
+  final ValueNotifier<Set<Joint>> highlight = ValueNotifier(const {});
+
+  late final PoseSource _source;
+  late final Speaker _speaker;
+  StreamSubscription<PipelineEvent>? _sub;
+  LiveCoach? _coach;
+
+  Duration? _cueUntil;
+  Duration? _lastCueAt;
+  Duration? _problemSince;
+  FramingProblem _problemSpokenFor = FramingProblem.none;
+  Duration? _lastPromptAt;
+
+  // Aggregates for the NF-1 re-check, coaching stage only.
+  PoseStreamStats _stats = PoseStreamStats(trackedJoints: const []);
+  final List<int> _coachMicros = [];
+  int _windowCount = 0;
+  Duration? _windowStart;
+
+  bool get previewMirrored => _source.facing == CameraFacing.front;
+
+  Widget buildPreview({Widget? overlay}) =>
+      _source.buildPreview(overlay: overlay);
+
+  @override
+  CoachingState build() {
+    _source = ref.read(poseSourceFactoryProvider)();
+    _speaker = ref.read(speakerFactoryProvider)();
+    _sub = _source.events.listen(_onEvent);
+    ref.onDispose(() {
+      unawaited(_sub?.cancel());
+      unawaited(_source.dispose());
+      unawaited(_speaker.dispose());
+      latestFrame.dispose();
+      highlight.dispose();
+    });
+    unawaited(_load());
+    return const CoachingState();
+  }
+
+  Future<void> _load() async {
+    try {
+      final table = await ref.read(exerciseTableProvider.future);
+      if (!ref.mounted) return;
+      final exercise = table.exercises[args.exerciseId];
+      if (exercise == null) {
+        throw FormatException('No coaching data for "${args.exerciseId}"');
+      }
+      if (exercise.needsNearSide && args.nearSide == null) {
+        throw ArgumentError('${exercise.id} needs the side facing the camera');
+      }
+      state = state.copyWith(exercise: exercise);
+    } on Object catch (e) {
+      if (ref.mounted) {
+        state = state.copyWith(error: () => 'Could not load the exercise: $e');
+      }
+    }
+  }
+
+  /// Leaves the setup step: turns the camera on and waits for the person to
+  /// be in frame (PP-2). Front camera only (D14).
+  Future<void> startLive() async {
+    final exercise = state.exercise;
+    if (exercise == null || state.step != CoachingStep.setup) return;
+    _coach = LiveCoach(exercise: exercise, nearSide: args.nearSide);
+    state = state.copyWith(step: CoachingStep.live);
+    await _startCamera();
+    if (ref.mounted && state.error == null) {
+      unawaited(
+        _speaker.say(
+          'Get into position. I will start when I can '
+          'see you.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _startCamera() async {
+    try {
+      await _source.start(CameraFacing.front, CaptureResolution.medium);
+      if (ref.mounted) state = state.copyWith(error: () => null);
+    } on Exception catch (e) {
+      if (ref.mounted) {
+        state = state.copyWith(
+          error: () =>
+              'The camera could not start. Check that camera access is '
+              'allowed for this app in Settings.\n\n$e',
+        );
+      }
+    }
+  }
+
+  /// The app went to the background: stop the camera and pause (NF-13).
+  Future<void> onInterrupted() async {
+    if (state.step != CoachingStep.live) return;
+    if (_coach?.interrupt() ?? false) {
+      state = state.copyWith(stage: CoachStage.paused);
+    }
+    await _source.stop();
+  }
+
+  /// The app is back: restart the camera; coaching resumes once in frame.
+  Future<void> onResumed() async {
+    if (state.step != CoachingStep.live) return;
+    latestFrame.value = null;
+    await _startCamera();
+  }
+
+  /// Ends the exercise and shows the summary (FC-7).
+  Future<void> finish() async {
+    final coach = _coach;
+    if (coach == null || state.step != CoachingStep.live) return;
+    final report = _performanceReport();
+    if (report != null) {
+      // Aggregates only (NF-4).
+      for (final line in report.split('\n')) {
+        debugPrint(line);
+      }
+    }
+    highlight.value = const {};
+    latestFrame.value = null;
+    state = state.copyWith(
+      step: CoachingStep.summary,
+      summary: coach.summary(),
+      performance: report,
+      cueText: () => null,
+    );
+    await _source.stop();
+  }
+
+  void _onEvent(PipelineEvent event) {
+    final coach = _coach;
+    if (coach == null || state.step != CoachingStep.live) return;
+    final coaching = coach.stage == CoachStage.coaching;
+    switch (event) {
+      case FrameDelivered(:final at):
+        if (coaching) _stats.recordDelivered(at);
+      case FrameDropped():
+        if (coaching) _stats.recordDropped();
+      case FrameProcessed(:final at, :final latency, :final frame):
+        if (coaching) {
+          _stats.recordProcessed(at: at, latency: latency, frame: frame);
+        }
+        final watch = Stopwatch()..start();
+        _onFrame(coach, event.capturedAt, frame);
+        if (coaching) _coachMicros.add(watch.elapsedMicroseconds);
+        _tickFps(at);
+    }
+  }
+
+  void _onFrame(LiveCoach coach, Duration at, PoseFrame? frame) {
+    latestFrame.value = frame;
+    final update = coach.addFrame(at, frame);
+    final problem = update.framing.wrongSide
+        ? FramingProblem.wrongSide
+        : update.framing.missing.isNotEmpty
+        ? FramingProblem.notInFrame
+        : FramingProblem.none;
+
+    if (_cueUntil case final until? when at >= until) {
+      _cueUntil = null;
+      highlight.value = const {};
+    }
+    final cue = update.result?.cue;
+    if (cue != null) {
+      // FC-4: show, highlight and speak. FC-5 spacing and priority were
+      // already applied by the rule evaluator; say() also stops any speech
+      // still playing, so two cues never overlap.
+      _cueUntil = at + CoachingUi.cueShownFor;
+      _lastCueAt = at;
+      highlight.value = cue.highlight;
+      unawaited(_speaker.say(cue.text));
+    }
+
+    switch (update.event) {
+      case CoachEvent.started:
+        unawaited(_speaker.say('Start'));
+      case CoachEvent.resumed:
+        unawaited(_speaker.say('Carry on'));
+      case CoachEvent.paused:
+        _cueUntil = null;
+        highlight.value = const {};
+        _say(problem, at, prefix: 'Paused. ');
+      case null:
+        _promptIfStuck(update.stage, problem, at);
+    }
+
+    final rep = update.result?.completedRep;
+    if (rep != null && cue == null) {
+      // Count aloud (NF-9), unless a cue is probably still being spoken.
+      final last = _lastCueAt;
+      if (last == null || at - last >= coach.settings.cueGap) {
+        unawaited(_speaker.say('${rep.number}'));
+      }
+    }
+
+    state = state.copyWith(
+      stage: update.stage,
+      problem: problem,
+      missing: update.framing.missing,
+      phase: coach.session.phase,
+      repCount: coach.session.repCount,
+      heldSeconds: coach.session.held.inSeconds,
+      cueText: () => _cueUntil == null ? null : (cue?.text ?? state.cueText),
+    );
+
+    final target = args.targetReps;
+    if (target != null && coach.session.repCount >= target) {
+      unawaited(_speaker.say('$target. Done.'));
+      unawaited(finish());
+    }
+  }
+
+  /// Speaks a framing prompt when a problem has lasted a while, outside
+  /// coaching (while coaching, the pause event does it).
+  void _promptIfStuck(CoachStage stage, FramingProblem problem, Duration at) {
+    if (stage == CoachStage.coaching || problem == FramingProblem.none) {
+      _problemSince = null;
+      return;
+    }
+    final since = _problemSince ??= at;
+    if (at - since < CoachingUi.promptAfter) return;
+    final last = _lastPromptAt;
+    final due = last == null || at - last >= CoachingUi.promptEvery;
+    if (due ||
+        (problem != _problemSpokenFor && at - last >= CoachingUi.promptAfter)) {
+      _say(problem, at);
+    }
+  }
+
+  void _say(FramingProblem problem, Duration at, {String prefix = ''}) {
+    _lastPromptAt = at;
+    _problemSpokenFor = problem;
+    unawaited(_speaker.say('$prefix${framingPrompt(problem, args.nearSide)}'));
+  }
+
+  void _tickFps(Duration at) {
+    _windowCount++;
+    final start = _windowStart ??= at;
+    if (at - start >= const Duration(seconds: 1)) {
+      state = state.copyWith(processedFps: _windowCount);
+      _windowCount = 0;
+      _windowStart = at;
+    }
+  }
+
+  String? _performanceReport() {
+    final s = _stats.summary();
+    if (s.processedFrames == 0) return null;
+    final micros = [..._coachMicros]..sort();
+    String ms(int us) => (us / 1000).toStringAsFixed(2);
+    final report = [
+      '=== COACHING_FPS_REPORT (coaching stage only) ===',
+      'exercise: ${args.exerciseId} '
+          'reps: ${_coach?.session.repCount ?? 0}',
+      s.toReport(levels: const []).trimRight().split('\n').take(4).join('\n'),
+      if (micros.isNotEmpty)
+        'coach_ms_per_frame: p50=${ms(micros[micros.length ~/ 2])} '
+            'max=${ms(micros.last)}',
+      '=== END ===',
+    ].join('\n');
+    _stats = PoseStreamStats(trackedJoints: const []);
+    _coachMicros.clear();
+    return report;
+  }
+}
+
+/// The words shown and spoken for a framing problem.
+String framingPrompt(FramingProblem problem, Side? nearSide) =>
+    switch (problem) {
+      FramingProblem.none => '',
+      FramingProblem.notInFrame => 'Move so the camera can see all of you.',
+      FramingProblem.wrongSide =>
+        'Turn so your ${nearSide?.name ?? 'other'} side faces the phone.',
+    };

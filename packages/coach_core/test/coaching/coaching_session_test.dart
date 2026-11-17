@@ -158,11 +158,11 @@ void main() {
         // pose in 46 frames and fails the depth plausibility check (or
         // misses a shoulder or hip) in 28 more, and its landmarks drift while
         // standing (docs/spikes/increment-1-pose-spike.md, fixture
-        // follow-up), so 3 of 11 returns to the top are missed. Even with no
-        // plausibility check it counts only 9. The front camera is the
-        // default; re-record before relying on the rear camera.
+        // follow-up), so reps are missed: 9 of 11 are counted with the
+        // 17 Nov 2026 levels (8 of 11 with the earlier 118/108). The rear
+        // camera is not used in v1 (D14).
         skip: isRearSplitSquat
-            ? 'rear take: pose lost or implausible at top (counts 8 of 11)'
+            ? 'rear take: pose lost or implausible at top (counts 9 of 11)'
             : false,
       );
 

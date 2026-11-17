@@ -280,10 +280,19 @@ Future<void> _openCoaching(
   BuildContext context,
   PoseSpikeController controller,
 ) async {
-  await controller.pause();
-  if (!context.mounted) return;
-  await Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => const CoachingDebugEntry()));
-  await controller.start();
+  controller.suspended = true;
+  try {
+    await controller.pause();
+    if (context.mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const CoachingDebugEntry()),
+      );
+    }
+  } finally {
+    controller.suspended = false;
+    // The coaching screen unlocks orientation when it closes; this screen
+    // needs portrait (FrameGeometry).
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    await controller.start();
+  }
 }

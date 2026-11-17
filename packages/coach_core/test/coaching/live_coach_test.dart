@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:coach_core/coach_core.dart';
 import 'package:test/test.dart';
 
@@ -223,6 +225,87 @@ void main() {
       expect(c.session.repCount, 1);
     });
 
+    test('a rep in progress when the pause began is dropped: standing up '
+        'after the pause completes nothing', () {
+      final c = coach();
+      var t = start(c);
+      // Lower to the bottom, then leave the frame.
+      for (final deg in <double>[150, 120, 95, 80]) {
+        feed(c, t += 40, (ms) => sideFrame(ms, deg));
+      }
+      expect(c.session.phase, MovementPhase.bottom);
+      for (var i = 0; i <= 10; i++) {
+        feed(c, t += 40, noPose);
+      }
+      expect(c.stage, CoachStage.paused);
+      expect(c.session.phase, MovementPhase.waiting);
+      // Back, standing: resumes, and the unseen rise is not a rep.
+      for (var i = 0; i < 12; i++) {
+        feed(c, t += 40, standing);
+      }
+      expect(c.stage, CoachStage.coaching);
+      expect(c.session.repCount, 0);
+      // The next full rep counts as usual.
+      rep(c, t);
+      expect(c.session.repCount, 1);
+    });
+
+    test('a hold does not gain the time spent paused or interrupted', () {
+      final hold = ExerciseDefinition.fromJson({
+        'id': 'demo_hold',
+        'cameraView': 'side',
+        'movement': {
+          'type': 'hold',
+          'driver': {
+            'type': 'jointAngle',
+            'points': ['hip', 'knee', 'ankle'],
+            'side': 'near',
+          },
+          'inPositionWhen': 'lessThan',
+          'level': 100,
+          'status': 'provisional',
+          'source': 'test',
+        },
+      });
+      final c = LiveCoach(
+        exercise: hold,
+        nearSide: Side.right,
+        settings: settings,
+      );
+      PoseFrame inPosition(int ms) => sideFrame(ms, 80);
+      var t = 0;
+      for (; t <= 200; t += 40) {
+        feed(c, t, inPosition);
+      }
+      for (var i = 0; i < 25; i++) {
+        feed(c, t += 40, inPosition);
+      }
+      final before = c.session.held;
+      expect(before, greaterThan(const Duration(milliseconds: 900)));
+
+      // Backgrounded for a minute while in position.
+      expect(c.interrupt(), isTrue);
+      t += 60000;
+      for (var i = 0; i < 10; i++) {
+        feed(c, t += 40, inPosition);
+      }
+      expect(c.stage, CoachStage.coaching);
+      expect(c.session.held - before, lessThan(const Duration(seconds: 1)));
+
+      // Wrong-side frames (still "in position" by angle) until it pauses.
+      for (var i = 0; i <= 11; i++) {
+        feed(c, t += 40, (ms) => sideFrame(ms, 80, swapped: true));
+      }
+      expect(c.stage, CoachStage.paused);
+      final atPause = c.session.held;
+      t += 30000;
+      for (var i = 0; i < 10; i++) {
+        feed(c, t += 40, inPosition);
+      }
+      expect(c.stage, CoachStage.coaching);
+      expect(c.session.held - atPause, lessThan(const Duration(seconds: 1)));
+    });
+
     test('a rep done while paused is not counted', () {
       final c = coach();
       var t = start(c);
@@ -240,6 +323,60 @@ void main() {
       }
       expect(c.stage, CoachStage.paused);
       expect(c.session.repCount, 0);
+    });
+  });
+
+  group('recorded split squat, front leg nearest the camera (D15)', () {
+    final take = PoseFixture.decode(
+      File(
+        'test/fixtures/recorded/'
+        'split_squat_side_v2_front_developer_20261117T073602Z.json',
+      ).readAsStringSync(),
+    );
+
+    test('every frame passes the framing check with the left side near', () {
+      final context = MeasureContext(
+        view: CameraView.side,
+        nearSide: Side.left,
+      );
+      for (final f in take.frames) {
+        final check = FramingCheck.of(
+          f,
+          exercise: splitSquat,
+          context: context,
+        );
+        expect(check.ok, isTrue, reason: 'at ${f.timestamp}');
+      }
+    });
+
+    test('run live: starts once, never pauses, and counts every rep after '
+        'a still start', () {
+      final c = LiveCoach(exercise: splitSquat, nearSide: Side.left);
+      final events = <CoachEvent>[];
+      void add(Duration at, PoseFrame f) {
+        final e = c.addFrame(at, f).event;
+        if (e != null) events.add(e);
+      }
+
+      // The take starts moving within a second of "Go", before a live run
+      // would have started, so stand still on its first frame first.
+      const leadIn = Duration(milliseconds: 1500);
+      for (var ms = 0; ms < leadIn.inMilliseconds; ms += 40) {
+        add(Duration(milliseconds: ms), take.frames.first);
+      }
+      for (final f in take.frames) {
+        add(f.timestamp + leadIn, f);
+      }
+      expect(events, [CoachEvent.started]);
+      expect(c.session.repCount, take.labels.script.expectedRepCount);
+    });
+
+    test('with the wrong side given, it never starts', () {
+      final c = LiveCoach(exercise: splitSquat, nearSide: Side.right);
+      for (final f in take.frames) {
+        final u = c.addFrame(f.timestamp, f);
+        expect(u.stage, CoachStage.framing);
+      }
     });
   });
 

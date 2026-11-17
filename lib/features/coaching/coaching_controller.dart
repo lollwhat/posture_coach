@@ -271,9 +271,10 @@ class CoachingController extends Notifier<CoachingState> {
   /// The app went to the background: stop the camera and pause (NF-13).
   Future<void> onInterrupted() async {
     if (state.step != CoachingStep.live) return;
-    if (_coach?.interrupt() ?? false) {
-      state = state.copyWith(stage: CoachStage.paused);
-    }
+    _cueUntil = null;
+    highlight.value = const {};
+    _coach?.interrupt();
+    state = state.copyWith(stage: _coach?.stage, cueText: () => null);
     await _source.stop();
   }
 

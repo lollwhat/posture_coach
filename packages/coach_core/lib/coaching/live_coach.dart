@@ -117,7 +117,8 @@ final class CoachUpdate {
 ///   for [LiveCoachSettings.pauseAfter], the run pauses.
 /// - **Paused**: frames are not given to the session, so no rep is counted
 ///   and no cue is given. It resumes like it starts. Reps counted before the
-///   pause are kept.
+///   pause are kept; a rep or hold in progress when the pause began is
+///   dropped ([CoachingSession.breakContinuity]).
 final class LiveCoach {
   LiveCoach({
     required this.exercise,
@@ -167,6 +168,7 @@ final class LiveCoach {
       } else if (at - (_runStart ??= at) >= settings.pauseAfter) {
         _stage = CoachStage.paused;
         _runStart = null;
+        session.breakContinuity();
         event = CoachEvent.paused;
       }
     } else if (!framing.ok) {
@@ -193,6 +195,7 @@ final class LiveCoach {
     _runStart = null;
     if (_stage != CoachStage.coaching) return false;
     _stage = CoachStage.paused;
+    session.breakContinuity();
     return true;
   }
 

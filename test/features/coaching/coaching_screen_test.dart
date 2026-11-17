@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:coach_core/coach_core.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
+import 'package:posture_coach/features/coaching/debug_thresholds.dart';
 import 'package:posture_coach/platform/pose/live_pose_source.dart';
 import 'package:posture_coach/platform/pose/pose_source.dart';
 import 'package:posture_coach/platform/speech/speaker.dart';
@@ -104,6 +106,7 @@ void main() {
     String exerciseId = 'wall_slide',
     Side? nearSide,
     int? targetReps,
+    Map<String, double> wallSlideThresholds = const {},
   }) async {
     source = FakePoseSource();
     speaker = FakeSpeaker();
@@ -114,6 +117,27 @@ void main() {
         overrides: [
           poseSourceFactoryProvider.overrideWithValue(() => source),
           speakerFactoryProvider.overrideWithValue(() => speaker),
+          // Test-only thresholds, to exercise the cue path: every shipped
+          // threshold is still null.
+          if (wallSlideThresholds.isNotEmpty)
+            exerciseTableProvider.overrideWith(
+              (ref) async => ExerciseTable(
+                version: 'test',
+                exercises: {
+                  'wall_slide': ExerciseDefinition.fromJson(
+                    applyDebugThresholds(
+                      jsonDecode(
+                            File(
+                              'assets/exercises/wall_slide.json',
+                            ).readAsStringSync(),
+                          )
+                          as Map<String, Object?>,
+                      wallSlideThresholds,
+                    ),
+                  ),
+                },
+              ),
+            ),
         ],
         child: MaterialApp(
           home: CoachingScreen(
@@ -228,6 +252,70 @@ void main() {
     ]);
     expect(speaker.said, contains('Carry on'));
     expect(find.text('Paused'), findsNothing);
+  });
+
+  testWidgets('a fired rule shows and speaks its cue, one at a time, and '
+      'flags the rep in the summary (FC-4, FC-5, FC-7)', (tester) async {
+    // A range no rep reaches, so the per-rep range rule fires on every rep.
+    await pumpScreen(tester, wallSlideThresholds: {'partial_range': 100});
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    const cue = 'Slide your arms a little higher, if it feels comfortable.';
+
+    // Up to just after the first rep completes.
+    final firstRepEnd = liveTake.indexWhere(
+      (f) => f.timestamp >= leadIn + const Duration(milliseconds: 2750),
+    );
+    await play(tester, liveTake.take(firstRepEnd));
+    expect(tester.widget<Text>(find.byKey(const Key('count'))).data, '1');
+    expect(speaker.said.last, cue);
+    expect(find.text(cue), findsOneWidget);
+
+    // The cue leaves the screen again before the next rep ends.
+    final later = liveTake.indexWhere(
+      (f) => f.timestamp >= leadIn + const Duration(milliseconds: 5400),
+    );
+    await play(tester, liveTake.skip(firstRepEnd).take(later - firstRepEnd));
+    expect(find.text(cue), findsNothing);
+
+    await play(tester, liveTake.skip(later));
+    final expected = wallSlide.labels.script.expectedRepCount;
+    // Debug timing gives the rule a 5 s cool-down and reps take about 2 s,
+    // so the cue is spoken for some reps only; every rep is still flagged.
+    final spoken = speaker.said.where((s) => s == cue).length;
+    expect(spoken, inInclusiveRange(2, expected - 1));
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('$expected of $expected reps had a form cue:'),
+      findsOneWidget,
+    );
+    expect(find.text(cue), findsOneWidget);
+    expect(find.text('$expected reps'), findsNWidgets(2));
+  });
+
+  testWidgets('backgrounding stops the camera and pauses; returning '
+      'restarts it and keeps the reps (NF-13)', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    final half = liveTake.length ~/ 2;
+    await play(tester, liveTake.take(half));
+    final before = tester.widget<Text>(find.byKey(const Key('count'))).data;
+    expect(before, isNot('0'));
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    // (No frames are drawn while the app is in the background.)
+    expect(source.running, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(source.running, isTrue);
+    expect(source.starts, 2);
+    // Still paused until the person is seen in frame again.
+    expect(find.text('Paused'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('count'))).data, before);
   });
 
   testWidgets('ends by itself at the rep target', (tester) async {

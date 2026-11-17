@@ -450,6 +450,11 @@ class _SummaryStep extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (kDebugThresholdsEnabled)
+                const _Banner(
+                  color: Colors.purple,
+                  text: 'DEBUG THRESHOLDS: made-up test values',
+                ),
               Text(
                 summary.isHold
                     ? 'Held for ${_clock(summary.held.inSeconds)}'

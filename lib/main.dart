@@ -1,62 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'app/build_flags.dart';
-import 'features/coaching/pose_spike/pose_spike_screen.dart';
-import 'features/recording/recording_screen.dart';
+import 'app/app.dart';
+import 'features/onboarding/onboarding_controller.dart';
+import 'features/onboarding/settings_repository.dart';
+import 'platform/storage/shared_preferences_settings_repository.dart';
 
-void main() {
-  runApp(const PostureCoachApp());
-}
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-class PostureCoachApp extends StatelessWidget {
-  const PostureCoachApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Posture Coach',
-      theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.teal)),
-      home: const _DevHome(),
-    );
+  // Read what was accepted before the first frame, so the router never shows
+  // a screen the user has not unlocked (ON-1).
+  SettingsRepository settings;
+  try {
+    settings = await SharedPreferencesSettingsRepository.open();
+  } on Exception {
+    // Without the store, onboarding is asked again on every launch.
+    settings = InMemorySettingsRepository();
   }
-}
+  final onboarding = await settings.loadOnboarding();
 
-/// Temporary developer home until onboarding (Increment 2) exists.
-class _DevHome extends StatelessWidget {
-  const _DevHome();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Posture Coach (dev)')),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            FilledButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PoseSpikeScreen(),
-                ),
-              ),
-              child: const Text('Pose spike'),
-            ),
-            // Compile-time constant: absent from normal builds (D10, NF-4).
-            if (kRecordingMode)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const RecordingScreen(),
-                  ),
-                ),
-                icon: const Icon(Icons.fiber_manual_record),
-                label: const Text('Record fixture'),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  runApp(
+    ProviderScope(
+      overrides: [
+        settingsRepositoryProvider.overrideWithValue(settings),
+        initialOnboardingProvider.overrideWithValue(onboarding),
+      ],
+      child: const PostureCoachApp(),
+    ),
+  );
 }

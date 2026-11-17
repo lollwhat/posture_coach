@@ -1,0 +1,397 @@
+import 'dart:convert';
+
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/app/routes.dart';
+import 'package:posture_coach/features/intake/content_screens.dart';
+import 'package:posture_coach/features/intake/intake_controller.dart';
+import 'package:posture_coach/features/intake/intake_screen.dart';
+import 'package:posture_coach/features/intake/professional_advice_screen.dart';
+import 'package:posture_coach/features/onboarding/onboarding_record.dart';
+import 'package:posture_coach/features/onboarding/onboarding_screens.dart';
+import 'package:posture_coach/features/onboarding/settings_repository.dart';
+import 'package:posture_coach/features/programme/programme_screen.dart';
+
+import '../support/test_content.dart';
+
+bool _enabled(WidgetTester tester, String label) =>
+    tester
+        .widget<FilledButton>(find.widgetWithText(FilledButton, label))
+        .onPressed !=
+    null;
+
+void main() {
+  group('onboarding', () {
+    testWidgets('disclaimer, age and camera privacy lead to intake, and each '
+        'step is stored (ON-1, ON-2, ON-3)', (tester) async {
+      final settings = InMemorySettingsRepository();
+      final container = await pumpApp(
+        tester,
+        onboarding: const OnboardingRecord(),
+        settings: settings,
+      );
+
+      expect(find.byType(DisclaimerScreen), findsOneWidget);
+      expect(find.textContaining('does not diagnose, treat'), findsOneWidget);
+      await tapText(tester, 'I understand and accept');
+      expect(
+        await settings.loadOnboarding(),
+        const OnboardingRecord(disclaimerAccepted: true),
+      );
+
+      expect(find.byType(AgeScreen), findsOneWidget);
+      await tapText(tester, 'I am 18 or older');
+
+      expect(find.byType(CameraPrivacyScreen), findsOneWidget);
+      expect(
+        find.textContaining('never stored and never sent'),
+        findsOneWidget,
+      );
+      await tapText(tester, 'Continue');
+
+      expect(locationOf(container), Routes.intake);
+      expect(find.byType(IntakeScreen), findsOneWidget);
+      expect(await settings.loadOnboarding(), completedOnboarding);
+    });
+
+    testWidgets('under 18 ends onboarding with an explanation and no way on '
+        '(ON-2)', (tester) async {
+      final settings = InMemorySettingsRepository();
+      final container = await pumpApp(
+        tester,
+        onboarding: const OnboardingRecord(disclaimerAccepted: true),
+        settings: settings,
+      );
+      await tapText(tester, 'I am under 18');
+
+      expect(find.byType(UnderAgeScreen), findsOneWidget);
+      expect(find.textContaining('aged 18 or older'), findsOneWidget);
+      expect(find.bySubtype<ButtonStyleButton>(), findsNothing);
+      for (final path in allRoutePaths(container)) {
+        routerOf(container).go(path);
+        await tester.pumpAndSettle();
+        expect(locationOf(container), Routes.underAge, reason: path);
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(UnderAgeScreen), findsOneWidget);
+      expect((await settings.loadOnboarding()).adultConfirmed, isFalse);
+    });
+
+    testWidgets('acceptance survives a restart', (tester) async {
+      final settings = InMemorySettingsRepository();
+      await pumpApp(
+        tester,
+        onboarding: const OnboardingRecord(),
+        settings: settings,
+      );
+      await tapText(tester, 'I understand and accept');
+      await tapText(tester, 'I am 18 or older');
+      await tapText(tester, 'Continue');
+
+      // A new app start reads the stored record.
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(
+        tester,
+        onboarding: await settings.loadOnboarding(),
+        settings: settings,
+      );
+      expect(find.byType(IntakeScreen), findsOneWidget);
+    });
+
+    testWidgets('a partly finished onboarding resumes at the next step', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        onboarding: const OnboardingRecord(
+          disclaimerAccepted: true,
+          adultConfirmed: true,
+        ),
+      );
+      expect(find.byType(CameraPrivacyScreen), findsOneWidget);
+    });
+  });
+
+  group('intake', () {
+    testWidgets('regions come from the data; none or a third cannot be '
+        'chosen (IQ-1)', (tester) async {
+      final container = await pumpApp(tester);
+      for (final label in [
+        'Test shoulders',
+        'Test hips',
+        'Test third region',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(_enabled(tester, 'Continue'), isFalse);
+
+      await tapKey(tester, 'region_shoulders');
+      expect(_enabled(tester, 'Continue'), isTrue);
+      await tapKey(tester, 'region_hips');
+      await tapKey(tester, 'region_third');
+      expect(container.read(intakeControllerProvider).regions, {
+        'shoulders',
+        'hips',
+      });
+      // Nor through the controller directly.
+      container.read(intakeControllerProvider.notifier).toggleRegion('third');
+      expect(container.read(intakeControllerProvider).regions, hasLength(2));
+
+      await tapKey(tester, 'region_shoulders');
+      await tapKey(tester, 'region_hips');
+      expect(_enabled(tester, 'Continue'), isFalse);
+      container.read(intakeControllerProvider.notifier).submitRegions();
+      await tester.pumpAndSettle();
+      expect(container.read(intakeControllerProvider).step, IntakeStep.regions);
+    });
+
+    testWidgets('red-flag questions are asked before any other question, '
+        'and all must be answered (IQ-2)', (tester) async {
+      final container = await pumpApp(tester);
+      await tapKey(tester, 'region_shoulders');
+      await tapText(tester, 'Continue');
+
+      expect(find.text('Test safety question 1'), findsOneWidget);
+      expect(find.text('Test safety question 2'), findsOneWidget);
+      expect(find.text('Test time question'), findsNothing);
+      expect(find.textContaining('emphasis question'), findsNothing);
+      expect(_enabled(tester, 'Continue'), isFalse);
+
+      await tapKey(tester, 'rf1_no');
+      expect(_enabled(tester, 'Continue'), isFalse);
+      // Submitting with an unanswered red flag goes nowhere.
+      container.read(intakeControllerProvider.notifier).submit();
+      await tester.pumpAndSettle();
+      expect(find.text('Test time question'), findsNothing);
+
+      await tapKey(tester, 'rf2_no');
+      await tapText(tester, 'Continue');
+      expect(find.text('Test time question'), findsOneWidget);
+    });
+
+    testWidgets('only the selected regions get emphasis questions, and a '
+        'complete intake gives the programme (IQ-3, IQ-4, RE-2)', (
+      tester,
+    ) async {
+      final container = await pumpApp(tester);
+      await tapKey(tester, 'region_shoulders');
+      await tapKey(tester, 'region_hips');
+      await tapText(tester, 'Continue');
+      await tapKey(tester, 'rf1_no');
+      await tapKey(tester, 'rf2_no');
+      await tapText(tester, 'Continue');
+
+      expect(find.text('Test shoulders emphasis question'), findsOneWidget);
+      expect(find.text('Test hips emphasis question'), findsOneWidget);
+      expect(find.text('Test third emphasis question'), findsNothing);
+      expect(find.text('Long session'), findsOneWidget);
+      expect(_enabled(tester, 'See my programme'), isFalse);
+
+      await tapKey(tester, 'time_long');
+      await tapKey(tester, 'shoulders_more_yes');
+      expect(_enabled(tester, 'See my programme'), isFalse);
+      await tapKey(tester, 'hips_more_no');
+      await tapText(tester, 'See my programme');
+
+      expect(locationOf(container), Routes.programme);
+      expect(find.byType(ProgrammeScreen), findsOneWidget);
+      expect(find.text('Test wall slide'), findsOneWidget);
+      // 2 base sets plus the set the emphasis rule added.
+      expect(find.text('3 × 8 reps'), findsOneWidget);
+      expect(find.text('Because you said shoulders.'), findsOneWidget);
+      expect(
+        find.text('Because you said yes to more shoulders work.'),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(find.text('Test split squat'), 200);
+      expect(find.text('3 × 20 second hold each side'), findsOneWidget);
+      expect(find.text('Because you said hips.'), findsOneWidget);
+      expect(find.byType(PlaceholderContentBanner), findsNothing);
+
+      final programme = container.read(intakeControllerProvider).programme!;
+      expect(programme.ruleTableVersion, 'test-rules-1');
+      for (final e in programme.exercises) {
+        expect(e.reason.trim(), isNotEmpty);
+      }
+    });
+
+    testWidgets('back returns to the previous page and keeps the answers', (
+      tester,
+    ) async {
+      final container = await pumpApp(tester);
+      await tapKey(tester, 'region_hips');
+      await tapText(tester, 'Continue');
+      await tapKey(tester, 'rf1_no');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Test hips'), findsOneWidget);
+      final state = container.read(intakeControllerProvider);
+      expect(state.regions, {'hips'});
+      expect(state.redFlagAnswers, {'rf1': false});
+    });
+
+    testWidgets('a red-flag yes ends at professional advice with no '
+        'programme, whatever the other answers (IQ-2, NF-7)', (tester) async {
+      final container = await pumpApp(tester);
+      await tapKey(tester, 'region_shoulders');
+      await tapText(tester, 'Continue');
+      await tapKey(tester, 'rf1_no');
+      await tapKey(tester, 'rf2_yes');
+      await tapText(tester, 'Continue');
+
+      expect(locationOf(container), Routes.professionalAdvice);
+      expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
+      expect(find.textContaining('doctor or physiotherapist'), findsOneWidget);
+      final state = container.read(intakeControllerProvider);
+      expect(state.result, isA<ProfessionalAdvice>());
+      expect(state.programme, isNull);
+    });
+
+    testWidgets('exercises without coaching data are not offered (D16)', (
+      tester,
+    ) async {
+      final container = await pumpApp(tester);
+      await tapKey(tester, 'region_hips');
+      await tapKey(tester, 'region_third');
+      await tapText(tester, 'Continue');
+      await tapKey(tester, 'rf1_no');
+      await tapKey(tester, 'rf2_no');
+      await tapText(tester, 'Continue');
+      await tapKey(tester, 'time_long');
+      await tapKey(tester, 'hips_more_no');
+      await tapKey(tester, 'third_more_no');
+      await tapText(tester, 'See my programme');
+
+      expect(find.text('Test split squat'), findsOneWidget);
+      expect(find.text('Test uncoachable move'), findsNothing);
+      expect(
+        container
+            .read(intakeControllerProvider)
+            .programme!
+            .omittedWithoutCoaching,
+        ['no_coaching'],
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining("can't coach them yet"),
+        200,
+      );
+    });
+  });
+
+  group('placeholder guard (D19)', () {
+    final placeholderVariants = {
+      'questionnaire': testAssetReader({
+        questionnairePath: jsonEncode(
+          testQuestionnaireJson(status: 'placeholder'),
+        ),
+        rulesPath: jsonEncode(testRulesJson()),
+      }),
+      'rule table': testAssetReader({
+        questionnairePath: jsonEncode(testQuestionnaireJson()),
+        rulesPath: jsonEncode(testRulesJson(status: 'placeholder')),
+      }),
+      'shipped assets': testAssetReader(),
+    };
+
+    for (final MapEntry(key: what, value: assets)
+        in placeholderVariants.entries) {
+      testWidgets('release build: a placeholder $what stops intake', (
+        tester,
+      ) async {
+        final container = await pumpApp(tester, assets: assets);
+        expect(find.text('Content not ready'), findsOneWidget);
+        expect(find.byType(IntakeScreen), findsNothing);
+        expect(find.bySubtype<ButtonStyleButton>(), findsNothing);
+        // The controller refuses too.
+        expect(
+          () => container
+              .read(intakeControllerProvider.notifier)
+              .toggleRegion('shoulders'),
+          throwsStateError,
+        );
+        expect(container.read(intakeControllerProvider).regions, isEmpty);
+      });
+
+      testWidgets('debug build: a placeholder $what runs with a banner', (
+        tester,
+      ) async {
+        await pumpApp(tester, assets: assets, allowPlaceholder: true);
+        expect(find.byType(IntakeScreen), findsOneWidget);
+        expect(find.byType(PlaceholderContentBanner), findsOneWidget);
+        expect(find.textContaining('PLACEHOLDER CONTENT'), findsOneWidget);
+      });
+    }
+
+    testWidgets('debug build: the banner stays on the programme', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        assets: placeholderVariants['rule table'],
+        allowPlaceholder: true,
+      );
+      await tapKey(tester, 'region_shoulders');
+      await tapText(tester, 'Continue');
+      await tapKey(tester, 'rf1_no');
+      await tapKey(tester, 'rf2_no');
+      await tapText(tester, 'Continue');
+      await tapKey(tester, 'time_long');
+      await tapKey(tester, 'shoulders_more_no');
+      await tapText(tester, 'See my programme');
+      expect(find.byType(ProgrammeScreen), findsOneWidget);
+      expect(find.byType(PlaceholderContentBanner), findsOneWidget);
+    });
+
+    testWidgets('reviewed content shows no banner in a debug build', (
+      tester,
+    ) async {
+      await pumpApp(tester, allowPlaceholder: true);
+      expect(find.byType(IntakeScreen), findsOneWidget);
+      expect(find.byType(PlaceholderContentBanner), findsNothing);
+    });
+
+    final failures = <String, Map<String, String?>>{
+      'a missing questionnaire': {questionnairePath: null},
+      'a malformed questionnaire': {questionnairePath: '{"regions": 3'},
+      'a missing rule table': {rulesPath: null},
+      'a rule table that does not fit the questionnaire': {
+        questionnairePath: jsonEncode(testQuestionnaireJson()),
+      },
+      'a missing exercise index': {
+        questionnairePath: jsonEncode(testQuestionnaireJson()),
+        rulesPath: jsonEncode(testRulesJson()),
+        'assets/exercises/rule_table.json': null,
+      },
+      'a malformed exercise file': {
+        questionnairePath: jsonEncode(testQuestionnaireJson()),
+        rulesPath: jsonEncode(testRulesJson()),
+        'assets/exercises/wall_slide.json': '{}',
+      },
+    };
+    for (final MapEntry(key: what, value: overrides) in failures.entries) {
+      for (final debug in [false, true]) {
+        testWidgets('${debug ? 'debug' : 'release'} build: $what is a hard '
+            'stop, never a programme', (tester) async {
+          final container = await pumpApp(
+            tester,
+            assets: testAssetReader(overrides),
+            allowPlaceholder: debug,
+          );
+          expect(find.text("The app can't continue"), findsOneWidget);
+          expect(find.byType(IntakeScreen), findsNothing);
+          expect(find.bySubtype<ButtonStyleButton>(), findsNothing);
+          expect(
+            () => container.read(intakeControllerProvider.notifier).submit(),
+            returnsNormally,
+          );
+          expect(container.read(intakeControllerProvider).result, isNull);
+          routerOf(container).go(Routes.programme);
+          await tester.pumpAndSettle();
+          expect(find.byType(ProgrammeScreen), findsNothing);
+        });
+      }
+    }
+  });
+}

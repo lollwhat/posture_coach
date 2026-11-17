@@ -186,6 +186,16 @@ final class LiveCoach {
     );
   }
 
+  /// Pauses coaching at once, e.g. when the camera stops because the app
+  /// went to the background (NF-13). Reps so far are kept, and coaching
+  /// resumes like after any pause. Returns whether the stage changed.
+  bool interrupt() {
+    _runStart = null;
+    if (_stage != CoachStage.coaching) return false;
+    _stage = CoachStage.paused;
+    return true;
+  }
+
   /// What was done so far (FC-7).
   ExerciseSummary summary() => ExerciseSummary.of(session);
 }

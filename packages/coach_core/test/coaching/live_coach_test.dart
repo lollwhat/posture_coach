@@ -207,6 +207,22 @@ void main() {
       expect(c.session.repCount, 2);
     });
 
+    test('an interruption pauses at once and keeps the reps (NF-13)', () {
+      final c = coach();
+      expect(c.interrupt(), isFalse);
+      expect(c.stage, CoachStage.framing);
+      var t = start(c);
+      t = rep(c, t);
+      expect(c.interrupt(), isTrue);
+      expect(c.stage, CoachStage.paused);
+      expect(feed(c, t += 5000, standing).stage, CoachStage.paused);
+      for (var i = 0; i < 4; i++) {
+        feed(c, t += 40, standing);
+      }
+      expect(feed(c, t += 40, standing).event, CoachEvent.resumed);
+      expect(c.session.repCount, 1);
+    });
+
     test('a rep done while paused is not counted', () {
       final c = coach();
       var t = start(c);

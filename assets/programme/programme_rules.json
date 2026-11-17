@@ -77,6 +77,10 @@
   "basePrograms": {
     "shoulders": [
       {
+        "exercise": "wall_slide",
+        "reason": "Because you said your shoulders and upper back are a concern."
+      },
+      {
         "exercise": "push_up_plus",
         "reason": "Because you said your shoulders and upper back are a concern."
       },
@@ -104,10 +108,17 @@
     {
       "id": "overhead_stiff_adds_shoulder_mobility",
       "when": { "question": "shoulders_overhead_stiff", "anyOf": ["yes"] },
-      "then": [{ "action": "addExercise", "exercise": "wall_slide" }],
+      "then": [
+        {
+          "action": "addSets",
+          "region": "shoulders",
+          "block": "mobility",
+          "sets": 1
+        }
+      ],
       "reason": "Because you said reaching overhead feels stiff.",
       "status": "placeholder",
-      "source": "TODO(content): pending physiotherapist review. Illustrative rule from spec 7.2."
+      "source": "TODO(content): pending physiotherapist review. Illustrative rule from spec 7.2. Adds a mobility set rather than the wall slide itself, because the wall slide is now the shoulders base exercise (D16)."
     },
     {
       "id": "upper_back_tires_adds_shoulder_strengthening",

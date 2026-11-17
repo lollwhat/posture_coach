@@ -1,0 +1,71 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'onboarding_record.dart';
+import 'settings_repository.dart';
+
+/// Where settings are stored. Overridden at start-up with the device store.
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => throw UnimplementedError('settingsRepositoryProvider not set'),
+);
+
+/// The record read from storage before the first frame. Overridden at
+/// start-up; the default is "nothing accepted".
+final initialOnboardingProvider = Provider<OnboardingRecord>(
+  (ref) => const OnboardingRecord(),
+);
+
+/// Onboarding progress: the stored [record], plus whether the user said they
+/// are under 18 in this run of the app.
+final class OnboardingState {
+  const OnboardingState({required this.record, this.underAge = false});
+
+  final OnboardingRecord record;
+
+  /// The user selected "under 18" (ON-2). Onboarding has ended; nothing else
+  /// is reachable until the app is restarted. Not stored.
+  final bool underAge;
+
+  bool get isComplete => !underAge && record.isComplete;
+}
+
+/// Records each onboarding step and stores it. The router decides which
+/// screen follows from the state alone (ON-1).
+final class OnboardingController extends Notifier<OnboardingState> {
+  @override
+  OnboardingState build() =>
+      OnboardingState(record: ref.watch(initialOnboardingProvider));
+
+  Future<void> acceptDisclaimer() =>
+      _update(state.record.copyWith(disclaimerAccepted: true));
+
+  /// Only after the disclaimer, so the steps cannot be recorded out of order.
+  Future<void> confirmAdult() async {
+    if (!state.record.disclaimerAccepted || state.underAge) return;
+    await _update(state.record.copyWith(adultConfirmed: true));
+  }
+
+  void declareUnderAge() {
+    state = OnboardingState(record: state.record, underAge: true);
+  }
+
+  Future<void> acknowledgePrivacy() async {
+    if (!state.record.adultConfirmed || state.underAge) return;
+    await _update(state.record.copyWith(privacyAcknowledged: true));
+  }
+
+  Future<void> _update(OnboardingRecord record) async {
+    if (state.underAge) return;
+    state = OnboardingState(record: record);
+    try {
+      await ref.read(settingsRepositoryProvider).saveOnboarding(record);
+    } on Exception {
+      // Not stored: the user is asked again on the next launch, which is the
+      // safe direction. This run continues with the in-memory acceptance.
+    }
+  }
+}
+
+final onboardingControllerProvider =
+    NotifierProvider<OnboardingController, OnboardingState>(
+      OnboardingController.new,
+    );

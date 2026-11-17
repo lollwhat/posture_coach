@@ -14,21 +14,42 @@ import 'red_flag_gate.dart';
 ///    red-flag question gives [IntakeIncomplete]. Nothing else runs (NF-7).
 /// 2. The base programme of each selected region, in questionnaire order.
 /// 3. Each emphasis rule whose condition matches, in table order.
+///    Exercises without coaching data are left out of both steps (D16).
 /// 4. Trimming to the stated session time (RE-4), least important first:
 ///    sets added by rules; then mobility and stretching exercises; then sets
 ///    down to each exercise's minimum; then strengthening exercises. The
-///    first base exercise of each selected region is always kept.
+///    first base exercise of each selected region that can be coached is
+///    always kept.
 final class ProgrammeRuleEngine {
   /// Throws [FormatException] if [table] and [questionnaire] do not fit
   /// together: unknown regions, questions or options; an emphasis question
   /// no rule uses (IQ-4); or a shortest session too short for the smallest
   /// programme.
-  ProgrammeRuleEngine({required this.questionnaire, required this.table}) {
+  ProgrammeRuleEngine({
+    required this.questionnaire,
+    required this.table,
+    Set<String>? coachableExerciseIds,
+  }) : coachableExerciseIds = coachableExerciseIds == null
+           ? null
+           : Set.unmodifiable(coachableExerciseIds) {
     _checkConsistency();
   }
 
   final IntakeQuestionnaire questionnaire;
   final ProgrammeRuleTable table;
+
+  /// The ids of the exercises that have coaching data (a rep or hold
+  /// definition and form rules). A programme only offers these (D16); a
+  /// catalogue exercise outside the set is never prescribed. Unmodifiable.
+  ///
+  /// Null applies no restriction. The app always passes the ids of its
+  /// exercise files; null is for tests and tools that look at the rule table
+  /// alone.
+  final Set<String>? coachableExerciseIds;
+
+  /// Whether [exerciseId] may be offered (D16).
+  bool isCoachable(String exerciseId) =>
+      coachableExerciseIds?.contains(exerciseId) ?? true;
 
   /// Whether any content is still a placeholder. Such content must not
   /// reach users; the app has to check this before showing intake (not yet
@@ -105,16 +126,23 @@ final class ProgrammeRuleEngine {
         timeQuestion.option(answers[timeQuestion.id]!)!.minutes! * 60;
 
     final lines = <_Line>[];
+    // Chosen by the rules but without coaching data (D16), without repeats.
+    final notCoachable = <String>{};
     for (final region in regions) {
-      final base = table.basePrograms[region]!;
-      for (final (i, entry) in base.indexed) {
+      var anchored = false;
+      for (final entry in table.basePrograms[region]!) {
+        if (!isCoachable(entry.exerciseId)) {
+          notCoachable.add(entry.exerciseId);
+          continue;
+        }
         lines.add(
           _Line(
             table.exercises[entry.exerciseId]!,
             entry.reason,
-            anchor: i == 0,
+            anchor: !anchored,
           ),
         );
+        anchored = true;
       }
     }
 
@@ -126,6 +154,10 @@ final class ProgrammeRuleEngine {
             final exercise = table.exercises[exerciseId]!;
             final region = exercise.region;
             if (region != null && !regions.contains(region)) continue;
+            if (!isCoachable(exerciseId)) {
+              notCoachable.add(exerciseId);
+              continue;
+            }
             final existing = lines
                 .where((l) => l.exercise.id == exerciseId)
                 .firstOrNull;
@@ -191,6 +223,7 @@ final class ProgrammeRuleEngine {
       ruleTableVersion: table.version,
       sessionSeconds: budget,
       omittedForTime: omitted,
+      omittedWithoutCoaching: notCoachable.toList(),
       exercises: [
         for (final line in lines)
           ProgrammeExercise(
@@ -276,13 +309,17 @@ final class ProgrammeRuleEngine {
             .map((o) => o.minutes!)
             .reduce((a, b) => a < b ? a : b) *
         60;
+    // A region whose base programme has nothing coachable has no anchor.
     final anchorSeconds = [
       for (final region in regionIds)
-        () {
-          final e =
-              table.exercises[table.basePrograms[region]!.first.exerciseId]!;
-          return table.timing.secondsFor(e, e.dosage.minSets);
-        }(),
+        for (final entry
+            in table.basePrograms[region]!
+                .where((b) => isCoachable(b.exerciseId))
+                .take(1))
+          () {
+            final e = table.exercises[entry.exerciseId]!;
+            return table.timing.secondsFor(e, e.dosage.minSets);
+          }(),
     ]..sort();
     final largest = anchorSeconds.reversed
         .take(IntakeResponse.maxRegions)

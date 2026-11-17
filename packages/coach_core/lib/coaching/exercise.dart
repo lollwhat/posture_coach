@@ -29,6 +29,11 @@ final class ExerciseDefinition {
         'Exercise $id: setup uses near or far in a front view',
       );
     }
+    if (front && this.setup.nearSide != null) {
+      throw FormatException(
+        'Exercise $id: a front view has no side facing the camera',
+      );
+    }
     if (front && movement.driver.usesNearOrFar) {
       throw FormatException(
         'Exercise $id: a front view has no near or far side',
@@ -149,7 +154,7 @@ final class ExerciseDefinition {
 /// phone goes, which side faces it and, for split stances, which foot leads
 /// (D15). Text is data, like cue text.
 final class SetupGuide {
-  SetupGuide({this.leadingFoot, List<String> steps = const []})
+  SetupGuide({this.leadingFoot, this.nearSide, List<String> steps = const []})
     : steps = List.unmodifiable(steps) {
     if (leadingFoot != null &&
         leadingFoot != SideSelector.near &&
@@ -170,6 +175,11 @@ final class SetupGuide {
       final String s => SideSelector.fromName(s),
       _ => throw const FormatException('setup: "leadingFoot" must be a name'),
     },
+    nearSide: switch (json['nearSide']) {
+      null => null,
+      final String s => Side.fromName(s),
+      _ => throw const FormatException('setup: "nearSide" must be a name'),
+    },
     steps: [
       for (final s in readList(json, 'steps', 'setup'))
         switch (s) {
@@ -183,6 +193,12 @@ final class SetupGuide {
   /// [SideSelector.near] or [SideSelector.far]. `null` when the feet are
   /// level.
   final SideSelector? leadingFoot;
+
+  /// The side that faces the camera when the exercise is coached from a
+  /// programme (side views only). The rep levels and form rules were
+  /// derived with this side nearest the camera, so it is the one side the
+  /// app supports (D15). `null` for a front view.
+  final Side? nearSide;
 
   /// Instructions in order. `{near}` and `{far}` stand for the side facing
   /// the camera and the other one; see [stepsFor].

@@ -102,6 +102,46 @@ void main() {
       );
     });
 
+    test('split squat is coached with the left side to the camera, the side '
+        'its rep levels were derived from (D15)', () {
+      expect(table.exercises['split_squat']!.setup.nearSide, Side.left);
+      expect(table.exercises['wall_slide']!.setup.nearSide, isNull);
+    });
+
+    test('every shipped side view names the side it is coached from', () {
+      for (final e in table.exercises.values.where((e) => e.needsNearSide)) {
+        expect(e.setup.nearSide, isNotNull, reason: e.id);
+      }
+    });
+
+    test('the near side is left or right, and only in a side view', () {
+      expect(
+        SetupGuide.fromJson({
+          'nearSide': 'right',
+          'steps': <String>[],
+        }).nearSide,
+        Side.right,
+      );
+      expect(
+        () => SetupGuide.fromJson({'nearSide': 'near', 'steps': <String>[]}),
+        throwsFormatException,
+      );
+      expect(
+        () => ExerciseDefinition.fromJson({
+          ...exerciseJson(),
+          'setup': {'nearSide': 'left', 'steps': <String>[]},
+        }),
+        throwsFormatException,
+      );
+      expect(
+        ExerciseDefinition.fromJson({
+          ...exerciseJson(view: 'side', side: 'near'),
+          'setup': {'nearSide': 'left', 'steps': <String>[]},
+        }).setup.nearSide,
+        Side.left,
+      );
+    });
+
     test('the leading foot is near or far, never left or right', () {
       expect(
         () => SetupGuide.fromJson({'leadingFoot': 'left', 'steps': <String>[]}),

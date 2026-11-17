@@ -4,6 +4,7 @@
   "cameraView": "side",
   "setup": {
     "leadingFoot": "near",
+    "nearSide": "left",
     "steps": [
       "Prop the phone upright, about 2.5 metres away, so your whole body and both feet are in the picture.",
       "Stand side-on, with your {near} side facing the phone.",

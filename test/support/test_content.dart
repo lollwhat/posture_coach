@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:posture_coach/app/app.dart';
@@ -171,10 +172,12 @@ Future<ProviderContainer> pumpApp(
   bool allowPlaceholder = false,
   bool? devTools = false,
   SettingsRepository? settings,
+  List<Override> overrides = const [],
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        ...overrides,
         settingsRepositoryProvider.overrideWithValue(
           settings ?? InMemorySettingsRepository(onboarding),
         ),

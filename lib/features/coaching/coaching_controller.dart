@@ -11,9 +11,14 @@ import '../../platform/speech/speaker.dart';
 import 'coaching_providers.dart';
 
 /// What to coach: the exercise, the side facing the camera (side views
-/// only) and, optionally, the number of reps after which the exercise ends
-/// by itself.
-typedef CoachingArgs = ({String exerciseId, Side? nearSide, int? targetReps});
+/// only; `null` uses the side the exercise data names) and, optionally, the
+/// reps or held seconds after which the exercise ends by itself.
+typedef CoachingArgs = ({
+  String exerciseId,
+  Side? nearSide,
+  int? targetReps,
+  int? targetHoldSeconds,
+});
 
 /// The three steps of one coached exercise.
 enum CoachingStep {
@@ -49,7 +54,9 @@ class CoachingState {
   const CoachingState({
     this.step = CoachingStep.setup,
     this.exercise,
+    this.nearSide,
     this.error,
+    this.cameraDenied = false,
     this.stage = CoachStage.framing,
     this.problem = FramingProblem.none,
     this.missing = const {},
@@ -67,8 +74,16 @@ class CoachingState {
   /// `null` until the exercise data has loaded.
   final ExerciseDefinition? exercise;
 
+  /// The side facing the camera (side views only), known once [exercise]
+  /// has loaded.
+  final Side? nearSide;
+
   /// A load or camera error to show instead of the flow.
   final String? error;
+
+  /// Camera access is off for this app (ON-4). The live step shows how to
+  /// turn it on instead of the preview.
+  final bool cameraDenied;
 
   final CoachStage stage;
   final FramingProblem problem;
@@ -94,7 +109,9 @@ class CoachingState {
   CoachingState copyWith({
     CoachingStep? step,
     ExerciseDefinition? exercise,
+    Side? nearSide,
     String? Function()? error,
+    bool? cameraDenied,
     CoachStage? stage,
     FramingProblem? problem,
     Set<Joint>? missing,
@@ -108,7 +125,9 @@ class CoachingState {
   }) => CoachingState(
     step: step ?? this.step,
     exercise: exercise ?? this.exercise,
+    nearSide: nearSide ?? this.nearSide,
     error: error == null ? this.error : error(),
+    cameraDenied: cameraDenied ?? this.cameraDenied,
     stage: stage ?? this.stage,
     problem: problem ?? this.problem,
     missing: missing ?? this.missing,
@@ -126,7 +145,9 @@ class CoachingState {
       other is CoachingState &&
       other.step == step &&
       other.exercise == exercise &&
+      other.nearSide == nearSide &&
       other.error == error &&
+      other.cameraDenied == cameraDenied &&
       other.stage == stage &&
       other.problem == problem &&
       setEquals(other.missing, missing) &&
@@ -142,7 +163,9 @@ class CoachingState {
   int get hashCode => Object.hash(
     step,
     exercise,
+    nearSide,
     error,
+    cameraDenied,
     stage,
     problem,
     Object.hashAllUnordered(missing),
@@ -224,10 +247,13 @@ class CoachingController extends Notifier<CoachingState> {
       if (exercise == null) {
         throw FormatException('No coaching data for "${args.exerciseId}"');
       }
-      if (exercise.needsNearSide && args.nearSide == null) {
+      final nearSide = exercise.needsNearSide
+          ? args.nearSide ?? exercise.setup.nearSide
+          : null;
+      if (exercise.needsNearSide && nearSide == null) {
         throw ArgumentError('${exercise.id} needs the side facing the camera');
       }
-      state = state.copyWith(exercise: exercise);
+      state = state.copyWith(exercise: exercise, nearSide: nearSide);
     } on Object catch (e) {
       if (ref.mounted) {
         state = state.copyWith(error: () => 'Could not load the exercise: $e');
@@ -240,10 +266,20 @@ class CoachingController extends Notifier<CoachingState> {
   Future<void> startLive() async {
     final exercise = state.exercise;
     if (exercise == null || state.step != CoachingStep.setup) return;
-    _coach = LiveCoach(exercise: exercise, nearSide: args.nearSide);
+    _coach = LiveCoach(exercise: exercise, nearSide: state.nearSide);
     state = state.copyWith(step: CoachingStep.live);
-    await _startCamera();
-    if (ref.mounted && state.error == null) {
+    await _startCameraAndGreet();
+  }
+
+  /// Tries the camera again after access was denied (ON-4), e.g. once the
+  /// person has turned it on in Settings.
+  Future<void> retryCamera() async {
+    if (state.step != CoachingStep.live || !state.cameraDenied) return;
+    await _startCameraAndGreet();
+  }
+
+  Future<void> _startCameraAndGreet() async {
+    if (await _startCamera() && ref.mounted) {
       unawaited(
         _speaker.say(
           'Get into position. I will start when I can '
@@ -253,10 +289,19 @@ class CoachingController extends Notifier<CoachingState> {
     }
   }
 
-  Future<void> _startCamera() async {
+  /// Starts the front camera. The first start asks for camera access
+  /// (ON-4): it is requested here, when coaching first needs it, never
+  /// earlier. Returns whether the camera runs.
+  Future<bool> _startCamera() async {
     try {
       await _source.start(CameraFacing.front, CaptureResolution.medium);
-      if (ref.mounted) state = state.copyWith(error: () => null);
+      if (ref.mounted) {
+        state = state.copyWith(error: () => null, cameraDenied: false);
+      }
+      return true;
+    } on CameraAccessDenied {
+      if (ref.mounted) state = state.copyWith(cameraDenied: true);
+      return false;
     } on Exception catch (e) {
       if (ref.mounted) {
         state = state.copyWith(
@@ -265,6 +310,7 @@ class CoachingController extends Notifier<CoachingState> {
               'allowed for this app in Settings.\n\n$e',
         );
       }
+      return false;
     }
   }
 
@@ -279,10 +325,16 @@ class CoachingController extends Notifier<CoachingState> {
   }
 
   /// The app is back: restart the camera; coaching resumes once in frame.
+  /// After a denial this is the moment to try again: the person may have
+  /// just turned camera access on in Settings.
   Future<void> onResumed() async {
     if (state.step != CoachingStep.live) return;
     latestFrame.value = null;
-    await _startCamera();
+    if (state.cameraDenied) {
+      await _startCameraAndGreet();
+    } else {
+      await _startCamera();
+    }
   }
 
   /// Ends the exercise and shows the summary (FC-7).
@@ -365,8 +417,21 @@ class CoachingController extends Notifier<CoachingState> {
     }
 
     final rep = update.result?.completedRep;
-    if (rep != null && cue == null) {
+    // Ends by itself at the prescribed reps or hold time.
+    final reachedTarget = switch (coach.exercise.movement) {
+      HoldDefinition() => switch (args.targetHoldSeconds) {
+        final t? => coach.session.held.inSeconds >= t,
+        null => false,
+      },
+      _ => switch (args.targetReps) {
+        final t? => coach.session.repCount >= t,
+        null => false,
+      },
+    };
+    if (rep != null && cue == null && !reachedTarget) {
       // Count aloud (NF-9), unless a cue is probably still being spoken.
+      // The last rep is counted in "N. Done." instead, so it is not said
+      // twice.
       final last = _lastCueAt;
       if (last == null || at - last >= coach.settings.cueGap) {
         unawaited(_speaker.say('${rep.number}'));
@@ -383,9 +448,8 @@ class CoachingController extends Notifier<CoachingState> {
       cueText: () => _cueUntil == null ? null : (cue?.text ?? state.cueText),
     );
 
-    final target = args.targetReps;
-    if (target != null && coach.session.repCount >= target) {
-      unawaited(_speaker.say('$target. Done.'));
+    if (reachedTarget) {
+      unawaited(_speaker.say(rep != null ? '${rep.number}. Done.' : 'Done.'));
       unawaited(finish());
     }
   }
@@ -410,7 +474,7 @@ class CoachingController extends Notifier<CoachingState> {
   void _say(FramingProblem problem, Duration at, {String prefix = ''}) {
     _lastPromptAt = at;
     _problemSpokenFor = problem;
-    unawaited(_speaker.say('$prefix${framingPrompt(problem, args.nearSide)}'));
+    unawaited(_speaker.say('$prefix${framingPrompt(problem, state.nearSide)}'));
   }
 
   void _tickFps(Duration at) {

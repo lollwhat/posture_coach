@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/coaching/coaching_screen.dart';
 import '../features/intake/intake_controller.dart';
 import '../features/intake/intake_screen.dart';
 import '../features/intake/professional_advice_screen.dart';
 import '../features/intake/programme_content.dart';
 import '../features/onboarding/onboarding_controller.dart';
 import '../features/onboarding/onboarding_screens.dart';
+import '../features/programme/programme_run.dart';
 import '../features/programme/programme_screen.dart';
 import 'dev_tools.dart';
 import 'routes.dart';
@@ -20,6 +22,7 @@ import 'routes.dart';
 ///   step is reachable. After "under 18", only the explanation.
 /// - NF-7: after a red-flag "yes", only the professional-advice screen.
 /// - The programme screen needs a programme the rule engine generated.
+/// - Coaching opens only for an exercise in that programme.
 ///
 /// The developer screens get no exemption.
 String? redirectFor({
@@ -45,6 +48,13 @@ String? redirectFor({
   }
   if (location == Routes.programme && !hasProgramme) return Routes.intake;
   if (location == Routes.intake && hasProgramme) return Routes.programme;
+  if (location.startsWith(Routes.coachPrefix)) {
+    final programme = intake.programme;
+    if (programme == null) return Routes.intake;
+    final id = location.substring(Routes.coachPrefix.length);
+    final inProgramme = programme.exercises.any((e) => e.exerciseId == id);
+    return inProgramme ? null : Routes.programme;
+  }
   return null;
 }
 
@@ -83,6 +93,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.programme,
         builder: (_, _) => const _ProgrammeRoute(),
       ),
+      GoRoute(
+        path: Routes.coachPattern,
+        builder: (_, state) =>
+            _CoachingRoute(exerciseId: state.pathParameters['exerciseId']!),
+      ),
       if (ref.watch(devToolsEnabledProvider))
         GoRoute(path: Routes.dev, builder: (_, _) => const DevHomeScreen()),
     ],
@@ -93,11 +108,32 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-class _ProgrammeRoute extends ConsumerWidget {
+class _ProgrammeRoute extends ConsumerStatefulWidget {
   const _ProgrammeRoute();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ProgrammeRoute> createState() => _ProgrammeRouteState();
+}
+
+class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
+  /// A coaching route is open; a second tap on Start (before the first push
+  /// has shown) must not open another on top of it.
+  bool _coaching = false;
+
+  Future<void> _start(BuildContext context, ProgrammeExercise exercise) async {
+    if (_coaching) return;
+    _coaching = true;
+    try {
+      // The coaching screen asks for camera access when it first needs the
+      // camera (ON-4).
+      await context.push<void>(Routes.coach(exercise.exerciseId));
+    } finally {
+      _coaching = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final programme = ref.watch(intakeControllerProvider).programme;
     // The redirect only lets this route open with a programme.
     if (programme == null) return const SizedBox.shrink();
@@ -105,20 +141,42 @@ class _ProgrammeRoute extends ConsumerWidget {
     return ProgrammeScreen(
       programme: programme,
       showPlaceholderBanner: gate is ContentReady && gate.showPlaceholderBanner,
-      onStartExercise: _coachingNotConnected,
+      completed: ref.watch(programmeRunProvider),
+      onStartExercise: _start,
     );
   }
 }
 
-// TODO(coaching): STUB. Replace with navigation to the live coaching screen
-// for `exercise.exerciseId` once that screen is merged (FC-1, PP-1). The
-// coaching screen requests camera permission itself (ON-4).
-void _coachingNotConnected(BuildContext context, ProgrammeExercise exercise) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text('Coaching for ${exercise.name} is not connected yet.'),
-      ),
+/// Coaches one programme exercise with its prescribed reps or hold time,
+/// then marks it done and returns to the programme. The side facing the
+/// camera comes from the exercise data (D15).
+class _CoachingRoute extends ConsumerWidget {
+  const _CoachingRoute({required this.exerciseId});
+
+  final String exerciseId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final exercise = ref
+        .watch(intakeControllerProvider)
+        .programme
+        ?.exercises
+        .where((e) => e.exerciseId == exerciseId)
+        .firstOrNull;
+    // The redirect only lets this route open for a programme exercise.
+    if (exercise == null) return const SizedBox.shrink();
+    return CoachingScreen(
+      exerciseId: exercise.exerciseId,
+      targetReps: exercise.reps,
+      targetHoldSeconds: exercise.holdSeconds,
+      onFinished: (summary) {
+        ref.read(programmeRunProvider.notifier).record(summary);
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go(Routes.programme);
+        }
+      },
     );
+  }
 }

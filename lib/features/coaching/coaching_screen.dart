@@ -12,26 +12,38 @@ import 'pose_spike/skeleton_painter.dart';
 /// skeleton overlay with reps or hold time (FC-1, FC-6), cues (FC-4, FC-5),
 /// pause when out of frame (PP-5) and an end-of-exercise summary (FC-7).
 ///
-/// Front camera, portrait only (D14, D23). Self-contained: it brings its own
-/// provider scope, so it works with or without one above it.
+/// Front camera, portrait only (D14, D23).
+///
+/// It wraps itself in a [ProviderScope] so it also runs where there is none
+/// above it. Inside the app that nested scope overrides nothing, so
+/// Riverpod keeps every provider, the per-run controller included, in the
+/// app's root container: the app's overrides apply and the exercise data is
+/// loaded once. The controller is auto-disposed, so leaving the screen
+/// stops the camera and speech.
 class CoachingScreen extends StatelessWidget {
   const CoachingScreen({
     super.key,
     required this.exerciseId,
     this.nearSide,
     this.targetReps,
+    this.targetHoldSeconds,
     this.onFinished,
   });
 
   /// An id from `assets/exercises/`, e.g. `wall_slide`.
   final String exerciseId;
 
-  /// The side facing the camera; required for side-view exercises.
+  /// The side facing the camera in a side view; `null` uses the side the
+  /// exercise data names (D15).
   final Side? nearSide;
 
-  /// Ends the exercise by itself after this many reps; `null` leaves it to
-  /// the Finish button.
+  /// Ends a rep exercise by itself after this many reps; `null` leaves it
+  /// to the Finish button.
   final int? targetReps;
+
+  /// Ends a hold by itself after this many seconds held; `null` leaves it
+  /// to the Finish button.
+  final int? targetHoldSeconds;
 
   /// Called with the summary when the person leaves the summary step.
   /// Defaults to popping the route with the summary as its result.
@@ -44,6 +56,7 @@ class CoachingScreen extends StatelessWidget {
         exerciseId: exerciseId,
         nearSide: nearSide,
         targetReps: targetReps,
+        targetHoldSeconds: targetHoldSeconds,
       ),
       onFinished: onFinished,
     ),
@@ -110,13 +123,17 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
     return switch (state.step) {
       CoachingStep.setup => _SetupStep(
         exercise: exercise,
-        nearSide: widget.args.nearSide,
+        nearSide: state.nearSide,
         onStart: _controller.startLive,
+      ),
+      CoachingStep.live when state.cameraDenied => _CameraDeniedStep(
+        exercise: exercise,
+        onRetry: _controller.retryCamera,
       ),
       CoachingStep.live => _LiveStep(
         state: state,
         controller: _controller,
-        nearSide: widget.args.nearSide,
+        nearSide: state.nearSide,
       ),
       CoachingStep.summary => _SummaryStep(
         exercise: exercise,
@@ -206,6 +223,63 @@ class _SetupStep extends StatelessWidget {
                 ),
               ),
               FilledButton(onPressed: onStart, child: const Text("I'm set up")),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ON-4: camera access is off. Says how to turn it on; never crashes, and
+/// the person can go back to the programme.
+class _CameraDeniedStep extends StatelessWidget {
+  const _CameraDeniedStep({required this.exercise, required this.onRetry});
+
+  final ExerciseDefinition exercise;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
+    return Scaffold(
+      appBar: AppBar(title: Text(exercise.name)),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Camera access is off',
+                style: theme.textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Coaching needs the camera to see your movement. Frames are '
+                'processed on this phone and never saved or sent.',
+                style: theme.textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 16),
+              Text('To turn it on:', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                isIOS
+                    ? '1. Open the Settings app.\n'
+                          '2. Scroll down and tap Posture Coach.\n'
+                          '3. Turn on Camera.\n'
+                          '4. Come back here and tap Try again.'
+                    : '1. Open the Settings app.\n'
+                          '2. Tap Apps, then Posture Coach, then '
+                          'Permissions.\n'
+                          '3. Tap Camera and allow it.\n'
+                          '4. Come back here and tap Try again.',
+                key: const Key('camera-denied-steps'),
+                style: theme.textTheme.bodyLarge,
+              ),
+              const Spacer(),
+              FilledButton(onPressed: onRetry, child: const Text('Try again')),
             ],
           ),
         ),

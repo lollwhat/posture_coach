@@ -12,6 +12,7 @@ The app does not diagnose or treat any condition. All pose processing happens on
 
 ```bash
 flutter pub get
+git config core.hooksPath .githooks   # once: run the CI checks before each commit
 flutter analyze
 flutter test
 flutter run    # a physical iPhone is needed for the camera

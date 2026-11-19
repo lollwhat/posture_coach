@@ -168,8 +168,9 @@ final class RedFlagQuestion {
 
   final String id;
 
-  /// Shown to the user. Drafted from a published source and confirmed by a
-  /// physiotherapist (D5); never written by the developer alone.
+  /// Shown to the user. Drafted from a published source, cited in [source];
+  /// never written by the developer alone. Not physiotherapist-confirmed
+  /// (D21).
   final String text;
 
   final ContentStatus status;

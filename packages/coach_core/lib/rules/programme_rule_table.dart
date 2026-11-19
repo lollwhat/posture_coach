@@ -291,7 +291,7 @@ final class EmphasisRule {
 
   final ContentStatus status;
 
-  /// Literature reference or physiotherapist review, or the `TODO(content)`
+  /// Literature reference (D21), or the `TODO(content)`
   /// note.
   final String source;
 }

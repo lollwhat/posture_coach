@@ -1,7 +1,7 @@
 {
   "questionnaireVersion": "0.1.0",
   "status": "placeholder",
-  "notes": "TODO(content): pending physiotherapist review. PLACEHOLDER content for building and testing the rule engine; not for users. Red-flag questions must be drafted from a published source and confirmed by a physiotherapist (D5, spec 5.2). Emphasis questions come from the illustrative examples in spec 5.2 and 7.2.",
+  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER content for building and testing the rule engine; not for users. Red-flag questions must be drafted from a published source with its citation; no physiotherapist confirms them (D21, spec 5.2). Emphasis questions come from the illustrative examples in spec 5.2 and 7.2.",
   "regions": [
     { "id": "shoulders", "label": "Shoulders and upper back" },
     { "id": "hips", "label": "Hips" }
@@ -9,15 +9,15 @@
   "redFlagQuestions": [
     {
       "id": "rf_placeholder_1",
-      "text": "PLACEHOLDER – red-flag question pending published source and physiotherapist confirmation",
+      "text": "PLACEHOLDER – red-flag question pending a published source (D21)",
       "status": "placeholder",
-      "source": "TODO(content): pending published source and physiotherapist review"
+      "source": "TODO(content): pending a published source (D21)"
     },
     {
       "id": "rf_placeholder_2",
-      "text": "PLACEHOLDER – red-flag question pending published source and physiotherapist confirmation",
+      "text": "PLACEHOLDER – red-flag question pending a published source (D21)",
       "status": "placeholder",
-      "source": "TODO(content): pending published source and physiotherapist review"
+      "source": "TODO(content): pending a published source (D21)"
     }
   ],
   "questions": [
@@ -69,7 +69,7 @@
       "status": "placeholder",
       "kind": "emphasis",
       "region": "hips",
-      "text": "PLACEHOLDER – hips emphasis question pending physiotherapist review",
+      "text": "PLACEHOLDER – hips emphasis question pending a published source (D21)",
       "options": [
         { "id": "yes", "label": "Yes" },
         { "id": "no", "label": "No" }

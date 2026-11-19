@@ -32,7 +32,8 @@ fi
 
 if touches '^(lib/|test/|packages/|assets/|android/app/src/main/AndroidManifest\.xml$|pubspec\.(yaml|lock)$|analysis_options\.yaml$)'; then
   ran=yes
-  echo "pre-commit: app (flutter analyze, flutter test)"
+  echo "pre-commit: app (format, flutter analyze, flutter test)"
+  dart format --output=none --set-exit-if-changed lib test
   flutter analyze
   flutter test --reporter=failures-only
 fi

@@ -36,7 +36,7 @@ void main() {
 
   group('shipped content status', () {
     test('is marked placeholder, and the engine says so', () {
-      // TODO(content): pending physiotherapist review. When real content
+      // TODO(content): pending a published source (D21). When real content
       // lands, this test changes to expect false.
       expect(questionnaire.status, ContentStatus.placeholder);
       expect(table.status, ContentStatus.placeholder);

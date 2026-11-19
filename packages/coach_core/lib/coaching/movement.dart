@@ -24,10 +24,11 @@ enum MovementPhase {
 
 /// Review state of a threshold or level in exercise data (D12).
 enum ThresholdStatus {
-  /// Set from the Increment 1 baseline or literature, awaiting review.
+  /// Set from the developer's baseline or cited literature (D21).
   provisional,
 
-  /// Confirmed by physiotherapist review.
+  /// Confirmed by physiotherapist review. Not reachable in v1 (D21); kept
+  /// for future work.
   reviewed,
 
   /// The thing cannot be measured from this camera view; the rule stays

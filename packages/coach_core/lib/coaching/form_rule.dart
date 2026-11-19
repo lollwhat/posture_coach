@@ -44,8 +44,8 @@ final class HighlightPoint {
 ///
 /// A rule with no [threshold], or with status
 /// [ThresholdStatus.notMeasurableInView], is **disabled**: it never fires.
-/// Thresholds are never guessed; they stay `null` until the baseline and
-/// physiotherapist review set them.
+/// Thresholds are never guessed; they stay `null` until the developer's
+/// baseline or cited literature sets them (D21).
 final class FormRule {
   FormRule({
     required this.id,

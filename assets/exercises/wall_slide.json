@@ -63,7 +63,7 @@
         }
       ],
       "status": "provisional",
-      "source": "TODO(threshold): source needed. Set from the Increment 1 baseline and physiotherapist review (D5); disabled until then. Increment 1 fixtures (26 Oct 2026) show the fault is visible in front view; those pixel figures are not a threshold."
+      "source": "TODO(threshold): source needed. Set from the developer's baseline (O1) and cited literature (D21); disabled until then. Increment 1 fixtures (26 Oct 2026) show the fault is visible in front view; those pixel figures are not a threshold."
     },
     {
       "id": "partial_range",
@@ -98,7 +98,7 @@
         }
       ],
       "status": "provisional",
-      "source": "TODO(threshold): source needed. Set from the Increment 1 baseline and physiotherapist review (D5); disabled until then."
+      "source": "TODO(threshold): source needed. Set from the developer's baseline (O1) and cited literature (D21); disabled until then."
     }
   ],
   "cues": {

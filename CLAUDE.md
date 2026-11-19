@@ -75,7 +75,7 @@ flutter run            # physical iPhone needed for the camera; simulators have 
 git config core.hooksPath .githooks
 ```
 
-- Architecture guards are tests: `packages/coach_core/test/architecture/` (coach_core stays pure Dart) and `test/architecture/` (NF-4: an exact dependency allow-list, no network or camera-save APIs, the coaching path never reaches concrete storage, recording mode reachable only via dev tools). If a guard fails, fix the code; change a guard only with the developer's agreement.
+- Architecture guards are tests: `packages/coach_core/test/architecture/` (coach_core stays pure Dart) and `test/architecture/` (NF-4: an exact dependency allow-list, no network or camera-save APIs, the coaching path never reaches concrete storage, recording mode reachable only via dev tools) and `test/architecture/copy_guard_test.dart` (NF-6: no diagnosis, cause or cure wording in content assets or app strings; negated disclaimers and questions are allowed). If a guard fails, fix the code; change a guard only with the developer's agreement.
 - Never bypass the hook with `--no-verify`. If it still fails after three fix attempts, stop and hand it to the developer.
 - If an app is running under `flutter run`, hot reload via the Dart MCP server after UI-only edits in `lib/features/`. Ask before hot restart; never reload during a live coaching test.
 

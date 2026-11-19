@@ -72,5 +72,7 @@ jobs:
       # so that package's dependencies must be fetched too.
       - run: dart pub get
         working-directory: packages/coach_core
+      # Fails if any app file is not formatted with `dart format`.
+      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test

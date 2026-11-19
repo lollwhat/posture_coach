@@ -1,14 +1,17 @@
-/// How far a piece of programme or intake content has been reviewed (D5).
+/// How far a piece of programme or intake content has been sourced or
+/// reviewed (D5, D21).
 enum ContentStatus {
   /// Stand-in content so the engine can be built and tested, including any
   /// figure with no source yet. It must not reach users.
   placeholder,
 
-  /// Drafted from the spec or literature (with the source named), awaiting
-  /// physiotherapist review.
+  /// Drafted from the spec or literature, with the source named. With no
+  /// physiotherapist available (D21), this is the highest status v1 content
+  /// reaches; the placeholder guard (D19) lets it through.
   provisional,
 
-  /// Confirmed by physiotherapist review.
+  /// Confirmed by physiotherapist review. Not reachable in v1 (D21); kept
+  /// for future work.
   reviewed;
 
   /// Throws [FormatException] for an unknown name.

@@ -16,7 +16,7 @@ v0.3 (16 Nov 2026): re-plan after a two-week gap (D20–D23). The supervisor app
 | D2 | Two concern regions in v1: shoulders (upper back) and hips | Proposed | Matches the developer's own concerns; each region adds form-rule work per exercise; v1 targets 2 exercises per region (D9) |
 | D3 | Offline-first local storage, no account, no cloud sync in v1 | Agreed | Resolves the IR's Supabase vs on-device inconsistency; Supabase sync moves to future work |
 | D4 | Questions tune programme emphasis; they never name a cause | Agreed | Avoids diagnostic claims |
-| D5 | Exercise list and form thresholds are provisional until physiotherapist review | Agreed | Literature gives exercise choice, not thresholds |
+| D5 | Exercise list and form thresholds are provisional until physiotherapist review | Agreed; superseded in part by D21 (no physiotherapist available) | Literature gives exercise choice, not thresholds |
 | D6 | Exportable session report ("take it to your physio") | Proposed, Could-have | Cheap bridge to professional care |
 | D7 | Progress tracking snapshot (posture or reach angles) | Proposed, Could-have | First feature cut if time runs short |
 | D8 | Build the pose pipeline first (was Increment 2), then intake and rule engine | Agreed 23 Oct | Pose accuracy and frame rate are the risks that can change the exercise list; intake and rule engine are pure Dart and low risk |
@@ -203,13 +203,13 @@ Numeric targets marked *provisional* are engineering targets, set before measure
 | NF-1 | Performance | Pose processing rate on the reference device during coaching | ≥ 20 fps sustained (*provisional*) |
 | NF-2 | Performance | Delay from a form error held for its minimum duration to the cue starting | ≤ 500 ms (*provisional*) |
 | NF-3 | Accuracy | In-plane joint angle error against a reference (goniometer or annotated video) | Mean absolute error reported per joint; ≤ 10° (*provisional*) |
-| NF-4 | Privacy | No camera frames stored or transmitted; all pose processing on device. Only the recording mode in 8.1 may store data, and it is absent from normal builds | Verified by code review, no network permission use during coaching, and a check that a normal build contains no recording code path |
+| NF-4 | Privacy | No camera frames stored or transmitted; all pose processing on device. Only the recording mode in 8.1 may store data, and it is absent from normal builds | Verified by code review, no network permission use during coaching, and a check that a normal build contains no recording code path. Automated: architecture guard tests (`test/architecture/`) run in CI and the pre-commit hook |
 | NF-5 | Privacy | All user data stored locally and deletable by the user | HE-3 passes |
-| NF-6 | Safety | No screen, cue or report claims a diagnosis, cause or cure | Copy review checklist before each release |
+| NF-6 | Safety | No screen, cue or report claims a diagnosis, cause or cure | Copy review before each release, backed by an automated copy guard over the content assets and app strings |
 | NF-7 | Safety | Red-flag routing cannot be bypassed | No path from a red-flag answer to a programme (test) |
 | NF-8 | Usability | Usable by a first-time user without help | UAT task completion with 3 participants (D21); System Usability Scale deferred |
 | NF-9 | Usability | Coaching usable without looking at the screen | Every cue has an audio form |
-| NF-10 | Maintainability | Pure Dart logic (angles, smoothing, rules, rep detection) is unit tested | Tests run in CI on every push |
+| NF-10 | Maintainability | Pure Dart logic (angles, smoothing, rules, rep detection) is unit tested | Tests run in CI on every push and in the pre-commit hook |
 | NF-11 | Maintainability | Rules and content editable without code changes | RE-3 passes |
 | NF-12 | Portability | Runs on Android and iOS from one Flutter codebase | Smoke test on one device per platform |
 | NF-13 | Reliability | App recovers from camera interruption (call, backgrounding) without losing the session in progress | Manual test |
@@ -218,7 +218,7 @@ Numeric targets marked *provisional* are engineering targets, set before measure
 
 Each region has a base programme built from building blocks; intake answers shift the emphasis between blocks and pick exercises within them. Strengthening is the core block and mobility or stretching supplements it, following the literature review.
 
-### 7.1 Provisional exercise list (pending physiotherapist review)
+### 7.1 Provisional exercise list (no physiotherapist review, D21; v1 list in D22)
 
 Chosen for evidence and for camera coachability: standing or side-on, bodyweight, with visible joint angles.
 
@@ -310,7 +310,7 @@ The rules above apply to every normal build. A separate recording mode exists on
 
 - Users have minor, self-manageable concerns and answer red-flag questions honestly
 - Users can set up a phone so their whole body is in frame
-- At least one physiotherapist reviews the content and rates recorded reps; if not, rules rest on published literature and the limitation is stated
+- No physiotherapist reviews the content or rates recorded reps (D21): rules rest on published literature and the developer's baseline, and the limitation is stated
 - Supervisor accepts the pivot (D1)
 
 **Dependencies**
@@ -338,7 +338,7 @@ O3 follows the design of a published validation of a commercial motion coach, wh
 
 ### 11.1 Requirements by increment
 
-Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 1 steps 1 to 3b (PRs #1–#5) and the Increment 2 rule engine (PR #6).
+Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 1 steps 1 to 3b (PRs #1–#5) and the Increment 2 rule engine (PR #6); Week 1 build (PRs #7–#9: onboarding, intake and programme screens with the placeholder guard, live coaching screen, split squat re-record, programme connected to coaching and verified on the iPhone); architecture guard tests and pre-commit hook (PR #10).
 
 | Week | Build | Evaluation and report | Exit criterion |
 | --- | --- | --- | --- |
@@ -367,8 +367,7 @@ Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 
 - [x] Decide wall slide camera view: front view (spike, 26 Oct)
 - [ ] Update IR problem statements and objectives to match this spec
 - [ ] Recruit 3 UAT participants for the week of 30 Nov; check with the supervisor whether a second rater labelling video of the developer (O3) needs any approval
-- [ ] Draft red-flag questions from a published source for physiotherapist confirmation
-- [ ] Replace the placeholder programme content in `assets/programme/` (red-flag questions, hips emphasis question, dosage, base programmes, rules, reason wording) with reviewed content; the list is in PR #6
-- [ ] Build the placeholder guard with the intake screens (D19)
+- [ ] Replace the placeholder programme content in `assets/programme/` (red-flag questions, hips emphasis question, dosage, base programmes, rules, reason wording) with sourced content (D21); the list is in PR #6
+- [x] Build the placeholder guard with the intake screens (D19, PR #7)
 - [x] Re-plan the remaining weeks and set the v1 exercise list (D20, D22)
-- [ ] Set up CI to run `coach_core` tests on every push (NF-10)
+- [x] Set up CI to run `coach_core` tests on every push (NF-10, PR #3); architecture guards and pre-commit hook added (PR #10)

@@ -6,7 +6,7 @@ Guidance for Claude Code working in this repository. Read this before making cha
 
 Final Year Project (APU, solo developer: Lee). A Flutter app that coaches corrective exercises for people who already notice a minor postural concern (v1 regions: shoulders/upper back and hips). Flow: onboarding → intake questionnaire with red-flag routing → rule-based programme with visible reasons → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → session history on the device.
 
-The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the increment plan (Increment 1 is the pose pipeline). Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
+The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the week-by-week plan to submission (re-planned 16 Nov, D20; feature freeze 2 Dec), and section 0 lists the decisions (D1–D23). Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
 
 ## Hard rules
 
@@ -14,7 +14,7 @@ The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requireme
 - **Red flags stop the flow.** Any red-flag answer routes to "see a professional" and generates no programme. There must be no code path around this (NF-7).
 - **On-device only.** In normal builds, camera frames and landmark streams are never stored or sent anywhere (NF-4). No network calls during coaching. The one exception is the testing and evaluation recording mode in `docs/requirements.md` section 8.1 (D10): build-flag only, never reachable in a normal build, and never uploads anything.
 - **Rule-based only.** Pose estimation (ML Kit) is the only ML component. Do not propose or add ML recommenders, classifiers or adaptive models.
-- **No invented clinical thresholds.** Form-rule thresholds come from the Increment 1 baseline, literature, or physiotherapist review. If a threshold is needed and unknown, leave it as a clearly marked placeholder (`// TODO(threshold): source needed`) and say so.
+- **No invented clinical thresholds.** Form-rule thresholds come from the developer's measured baseline or cited literature; no physiotherapist is available (D21). If a threshold is needed and unknown, leave it as a clearly marked placeholder (`// TODO(threshold): source needed`) and say so.
 
 ## Architecture
 
@@ -53,6 +53,13 @@ lib/                   # Flutter app
 - When changing existing code, show the diff or the changed function, not whole files, unless asked.
 - Small, focused commits with clear messages (e.g. `feat(core): add rep state machine for split squat (FC-6)`).
 
+## Verification
+
+- Workflow per change: branch → implement → tests → pre-commit hook → `fyp-reviewer` → commit → PR. Docs-only edits may go straight to `main`.
+- Every commit message ends with a `Verified:` line saying how the change was checked, including what was not, e.g. `Verified: dart test, flutter test; device: not run`. Write `Verified: none` rather than leaving it out.
+- A guard or test counts only if it can fail: when adding one, show it failing on an injected violation (in a scratch copy, not the real source).
+- Device-only behaviour (camera, ML Kit, TTS, frame rate) is not verified by tests; say so and ask the developer to check on the iPhone.
+
 ## Commands
 
 ```bash
@@ -88,7 +95,7 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 - Rep state machine and form-rule data format: decided, see `docs/requirements.md` 7.4 (D12)
 - Fixture recording format: decided, see `docs/requirements.md` 8.2 (D11)
 - Front vs rear camera: decided, front camera only for coaching in v1 (D14)
-- Local storage package (needed by Increment 4)
+- Local storage package: needed now for history and delete-data (HE-1, HE-3), Week 2 of the plan (23–29 Nov). The coaching path must reach it only through a repository interface (the NF-4 guard enforces this)
 - Final exercise list: wall slide and split squat are Must; hip flexor stretch and W-pull are decided by 29 Nov (D22). Thresholds come from the developer's baseline and literature; no physiotherapist is available (D21)
 
 ## Test devices

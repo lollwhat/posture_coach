@@ -91,10 +91,10 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | NF-1 | 🟡 | #2, #8, #9 | device: 23–30 fps, lowest second 23 | Short runs only; full O2 measurement in week 2 |
 | NF-2 | ⬜ | | | Cue latency not measured |
 | NF-3 | ⬜ | | | O1 angle baseline, week 2 |
-| NF-4 | ✅ | #10 | guard (dependency allow-list, no network or camera-save APIs, storage only via interfaces) | Guards are static; recording mode compiled out relies on a const flag (review point) |
+| NF-4 | ✅ | #10 | guard (exact dependency allow-list, no network or camera-save APIs, no INTERNET permission, coaching path never reaches concrete storage even indirectly, recording mode imported only from dev tools; coach_core stays pure Dart) | Guards are static and were each shown failing on an injected violation; recording mode compiled out relies on a const flag (review point) |
 | NF-5 | ⬜ | | | Depends on HE-3 |
 | NF-6 | 🟡 | #11 | guard (copy guard on assets and app strings) | Placeholder content still to be replaced and re-checked |
-| NF-7 | ✅ | #6, #7, #9, #12 | unit, property tests, widget (router) | |
+| NF-7 | ✅ | #6, #7, #9, #12 | unit, property tests, widget (router) | Planted-bug check (#12): property tests caught 8/8 planted gate bugs, the earlier tests 3/8 |
 | NF-8 | ⬜ | | | UAT with 3 participants, week 3 (D21) |
 | NF-9 | 🟡 | #8, #9 | device | Prompts and counts spoken; form cues wait for thresholds |
 | NF-10 | ✅ | #3, #10, #11 | CI on every push, pre-commit hook | |
@@ -110,7 +110,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | O2 real time | 🟡 | fps checked on short runs; cue latency not measured |
 | O3 form agreement | ⬜ | Week 3: developer's own reps vs developer's labels (D21) |
 | O4 usability | ⬜ | Week 3: UAT with 3 participants; SUS deferred (D21) |
-| O5 rule engine safe | ✅ | PRs #6, #12: every red-flag path and rule entry tested |
+| O5 rule engine safe | ✅ | PRs #6, #12: every red-flag path and rule entry tested; property tests caught 8/8 planted gate bugs (earlier tests 3/8) |
 
 ## 3. Known issues and decisions waiting
 
@@ -124,6 +124,18 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | Should a wording-only content change bump the content version? | #11 | Decision (D18) |
 | Red-flag questions must be yes/no questions ending in "?" (copy guard) | #11 | Keep in mind when sourcing them |
 | Storage package choice | spec 11.3 | Decision before HE-1 |
+| PR #11 squash commit (b060b0e) says 116 app tests; the real count was 127 | #11 | Nothing (main not rewritten); cite the PR body, not the commit message |
+
+### Next verification steps (agreed 19 Nov)
+
+In priority order. Device-only behaviour stays a manual check.
+
+| Step | When | Covers |
+| --- | --- | --- |
+| Property tests for coaching maths: angles in [0, 180] or `null` (never NaN), mirroring twice is identity, EMA gives the same result for one long gap or several short ones, rep state machine needs both thresholds and ignores jitter (hysteresis); each shown failing on a planted bug | Now (no device needed) | PP-3, PP-4, FC-6 |
+| Fixture regression: replay recorded fixtures through `CoachingSession` and assert hand-counted reps, holds and form-rule triggers | As fixtures are recorded (week 2) | FC-2–FC-6, O1, O3 |
+| Storage contract tests: one suite against `SessionRepository`, run on the in-memory fake and the real store, including delete leaving nothing behind | With HE-1 and HE-3 (week 2) | HE-1, HE-3, NF-5 |
+| Written device smoke checklist (camera, overlay alignment, voice cues, live reps, red flag to advice, delete data), run on the iPhone and Android with date and result recorded here | Week 3 | NF-1, NF-9, NF-12, NF-13 |
 
 ## 4. Log
 
@@ -135,4 +147,4 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 - **16 Nov:** Programme rule engine with red-flag gate (#6); D16–D19. Supervisor approved the pivot. No physiotherapist available; ethics covers surveys only. Re-plan, spec v0.3 (D20–D23).
 - **17 Nov:** Onboarding, intake and programme screens (#7). Live coaching screen and split squat re-record, front leg nearest the camera (#8). Programme connected to coaching, full flow run on the iPhone (#9). Week 1 build done.
 - **18 Nov:** Architecture guard tests and pre-commit hook (#10).
-- **19 Nov:** Copy guard for NF-6 and reviewer upgrades (#11). Property tests for the red-flag gate (#12). Progress page started.
+- **19 Nov:** Spec and CLAUDE.md brought in line with D21 and PRs #7–#10 (30c2ec1). Verification rules added to CLAUDE.md: every commit ends with a `Verified:` line, a new guard must be shown failing in a scratch copy, stop and hand over after three failed fix attempts, never `--no-verify`. Copy guard for NF-6, reviewer upgrades and a CI format check (#11). Property tests for the red-flag gate, checked against 8 planted bugs (#12). Progress page started.

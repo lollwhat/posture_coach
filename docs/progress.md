@@ -1,0 +1,138 @@
+# Progress
+
+One page for where the project stands. The plan itself is in [`requirements.md`](requirements.md) section 11.1 (D20), and decisions are in its section 0. Update this file whenever a PR merges or a week ends.
+
+Last updated: 19 Nov 2026 (after PR #12). Deadline: 18 Dec 2026. Feature freeze: 2 Dec 2026.
+
+Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cut (decision in brackets)
+
+## 1. Week status
+
+| Week | Status | Exit criterion | Delivered by |
+| --- | --- | --- | --- |
+| Before re-plan (26 Oct–16 Nov) | ✅ | Pose pipeline core and rule engine | PRs #1–#6 |
+| 1 (16–22 Nov) | ✅ build · ⬜ content | Coaching runs end to end on the iPhone for wall slide and split squat | PRs #7–#9; guards and tests PRs #10–#12. Not done: red-flag questions and dosage drafted from published sources |
+| 2 (23–29 Nov) | ⬜ | O1 and O2 measured; exercise list final | |
+| 3 (30 Nov–6 Dec) | ⬜ | Evaluation data collected (UAT with 3 participants, O3 labels); Android smoke test | |
+| 4 (7–13 Dec) | ⬜ | Report draft | |
+| 5 (14–18 Dec) | ⬜ | Submitted | |
+
+## 2. Requirements tracking
+
+"Verified" says how the requirement was checked: **unit** (automated tests in `coach_core`), **widget** (Flutter tests), **guard** (architecture or copy guard tests), **fixture** (tests on recorded landmark files), **device** (run by hand on the iPhone). Device-only behaviour is not covered by automated tests.
+
+### Onboarding and safety (ON)
+
+| ID | Pri | Status | PR | Verified | Notes |
+| --- | --- | --- | --- | --- | --- |
+| ON-1 | M | ✅ | #7 | widget (router gate), device #9 | |
+| ON-2 | M | ✅ | #7 | widget, device #9 | Bug: a fast tap on "I understand and accept" can land on "I am under 18" (#9 finding 3) |
+| ON-3 | M | ✅ | #7 | widget, device #9 | |
+| ON-4 | M | ✅ | #9 | device (deny, then allow in Settings) | iOS kills the app when the permission changes, losing the in-memory programme until HE-1 |
+
+### Intake (IQ)
+
+| ID | Pri | Status | PR | Verified | Notes |
+| --- | --- | --- | --- | --- | --- |
+| IQ-1 | M | ✅ | #6, #7 | unit, widget | |
+| IQ-2 | M | 🟡 | #6, #7, #12 | unit (every answer combination), property tests, widget (router) | Mechanism done; red-flag **questions are placeholders** (D21) |
+| IQ-3 | M | 🟡 | #6, #7 | unit, widget | Wording and options provisional |
+| IQ-4 | M | 🟡 | #6, #7 | unit, widget | Hips question is a placeholder |
+| IQ-5 | S | ⬜ | | | Cut first if time runs short (D23) |
+
+### Rule engine and programme (RE)
+
+| ID | Pri | Status | PR | Verified | Notes |
+| --- | --- | --- | --- | --- | --- |
+| RE-1 | M | ✅ | #6 | unit (every possible intake) | |
+| RE-2 | M | 🟡 | #6, #7 | unit, widget | Reason wording drafted, placeholder content |
+| RE-3 | M | ✅ | #5, #6 | unit (exercise added only in data appears) | |
+| RE-4 | S | ✅ | #6 | unit | Trimming order provisional (D17) |
+| RE-5 | S | 🟡 | #6 | unit | Version recorded in the programme; stored record waits for HE-1 |
+
+### Camera setup and pose pipeline (PP)
+
+| ID | Pri | Status | PR | Verified | Notes |
+| --- | --- | --- | --- | --- | --- |
+| PP-1 | M | ✅ | #8 | device | Setup text is data; must say "phone upright" and leading foot (D15) |
+| PP-2 | M | ✅ | #8 | unit, device | Framing gate (1 s, provisional) |
+| PP-3 | M | ✅ | #5 | unit, fixture | |
+| PP-4 | M | ✅ | #5 | unit (hand-calculated vectors) | |
+| PP-5 | M | ✅ | #8 | unit, device | 2 s timeout, provisional |
+| PP-6 | S | ⬜ | | | Cut first if time runs short (D23) |
+
+### Live form coaching (FC)
+
+| ID | Pri | Status | PR | Verified | Notes |
+| --- | --- | --- | --- | --- | --- |
+| FC-1 | M | ✅ | #2, #8 | device | Portrait only (D23) |
+| FC-2 | M | 🟡 | #5 | unit (synthetic thresholds) | Evaluator built; **every shipped threshold is empty**, so no rule fires until week 2 |
+| FC-3 | M | 🟡 | #5 | unit | Same as FC-2 |
+| FC-4 | M | 🟡 | #8 | device (debug-only thresholds) | Cue path works; needs real thresholds |
+| FC-5 | M | 🟡 | #5, #8 | unit, device (debug) | Same as FC-4 |
+| FC-6 | M | 🟡 | #5, #8, #9 | fixture (11/11 on 3 takes), device (2/2 and 8/8) | Reps done; hold timer built but no hold exercise in data yet; rear-camera take skipped (D14) |
+| FC-7 | M | 🟡 | #5, #9 | unit, device | Per-rep flags in memory only until HE-1 |
+| FC-8 | S | ⬜ | | | Cut first if time runs short (D23) |
+
+### History, education and extras (HE)
+
+| ID | Pri | Status | PR | Verified | Notes |
+| --- | --- | --- | --- | --- | --- |
+| HE-1 | M | ⬜ | | | Week 2; needs the storage package decision |
+| HE-2 | M | 🟡 | #6, #8 | | Setup text and reasons exist; instructions content not written |
+| HE-3 | M | ⬜ | | | Week 2 |
+| HE-4 | C | ✂️ | | | Cut (D23) |
+| HE-5 | C | ✂️ | | | Cut (D23) |
+
+### Non-functional (NF)
+
+| ID | Status | PR | Verified | Notes |
+| --- | --- | --- | --- | --- |
+| NF-1 | 🟡 | #2, #8, #9 | device: 23–30 fps, lowest second 23 | Short runs only; full O2 measurement in week 2 |
+| NF-2 | ⬜ | | | Cue latency not measured |
+| NF-3 | ⬜ | | | O1 angle baseline, week 2 |
+| NF-4 | ✅ | #10 | guard (dependency allow-list, no network or camera-save APIs, storage only via interfaces) | Guards are static; recording mode compiled out relies on a const flag (review point) |
+| NF-5 | ⬜ | | | Depends on HE-3 |
+| NF-6 | 🟡 | #11 | guard (copy guard on assets and app strings) | Placeholder content still to be replaced and re-checked |
+| NF-7 | ✅ | #6, #7, #9, #12 | unit, property tests, widget (router) | |
+| NF-8 | ⬜ | | | UAT with 3 participants, week 3 (D21) |
+| NF-9 | 🟡 | #8, #9 | device | Prompts and counts spoken; form cues wait for thresholds |
+| NF-10 | ✅ | #3, #10, #11 | CI on every push, pre-commit hook | |
+| NF-11 | ✅ | #5, #6 | unit | Same evidence as RE-3 |
+| NF-12 | 🟡 | #2 | unit (Android path) | Not run on an Android phone; smoke test week 3 |
+| NF-13 | 🟡 | #8, #9 | device (lock, Control Centre, backgrounding) | Permission change kills the app; incoming call not tested |
+
+### Objectives (section 10)
+
+| Obj | Status | Notes |
+| --- | --- | --- |
+| O1 angle accuracy | ⬜ | Week 2 |
+| O2 real time | 🟡 | fps checked on short runs; cue latency not measured |
+| O3 form agreement | ⬜ | Week 3: developer's own reps vs developer's labels (D21) |
+| O4 usability | ⬜ | Week 3: UAT with 3 participants; SUS deferred (D21) |
+| O5 rule engine safe | ✅ | PRs #6, #12: every red-flag path and rule entry tested |
+
+## 3. Known issues and decisions waiting
+
+| Item | From | Needs |
+| --- | --- | --- |
+| Fast tap on the disclaimer can end onboarding at "under 18" | #9 | Fix (ignore taps during the transition, or move the buttons) |
+| Split squat says "each side" but only the left side is supported | #9 | Decision: drop per-side for v1, or add right-side data |
+| Programme lost when iOS kills the app after a permission change | #9 | Fixed by storing the programme (HE-1, week 2) |
+| Lag before the camera preview appears on first start | #9 | Measure; fix if large |
+| Split squat rep thresholds rest on two takes, 3–5° margins | #5, #8 | More takes during the week 2 baseline |
+| Should a wording-only content change bump the content version? | #11 | Decision (D18) |
+| Red-flag questions must be yes/no questions ending in "?" (copy guard) | #11 | Keep in mind when sourcing them |
+| Storage package choice | spec 11.3 | Decision before HE-1 |
+
+## 4. Log
+
+- **6 Oct:** Pivot from screening to exercise coaching; spec v0.1.
+- **23 Oct:** Spec moved into the repo as v0.2; pose pipeline first (D8), plan compressed (D9).
+- **26 Oct:** Pose types (#1). Camera and ML Kit spike on the iPhone (#2): about 24 fps, wall slide front view, front camera default. CI (#3). Recording-mode exception (D10) and fixture format (D11). Fixture recording and first 3 takes (#4).
+- **27 Oct:** Smoothing, measurements, rep engine and form-rule evaluator (#5); rep and rule format (D12) and follow-ups (D13–D15).
+- **27 Oct–16 Nov:** No work landed.
+- **16 Nov:** Programme rule engine with red-flag gate (#6); D16–D19. Supervisor approved the pivot. No physiotherapist available; ethics covers surveys only. Re-plan, spec v0.3 (D20–D23).
+- **17 Nov:** Onboarding, intake and programme screens (#7). Live coaching screen and split squat re-record, front leg nearest the camera (#8). Programme connected to coaching, full flow run on the iPhone (#9). Week 1 build done.
+- **18 Nov:** Architecture guard tests and pre-commit hook (#10).
+- **19 Nov:** Copy guard for NF-6 and reviewer upgrades (#11). Property tests for the red-flag gate (#12). Progress page started.

@@ -338,6 +338,8 @@ O3 follows the design of a published validation of a commercial motion coach, wh
 
 ### 11.1 Requirements by increment
 
+Current status per week and per requirement: [`progress.md`](progress.md).
+
 Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 1 steps 1 to 3b (PRs #1–#5) and the Increment 2 rule engine (PR #6); Week 1 build (PRs #7–#9: onboarding, intake and programme screens with the placeholder guard, live coaching screen, split squat re-record, programme connected to coaching and verified on the iPhone); architecture guard tests and pre-commit hook (PR #10).
 
 | Week | Build | Evaluation and report | Exit criterion |

@@ -13,6 +13,11 @@ cd "$(git rev-parse --show-toplevel)"
 
 staged=$(git diff --cached --name-only --diff-filter=ACMRD)
 
+# Git exports these to hooks. Left set, the Flutter tool's own `git` calls
+# read this repository instead of the SDK's, so in a worktree it reports
+# version 0.0.0-unknown and `pub get` fails. Not needed past this point.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
+
 touches() {
   printf '%s\n' "$staged" | grep -Eq "$1"
 }

@@ -2,7 +2,7 @@
 
 One page for where the project stands. The plan itself is in [`requirements.md`](requirements.md) section 11.1 (D20), and decisions are in its section 0. Update this file whenever a PR merges or a week ends.
 
-Last updated: 19 Nov 2026 (after PR #12). Deadline: 18 Dec 2026. Feature freeze: 2 Dec 2026.
+Last updated: 19 Nov 2026 (after the coaching-maths property tests PR). Deadline: 18 Dec 2026. Feature freeze: 2 Dec 2026.
 
 Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cut (decision in brackets)
 
@@ -19,7 +19,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 
 ## 2. Requirements tracking
 
-"Verified" says how the requirement was checked: **unit** (automated tests in `coach_core`), **widget** (Flutter tests), **guard** (architecture or copy guard tests), **fixture** (tests on recorded landmark files), **device** (run by hand on the iPhone). Device-only behaviour is not covered by automated tests.
+"Verified" says how the requirement was checked: **unit** (automated tests in `coach_core`), **widget** (Flutter tests), **guard** (architecture or copy guard tests), **fixture** (tests on recorded landmark files), **property** (seeded generated cases, each test shown failing on a planted bug), **device** (run by hand on the iPhone). Device-only behaviour is not covered by automated tests.
 
 ### Onboarding and safety (ON)
 
@@ -56,8 +56,8 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | --- | --- | --- | --- | --- | --- |
 | PP-1 | M | ✅ | #8 | device | Setup text is data; must say "phone upright" and leading foot (D15) |
 | PP-2 | M | ✅ | #8 | unit, device | Framing gate (1 s, provisional) |
-| PP-3 | M | ✅ | #5 | unit, fixture | |
-| PP-4 | M | ✅ | #5 | unit (hand-calculated vectors) | |
+| PP-3 | M | ✅ | #5 | unit, fixture, property | Property: time-based EMA (same position for one long gap or split frames, constant target), no overshoot, unmeasurable frames leave no trace |
+| PP-4 | M | ✅ | #5 | unit (hand-calculated vectors), property | Property: angles null or in [0, 180] (never NaN), match an atan2 reference, invariant under move/scale/rotate/mirror; a mirrored buffer converts to the same frame as an un-mirrored one |
 | PP-5 | M | ✅ | #8 | unit, device | 2 s timeout, provisional |
 | PP-6 | S | ⬜ | | | Cut first if time runs short (D23) |
 
@@ -70,7 +70,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | FC-3 | M | 🟡 | #5 | unit | Same as FC-2 |
 | FC-4 | M | 🟡 | #8 | device (debug-only thresholds) | Cue path works; needs real thresholds |
 | FC-5 | M | 🟡 | #5, #8 | unit, device (debug) | Same as FC-4 |
-| FC-6 | M | 🟡 | #5, #8, #9 | fixture (11/11 on 3 takes), device (2/2 and 8/8) | Reps done; hold timer built but no hold exercise in data yet; rear-camera take skipped (D14) |
+| FC-6 | M | 🟡 | #5, #8, #9 | fixture (11/11 on 3 takes), device (2/2 and 8/8), property (rep counter vs reference model, hysteresis, null frames) | Reps done; hold timer built but no hold exercise in data yet; rear-camera take skipped (D14) |
 | FC-7 | M | 🟡 | #5, #9 | unit, device | Per-rep flags in memory only until HE-1 |
 | FC-8 | S | ⬜ | | | Cut first if time runs short (D23) |
 
@@ -132,7 +132,7 @@ In priority order. Device-only behaviour stays a manual check.
 
 | Step | When | Covers |
 | --- | --- | --- |
-| Property tests for coaching maths: angles in [0, 180] or `null` (never NaN), mirroring twice is identity, EMA gives the same result for one long gap or several short ones, rep state machine needs both thresholds and ignores jitter (hysteresis); each shown failing on a planted bug | Now (no device needed) | PP-3, PP-4, FC-6 |
+| ✅ Property tests for coaching maths: angles in [0, 180] or `null` (never NaN), a mirrored buffer converts to the same frame as an un-mirrored one, EMA gives the same result for one long gap or several short ones (constant target), rep state machine needs both thresholds and ignores jitter (hysteresis). 16 planted bugs: new tests caught 16/16, the existing suites 15/16 (missed: no clamp before `acos`, so a straight limb could read NaN) | Done 19 Nov | PP-3, PP-4, FC-6 (adds evidence; the fixture criteria for PP-3 and FC-6 still stand) |
 | Fixture regression: replay recorded fixtures through `CoachingSession` and assert hand-counted reps, holds and form-rule triggers | As fixtures are recorded (week 2) | FC-2–FC-6, O1, O3 |
 | Storage contract tests: one suite against `SessionRepository`, run on the in-memory fake and the real store, including delete leaving nothing behind | With HE-1 and HE-3 (week 2) | HE-1, HE-3, NF-5 |
 | Written device smoke checklist (camera, overlay alignment, voice cues, live reps, red flag to advice, delete data), run on the iPhone and Android with date and result recorded here | Week 3 | NF-1, NF-9, NF-12, NF-13 |
@@ -147,4 +147,4 @@ In priority order. Device-only behaviour stays a manual check.
 - **16 Nov:** Programme rule engine with red-flag gate (#6); D16–D19. Supervisor approved the pivot. No physiotherapist available; ethics covers surveys only. Re-plan, spec v0.3 (D20–D23).
 - **17 Nov:** Onboarding, intake and programme screens (#7). Live coaching screen and split squat re-record, front leg nearest the camera (#8). Programme connected to coaching, full flow run on the iPhone (#9). Week 1 build done.
 - **18 Nov:** Architecture guard tests and pre-commit hook (#10).
-- **19 Nov:** Spec and CLAUDE.md brought in line with D21 and PRs #7–#10 (30c2ec1). Verification rules added to CLAUDE.md: every commit ends with a `Verified:` line, a new guard must be shown failing in a scratch copy, stop and hand over after three failed fix attempts, never `--no-verify`. Copy guard for NF-6, reviewer upgrades and a CI format check (#11). Property tests for the red-flag gate, checked against 8 planted bugs (#12). Progress page started.
+- **19 Nov:** Spec and CLAUDE.md brought in line with D21 and PRs #7–#10 (30c2ec1). Verification rules added to CLAUDE.md: every commit ends with a `Verified:` line, a new guard must be shown failing in a scratch copy, stop and hand over after three failed fix attempts, never `--no-verify`. Copy guard for NF-6, reviewer upgrades and a CI format check (#11). Property tests for the red-flag gate, checked against 8 planted bugs (#12). Progress page started. Coaching-maths property tests (PP-3, PP-4, FC-6), checked against 16 planted bugs.

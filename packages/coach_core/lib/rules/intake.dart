@@ -325,6 +325,38 @@ final class IntakeResponse {
     }
   }
 
+  /// Reads what [toJson] wrote. Throws [FormatException] if [json] is
+  /// malformed, or [ArgumentError] if it selects no region or too many.
+  factory IntakeResponse.fromJson(Map<String, Object?> json) {
+    const type = 'Intake response';
+    Map<String, T> mapOf<T>(String key) => switch (json[key]) {
+      final Map<String, Object?> m => {
+        for (final MapEntry(:key, :value) in m.entries)
+          key: value is T
+              ? value
+              : throw FormatException('$type: bad value in "$key"', json),
+      },
+      _ => throw FormatException('$type: "$key" must be a map', json),
+    };
+    return IntakeResponse(
+      answeredAt: DateTime.fromMicrosecondsSinceEpoch(
+        readInt(json, 'answeredAtUs', type),
+      ),
+      regions: readStrings(json, 'regions', type).toSet(),
+      redFlagAnswers: mapOf<bool>('redFlagAnswers'),
+      answers: mapOf<String>('answers'),
+    );
+  }
+
+  /// For storage; [IntakeResponse.fromJson] reads it back, with
+  /// [answeredAt] in local time.
+  Map<String, Object?> toJson() => {
+    'answeredAtUs': answeredAt.microsecondsSinceEpoch,
+    'regions': [...regions]..sort(),
+    'redFlagAnswers': redFlagAnswers,
+    'answers': answers,
+  };
+
   /// The most regions one intake may select (IQ-1).
   static const maxRegions = 2;
 

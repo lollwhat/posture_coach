@@ -68,6 +68,34 @@ void main() {
   }
 
   group('SQLite only', _sqliteOnly);
+
+  test('the in-memory fallback also deletes the unopened database file '
+      '(HE-3)', () async {
+    var deleted = 0;
+    final store = InMemoryUserDataStore(alsoDelete: () async => deleted++);
+    await store.saveProgramme(_programme('p1'));
+    await store.deleteAll();
+    expect(deleted, 1);
+    expect(await store.latestProgramme(), isNull);
+  });
+
+  test('SqliteUserDataStore.deleteFile removes the database file', () async {
+    final dir = Directory.systemTemp.createTempSync('sqlite_delete_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/test.db';
+    final db = await SqliteUserDataStore.open(
+      factory: databaseFactoryFfi,
+      path: path,
+    );
+    await db.saveProgramme(_programme('p1'));
+    await db.close();
+    expect(File(path).existsSync(), isTrue);
+    await SqliteUserDataStore.deleteFile(
+      factory: databaseFactoryFfi,
+      path: path,
+    );
+    expect(File(path).existsSync(), isFalse);
+  });
 }
 
 final _t0 = DateTime(2026, 11, 20, 9, 15, 30, 123, 456);

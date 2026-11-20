@@ -22,7 +22,11 @@ final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// What was stored when the app started, read before the first frame.
 final class StoredAtStart {
-  const StoredAtStart({this.programme, this.latestSession});
+  const StoredAtStart({
+    this.programme,
+    this.latestSession,
+    this.notSaved = false,
+  });
 
   /// The latest programme with its intake. The app reopens at this
   /// programme after the rule engine has regenerated it from the intake.
@@ -30,6 +34,10 @@ final class StoredAtStart {
 
   /// The newest session; today's sets continue it.
   final SessionRecord? latestSession;
+
+  /// The device database could not be opened: nothing done in this run
+  /// outlives it, and the programme screen says so.
+  final bool notSaved;
 }
 
 /// Read once in `main` and overridden there.
@@ -48,7 +56,7 @@ class StoredAtStartNotifier extends Notifier<StoredAtStart> {
   StoredAtStart build() => ref.watch(initialStoredDataProvider);
 
   /// Forgets what was read at start-up (HE-3).
-  void clear() => state = const StoredAtStart();
+  void clear() => state = StoredAtStart(notSaved: state.notSaved);
 }
 
 /// Every stored session, newest first (HE-1).

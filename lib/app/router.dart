@@ -145,7 +145,9 @@ class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
       programme: programme,
       showPlaceholderBanner: gate is ContentReady && gate.showPlaceholderBanner,
       completed: ref.watch(programmeRunProvider),
-      saveFailed: ref.watch(currentSessionProvider.select((s) => s.saveFailed)),
+      saveFailed:
+          ref.watch(currentSessionProvider.select((s) => s.saveFailed)) ||
+          ref.watch(storedAtStartProvider.select((s) => s.notSaved)),
       onStartExercise: _start,
       onOpenHistory: () => context.push<void>(Routes.history),
     );

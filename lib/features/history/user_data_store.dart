@@ -59,6 +59,12 @@ abstract interface class UserDataStore
 /// that does not survive serialisation fails here too, and callers can
 /// never change a stored record through a reference they still hold.
 final class InMemoryUserDataStore implements UserDataStore {
+  /// [alsoDelete] runs on [deleteAll]: as the fallback, it deletes the
+  /// database file that could not be opened, so delete-all still leaves
+  /// nothing behind on the device (HE-3).
+  InMemoryUserDataStore({this._alsoDelete});
+
+  final Future<void> Function()? _alsoDelete;
   final _programmes = <String, _StoredProgramme>{};
   final _sessions = <int, _StoredSession>{};
   var _nextSessionId = 1;
@@ -138,6 +144,7 @@ final class InMemoryUserDataStore implements UserDataStore {
 
   @override
   Future<void> deleteAll() async {
+    await _alsoDelete?.call();
     _programmes.clear();
     _sessions.clear();
   }

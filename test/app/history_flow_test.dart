@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import 'package:posture_coach/features/history/history_screen.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/features/intake/intake_controller.dart';
 import 'package:posture_coach/features/intake/intake_screen.dart';
+import 'package:posture_coach/features/intake/programme_content.dart';
 import 'package:posture_coach/features/intake/professional_advice_screen.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import 'package:posture_coach/features/onboarding/settings_repository.dart';
@@ -191,6 +194,65 @@ void main() {
     });
   });
 
+  testWidgets('a stored programme is not restored from placeholder content '
+      'in a build that refuses it (D19)', (tester) async {
+    await launch(tester);
+    await answerIntake(tester);
+    await tester.pumpAndSettle();
+    final saved = (await store.latestProgramme())!;
+
+    await tester.pumpWidget(const SizedBox());
+    final container = await pumpApp(
+      tester,
+      store: store,
+      settings: settings,
+      stored: StoredAtStart(programme: saved),
+      allowPlaceholder: false,
+      assets: testAssetReader({
+        questionnairePath: jsonEncode(
+          testQuestionnaireJson(status: 'placeholder'),
+        ),
+        rulesPath: jsonEncode(testRulesJson(status: 'placeholder')),
+      }),
+    );
+    expect(container.read(intakeControllerProvider).programme, isNull);
+    expect(locationOf(container), Routes.intake);
+    expect(find.byType(ProgrammeScreen), findsNothing);
+  });
+
+  testWidgets('advice stays when the content gate is loaded again (NF-7)', (
+    tester,
+  ) async {
+    // A stored programme that a reload of the content could restore.
+    await launch(tester);
+    await answerIntake(tester);
+    await tester.pumpAndSettle();
+    final saved = (await store.latestProgramme())!;
+    await tester.pumpWidget(const SizedBox());
+    final container = await pumpApp(
+      tester,
+      store: InMemoryUserDataStore(),
+      settings: settings,
+      onboarding: completedOnboarding,
+    );
+    await answerIntake(tester, redFlag: true);
+    expect(
+      container.read(intakeControllerProvider).advisedToSeeProfessional,
+      isTrue,
+    );
+
+    container.read(storedAtStartProvider.notifier).state = StoredAtStart(
+      programme: saved,
+    );
+    container.invalidate(contentGateProvider);
+    await tester.pumpAndSettle();
+    expect(
+      container.read(intakeControllerProvider).advisedToSeeProfessional,
+      isTrue,
+    );
+    expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
+  });
+
   group('sessions', () {
     testWidgets('each set is stored with its rep flags; sets on one day '
         'share a session, which completes with the last set (HE-1, FC-7)', (
@@ -279,6 +341,19 @@ void main() {
       now = DateTime(2026, 11, 21, 7);
       await launch(tester);
       expect(find.byKey(const ValueKey('done_wall_slide')), findsNothing);
+    });
+
+    testWidgets('without the database the programme says sets are not '
+        'saved', (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(
+        tester,
+        store: store,
+        settings: settings,
+        stored: const StoredAtStart(notSaved: true),
+      );
+      await answerIntake(tester);
+      expect(find.byKey(const ValueKey('save_failed')), findsOneWidget);
     });
 
     testWidgets('a set that cannot be stored stays on screen with a note', (
@@ -370,6 +445,19 @@ void main() {
       expect(locationOf(restarted), Routes.disclaimer);
     });
 
+    testWidgets('a failed delete keeps everything and says so', (tester) async {
+      store = _FailingSessions(failDelete: true);
+      final container = await withData(tester);
+      await tapKey(tester, 'confirm_delete_all');
+      expect(
+        find.text("Your data couldn't be deleted. Please try again."),
+        findsOneWidget,
+      );
+      expect(locationOf(container), Routes.history);
+      expect(container.read(intakeControllerProvider).programme, isNotNull);
+      expect(await store.latestProgramme(), isNotNull);
+    });
+
     testWidgets('Cancel keeps everything', (tester) async {
       final container = await withData(tester);
       await tapText(tester, 'Cancel');
@@ -381,15 +469,21 @@ void main() {
   });
 }
 
-/// Programmes store; sessions do not.
+/// Programmes store; sessions do not, and with [failDelete] neither does
+/// delete-all. Throws an [Exception], as a database error does.
 final class _FailingSessions implements UserDataStore {
+  _FailingSessions({this.failDelete = false});
+
+  final bool failDelete;
   final _inner = InMemoryUserDataStore();
 
   @override
   Future<int> startSession({
     required String programmeId,
     required DateTime startedAt,
-  }) async => throw StateError('disk full');
+  }) async => failDelete
+      ? _inner.startSession(programmeId: programmeId, startedAt: startedAt)
+      : throw Exception('disk full');
 
   @override
   Future<void> addSet(int sessionId, CompletedSet set) =>
@@ -415,5 +509,6 @@ final class _FailingSessions implements UserDataStore {
   Future<SavedProgramme?> programme(String id) => _inner.programme(id);
 
   @override
-  Future<void> deleteAll() => _inner.deleteAll();
+  Future<void> deleteAll() async =>
+      failDelete ? throw Exception('disk full') : _inner.deleteAll();
 }

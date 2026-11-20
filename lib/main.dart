@@ -32,17 +32,21 @@ Future<void> main() async {
   // with today's sets (HE-1), e.g. after iOS ends it when camera access
   // changes.
   UserDataStore store;
+  var notSaved = false;
   try {
     store = await SqliteUserDataStore.open();
   } catch (_) {
-    // Without the database nothing outlives this run; the app still works.
-    store = InMemoryUserDataStore();
+    // Without the database nothing outlives this run; the app still works
+    // and says so. Delete-all still removes the unopened file.
+    store = InMemoryUserDataStore(alsoDelete: SqliteUserDataStore.deleteFile);
+    notSaved = true;
   }
-  var stored = const StoredAtStart();
+  var stored = StoredAtStart(notSaved: notSaved);
   try {
     stored = StoredAtStart(
       programme: await store.latestProgramme(),
       latestSession: await store.latestSession(),
+      notSaved: notSaved,
     );
   } catch (_) {
     // Unreadable records: start at the intake, as on a first launch.

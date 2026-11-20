@@ -105,24 +105,33 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
             programmeId: programmeId,
             startedAt: session.startedAt,
           );
+          // Before adding the set, so a failed set does not leave the next
+          // one to start a second session.
+          if (ref.mounted && state.session?.startedAt == session.startedAt) {
+            state = CurrentSession(
+              session: state.session!.withId(id),
+              saveFailed: state.saveFailed,
+            );
+          }
         }
         await repository.addSet(id, set);
         if (completed && !wasCompleted) await repository.markCompleted(id);
-        if (ref.mounted && state.session?.startedAt == session.startedAt) {
-          state = CurrentSession(
-            session: state.session!.withId(id),
-            saveFailed: state.saveFailed,
-          );
-        }
-      } catch (_) {
-        // Storage errors include ArgumentError for a programme that could
-        // not be stored. The set stays on screen; history lacks it.
-        if (ref.mounted) {
-          state = CurrentSession(session: state.session, saveFailed: true);
-        }
+      } on Exception {
+        _saveFailed();
+      } on ArgumentError {
+        // The programme could not be stored, so the session cannot refer
+        // to it. Other errors are bugs and are not hidden.
+        _saveFailed();
       }
       if (ref.mounted) ref.invalidate(historyProvider);
     });
+  }
+
+  /// The set stays on screen; history lacks it.
+  void _saveFailed() {
+    if (ref.mounted) {
+      state = CurrentSession(session: state.session, saveFailed: true);
+    }
   }
 }
 

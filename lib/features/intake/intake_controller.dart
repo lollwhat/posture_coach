@@ -84,9 +84,11 @@ final class IntakeState {
 final class IntakeController extends Notifier<IntakeState> {
   @override
   IntakeState build() {
-    // Rebuilt once when the content has loaded; the intake screen shows a
-    // spinner until then, so no answers are lost.
-    final gate = ref.watch(contentGateProvider).value;
+    // Rebuilt at most once: when the content becomes ready. The intake
+    // screen shows a spinner until then, so no answers are lost, and a
+    // later change to the gate can never replace a result (NF-7).
+    ref.watch(contentGateProvider.select((g) => g.value is ContentReady));
+    final gate = ref.read(contentGateProvider).value;
     final stored = ref.read(storedAtStartProvider).programme;
     _saving = Future.value();
     if (stored == null || gate is! ContentReady) return IntakeState();
@@ -137,7 +139,9 @@ final class IntakeController extends Notifier<IntakeState> {
     _saving = _saving.then((_) async {
       try {
         await repository.saveProgramme(saved);
-      } catch (_) {
+      } on Exception {
+        // Not stored: the app asks for the intake again next launch.
+      } on ArgumentError {
         // Not stored: the app asks for the intake again next launch.
       }
     });

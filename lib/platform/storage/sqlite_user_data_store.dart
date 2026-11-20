@@ -101,6 +101,13 @@ final class SqliteUserDataStore implements UserDataStore {
     return SqliteUserDataStore._(db);
   }
 
+  /// Deletes the database file at [path] without opening it: delete-all
+  /// when the file exists but could not be opened (HE-3).
+  static Future<void> deleteFile({
+    DatabaseFactory? factory,
+    String path = fileName,
+  }) => (factory ?? databaseFactory).deleteDatabase(path);
+
   static Future<void> _migrate(Database db, int from, int to) async {
     for (var v = from; v < to; v++) {
       for (final sql in migrations[v]) {
@@ -342,6 +349,7 @@ final class SqliteUserDataStore implements UserDataStore {
   static DateTime _time(Object? us) =>
       DateTime.fromMicrosecondsSinceEpoch(us! as int);
 
+  // Tied to SQLite's message text; sqflite has no error code for it.
   static bool _isForeignKeyError(DatabaseException e) =>
       e.toString().contains('FOREIGN KEY constraint failed');
 }

@@ -74,8 +74,8 @@ class ProgrammeScreen extends StatelessWidget {
                       const Padding(
                         padding: EdgeInsets.only(bottom: 8),
                         child: Text(
-                          "A set couldn't be saved to your history. It is "
-                          'shown here until you close the app.',
+                          "Your sets can't be saved to your history right "
+                          'now. They are shown here until you close the app.',
                           key: ValueKey('save_failed'),
                         ),
                       ),

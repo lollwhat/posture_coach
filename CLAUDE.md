@@ -96,7 +96,7 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 - Fixture recording format: decided, see `docs/requirements.md` 8.2 (D11)
 - Front vs rear camera: decided, front camera only for coaching in v1 (D14)
 - Local storage package: decided, SQLite via `sqflite`, settings in `shared_preferences` (D24). The coaching path must reach storage only through a repository interface (the NF-4 guard enforces this)
-- Final exercise list: decided, wall slide and split squat only (D26); split squat coaches the left leg and times an uncoached right side (D29). Thresholds come from the developer's baseline and literature; no physiotherapist is available (D21)
+- Final exercise list: decided, wall slide and split squat only (D26); split squat coaches the left leg, then a self-paced right side the user confirms with Done or Skip, recorded as self-reported (D29). Thresholds come from the developer's baseline and literature; no physiotherapist is available (D21)
 
 ## Test devices
 

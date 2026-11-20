@@ -2,12 +2,16 @@ import 'onboarding_record.dart';
 
 /// Small app settings kept on the device. Providers depend on this
 /// interface, never on a concrete store. Session history has its own
-/// repository and database (Increment 4); this is not it.
+/// repository and database (`UserDataStore`, D24); this is not it.
 abstract interface class SettingsRepository {
   /// The stored record, or an empty one if nothing is stored.
   Future<OnboardingRecord> loadOnboarding();
 
   Future<void> saveOnboarding(OnboardingRecord record);
+
+  /// Removes every stored setting (HE-3). Loading afterwards gives the
+  /// empty record.
+  Future<void> clear();
 }
 
 /// Keeps settings for the life of the process only. Used in tests, and as
@@ -24,5 +28,10 @@ final class InMemorySettingsRepository implements SettingsRepository {
   @override
   Future<void> saveOnboarding(OnboardingRecord record) async {
     _onboarding = record;
+  }
+
+  @override
+  Future<void> clear() async {
+    _onboarding = const OnboardingRecord();
   }
 }

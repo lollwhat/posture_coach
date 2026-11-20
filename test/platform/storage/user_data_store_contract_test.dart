@@ -1,0 +1,530 @@
+/// One contract for every [UserDataStore] (D24): the in-memory fake the
+/// widget tests use and the SQLite store the app ships, so the fake cannot
+/// drift from the real thing.
+///
+/// Covers HE-1 (sessions round-trip and keep their order), FC-7 (rep-level
+/// form flags with rule ids), RE-5 (each programme keeps its rule-table
+/// version) and HE-3 / NF-5 (delete-all leaves nothing, settings included).
+library;
+
+import 'dart:io';
+
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/features/history/user_data_store.dart';
+import 'package:posture_coach/features/onboarding/onboarding_record.dart';
+import 'package:posture_coach/features/onboarding/settings_repository.dart';
+import 'package:posture_coach/platform/storage/shared_preferences_settings_repository.dart';
+import 'package:posture_coach/platform/storage/sqlite_user_data_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// A store and settings under test, plus how to reopen them as the app
+/// does after a restart (null where the store cannot outlive the process).
+final class _Subject {
+  _Subject(this.store, this.settings, {this.reopen, this.close});
+  final UserDataStore store;
+  final SettingsRepository settings;
+  final Future<UserDataStore> Function()? reopen;
+  final Future<void> Function()? close;
+}
+
+typedef _Factory = Future<_Subject> Function();
+
+void main() {
+  sqfliteFfiInit();
+
+  final implementations = <String, _Factory>{
+    'in-memory fake': () async =>
+        _Subject(InMemoryUserDataStore(), InMemorySettingsRepository()),
+    'SQLite': () async {
+      final dir = Directory.systemTemp.createTempSync('user_data_store_');
+      final path = '${dir.path}/test.db';
+      SharedPreferences.setMockInitialValues({});
+      var db = await SqliteUserDataStore.open(
+        factory: databaseFactoryFfi,
+        path: path,
+      );
+      return _Subject(
+        db,
+        await SharedPreferencesSettingsRepository.open(),
+        reopen: () async {
+          await db.close();
+          return db = await SqliteUserDataStore.open(
+            factory: databaseFactoryFfi,
+            path: path,
+          );
+        },
+        close: () async {
+          await db.close();
+          dir.deleteSync(recursive: true);
+        },
+      );
+    },
+  };
+
+  for (final MapEntry(key: name, value: create) in implementations.entries) {
+    group(name, () => _contract(create));
+  }
+
+  group('SQLite only', _sqliteOnly);
+}
+
+final _t0 = DateTime(2026, 11, 20, 9, 15, 30, 123, 456);
+
+ProgrammeExercise _exercise(String id, {int sets = 2, bool hold = false}) =>
+    ProgrammeExercise(
+      exerciseId: id,
+      name: 'Name of $id',
+      region: 'shoulders',
+      block: ExerciseBlock.strengthening,
+      sets: sets,
+      reps: hold ? null : 8,
+      holdSeconds: hold ? 20 : null,
+      perSide: hold,
+      reasons: ['Because you said A.', 'And B.'],
+      estimatedSeconds: 120,
+    );
+
+SavedProgramme _programme(
+  String id, {
+  DateTime? at,
+  String version = 'rules-1',
+}) => SavedProgramme(
+  id: id,
+  createdAt: at ?? _t0,
+  intake: IntakeResponse(
+    answeredAt: (at ?? _t0).subtract(const Duration(minutes: 2)),
+    regions: {'shoulders', 'hips'},
+    redFlagAnswers: {'rf1': false, 'rf2': false},
+    answers: {'time': 'long', 'shoulders_more': 'yes'},
+  ),
+  programme: Programme(
+    ruleTableVersion: version,
+    sessionSeconds: 900,
+    exercises: [_exercise('wall_slide'), _exercise('hold', hold: true)],
+    omittedForTime: ['w_pull'],
+    omittedWithoutCoaching: ['push_up_plus'],
+  ),
+);
+
+/// A rep set whose reps carry [flags] (one list of rule ids per rep).
+CompletedSet _reps(
+  String exerciseId,
+  DateTime finishedAt, {
+  List<List<String>> flags = const [[], [], []],
+}) => CompletedSet(
+  exerciseId: exerciseId,
+  exerciseName: 'Name of $exerciseId',
+  startedAt: finishedAt.subtract(const Duration(seconds: 75)),
+  finishedAt: finishedAt,
+  isHold: false,
+  held: Duration.zero,
+  reps: [
+    for (final (i, f) in flags.indexed)
+      RepResult(
+        number: i + 1,
+        completedAt: Duration(microseconds: 1700001 * (i + 1)),
+        flaggedRules: f,
+      ),
+  ],
+);
+
+CompletedSet _hold(DateTime finishedAt) => CompletedSet(
+  exerciseId: 'hold',
+  exerciseName: 'Name of hold',
+  startedAt: finishedAt.subtract(const Duration(seconds: 40)),
+  finishedAt: finishedAt,
+  isHold: true,
+  held: const Duration(seconds: 20, microseconds: 345678),
+  reps: const [],
+);
+
+void _expectSameProgramme(SavedProgramme? actual, SavedProgramme expected) {
+  expect(actual, isNotNull);
+  expect(actual!.id, expected.id);
+  expect(actual.createdAt, expected.createdAt);
+  expect(actual.programme, expected.programme);
+  expect(actual.ruleTableVersion, expected.ruleTableVersion);
+  expect(actual.intake.toJson(), expected.intake.toJson());
+}
+
+List<Map<String, Object?>> _json(List<SessionRecord> s) => [
+  for (final r in s) r.toJson(),
+];
+
+void _contract(_Factory create) {
+  late _Subject subject;
+  late UserDataStore store;
+
+  setUp(() async {
+    subject = await create();
+    store = subject.store;
+  });
+  tearDown(() async => subject.close?.call());
+
+  test('a new store is empty', () async {
+    expect(await store.latestProgramme(), isNull);
+    expect(await store.sessions(), isEmpty);
+    expect(await store.latestSession(), isNull);
+  });
+
+  group('programmes', () {
+    test('round-trip with intake, date and every programme field', () async {
+      final p = _programme('p1');
+      await store.saveProgramme(p);
+      _expectSameProgramme(await store.programme('p1'), p);
+      _expectSameProgramme(await store.latestProgramme(), p);
+      expect(await store.programme('nope'), isNull);
+    });
+
+    test(
+      'each keeps the rule-table version it was built from (RE-5)',
+      () async {
+        await store.saveProgramme(_programme('old', version: 'rules-1'));
+        await store.saveProgramme(
+          _programme(
+            'new',
+            version: 'rules-2',
+            at: _t0.add(const Duration(days: 1)),
+          ),
+        );
+        expect((await store.programme('old'))!.ruleTableVersion, 'rules-1');
+        expect((await store.programme('new'))!.ruleTableVersion, 'rules-2');
+      },
+    );
+
+    test('latest is the newest by creation date, not by save order', () async {
+      final newer = _programme('b', at: _t0.add(const Duration(hours: 1)));
+      await store.saveProgramme(newer);
+      await store.saveProgramme(_programme('a'));
+      _expectSameProgramme(await store.latestProgramme(), newer);
+    });
+
+    test('same creation date: the one saved last is latest', () async {
+      await store.saveProgramme(_programme('first'));
+      await store.saveProgramme(_programme('second'));
+      expect((await store.latestProgramme())!.id, 'second');
+    });
+
+    test('an id is stored once', () async {
+      await store.saveProgramme(_programme('p1'));
+      await expectLater(
+        store.saveProgramme(_programme('p1', version: 'other')),
+        throwsArgumentError,
+      );
+      expect((await store.programme('p1'))!.ruleTableVersion, 'rules-1');
+    });
+  });
+
+  group('sessions (HE-1)', () {
+    setUp(() => store.saveProgramme(_programme('p1')));
+
+    test('round-trip every set field, rep sets and holds', () async {
+      final id = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      final sets = [
+        _reps('wall_slide', _t0.add(const Duration(minutes: 2))),
+        _hold(_t0.add(const Duration(minutes: 4))),
+        _reps('wall_slide', _t0.add(const Duration(minutes: 6))),
+      ];
+      for (final s in sets) {
+        await store.addSet(id, s);
+      }
+      final back = (await store.sessions()).single;
+      expect(back.id, id);
+      expect(back.programmeId, 'p1');
+      expect(back.startedAt, _t0);
+      expect(back.completed, isFalse);
+      expect(
+        [for (final s in back.sets) s.toJson()],
+        [for (final s in sets) s.toJson()],
+      );
+      expect(back.duration, const Duration(minutes: 6));
+      expect(
+        back.sets[1].held,
+        const Duration(seconds: 20, microseconds: 345678),
+      );
+    });
+
+    test(
+      'rep-level form flags keep rep, rule ids and rule order (FC-7)',
+      () async {
+        final id = await store.startSession(programmeId: 'p1', startedAt: _t0);
+        await store.addSet(
+          id,
+          _reps(
+            'wall_slide',
+            _t0.add(const Duration(minutes: 1)),
+            flags: [
+              [],
+              ['trunk_lean', 'elbow_drop'],
+              [],
+              ['elbow_drop'],
+              [],
+            ],
+          ),
+        );
+        final set = (await store.sessions()).single.sets.single;
+        expect([for (final r in set.reps) r.number], [1, 2, 3, 4, 5]);
+        expect(
+          [for (final r in set.reps) r.flaggedRules],
+          [
+            <String>[],
+            ['trunk_lean', 'elbow_drop'],
+            <String>[],
+            ['elbow_drop'],
+            <String>[],
+          ],
+        );
+        expect(set.reps[3].completedAt, const Duration(microseconds: 6800004));
+        expect(set.summary.flaggedRepCount, 2);
+        expect(set.summary.flaggedRepsByRule, {
+          'trunk_lean': 1,
+          'elbow_drop': 2,
+        });
+      },
+    );
+
+    test('a set with no reps is kept', () async {
+      final id = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      await store.addSet(id, _reps('wall_slide', _t0, flags: const []));
+      expect((await store.sessions()).single.sets.single.reps, isEmpty);
+    });
+
+    test('history is newest first, whatever the save order', () async {
+      final days = [3, 1, 4, 2];
+      final ids = <int, int>{};
+      for (final d in days) {
+        ids[d] = await store.startSession(
+          programmeId: 'p1',
+          startedAt: _t0.add(Duration(days: d)),
+        );
+        await store.addSet(
+          ids[d]!,
+          _reps('wall_slide', _t0.add(Duration(days: d, minutes: 1))),
+        );
+      }
+      final history = await store.sessions();
+      expect(
+        [for (final s in history) s.id],
+        [
+          for (final d in [4, 3, 2, 1]) ids[d],
+        ],
+      );
+      expect((await store.latestSession())!.id, ids[4]);
+    });
+
+    test('same start time: the later session comes first', () async {
+      final a = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      final b = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      expect([for (final s in await store.sessions()) s.id], [b, a]);
+    });
+
+    test('sets stay in the order they were added', () async {
+      final id = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      // Added out of time order: storage order wins, not finish time.
+      final later = _reps('b', _t0.add(const Duration(minutes: 9)));
+      final earlier = _reps('a', _t0.add(const Duration(minutes: 1)));
+      await store.addSet(id, later);
+      await store.addSet(id, earlier);
+      expect(
+        [for (final s in (await store.sessions()).single.sets) s.exerciseId],
+        ['b', 'a'],
+      );
+    });
+
+    test('sets go to their own session only', () async {
+      final one = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      final two = await store.startSession(
+        programmeId: 'p1',
+        startedAt: _t0.add(const Duration(days: 1)),
+      );
+      await store.addSet(one, _reps('a', _t0));
+      await store.addSet(two, _hold(_t0.add(const Duration(days: 1))));
+      final byId = {for (final s in await store.sessions()) s.id: s};
+      expect([for (final s in byId[one]!.sets) s.exerciseId], ['a']);
+      expect([for (final s in byId[two]!.sets) s.exerciseId], ['hold']);
+    });
+
+    test('markCompleted is stored', () async {
+      final id = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      await store.markCompleted(id);
+      expect((await store.sessions()).single.completed, isTrue);
+    });
+
+    test('unknown programme or session is an ArgumentError', () async {
+      await expectLater(
+        store.startSession(programmeId: 'nope', startedAt: _t0),
+        throwsArgumentError,
+      );
+      await expectLater(store.addSet(999, _hold(_t0)), throwsArgumentError);
+      await expectLater(store.markCompleted(999), throwsArgumentError);
+      expect(await store.sessions(), isEmpty);
+    });
+  });
+
+  test('a restart keeps programmes and history (HE-1)', () async {
+    final reopen = subject.reopen;
+    if (reopen == null) return markTestSkipped('in-memory store');
+    final p = _programme('p1');
+    await store.saveProgramme(p);
+    final id = await store.startSession(programmeId: 'p1', startedAt: _t0);
+    await store.addSet(
+      id,
+      _reps(
+        'wall_slide',
+        _t0,
+        flags: [
+          ['x'],
+          [],
+        ],
+      ),
+    );
+    final before = _json(await store.sessions());
+
+    final reopened = await reopen();
+    _expectSameProgramme(await reopened.latestProgramme(), p);
+    expect(_json(await reopened.sessions()), before);
+  });
+
+  group('delete all (HE-3, NF-5)', () {
+    Future<void> fill() async {
+      await subject.settings.saveOnboarding(
+        const OnboardingRecord(
+          disclaimerAccepted: true,
+          adultConfirmed: true,
+          privacyAcknowledged: true,
+        ),
+      );
+      for (final id in ['p1', 'p2']) {
+        await store.saveProgramme(_programme(id));
+        final s = await store.startSession(programmeId: id, startedAt: _t0);
+        await store.addSet(
+          s,
+          _reps(
+            'wall_slide',
+            _t0,
+            flags: [
+              ['rule_a'],
+            ],
+          ),
+        );
+        await store.addSet(s, _hold(_t0));
+        await store.markCompleted(s);
+      }
+    }
+
+    test('leaves no programme, intake, session or setting', () async {
+      await fill();
+      await deleteAllUserData(store, subject.settings);
+
+      expect(await store.latestProgramme(), isNull);
+      expect(await store.programme('p1'), isNull);
+      expect(await store.programme('p2'), isNull);
+      expect(await store.sessions(), isEmpty);
+      expect(await store.latestSession(), isNull);
+      expect(await subject.settings.loadOnboarding(), const OnboardingRecord());
+    });
+
+    test('nothing comes back after a restart', () async {
+      final reopen = subject.reopen;
+      if (reopen == null) return markTestSkipped('in-memory store');
+      await fill();
+      await deleteAllUserData(store, subject.settings);
+      final reopened = await reopen();
+      expect(await reopened.latestProgramme(), isNull);
+      expect(await reopened.sessions(), isEmpty);
+    });
+
+    test('the store works as new afterwards', () async {
+      await fill();
+      await deleteAllUserData(store, subject.settings);
+      final p = _programme('p1');
+      await store.saveProgramme(p);
+      final id = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      await store.addSet(id, _hold(_t0));
+      _expectSameProgramme(await store.latestProgramme(), p);
+      expect((await store.sessions()).single.sets, hasLength(1));
+      expect((await store.sessions()).single.completed, isFalse);
+    });
+  });
+}
+
+void _sqliteOnly() {
+  late Directory dir;
+  late String path;
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('sqlite_store_');
+    path = '${dir.path}/test.db';
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  Future<SqliteUserDataStore> open() =>
+      SqliteUserDataStore.open(factory: databaseFactoryFfi, path: path);
+
+  test('the schema version is the number of migrations', () async {
+    final store = await open();
+    await store.close();
+    final db = await databaseFactoryFfi.openDatabase(path);
+    expect(await db.getVersion(), SqliteUserDataStore.migrations.length);
+    final tables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    );
+    expect({
+      for (final t in tables) t['name'],
+    }, SqliteUserDataStore.tables.toSet());
+    await db.close();
+  });
+
+  test('delete all leaves no rows, and no stored text in the file', () async {
+    final store = await open();
+    await store.saveProgramme(_programme('p1'));
+    final s = await store.startSession(programmeId: 'p1', startedAt: _t0);
+    await store.addSet(
+      s,
+      _reps(
+        'wall_slide',
+        _t0,
+        flags: [
+          ['marker_rule_zq'],
+        ],
+      ),
+    );
+    expect(_fileHas(path, 'marker_rule_zq'), isTrue);
+
+    await store.deleteAll();
+    await store.close();
+
+    final db = await databaseFactoryFfi.openDatabase(path);
+    for (final table in SqliteUserDataStore.tables) {
+      expect(await db.rawQuery('SELECT * FROM $table'), isEmpty, reason: table);
+    }
+    await db.close();
+    for (final marker in ['marker_rule_zq', 'Name of wall_slide', 'rules-1']) {
+      expect(_fileHas(path, marker), isFalse, reason: marker);
+    }
+  });
+}
+
+bool _fileHas(String path, String text) {
+  final bytes = File(path).readAsBytesSync();
+  final files = [
+    bytes,
+    ...[
+      for (final s in ['-wal', '-journal'])
+        if (File('$path$s').existsSync()) File('$path$s').readAsBytesSync(),
+    ],
+  ];
+  final needle = text.codeUnits;
+  for (final b in files) {
+    outer:
+    for (var i = 0; i + needle.length <= b.length; i++) {
+      for (var j = 0; j < needle.length; j++) {
+        if (b[i + j] != needle[j]) continue outer;
+      }
+      return true;
+    }
+  }
+  return false;
+}

@@ -1,0 +1,208 @@
+import 'dart:convert';
+
+import 'package:coach_core/coach_core.dart';
+
+import '../onboarding/settings_repository.dart';
+
+/// Stored programmes, each with the intake it came from (spec section 8).
+/// Providers depend on this interface, never on a concrete store (D24).
+abstract interface class ProgrammeRepository {
+  /// Stores [programme]. Throws [ArgumentError] if its id is already
+  /// stored.
+  Future<void> saveProgramme(SavedProgramme programme);
+
+  /// The most recently created programme, or null if none is stored. Its
+  /// intake is the one that drives the app.
+  Future<SavedProgramme?> latestProgramme();
+
+  /// The programme with [id], or null.
+  Future<SavedProgramme?> programme(String id);
+}
+
+/// Workout history (HE-1): sessions, their sets, each rep's form flags.
+abstract interface class SessionRepository {
+  /// Starts a session for a stored programme and returns its id. Throws
+  /// [ArgumentError] if [programmeId] is not stored.
+  Future<int> startSession({
+    required String programmeId,
+    required DateTime startedAt,
+  });
+
+  /// Adds [set] after the session's other sets. Throws [ArgumentError] if
+  /// the session does not exist.
+  Future<void> addSet(int sessionId, CompletedSet set);
+
+  /// Marks the session completed. Throws [ArgumentError] if it does not
+  /// exist.
+  Future<void> markCompleted(int sessionId);
+
+  /// Every session, newest first (by start time, then by id).
+  Future<List<SessionRecord>> sessions();
+
+  /// The newest session, or null.
+  Future<SessionRecord?> latestSession();
+}
+
+/// Everything the app stores about the user apart from settings, in one
+/// place, so it can all be deleted at once (HE-3, NF-5).
+abstract interface class UserDataStore
+    implements ProgrammeRepository, SessionRepository {
+  /// Deletes every programme, intake and session, leaving nothing to read
+  /// back.
+  Future<void> deleteAll();
+}
+
+/// Keeps everything in memory. Used in tests, and as the fallback when
+/// the device database cannot be opened (then nothing outlives the app).
+///
+/// Records are kept as JSON text, as the database keeps them, so a value
+/// that does not survive serialisation fails here too, and callers can
+/// never change a stored record through a reference they still hold.
+final class InMemoryUserDataStore implements UserDataStore {
+  final _programmes = <String, _StoredProgramme>{};
+  final _sessions = <int, _StoredSession>{};
+  var _nextSessionId = 1;
+
+  @override
+  Future<void> saveProgramme(SavedProgramme programme) async {
+    if (_programmes.containsKey(programme.id)) {
+      throw ArgumentError.value(programme.id, 'id', 'already stored');
+    }
+    _programmes[programme.id] = _StoredProgramme(
+      id: programme.id,
+      createdAtUs: programme.createdAt.microsecondsSinceEpoch,
+      order: _programmes.length,
+      intake: jsonEncode(programme.intake.toJson()),
+      programme: jsonEncode(programme.programme.toJson()),
+    );
+  }
+
+  @override
+  Future<SavedProgramme?> latestProgramme() async {
+    final all = _programmes.values.toList()
+      ..sort(
+        (a, b) => a.createdAtUs != b.createdAtUs
+            ? b.createdAtUs.compareTo(a.createdAtUs)
+            : b.order.compareTo(a.order),
+      );
+    return all.isEmpty ? null : all.first.read();
+  }
+
+  @override
+  Future<SavedProgramme?> programme(String id) async => _programmes[id]?.read();
+
+  @override
+  Future<int> startSession({
+    required String programmeId,
+    required DateTime startedAt,
+  }) async {
+    if (!_programmes.containsKey(programmeId)) {
+      throw ArgumentError.value(programmeId, 'programmeId', 'not stored');
+    }
+    final id = _nextSessionId++;
+    _sessions[id] = _StoredSession(
+      id: id,
+      programmeId: programmeId,
+      startedAtUs: startedAt.microsecondsSinceEpoch,
+    );
+    return id;
+  }
+
+  @override
+  Future<void> addSet(int sessionId, CompletedSet set) async {
+    _session(sessionId).sets.add(jsonEncode(set.toJson()));
+  }
+
+  @override
+  Future<void> markCompleted(int sessionId) async {
+    _session(sessionId).completed = true;
+  }
+
+  _StoredSession _session(int id) =>
+      _sessions[id] ?? (throw ArgumentError.value(id, 'sessionId', 'unknown'));
+
+  @override
+  Future<List<SessionRecord>> sessions() async {
+    final all = _sessions.values.toList()
+      ..sort(
+        (a, b) => a.startedAtUs != b.startedAtUs
+            ? b.startedAtUs.compareTo(a.startedAtUs)
+            : b.id.compareTo(a.id),
+      );
+    return [for (final s in all) s.read()];
+  }
+
+  @override
+  Future<SessionRecord?> latestSession() async =>
+      (await sessions()).firstOrNull;
+
+  @override
+  Future<void> deleteAll() async {
+    _programmes.clear();
+    _sessions.clear();
+  }
+}
+
+final class _StoredProgramme {
+  _StoredProgramme({
+    required this.id,
+    required this.createdAtUs,
+    required this.order,
+    required this.intake,
+    required this.programme,
+  });
+
+  final String id;
+  final int createdAtUs;
+  final int order;
+  final String intake;
+  final String programme;
+
+  SavedProgramme read() => SavedProgramme(
+    id: id,
+    createdAt: DateTime.fromMicrosecondsSinceEpoch(createdAtUs),
+    intake: IntakeResponse.fromJson(jsonDecode(intake) as Map<String, Object?>),
+    programme: Programme.fromJson(
+      jsonDecode(programme) as Map<String, Object?>,
+    ),
+  );
+}
+
+final class _StoredSession {
+  _StoredSession({
+    required this.id,
+    required this.programmeId,
+    required this.startedAtUs,
+  });
+
+  final int id;
+  final String programmeId;
+  final int startedAtUs;
+  var completed = false;
+  final sets = <String>[];
+
+  SessionRecord read() => SessionRecord(
+    id: id,
+    programmeId: programmeId,
+    startedAt: DateTime.fromMicrosecondsSinceEpoch(startedAtUs),
+    completed: completed,
+    sets: [
+      for (final s in sets)
+        CompletedSet.fromJson(jsonDecode(s) as Map<String, Object?>),
+    ],
+  );
+}
+
+/// Deletes everything the app stored about the user (HE-3, NF-5):
+/// programmes, intakes and sessions in [store], and every setting,
+/// including onboarding acceptance, in [settings].
+///
+/// Developer fixture recordings (build-flag recording mode only) are not
+/// user data and are not touched (spec 8.1).
+Future<void> deleteAllUserData(
+  UserDataStore store,
+  SettingsRepository settings,
+) async {
+  await store.deleteAll();
+  await settings.clear();
+}

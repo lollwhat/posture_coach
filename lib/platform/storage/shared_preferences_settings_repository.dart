@@ -31,4 +31,11 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
     await _prefs.setBool(_adult, record.adultConfirmed);
     await _prefs.setBool(_privacy, record.privacyAcknowledged);
   }
+
+  /// Removes every key the app stored, not only the ones above, so a
+  /// setting added later cannot be missed (HE-3).
+  @override
+  Future<void> clear() async {
+    await _prefs.clear();
+  }
 }

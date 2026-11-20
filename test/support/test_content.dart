@@ -9,6 +9,8 @@ import 'package:go_router/go_router.dart';
 import 'package:posture_coach/app/app.dart';
 import 'package:posture_coach/app/dev_tools.dart';
 import 'package:posture_coach/app/router.dart';
+import 'package:posture_coach/features/history/history_providers.dart';
+import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/features/intake/programme_content.dart';
 import 'package:posture_coach/features/onboarding/onboarding_controller.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
@@ -172,6 +174,8 @@ Future<ProviderContainer> pumpApp(
   bool allowPlaceholder = false,
   bool? devTools = false,
   SettingsRepository? settings,
+  UserDataStore? store,
+  StoredAtStart stored = const StoredAtStart(),
   List<Override> overrides = const [],
 }) async {
   await tester.pumpWidget(
@@ -182,6 +186,10 @@ Future<ProviderContainer> pumpApp(
           settings ?? InMemorySettingsRepository(onboarding),
         ),
         initialOnboardingProvider.overrideWithValue(onboarding),
+        userDataStoreProvider.overrideWithValue(
+          store ?? InMemoryUserDataStore(),
+        ),
+        initialStoredDataProvider.overrideWithValue(stored),
         assetReaderProvider.overrideWithValue(assets ?? reviewedContent()),
         allowPlaceholderContentProvider.overrideWithValue(allowPlaceholder),
         // Null leaves the real, build-mode based provider in place.

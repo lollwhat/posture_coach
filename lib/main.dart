@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
+import 'features/history/history_providers.dart';
+import 'features/history/user_data_store.dart';
 import 'features/onboarding/onboarding_controller.dart';
 import 'features/onboarding/onboarding_record.dart';
 import 'features/onboarding/settings_repository.dart';
 import 'platform/storage/shared_preferences_settings_repository.dart';
+import 'platform/storage/sqlite_user_data_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,11 +28,33 @@ Future<void> main() async {
     onboarding = const OnboardingRecord();
   }
 
+  // The latest programme and session, so the app reopens at the programme
+  // with today's sets (HE-1), e.g. after iOS ends it when camera access
+  // changes.
+  UserDataStore store;
+  try {
+    store = await SqliteUserDataStore.open();
+  } catch (_) {
+    // Without the database nothing outlives this run; the app still works.
+    store = InMemoryUserDataStore();
+  }
+  var stored = const StoredAtStart();
+  try {
+    stored = StoredAtStart(
+      programme: await store.latestProgramme(),
+      latestSession: await store.latestSession(),
+    );
+  } catch (_) {
+    // Unreadable records: start at the intake, as on a first launch.
+  }
+
   runApp(
     ProviderScope(
       overrides: [
         settingsRepositoryProvider.overrideWithValue(settings),
         initialOnboardingProvider.overrideWithValue(onboarding),
+        userDataStoreProvider.overrideWithValue(store),
+        initialStoredDataProvider.overrideWithValue(stored),
       ],
       child: const PostureCoachApp(),
     ),

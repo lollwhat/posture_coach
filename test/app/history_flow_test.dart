@@ -1,0 +1,419 @@
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/app/routes.dart';
+import 'package:posture_coach/features/history/history_providers.dart';
+import 'package:posture_coach/features/history/history_screen.dart';
+import 'package:posture_coach/features/history/user_data_store.dart';
+import 'package:posture_coach/features/intake/intake_controller.dart';
+import 'package:posture_coach/features/intake/intake_screen.dart';
+import 'package:posture_coach/features/intake/professional_advice_screen.dart';
+import 'package:posture_coach/features/onboarding/onboarding_record.dart';
+import 'package:posture_coach/features/onboarding/settings_repository.dart';
+import 'package:posture_coach/features/programme/programme_run.dart';
+import 'package:posture_coach/features/programme/programme_screen.dart';
+
+import '../support/test_content.dart';
+
+/// Storage wired into the app (HE-1, HE-3, FC-7, RE-5): what the intake
+/// and coaching store, what a restart brings back, and delete-all.
+void main() {
+  late DateTime now;
+  late UserDataStore store;
+  late SettingsRepository settings;
+
+  setUp(() {
+    now = DateTime(2026, 11, 20, 9);
+    store = InMemoryUserDataStore();
+    settings = InMemorySettingsRepository(completedOnboarding);
+  });
+
+  /// Starts the app as `main` does: with what [store] holds now.
+  Future<ProviderContainer> launch(WidgetTester tester) async {
+    // A fresh widget tree, as after the app was closed.
+    await tester.pumpWidget(const SizedBox());
+    return pumpApp(
+      tester,
+      store: store,
+      settings: settings,
+      onboarding: await settings.loadOnboarding(),
+      stored: StoredAtStart(
+        programme: await store.latestProgramme(),
+        latestSession: await store.latestSession(),
+      ),
+      overrides: [clockProvider.overrideWithValue(() => now)],
+    );
+  }
+
+  /// Shoulders only, no red flag: wall slide, 2 × 8.
+  Future<void> answerIntake(WidgetTester tester, {bool redFlag = false}) async {
+    await tapKey(tester, 'region_shoulders');
+    await tapText(tester, 'Continue');
+    await tapKey(tester, 'rf1_no');
+    await tapKey(tester, redFlag ? 'rf2_yes' : 'rf2_no');
+    await tapText(tester, 'Continue');
+    if (redFlag) return;
+    await tapKey(tester, 'time_long');
+    await tapKey(tester, 'shoulders_more_no');
+    await tapText(tester, 'See my programme');
+    expect(find.byType(ProgrammeScreen), findsOneWidget);
+  }
+
+  ExerciseSummary wallSlide({List<List<String>> flags = const [[], []]}) =>
+      ExerciseSummary(
+        exerciseId: 'wall_slide',
+        isHold: false,
+        held: Duration.zero,
+        reps: [
+          for (final (i, f) in flags.indexed)
+            RepResult(
+              number: i + 1,
+              completedAt: Duration(seconds: 2 * (i + 1)),
+              flaggedRules: f,
+            ),
+        ],
+      );
+
+  /// Records a set as the coaching route does, and lets the save finish.
+  Future<void> recordSet(
+    WidgetTester tester,
+    ProviderContainer container,
+    ExerciseSummary summary,
+  ) async {
+    final started = now;
+    now = now.add(const Duration(minutes: 2));
+    await container
+        .read(currentSessionProvider.notifier)
+        .record(summary, exerciseName: 'Test wall slide', startedAt: started);
+    await tester.pumpAndSettle();
+  }
+
+  group('programme', () {
+    testWidgets('a generated programme is stored with its intake and '
+        'rule-table version (RE-5)', (tester) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+      await tester.pumpAndSettle();
+
+      final saved = (await store.latestProgramme())!;
+      expect(saved.ruleTableVersion, 'test-rules-1');
+      expect(
+        saved.programme,
+        container.read(intakeControllerProvider).programme,
+      );
+      expect(saved.intake.regions, {'shoulders'});
+      expect(saved.intake.answers, {'time': 'long', 'shoulders_more': 'no'});
+      expect(saved.createdAt, now);
+      expect(container.read(intakeControllerProvider).programmeId, saved.id);
+    });
+
+    testWidgets('a red-flag result is not stored (PR #7, NF-7)', (
+      tester,
+    ) async {
+      await launch(tester);
+      await answerIntake(tester, redFlag: true);
+      expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
+      expect(await store.latestProgramme(), isNull);
+    });
+
+    testWidgets('the app reopens at the stored programme (HE-1)', (
+      tester,
+    ) async {
+      await launch(tester);
+      await answerIntake(tester);
+      await tester.pumpAndSettle();
+      final saved = (await store.latestProgramme())!;
+
+      final container = await launch(tester);
+      expect(locationOf(container), Routes.programme);
+      expect(find.text('2 × 8 reps'), findsOneWidget);
+      expect(container.read(intakeControllerProvider).programmeId, saved.id);
+      // The same programme: nothing new stored.
+      expect((await store.latestProgramme())!.id, saved.id);
+    });
+
+    testWidgets('a changed rule table regenerates the programme from the '
+        'stored intake and stores it with the new version', (tester) async {
+      await launch(tester);
+      await answerIntake(tester);
+      await tester.pumpAndSettle();
+      final current = (await store.latestProgramme())!;
+      store = InMemoryUserDataStore();
+      final old = SavedProgramme(
+        id: 'old',
+        createdAt: DateTime(2026, 11, 1),
+        intake: current.intake,
+        programme: Programme(
+          ruleTableVersion: 'old-rules',
+          sessionSeconds: current.programme.sessionSeconds,
+          exercises: current.programme.exercises,
+        ),
+      );
+      await store.saveProgramme(old);
+
+      final container = await launch(tester);
+      await tester.pumpAndSettle();
+      expect(locationOf(container), Routes.programme);
+      final latest = (await store.latestProgramme())!;
+      expect(latest.id, isNot('old'));
+      expect(latest.ruleTableVersion, 'test-rules-1');
+      expect(container.read(intakeControllerProvider).programmeId, latest.id);
+      expect((await store.programme('old'))!.ruleTableVersion, 'old-rules');
+    });
+
+    testWidgets('a stored intake the current questions no longer accept '
+        'goes back to the intake', (tester) async {
+      await launch(tester);
+      await answerIntake(tester);
+      await tester.pumpAndSettle();
+      final current = (await store.latestProgramme())!;
+      store = InMemoryUserDataStore();
+      await store.saveProgramme(
+        SavedProgramme(
+          id: 'old',
+          createdAt: DateTime(2026, 11, 1),
+          intake: IntakeResponse(
+            answeredAt: DateTime(2026, 11, 1),
+            regions: {'shoulders'},
+            // No answer to rf2: a question added since.
+            redFlagAnswers: {'rf1': false},
+            answers: current.intake.answers,
+          ),
+          programme: current.programme,
+        ),
+      );
+
+      final container = await launch(tester);
+      expect(locationOf(container), Routes.intake);
+      expect(find.byType(IntakeScreen), findsOneWidget);
+      expect(container.read(intakeControllerProvider).programme, isNull);
+    });
+  });
+
+  group('sessions', () {
+    testWidgets('each set is stored with its rep flags; sets on one day '
+        'share a session, which completes with the last set (HE-1, FC-7)', (
+      tester,
+    ) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+
+      await recordSet(
+        tester,
+        container,
+        wallSlide(
+          flags: [
+            [],
+            ['trunk_lean', 'elbow_drop'],
+            [],
+          ],
+        ),
+      );
+      var history = await store.sessions();
+      expect(history, hasLength(1));
+      expect(history.single.completed, isFalse);
+      final set = history.single.sets.single;
+      expect(set.exerciseId, 'wall_slide');
+      expect(set.exerciseName, 'Test wall slide');
+      expect(set.startedAt, DateTime(2026, 11, 20, 9));
+      expect(set.finishedAt, DateTime(2026, 11, 20, 9, 2));
+      expect(
+        [for (final r in set.reps) r.flaggedRules],
+        [
+          <String>[],
+          ['trunk_lean', 'elbow_drop'],
+          <String>[],
+        ],
+      );
+      expect(
+        history.single.programmeId,
+        container.read(intakeControllerProvider).programmeId,
+      );
+
+      await recordSet(tester, container, wallSlide());
+      history = await store.sessions();
+      expect(history, hasLength(1));
+      expect(history.single.sets, hasLength(2));
+      // Two sets of the only exercise: the programme is done.
+      expect(history.single.completed, isTrue);
+
+      now = DateTime(2026, 11, 21, 8);
+      await recordSet(tester, container, wallSlide());
+      history = await store.sessions();
+      expect(history, hasLength(2));
+      expect(history.first.startedAt, DateTime(2026, 11, 21, 8));
+      expect(history.first.sets, hasLength(1));
+    });
+
+    testWidgets("after a restart the programme still shows today's sets", (
+      tester,
+    ) async {
+      var container = await launch(tester);
+      await answerIntake(tester);
+      await recordSet(
+        tester,
+        container,
+        wallSlide(
+          flags: [
+            ['r1'],
+            [],
+            [],
+          ],
+        ),
+      );
+
+      container = await launch(tester);
+      expect(locationOf(container), Routes.programme);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('done_wall_slide'))).data,
+        'Set 1 of 2 done: 3 reps, 1 with a form cue',
+      );
+      // The next set joins the same stored session.
+      await recordSet(tester, container, wallSlide());
+      final history = await store.sessions();
+      expect(history, hasLength(1));
+      expect(history.single.sets, hasLength(2));
+      expect(history.single.completed, isTrue);
+
+      now = DateTime(2026, 11, 21, 7);
+      await launch(tester);
+      expect(find.byKey(const ValueKey('done_wall_slide')), findsNothing);
+    });
+
+    testWidgets('a set that cannot be stored stays on screen with a note', (
+      tester,
+    ) async {
+      store = _FailingSessions();
+      final container = await launch(tester);
+      await answerIntake(tester);
+      await recordSet(tester, container, wallSlide());
+      expect(find.byKey(const ValueKey('save_failed')), findsOneWidget);
+      expect(find.byKey(const ValueKey('done_wall_slide')), findsOneWidget);
+    });
+  });
+
+  group('history screen', () {
+    testWidgets('lists sessions newest first with sets and flagged reps', (
+      tester,
+    ) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+      await recordSet(
+        tester,
+        container,
+        wallSlide(
+          flags: [
+            [],
+            ['trunk_lean'],
+          ],
+        ),
+      );
+      now = DateTime(2026, 11, 21, 18, 30);
+      await recordSet(tester, container, wallSlide());
+
+      await tapKey(tester, 'open_history');
+      expect(locationOf(container), Routes.history);
+      expect(find.byType(HistoryScreen), findsOneWidget);
+      final dates = tester
+          .widgetList<Text>(find.textContaining('Nov 2026'))
+          .map((t) => t.data)
+          .toList();
+      expect(dates, ['Sat 21 Nov 2026, 18:30', 'Fri 20 Nov 2026, 09:00']);
+      expect(
+        find.text('Test wall slide: 2 reps, 1 with a form cue'),
+        findsOneWidget,
+      );
+      expect(find.text('Form cues: rep 2 (trunk_lean)'), findsOneWidget);
+      expect(find.text('Test wall slide: 2 reps'), findsOneWidget);
+    });
+
+    testWidgets('shows a note when there is no session yet', (tester) async {
+      await launch(tester);
+      await answerIntake(tester);
+      await tapKey(tester, 'open_history');
+      expect(find.byKey(const ValueKey('history_empty')), findsOneWidget);
+    });
+  });
+
+  group('delete all my data (HE-3, NF-5)', () {
+    /// Stored data, then a restart, so the app holds what it read at
+    /// start-up too.
+    Future<ProviderContainer> withData(WidgetTester tester) async {
+      var container = await launch(tester);
+      await answerIntake(tester);
+      await recordSet(tester, container, wallSlide());
+      container = await launch(tester);
+      expect(container.read(programmeRunProvider), isNotEmpty);
+      await tapKey(tester, 'open_history');
+      await tapKey(tester, 'delete_all');
+      expect(find.text('Delete all your data?'), findsOneWidget);
+      return container;
+    }
+
+    testWidgets('after confirming: history, intake, programme and onboarding '
+        'are empty, and the app is back at the disclaimer', (tester) async {
+      final container = await withData(tester);
+      await tapKey(tester, 'confirm_delete_all');
+
+      expect(await store.sessions(), isEmpty);
+      expect(await store.latestProgramme(), isNull);
+      expect(await settings.loadOnboarding(), const OnboardingRecord());
+      expect(locationOf(container), Routes.disclaimer);
+      final intake = container.read(intakeControllerProvider);
+      expect(intake.programme, isNull);
+      expect(intake.regions, isEmpty);
+      expect(container.read(programmeRunProvider), isEmpty);
+
+      // A restart finds nothing either.
+      final restarted = await launch(tester);
+      expect(locationOf(restarted), Routes.disclaimer);
+    });
+
+    testWidgets('Cancel keeps everything', (tester) async {
+      final container = await withData(tester);
+      await tapText(tester, 'Cancel');
+      expect(locationOf(container), Routes.history);
+      expect(await store.sessions(), hasLength(1));
+      expect(await store.latestProgramme(), isNotNull);
+      expect(await settings.loadOnboarding(), completedOnboarding);
+    });
+  });
+}
+
+/// Programmes store; sessions do not.
+final class _FailingSessions implements UserDataStore {
+  final _inner = InMemoryUserDataStore();
+
+  @override
+  Future<int> startSession({
+    required String programmeId,
+    required DateTime startedAt,
+  }) async => throw StateError('disk full');
+
+  @override
+  Future<void> addSet(int sessionId, CompletedSet set) =>
+      _inner.addSet(sessionId, set);
+
+  @override
+  Future<void> markCompleted(int sessionId) => _inner.markCompleted(sessionId);
+
+  @override
+  Future<List<SessionRecord>> sessions() => _inner.sessions();
+
+  @override
+  Future<SessionRecord?> latestSession() => _inner.latestSession();
+
+  @override
+  Future<void> saveProgramme(SavedProgramme programme) =>
+      _inner.saveProgramme(programme);
+
+  @override
+  Future<SavedProgramme?> latestProgramme() => _inner.latestProgramme();
+
+  @override
+  Future<SavedProgramme?> programme(String id) => _inner.programme(id);
+
+  @override
+  Future<void> deleteAll() => _inner.deleteAll();
+}

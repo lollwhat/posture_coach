@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
+import 'package:posture_coach/features/history/history_providers.dart';
+import 'package:posture_coach/features/intake/intake_controller.dart';
 import 'package:posture_coach/features/programme/programme_run.dart';
 import 'package:posture_coach/features/programme/programme_screen.dart';
 
@@ -117,6 +119,30 @@ void main() {
     );
     // Leaving the screen disposed the camera source.
     expect(source.disposed, isTrue);
+  });
+
+  testWidgets('a coached set is saved to history through the coaching '
+      'route (HE-1)', (tester) async {
+    final container = await openProgramme(tester);
+    await start(tester);
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    for (final f in liveTake) {
+      source.emit(f.timestamp, f);
+    }
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Done');
+
+    final sessions = await container.read(userDataStoreProvider).sessions();
+    final set = sessions.single.sets.single;
+    expect(set.exerciseId, 'wall_slide');
+    expect(set.exerciseName, 'Test wall slide');
+    expect(set.reps, hasLength(8));
+    expect(set.finishedAt.isBefore(set.startedAt), isFalse);
+    expect(
+      sessions.single.programmeId,
+      container.read(intakeControllerProvider).programmeId,
+    );
   });
 
   testWidgets('a quick double tap on Start opens coaching once', (

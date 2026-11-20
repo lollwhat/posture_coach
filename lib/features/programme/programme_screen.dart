@@ -13,11 +13,13 @@ class ProgrammeScreen extends StatelessWidget {
     required this.onStartExercise,
     this.showPlaceholderBanner = false,
     this.completed = const {},
+    this.saveFailed = false,
+    this.onOpenHistory,
   });
 
   final Programme programme;
 
-  /// Sets coached in this run, by exercise id, with their summaries.
+  /// Sets coached today, by exercise id, with their summaries.
   final Map<String, List<ExerciseSummary>> completed;
 
   /// Opens coaching for one exercise.
@@ -25,6 +27,12 @@ class ProgrammeScreen extends StatelessWidget {
   onStartExercise;
 
   final bool showPlaceholderBanner;
+
+  /// A set could not be saved to history.
+  final bool saveFailed;
+
+  /// Opens session history; no button when null.
+  final VoidCallback? onOpenHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +42,16 @@ class ProgrammeScreen extends StatelessWidget {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: const Text('Your programme'),
-        actions: const [DevToolsButton()],
+        actions: [
+          if (onOpenHistory != null)
+            IconButton(
+              key: const ValueKey('open_history'),
+              tooltip: 'History',
+              icon: const Icon(Icons.history),
+              onPressed: onOpenHistory,
+            ),
+          const DevToolsButton(),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -53,6 +70,15 @@ class ProgrammeScreen extends StatelessWidget {
                       style: text.bodyLarge,
                     )
                   else ...[
+                    if (saveFailed)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          "A set couldn't be saved to your history. It is "
+                          'shown here until you close the app.',
+                          key: ValueKey('save_failed'),
+                        ),
+                      ),
                     Text(
                       'About $minutes '
                       '${minutes == 1 ? 'minute' : 'minutes'}, built from '
@@ -104,7 +130,7 @@ String setText(ExerciseSummary s) {
       : '$reps, ${s.flaggedRepCount} with a form cue';
 }
 
-/// Progress on [e] in this run: "Set 1 of 2 done: 8 reps" or "All 2 sets
+/// Progress on [e] today: "Set 1 of 2 done: 8 reps" or "All 2 sets
 /// done. Last set: 8 reps". Each Start coaches one set; a per-side
 /// exercise is coached on one side only (D15).
 String progressText(ProgrammeExercise e, List<ExerciseSummary> done) {

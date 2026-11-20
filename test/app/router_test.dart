@@ -4,6 +4,8 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/features/history/history_providers.dart';
+import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/app/router.dart';
 import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
@@ -60,6 +62,7 @@ Future<IntakeState> _intake({required bool redFlag}) async {
     overrides: [
       assetReaderProvider.overrideWithValue(reviewedContent()),
       allowPlaceholderContentProvider.overrideWithValue(false),
+      userDataStoreProvider.overrideWithValue(InMemoryUserDataStore()),
     ],
   );
   addTearDown(container.dispose);

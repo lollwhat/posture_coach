@@ -31,10 +31,12 @@ v0.3 (16 Nov 2026): re-plan after a two-week gap (D20–D23). The supervisor app
 | D17 | Session-time trimming order (RE-4): rule-added sets first, then mobility and stretching exercises, then sets down to each exercise's minimum, then strengthening exercises; the first base exercise per region always stays | Agreed 16 Nov, provisional | Follows "strengthening is core" (section 7); to be confirmed by the physiotherapist |
 | D18 | Two content versions: the form-rule table version (`assets/exercises/`) and the programme rule-table version (`assets/programme/`); a programme records the latter (RE-5) | Agreed 16 Nov | They change for different reasons |
 | D19 | Placeholder guard: release builds refuse to run intake on content marked `placeholder`, and a content load failure stops the flow; there is never a default programme | Agreed 16 Nov | Placeholder red-flag and rule content must never reach a user (NF-6, NF-7); built with the intake screens |
-| D20 | Re-plan to the 4 weeks and 4 days left (16 Nov to 18 Dec): feature freeze on 2 Dec; plan in 11.1 | Agreed 16 Nov | No work landed between 27 Oct and 16 Nov |
+| D20 | Re-plan to the 4 weeks and 4 days left (16 Nov to 18 Dec): plan in 11.1 (the 2 Dec feature freeze was removed on 20 Nov, D25) | Agreed 16 Nov | No work landed between 27 Oct and 16 Nov |
 | D21 | Evaluation without a physiotherapist or participant recordings: thresholds from the developer's baseline and literature; red-flag questions from a published source, unconfirmed; O3 compares the app with the developer's own labels on recordings of the developer; O4 becomes UAT with 3 participants, with SUS deferred | Agreed 16 Nov | No physiotherapist available; ethics covers surveys only; the report requires 3 for UAT. All are reported as limitations |
 | D22 | v1 exercises: wall slide and split squat (Must); half-kneeling hip flexor stretch and standing W-pull (Should, decided by 29 Nov); push-up plus and glute bridge dropped | Agreed 16 Nov | The first two are built and recorded; the stretch is the only hold exercise; the W-pull reuses wall slide's measurement types; the dropped two carry the visibility and occlusion risks in 7.1 |
 | D23 | Scope cuts: HE-4, HE-5 and the evaluation export are dropped; participants are never recorded (no video, no landmarks); FC-1 is portrait-only. Cut next if time runs short: IQ-5, FC-8, PP-6 | Agreed 16 Nov | Time, and the ethics approval covers surveys only |
+| D24 | Local storage: SQLite via `sqflite` for sessions, programmes and intake; settings stay in `shared_preferences`; everything behind repository interfaces, with one contract test suite run against the in-memory fake and the SQLite store | Agreed 20 Nov | Fits the relational history queries (section 8) and makes delete-all simple (HE-3); no code generation, which saves time |
+| D25 | No feature freeze: features may continue until the report weeks; bug fixes and evaluation still take priority from 30 Nov | Agreed 20 Nov (developer's decision) | Replaces the 2 Dec freeze in D20. Risk: features built after UAT are not covered by the UAT evidence |
 
 ## 1. Introduction
 
@@ -293,7 +295,7 @@ The rules above apply to every normal build. A separate recording mode exists on
 
 **Static content** (exercises, rules, red-flag questions, cue text) ships as versioned JSON assets.
 
-**Storage option to confirm.** SQLite via a Dart wrapper suits the relational history queries; Hive is simpler for key–value settings. A reasonable split is SQLite for sessions and Hive or shared preferences for settings.
+**Storage decided (D24): SQLite via `sqflite`, settings in `shared_preferences`.** Original note: SQLite via a Dart wrapper suits the relational history queries; Hive is simpler for key–value settings. A reasonable split is SQLite for sessions and Hive or shared preferences for settings.
 
 **Designed for later sync.** All storage sits behind repository interfaces (e.g. `SessionRepository`, `ProgrammeRepository`) with local implementations. Riverpod providers depend on the interfaces only, so optional Supabase sync can be added later as a new implementation without changing app logic. If the evaluation needs participants' session data, it is collected through a minimal export (the evaluation-only part of HE-4, built in Increment 4 even if the rest of HE-4 is deferred), not cloud sync. (Superseded by D23: v1 collects no participant data, so the export is dropped.)
 
@@ -346,7 +348,7 @@ Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 
 | --- | --- | --- | --- |
 | 1 (16–22 Nov) | Re-record split squat (D15); live coaching screen (FC-1, FC-4, FC-5, PP-1, PP-2, PP-5); onboarding and intake screens with the placeholder guard (ON-1–4, IQ-1–4, D19) | Draft red-flag questions and dosage from published sources | Coaching runs end to end on the iPhone for wall slide and split squat |
 | 2 (23–29 Nov) | O1 angle baseline and O2 with coaching running; thresholds set; Should exercises (D22); history and delete-data (HE-1, HE-3) | Start the design chapters | O1 and O2 measured; exercise list final |
-| 3 (30 Nov–6 Dec) | Feature freeze on 2 Dec; Android smoke test (NF-12); bug fixes only | UAT with 3 participants (O4); record and label the developer's reps (O3) | Evaluation data collected |
+| 3 (30 Nov–6 Dec) | Android smoke test (NF-12); bug fixes; remaining features if needed (D25) | UAT with 3 participants (O4); record and label the developer's reps (O3) | Evaluation data collected |
 | 4 (7–13 Dec) | Bug fixes only | Analyse results; write the report | Report draft |
 | 5 (14–18 Dec) | None | Finish the report; presentation | Submitted |
 
@@ -363,7 +365,7 @@ Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 
 ### 11.3 Open items
 
 - [x] Supervisor approval of the pivot (D1)
-- [ ] Choose the local storage package (section 8)
+- [x] Choose the local storage package: `sqflite` (D24)
 - [ ] Draft red-flag questions, dosage and form thresholds from published sources, each with a citation (no physiotherapist review, D21)
 - [ ] Set form-rule thresholds after the Increment 1 baseline
 - [x] Decide wall slide camera view: front view (spike, 26 Oct)

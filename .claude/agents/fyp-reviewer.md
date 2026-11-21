@@ -24,7 +24,7 @@ branches, or history.
    that edit as a change to the checks themselves (see Verification below).
 3. Read every changed file in full, plus any file the change calls into if
    you need it to judge correctness. For each requirement ID (ON-, IQ-, RE-,
-   PP-, FC-, HE-, NF-) or decision (D1–D23) the change cites, read that row
+   PP-, FC-, HE-, NF-) or decision (D-number, section 0) the change cites, read that row
    in `docs/requirements.md` and check the change meets it.
 4. Run the checks that apply and report failures exactly:
    - anything under `packages/coach_core` changed: `cd packages/coach_core &&

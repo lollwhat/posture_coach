@@ -36,6 +36,10 @@ abstract interface class SessionRepository {
   /// exist.
   Future<void> markCompleted(int sessionId);
 
+  /// Records that the user finished the session at [at] (D28): it takes no
+  /// more sets. Throws [ArgumentError] if it does not exist.
+  Future<void> finishSession(int sessionId, DateTime at);
+
   /// Every session, newest first (by start time, then by id).
   Future<List<SessionRecord>> sessions();
 
@@ -124,6 +128,11 @@ final class InMemoryUserDataStore implements UserDataStore {
     _session(sessionId).completed = true;
   }
 
+  @override
+  Future<void> finishSession(int sessionId, DateTime at) async {
+    _session(sessionId).finishedAtUs = at.microsecondsSinceEpoch;
+  }
+
   _StoredSession _session(int id) =>
       _sessions[id] ?? (throw ArgumentError.value(id, 'sessionId', 'unknown'));
 
@@ -186,6 +195,7 @@ final class _StoredSession {
   final String programmeId;
   final int startedAtUs;
   var completed = false;
+  int? finishedAtUs;
   final sets = <String>[];
 
   SessionRecord read() => SessionRecord(
@@ -193,6 +203,10 @@ final class _StoredSession {
     programmeId: programmeId,
     startedAt: DateTime.fromMicrosecondsSinceEpoch(startedAtUs),
     completed: completed,
+    finishedAt: switch (finishedAtUs) {
+      final us? => DateTime.fromMicrosecondsSinceEpoch(us),
+      null => null,
+    },
     sets: [
       for (final s in sets)
         CompletedSet.fromJson(jsonDecode(s) as Map<String, Object?>),

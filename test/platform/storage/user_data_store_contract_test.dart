@@ -7,6 +7,7 @@
 /// version) and HE-3 / NF-5 (delete-all leaves nothing, settings included).
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:coach_core/coach_core.dart';
@@ -380,6 +381,28 @@ void _contract(_Factory create) {
       expect((await store.sessions()).single.completed, isTrue);
     });
 
+    test('finishSession is stored, for that session only (D28)', () async {
+      final one = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      final two = await store.startSession(
+        programmeId: 'p1',
+        startedAt: _t0.add(const Duration(hours: 1)),
+      );
+      await store.addSet(one, _reps('a', _t0));
+      final at = _t0.add(const Duration(minutes: 7, microseconds: 3));
+      await store.finishSession(one, at);
+      final byId = {for (final s in await store.sessions()) s.id: s};
+      expect(byId[one]!.finishedAt, at);
+      expect(byId[one]!.sets, hasLength(1));
+      expect(byId[two]!.finishedAt, isNull);
+
+      final reopen = subject.reopen;
+      if (reopen == null) return;
+      final reopened = await reopen();
+      final again = {for (final s in await reopened.sessions()) s.id: s};
+      expect(again[one]!.finishedAt, at);
+      expect(again[two]!.finishedAt, isNull);
+    });
+
     test('unknown programme or session is an ArgumentError', () async {
       await expectLater(
         store.startSession(programmeId: 'nope', startedAt: _t0),
@@ -387,6 +410,7 @@ void _contract(_Factory create) {
       );
       await expectLater(store.addSet(999, _hold(_t0)), throwsArgumentError);
       await expectLater(store.markCompleted(999), throwsArgumentError);
+      await expectLater(store.finishSession(999, _t0), throwsArgumentError);
       expect(await store.sessions(), isEmpty);
     });
   });
@@ -503,6 +527,56 @@ void _sqliteOnly() {
       for (final t in tables) t['name'],
     }, SqliteUserDataStore.tables.toSet());
     await db.close();
+  });
+
+  test('a version-1 database is upgraded and keeps its history', () async {
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) async {
+          for (final sql in SqliteUserDataStore.migrations.first) {
+            await db.execute(sql);
+          }
+        },
+      ),
+    );
+    await old.insert('programmes', {
+      'id': 'p1',
+      'created_at_us': _t0.microsecondsSinceEpoch,
+      'rule_table_version': 'rules-1',
+      'intake_json': jsonEncode(_programme('p1').intake.toJson()),
+      'programme_json': jsonEncode(_programme('p1').programme.toJson()),
+    });
+    final sessionId = await old.insert('sessions', {
+      'programme_id': 'p1',
+      'started_at_us': _t0.microsecondsSinceEpoch,
+      'completed': 1,
+    });
+    final resultId = await old.insert('exercise_results', {
+      'session_id': sessionId,
+      'exercise_id': 'wall_slide',
+      'exercise_name': 'Name of wall_slide',
+      'started_at_us': _t0.microsecondsSinceEpoch,
+      'finished_at_us': _t0.microsecondsSinceEpoch,
+      'is_hold': 0,
+      'held_us': 0,
+    });
+    await old.insert('reps', {
+      'exercise_result_id': resultId,
+      'number': 1,
+      'completed_at_us': 1000,
+    });
+    await old.close();
+
+    final store = await open();
+    final session = (await store.sessions()).single;
+    expect(session.completed, isTrue);
+    expect(session.finishedAt, isNull);
+    expect(session.sets.single.reps.single.number, 1);
+    await store.finishSession(session.id, _t0);
+    expect((await store.sessions()).single.finishedAt, _t0);
+    await store.close();
   });
 
   test('delete all leaves no rows, and no stored text in the file', () async {

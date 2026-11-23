@@ -35,6 +35,8 @@ CompletedSet _set(String id, DateTime at, {List<List<String>>? flags}) =>
       ],
     );
 
+const _minute = Duration(minutes: 1);
+
 /// Through a JSON string, as storage does.
 Map<String, Object?> _viaText(Map<String, Object?> json) =>
     jsonDecode(jsonEncode(json)) as Map<String, Object?>;
@@ -154,6 +156,85 @@ void main() {
       );
       expect(continuesSession(session, programmeId: 'p2', at: day), isFalse);
       expect(continuesSession(null, programmeId: 'p1', at: day), isFalse);
+    });
+
+    test('a finished session takes no more sets, even the same day '
+        '(D28)', () {
+      final finished = session.copyWith(finishedAt: day.add(_minute));
+      expect(finished.finishedAt, day.add(_minute));
+      expect(
+        finished.toJson()['finishedAtUs'],
+        day.add(_minute).microsecondsSinceEpoch,
+      );
+      expect(session.toJson()['finishedAtUs'], isNull);
+      expect(
+        continuesSession(finished, programmeId: 'p1', at: day.add(_minute)),
+        isFalse,
+      );
+    });
+  });
+
+  group('nextStep (D28)', () {
+    final p = Programme(
+      ruleTableVersion: 'v',
+      sessionSeconds: 600,
+      exercises: [_exercise('a', sets: 2), _exercise('b', sets: 1)],
+    );
+    final a = p.exercises[0];
+    final b = p.exercises[1];
+    final t = DateTime(2026, 11, 20);
+
+    test('starts with the first exercise', () {
+      expect(nextStep(p, const []), DoSet(a, 1));
+    });
+
+    test('the next set of the same exercise while it has sets left', () {
+      expect(nextStep(p, [_set('a', t)]), DoSet(a, 2));
+    });
+
+    test('after an exercise\'s sets, the next exercise', () {
+      expect(nextStep(p, [_set('a', t), _set('a', t)]), DoSet(b, 1));
+    });
+
+    test('after the last exercise, Finish session', () {
+      expect(
+        nextStep(p, [_set('a', t), _set('a', t), _set('b', t)]),
+        const FinishSession(),
+      );
+      // Extra sets ("Do another set") change nothing.
+      expect(
+        nextStep(p, [_set('a', t), _set('a', t), _set('b', t), _set('b', t)]),
+        const FinishSession(),
+      );
+    });
+
+    test('an exercise left part-done stays the main action, even when an '
+        'earlier one has sets left', () {
+      final both = Programme(
+        ruleTableVersion: 'v',
+        sessionSeconds: 600,
+        exercises: [_exercise('a', sets: 2), _exercise('b', sets: 2)],
+      );
+      expect(nextStep(both, [_set('b', t)]), DoSet(both.exercises[1], 2));
+    });
+
+    test('out of order: back to the first exercise with sets left', () {
+      expect(nextStep(p, [_set('b', t)]), DoSet(a, 1));
+      expect(nextStep(p, [_set('a', t), _set('b', t)]), DoSet(a, 2));
+    });
+
+    test('a set of an exercise no longer in the programme is ignored', () {
+      expect(nextStep(p, [_set('gone', t)]), DoSet(a, 1));
+    });
+
+    test('nothing for an empty programme', () {
+      expect(
+        nextStep(
+          Programme(ruleTableVersion: 'v', sessionSeconds: 1, exercises: []),
+          const [],
+        ),
+        isNull,
+      );
     });
   });
 

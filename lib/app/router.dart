@@ -14,6 +14,7 @@ import '../features/onboarding/onboarding_controller.dart';
 import '../features/onboarding/onboarding_screens.dart';
 import '../features/programme/programme_run.dart';
 import '../features/programme/programme_screen.dart';
+import '../features/programme/session_finished_screen.dart';
 import 'dev_tools.dart';
 import 'routes.dart';
 
@@ -23,7 +24,8 @@ import 'routes.dart';
 /// - ON-1, ON-2: until the welcome page is accepted, only it is reachable.
 ///   After "under 18", only the explanation.
 /// - NF-7: after a red-flag "yes", only the professional-advice screen.
-/// - The programme screen needs a programme the rule engine generated.
+/// - The programme screen and the session summary need a programme the
+///   rule engine generated.
 /// - Coaching opens only for an exercise in that programme.
 ///
 /// The developer screens get no exemption.
@@ -46,7 +48,10 @@ String? redirectFor({
       location == '/') {
     return hasProgramme ? Routes.programme : Routes.intake;
   }
-  if (location == Routes.programme && !hasProgramme) return Routes.intake;
+  if ((location == Routes.programme || location == Routes.sessionFinished) &&
+      !hasProgramme) {
+    return Routes.intake;
+  }
   if (location == Routes.intake && hasProgramme) return Routes.programme;
   if (location.startsWith(Routes.coachPrefix)) {
     final programme = intake.programme;
@@ -98,6 +103,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.programme,
         builder: (_, _) => const _ProgrammeRoute(),
+      ),
+      GoRoute(
+        path: Routes.sessionFinished,
+        builder: (_, state) => switch (state.extra) {
+          final SessionRecord session => SessionFinishedScreen(
+            session: session,
+            programme: ref.read(intakeControllerProvider).programme,
+          ),
+          // Opened without a session (not from Finish session).
+          _ => const _GoToProgramme(),
+        },
       ),
       GoRoute(path: Routes.history, builder: (_, _) => const HistoryScreen()),
       GoRoute(
@@ -162,6 +178,13 @@ class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
       programme: programme,
       showPlaceholderBanner: gate is ContentReady && gate.showPlaceholderBanner,
       completed: ref.watch(programmeRunProvider),
+      next: ref.watch(nextStepProvider),
+      onFinishSession: () {
+        final finished = ref.read(currentSessionProvider.notifier).finish();
+        if (finished != null) {
+          context.push<void>(Routes.sessionFinished, extra: finished);
+        }
+      },
       saveFailed:
           ref.watch(currentSessionProvider.select((s) => s.saveFailed)) ||
           ref.watch(storedAtStartProvider.select((s) => s.notSaved)),
@@ -169,6 +192,26 @@ class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
       onOpenHistory: () => context.push<void>(Routes.history),
     );
   }
+}
+
+class _GoToProgramme extends StatefulWidget {
+  const _GoToProgramme();
+
+  @override
+  State<_GoToProgramme> createState() => _GoToProgrammeState();
+}
+
+class _GoToProgrammeState extends State<_GoToProgramme> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.go(Routes.programme);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
 }
 
 /// Coaches one programme exercise with its prescribed reps or hold time,

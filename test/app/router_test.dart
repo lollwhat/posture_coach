@@ -27,6 +27,7 @@ const _everyLocation = [
   Routes.intake,
   Routes.professionalAdvice,
   Routes.programme,
+  Routes.sessionFinished,
   Routes.coachPattern,
   '/coach/wall_slide',
   '/coach/split_squat',
@@ -156,15 +157,19 @@ void main() {
       }
     });
 
-    test('the programme needs a generated programme', () async {
-      expect(
-        redirectFor(
-          location: Routes.programme,
-          onboarding: done,
-          intake: IntakeState(),
-        ),
-        Routes.intake,
-      );
+    test('the programme and the session summary need a generated '
+        'programme', () async {
+      for (final location in [Routes.programme, Routes.sessionFinished]) {
+        expect(
+          redirectFor(
+            location: location,
+            onboarding: done,
+            intake: IntakeState(),
+          ),
+          Routes.intake,
+          reason: location,
+        );
+      }
       final intake = await _intake(redFlag: false);
       expect(intake.programme, isNotNull);
       expect(

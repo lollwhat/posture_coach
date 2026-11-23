@@ -55,7 +55,10 @@ void main() {
       tester,
       onboarding: onboarding,
       overrides: [
-        poseSourceFactoryProvider.overrideWithValue(() => source),
+        // A new camera source per coaching run, as the app makes.
+        poseSourceFactoryProvider.overrideWithValue(
+          () => source = FakePoseSource(),
+        ),
         speakerFactoryProvider.overrideWithValue(() => speaker),
       ],
     );
@@ -74,7 +77,7 @@ void main() {
 
   /// Taps Start and waits for the exercise data to load (real async).
   Future<void> start(WidgetTester tester) async {
-    await tester.tap(find.widgetWithText(FilledButton, 'Start'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Start'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     for (var i = 0; i < 50; i++) {
@@ -119,7 +122,7 @@ void main() {
     );
     expect(find.text('Start set 2'), findsOneWidget);
     expect(
-      container.read(programmeRunProvider)['wall_slide']!.single.repCount,
+      container.read(programmeRunProvider)['wall_slide']!.single.reps.length,
       8,
     );
     // Leaving the screen disposed the camera source.
@@ -152,6 +155,53 @@ void main() {
     expect(find.text('Set up'), findsOneWidget);
   });
 
+  testWidgets('the whole workout can be done with the main action alone, '
+      'ending with Finish session and a summary (D28)', (tester) async {
+    final container = await openProgramme(tester);
+    final main = find.byKey(const ValueKey('main_action'));
+
+    for (final label in [
+      'Start Test wall slide',
+      'Start set 2 of 2: Test wall slide',
+    ]) {
+      expect(
+        find.descendant(of: main, matching: find.text(label)),
+        findsOneWidget,
+      );
+      await tester.tap(main);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      for (final f in liveTake) {
+        source.emit(f.timestamp, f);
+      }
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Done');
+      expect(locationOf(container), Routes.programme);
+    }
+
+    expect(
+      find.descendant(of: main, matching: find.text('Finish session')),
+      findsOneWidget,
+    );
+    await tester.tap(main);
+    await tester.pumpAndSettle();
+    expect(locationOf(container), Routes.sessionFinished);
+    expect(
+      find.text('Well done, you did every exercise in your programme.'),
+      findsOneWidget,
+    );
+    await tapText(tester, 'Done');
+    expect(locationOf(container), Routes.programme);
+    final stored =
+        (await container.read(userDataStoreProvider).sessions()).single;
+    expect(stored.completed, isTrue);
+    expect(stored.finishedAt, isNotNull);
+    expect(stored.sets, hasLength(2));
+  });
+
   testWidgets('a coached set is saved to history through the coaching '
       'route (HE-1)', (tester) async {
     final container = await openProgramme(tester);
@@ -180,7 +230,7 @@ void main() {
     tester,
   ) async {
     final container = await openProgramme(tester);
-    final startButton = find.widgetWithText(FilledButton, 'Start');
+    final startButton = find.widgetWithText(OutlinedButton, 'Start');
     await tester.tap(startButton);
     await tester.tap(startButton, warnIfMissed: false);
     await tester.pump();
@@ -218,6 +268,13 @@ void main() {
       held: Duration.zero,
     );
     expect(setText(set), '2 reps, 1 with a form cue');
+    final t = DateTime(2026, 11, 20, 9);
+    final done = CompletedSet.of(
+      set,
+      exerciseName: 'X',
+      startedAt: t,
+      finishedAt: t,
+    );
     final twoSets = ProgrammeExercise(
       exerciseId: 'x',
       name: 'X',
@@ -228,11 +285,11 @@ void main() {
       estimatedSeconds: 10,
     );
     expect(
-      progressText(twoSets, [set]),
+      progressText(twoSets, [done]),
       'Set 1 of 2 done: 2 reps, 1 with a form cue',
     );
     expect(
-      progressText(twoSets, [set, set]),
+      progressText(twoSets, [done, done]),
       'All 2 sets done. Last set: 2 reps, 1 with a form cue',
     );
     expect(

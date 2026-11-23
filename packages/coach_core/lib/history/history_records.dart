@@ -114,6 +114,9 @@ final class CompletedSet {
   /// Time in position, for a hold.
   final Duration held;
 
+  /// Counts as one of the exercise's prescribed sets.
+  bool get countsAsFullSet => true;
+
   /// The set as the programme screen shows it.
   ExerciseSummary get summary => ExerciseSummary(
     exerciseId: exerciseId,
@@ -151,6 +154,7 @@ final class SessionRecord {
     required this.startedAt,
     required this.completed,
     required List<CompletedSet> sets,
+    this.finishedAt,
   }) : sets = List.unmodifiable(sets);
 
   final int id;
@@ -159,6 +163,10 @@ final class SessionRecord {
 
   /// Every exercise of the programme had all its sets done.
   final bool completed;
+
+  /// When the user tapped Finish session (D28), or null while the session
+  /// is open. A finished session takes no more sets.
+  final DateTime? finishedAt;
 
   /// In the order they were done. Unmodifiable.
   final List<CompletedSet> sets;
@@ -179,14 +187,19 @@ final class SessionRecord {
     return out;
   }
 
-  SessionRecord copyWith({bool? completed, List<CompletedSet>? sets}) =>
-      SessionRecord(
-        id: id,
-        programmeId: programmeId,
-        startedAt: startedAt,
-        completed: completed ?? this.completed,
-        sets: sets ?? this.sets,
-      );
+  SessionRecord copyWith({
+    int? id,
+    bool? completed,
+    List<CompletedSet>? sets,
+    DateTime? finishedAt,
+  }) => SessionRecord(
+    id: id ?? this.id,
+    programmeId: programmeId,
+    startedAt: startedAt,
+    completed: completed ?? this.completed,
+    sets: sets ?? this.sets,
+    finishedAt: finishedAt ?? this.finishedAt,
+  );
 
   /// For comparison in tests and debugging.
   Map<String, Object?> toJson() => {
@@ -194,33 +207,103 @@ final class SessionRecord {
     'programmeId': programmeId,
     'startedAtUs': startedAt.microsecondsSinceEpoch,
     'completed': completed,
+    'finishedAtUs': finishedAt?.microsecondsSinceEpoch,
     'sets': [for (final s in sets) s.toJson()],
   };
 }
 
 /// Whether a set done at [at] for [programmeId] belongs to [current]: the
-/// same programme on the same calendar day (local time). Otherwise it
-/// starts a new session.
+/// same programme on the same calendar day (local time), and not yet
+/// finished (D28). Otherwise it starts a new session.
 bool continuesSession(
   SessionRecord? current, {
   required String programmeId,
   required DateTime at,
 }) {
   if (current == null || current.programmeId != programmeId) return false;
+  if (current.finishedAt != null) return false;
   final a = current.startedAt.toLocal();
   final b = at.toLocal();
   return a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
 /// Whether [sets] cover every exercise of [programme] with at least its
-/// prescribed number of sets. False for a programme with no exercises.
+/// prescribed number of sets that count in full. False for a programme with no exercises.
 bool coversProgramme(Programme programme, Iterable<CompletedSet> sets) {
   if (programme.exercises.isEmpty) return false;
+  final done = _fullSets(sets);
+  return programme.exercises.every((e) => (done[e.exerciseId] ?? 0) >= e.sets);
+}
+
+/// What the programme screen offers as its one main action (D28).
+sealed class NextStep {
+  const NextStep();
+}
+
+/// Coach set [setNumber] of [exercise]. [setNumber] is 1 for an exercise
+/// not started yet: after another exercise's sets, that is the next
+/// exercise.
+final class DoSet extends NextStep {
+  const DoSet(this.exercise, this.setNumber);
+
+  final ProgrammeExercise exercise;
+  final int setNumber;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DoSet &&
+      other.exercise == exercise &&
+      other.setNumber == setNumber;
+
+  @override
+  int get hashCode => Object.hash(exercise, setNumber);
+
+  @override
+  String toString() => 'DoSet(${exercise.exerciseId}, $setNumber)';
+}
+
+/// Every exercise has its prescribed sets: end the session.
+final class FinishSession extends NextStep {
+  const FinishSession();
+
+  @override
+  bool operator ==(Object other) => other is FinishSession;
+
+  @override
+  int get hashCode => 0;
+
+  @override
+  String toString() => 'FinishSession()';
+}
+
+/// The main action after [sets] (in the order done) of today's session on
+/// [programme] (D28): the next set of the exercise done last while it has
+/// sets left; then the first exercise, in programme order, with sets left;
+/// once every exercise has its sets, [FinishSession]. Null for a programme
+/// with no exercises. Only sets that count in full ([CompletedSet.countsAsFullSet])
+/// count towards the prescribed sets.
+NextStep? nextStep(Programme programme, Iterable<CompletedSet> sets) {
+  if (programme.exercises.isEmpty) return null;
+  final done = _fullSets(sets);
+  int left(ProgrammeExercise e) => e.sets - (done[e.exerciseId] ?? 0);
+  final lastId = sets.isEmpty ? null : sets.last.exerciseId;
+  final last = programme.exercises
+      .where((e) => e.exerciseId == lastId)
+      .firstOrNull;
+  final next =
+      (last != null && left(last) > 0 ? last : null) ??
+      programme.exercises.where((e) => left(e) > 0).firstOrNull;
+  if (next == null) return const FinishSession();
+  return DoSet(next, (done[next.exerciseId] ?? 0) + 1);
+}
+
+/// Sets that count in full, by exercise id.
+Map<String, int> _fullSets(Iterable<CompletedSet> sets) {
   final done = <String, int>{};
   for (final s in sets) {
-    done[s.exerciseId] = (done[s.exerciseId] ?? 0) + 1;
+    if (s.countsAsFullSet) done[s.exerciseId] = (done[s.exerciseId] ?? 0) + 1;
   }
-  return programme.exercises.every((e) => (done[e.exerciseId] ?? 0) >= e.sets);
+  return done;
 }
 
 DateTime _readTime(Map<String, Object?> json, String key, String type) =>

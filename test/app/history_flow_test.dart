@@ -368,6 +368,121 @@ void main() {
     });
   });
 
+  group('finish session (D28)', () {
+    Finder mainAction() => find.byKey(const ValueKey('main_action'));
+    String mainLabel(WidgetTester tester) => tester
+        .widget<Text>(
+          find.descendant(of: mainAction(), matching: find.byType(Text)),
+        )
+        .data!;
+
+    testWidgets('the main action is the next set, then Finish session, which '
+        'stores the end and shows a summary', (tester) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+      expect(mainLabel(tester), 'Start Test wall slide');
+      expect(find.byKey(const ValueKey('finish_early')), findsNothing);
+
+      await recordSet(tester, container, wallSlide());
+      expect(mainLabel(tester), 'Start set 2 of 2: Test wall slide');
+      // Finishing early is possible, but not the main action.
+      expect(find.byKey(const ValueKey('finish_early')), findsOneWidget);
+
+      await recordSet(tester, container, wallSlide());
+      expect(mainLabel(tester), 'Finish session');
+      expect(find.byKey(const ValueKey('finish_early')), findsNothing);
+      // "Do another set" stays, as a secondary action.
+      expect(
+        find.widgetWithText(OutlinedButton, 'Do another set'),
+        findsOneWidget,
+      );
+
+      now = DateTime(2026, 11, 20, 9, 10);
+      await tapKey(tester, 'main_action');
+      expect(locationOf(container), Routes.sessionFinished);
+      expect(
+        find.text('Well done, you did every exercise in your programme.'),
+        findsOneWidget,
+      );
+      expect(find.text('Test wall slide: 2 of 2 sets'), findsOneWidget);
+      expect(find.text('Set 1: 2 reps'), findsOneWidget);
+      expect(find.text('Saved to your history.'), findsOneWidget);
+      final stored = (await store.sessions()).single;
+      expect(stored.finishedAt, DateTime(2026, 11, 20, 9, 10));
+      expect(stored.completed, isTrue);
+
+      await tapKey(tester, 'session_done');
+      expect(locationOf(container), Routes.programme);
+      // A fresh start: no sets shown, and the next set is a new session.
+      expect(find.byKey(const ValueKey('done_wall_slide')), findsNothing);
+      expect(mainLabel(tester), 'Start Test wall slide');
+      await recordSet(tester, container, wallSlide());
+      final history = await store.sessions();
+      expect(history, hasLength(2));
+      expect(history.first.finishedAt, isNull);
+      expect(history.first.sets, hasLength(1));
+      expect(history.last.sets, hasLength(2));
+    });
+
+    testWidgets('finishing early keeps what was done, as partly done', (
+      tester,
+    ) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+      await recordSet(tester, container, wallSlide());
+      await tapKey(tester, 'finish_early');
+      expect(find.text('You finished part of your programme.'), findsOneWidget);
+      expect(find.text('Test wall slide: 1 of 2 sets'), findsOneWidget);
+      final stored = (await store.sessions()).single;
+      expect(stored.completed, isFalse);
+      expect(stored.finishedAt, isNotNull);
+    });
+
+    testWidgets('a finished session is not reopened after a restart', (
+      tester,
+    ) async {
+      var container = await launch(tester);
+      await answerIntake(tester);
+      await recordSet(tester, container, wallSlide());
+      await tapKey(tester, 'finish_early');
+      await tester.pumpAndSettle();
+
+      container = await launch(tester);
+      expect(locationOf(container), Routes.programme);
+      expect(find.byKey(const ValueKey('done_wall_slide')), findsNothing);
+      await recordSet(tester, container, wallSlide());
+      expect(await store.sessions(), hasLength(2));
+    });
+
+    testWidgets('Finish session right after a set ends the session that set '
+        'went into, even while its save is still running', (tester) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+      final notifier = container.read(currentSessionProvider.notifier);
+      final saving = notifier.record(
+        wallSlide(),
+        exerciseName: 'Test wall slide',
+        startedAt: now,
+      );
+      expect(notifier.finish(), isNotNull);
+      await saving;
+      await tester.pumpAndSettle();
+      final stored = (await store.sessions()).single;
+      expect(stored.sets, hasLength(1));
+      expect(stored.finishedAt, isNotNull);
+    });
+
+    testWidgets('the summary cannot be opened without a finished session', (
+      tester,
+    ) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+      routerOf(container).go(Routes.sessionFinished);
+      await tester.pumpAndSettle();
+      expect(locationOf(container), Routes.programme);
+    });
+  });
+
   group('history screen', () {
     testWidgets('lists sessions newest first with sets and flagged reps', (
       tester,
@@ -491,6 +606,10 @@ final class _FailingSessions implements UserDataStore {
 
   @override
   Future<void> markCompleted(int sessionId) => _inner.markCompleted(sessionId);
+
+  @override
+  Future<void> finishSession(int sessionId, DateTime at) =>
+      _inner.finishSession(sessionId, at);
 
   @override
   Future<List<SessionRecord>> sessions() => _inner.sessions();

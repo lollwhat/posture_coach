@@ -7,6 +7,10 @@ abstract final class Routes {
   static const professionalAdvice = '/professional-advice';
   static const programme = '/programme';
 
+  /// The short summary after Finish session (D28). Opened with the
+  /// finished session as its `extra`.
+  static const sessionFinished = '/session-finished';
+
   /// Session history and "Delete all my data" (HE-1, HE-3).
   static const history = '/history';
 

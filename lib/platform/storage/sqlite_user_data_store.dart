@@ -67,6 +67,8 @@ final class SqliteUserDataStore implements UserDataStore {
           ')',
       'CREATE INDEX sessions_by_start ON sessions (started_at_us, id)',
     ],
+    // 2: Finish session (D28). Null while the session is open.
+    ['ALTER TABLE sessions ADD COLUMN finished_at_us INTEGER'],
   ];
 
   static int get schemaVersion => migrations.length;
@@ -250,6 +252,19 @@ final class SqliteUserDataStore implements UserDataStore {
   }
 
   @override
+  Future<void> finishSession(int sessionId, DateTime at) async {
+    final changed = await _db.update(
+      'sessions',
+      {'finished_at_us': at.microsecondsSinceEpoch},
+      where: 'id = ?',
+      whereArgs: [sessionId],
+    );
+    if (changed == 0) {
+      throw ArgumentError.value(sessionId, 'sessionId', 'unknown');
+    }
+  }
+
+  @override
   Future<List<SessionRecord>> sessions() => _sessions();
 
   @override
@@ -330,6 +345,10 @@ final class SqliteUserDataStore implements UserDataStore {
               programmeId: s['programme_id']! as String,
               startedAt: _time(s['started_at_us']),
               completed: s['completed'] == 1,
+              finishedAt: switch (s['finished_at_us']) {
+                final int us => _time(us),
+                _ => null,
+              },
               sets: setsBySession[s['id']! as int] ?? const [],
             ),
         ];

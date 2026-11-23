@@ -194,8 +194,29 @@ void main() {
   });
 
   group('every possible intake', () {
-    test('there are intakes to check', () {
-      expect(responses.length, greaterThan(50));
+    test('every intake is checked: each region selection with every '
+        'combination of its answers', () {
+      // D28 removed questions, so the space is small; check it is all here.
+      var expected = 0;
+      for (final regions in regionSelections(questionnaire)) {
+        var combos = 1;
+        for (final q in questionnaire.questionsFor(regions)) {
+          combos *= q.options.length;
+        }
+        expected += combos;
+      }
+      expect(responses.length, expected);
+      expect(responses.length, greaterThanOrEqualTo(10));
+      for (final q in questionnaire.questions) {
+        for (final o in q.options) {
+          expect(
+            responses.where((r) => r.answers[q.id] == o.id),
+            isNotEmpty,
+            reason: '${q.id}=${o.id}',
+          );
+        }
+      }
+      expect({for (final r in responses) r.regions.join(',')}, hasLength(3));
     });
 
     test('identical answers give an identical programme (RE-1)', () {
@@ -312,13 +333,13 @@ void main() {
 
     test('a rule added to the data takes effect', () {
       final json = shippedTableJson();
-      final sitting = questionnaire.question('sitting_time')!;
+      final question = questionnaire.question('shoulders_overhead_stiff')!;
       (json['exercises']! as List).add(newExercise);
       (json['rules']! as List).add({
         'id': 'brand_new_rule',
         'when': {
-          'question': sitting.id,
-          'anyOf': [sitting.options.last.id],
+          'question': question.id,
+          'anyOf': [question.options.last.id],
         },
         'then': [
           {'action': 'addExercise', 'exercise': 'brand_new_exercise'},
@@ -331,11 +352,17 @@ void main() {
 
       final on = programmeFor(
         changed,
-        response({'hips'}, {sitting.id: sitting.options.last.id}),
+        response(
+          {'shoulders', 'hips'},
+          {question.id: question.options.last.id},
+        ),
       );
       final off = programmeFor(
         changed,
-        response({'hips'}, {sitting.id: sitting.options.first.id}),
+        response(
+          {'shoulders', 'hips'},
+          {question.id: question.options.first.id},
+        ),
       );
       expect(
         on.exercises

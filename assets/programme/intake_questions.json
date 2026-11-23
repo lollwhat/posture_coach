@@ -1,7 +1,7 @@
 {
-  "questionnaireVersion": "0.2.0",
+  "questionnaireVersion": "0.3.0",
   "status": "placeholder",
-  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER content for building and testing the rule engine; not for users. Red-flag questions must be drafted from a published source with its citation; no physiotherapist confirms them (D21, spec 5.2). Emphasis questions come from the illustrative examples in spec 5.2 and 7.2. Red-flag questions carry a level (urgent, checkFirst or outOfScope; urgent first) and may carry their own \"advice\" ({title, body}) to keep the source's urgency; otherwise redFlagAdvice for the level is shown (D27).",
+  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER content for building and testing the rule engine; not for users. Red-flag questions must be drafted from a published source with its citation; no physiotherapist confirms them (D21, spec 5.2). Emphasis questions come from the illustrative examples in spec 5.2 and 7.2. D28 removed daily sitting time and every emphasis question whose answer cannot change the sets of wall slide or split squat (upper back tires, the hips placeholder); hips has no emphasis question until a sourced one changes split squat sets. Red-flag questions carry a level (urgent, checkFirst or outOfScope; urgent first) and may carry their own \"advice\" ({title, body}) to keep the source's urgency; otherwise redFlagAdvice for the level is shown (D27).",
   "regions": [
     {
       "id": "shoulders",
@@ -64,22 +64,6 @@
   },
   "questions": [
     {
-      "id": "sitting_time",
-      "status": "provisional",
-      "kind": "context",
-      "text": "About how long do you sit on a typical day?",
-      "options": [
-        {
-          "id": "under_six_hours",
-          "label": "Less than 6 hours"
-        },
-        {
-          "id": "six_hours_or_more",
-          "label": "6 hours or more"
-        }
-      ]
-    },
-    {
       "id": "session_time",
       "status": "provisional",
       "kind": "sessionTime",
@@ -108,40 +92,6 @@
       "kind": "emphasis",
       "region": "shoulders",
       "text": "Does reaching overhead feel stiff?",
-      "options": [
-        {
-          "id": "yes",
-          "label": "Yes"
-        },
-        {
-          "id": "no",
-          "label": "No"
-        }
-      ]
-    },
-    {
-      "id": "shoulders_upper_back_tires",
-      "status": "provisional",
-      "kind": "emphasis",
-      "region": "shoulders",
-      "text": "Does your upper back feel tired by the end of the day?",
-      "options": [
-        {
-          "id": "yes",
-          "label": "Yes"
-        },
-        {
-          "id": "no",
-          "label": "No"
-        }
-      ]
-    },
-    {
-      "id": "hips_emphasis_placeholder_1",
-      "status": "placeholder",
-      "kind": "emphasis",
-      "region": "hips",
-      "text": "PLACEHOLDER – hips emphasis question pending a published source (D21)",
       "options": [
         {
           "id": "yes",

@@ -194,6 +194,36 @@ void main() {
       expect(find.byType(IntakeScreen), findsOneWidget);
       expect(container.read(intakeControllerProvider).programme, isNull);
     });
+    testWidgets('a stored intake that answers a question removed since '
+        '(daily sitting time, D28) goes back to the intake', (tester) async {
+      await launch(tester);
+      await answerIntake(tester);
+      await tester.pumpAndSettle();
+      final current = (await store.latestProgramme())!;
+      store = InMemoryUserDataStore();
+      await store.saveProgramme(
+        SavedProgramme(
+          id: 'old',
+          createdAt: DateTime(2026, 11, 1),
+          intake: IntakeResponse(
+            answeredAt: DateTime(2026, 11, 1),
+            regions: {'shoulders'},
+            redFlagAnswers: current.intake.redFlagAnswers,
+            answers: {
+              ...current.intake.answers,
+              'sitting_time': 'six_hours_or_more',
+            },
+          ),
+          programme: current.programme,
+        ),
+      );
+
+      final container = await launch(tester);
+      expect(tester.takeException(), isNull);
+      expect(locationOf(container), Routes.intake);
+      expect(find.byType(IntakeScreen), findsOneWidget);
+      expect(container.read(intakeControllerProvider).programme, isNull);
+    });
   });
 
   testWidgets('a stored programme is not restored from placeholder content '

@@ -1,7 +1,7 @@
 {
-  "ruleTableVersion": "0.1.0",
+  "ruleTableVersion": "0.2.0",
   "status": "placeholder",
-  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER rule table for building and testing the rule engine; not for users. Exercises are the provisional list in spec 7.1; rules are the illustrative ones in spec 7.2. Every set, rep and hold figure is a stand-in, not a prescription. The 7.2 rule 'has 10 minutes or less: use the shortest programme variant' is not a rule entry: the engine trims every programme to the stated session time (RE-4).",
+  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER rule table for building and testing the rule engine; not for users. Exercises are the provisional list in spec 7.1; rules are the illustrative ones in spec 7.2. Every set, rep and hold figure is a stand-in, not a prescription. The 7.2 rule 'has 10 minutes or less: use the shortest programme variant' is not a rule entry: the engine trims every programme to the stated session time (RE-4). D28 removed the desk-break rule and catalogue entry and the rules for questions that cannot change wall slide or split squat sets.",
   "timing": {
     "secondsPerRep": 4,
     "restSecondsBetweenSets": 30,
@@ -15,7 +15,11 @@
       "name": "Incline or wall push-up plus",
       "region": "shoulders",
       "block": "strengthening",
-      "dosage": { "sets": 2, "minSets": 1, "reps": 8 },
+      "dosage": {
+        "sets": 2,
+        "minSets": 1,
+        "reps": 8
+      },
       "status": "placeholder",
       "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1; dosage is a stand-in."
     },
@@ -24,7 +28,11 @@
       "name": "Standing scapular retraction (W-pull)",
       "region": "shoulders",
       "block": "strengthening",
-      "dosage": { "sets": 2, "minSets": 1, "reps": 8 },
+      "dosage": {
+        "sets": 2,
+        "minSets": 1,
+        "reps": 8
+      },
       "status": "placeholder",
       "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1; dosage is a stand-in."
     },
@@ -33,7 +41,11 @@
       "name": "Wall slide",
       "region": "shoulders",
       "block": "mobility",
-      "dosage": { "sets": 2, "minSets": 1, "reps": 8 },
+      "dosage": {
+        "sets": 2,
+        "minSets": 1,
+        "reps": 8
+      },
       "status": "placeholder",
       "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1, which lists it as strengthening / mobility; block and dosage are stand-ins."
     },
@@ -42,7 +54,12 @@
       "name": "Split squat",
       "region": "hips",
       "block": "strengthening",
-      "dosage": { "sets": 2, "minSets": 1, "reps": 8, "perSide": true },
+      "dosage": {
+        "sets": 2,
+        "minSets": 1,
+        "reps": 8,
+        "perSide": true
+      },
       "status": "placeholder",
       "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1; dosage is a stand-in."
     },
@@ -51,7 +68,11 @@
       "name": "Glute bridge",
       "region": "hips",
       "block": "strengthening",
-      "dosage": { "sets": 2, "minSets": 1, "reps": 8 },
+      "dosage": {
+        "sets": 2,
+        "minSets": 1,
+        "reps": 8
+      },
       "status": "placeholder",
       "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1; dosage is a stand-in."
     },
@@ -60,18 +81,14 @@
       "name": "Half-kneeling hip flexor stretch",
       "region": "hips",
       "block": "stretching",
-      "dosage": { "sets": 2, "minSets": 1, "holdSeconds": 20, "perSide": true },
+      "dosage": {
+        "sets": 2,
+        "minSets": 1,
+        "holdSeconds": 20,
+        "perSide": true
+      },
       "status": "placeholder",
       "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1; dosage is a stand-in."
-    },
-    {
-      "id": "desk_break_placeholder",
-      "name": "PLACEHOLDER – short desk-break routine pending a published source (D21)",
-      "region": null,
-      "block": "mobility",
-      "dosage": { "sets": 1, "minSets": 1, "holdSeconds": 60 },
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Spec 7.2 names a 'short desk-break routine' but does not say what is in it."
     }
   ],
   "basePrograms": {
@@ -107,7 +124,12 @@
   "rules": [
     {
       "id": "overhead_stiff_adds_shoulder_mobility",
-      "when": { "question": "shoulders_overhead_stiff", "anyOf": ["yes"] },
+      "when": {
+        "question": "shoulders_overhead_stiff",
+        "anyOf": [
+          "yes"
+        ]
+      },
       "then": [
         {
           "action": "addSets",
@@ -119,44 +141,6 @@
       "reason": "Because you said reaching overhead feels stiff.",
       "status": "placeholder",
       "source": "TODO(content): pending a published source (D21). Illustrative rule from spec 7.2. Adds a mobility set rather than the wall slide itself, because the wall slide is now the shoulders base exercise (D16)."
-    },
-    {
-      "id": "upper_back_tires_adds_shoulder_strengthening",
-      "when": { "question": "shoulders_upper_back_tires", "anyOf": ["yes"] },
-      "then": [
-        {
-          "action": "addSets",
-          "region": "shoulders",
-          "block": "strengthening",
-          "sets": 1
-        }
-      ],
-      "reason": "Because you said your upper back feels tired by the end of the day.",
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Illustrative rule from spec 7.2."
-    },
-    {
-      "id": "long_sitting_adds_desk_break",
-      "when": { "question": "sitting_time", "anyOf": ["six_hours_or_more"] },
-      "then": [{ "action": "addExercise", "exercise": "desk_break_placeholder" }],
-      "reason": "Because you said you sit for 6 hours or more a day.",
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Illustrative rule from spec 7.2."
-    },
-    {
-      "id": "hips_placeholder_rule_1",
-      "when": { "question": "hips_emphasis_placeholder_1", "anyOf": ["yes"] },
-      "then": [
-        {
-          "action": "addSets",
-          "region": "hips",
-          "block": "stretching",
-          "sets": 1
-        }
-      ],
-      "reason": "Because you said yes to the placeholder hips question.",
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Stand-in so the hips region has an emphasis rule (IQ-4); spec 7.2 has no hips example."
     }
   ]
 }

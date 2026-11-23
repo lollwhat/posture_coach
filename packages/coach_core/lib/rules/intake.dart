@@ -306,16 +306,15 @@ final class IntakeQuestionnaire {
         'questionnaire: needs at least one red-flag question',
       );
     }
-    // Urgent questions come first, so nobody with an urgent answer is asked
-    // anything else before seeing the advice (D27).
-    var pastUrgent = false;
-    for (final q in this.redFlagQuestions) {
-      if (q.level != RedFlagLevel.urgent) {
-        pastUrgent = true;
-      } else if (pastUrgent) {
+    // Most urgent first: urgent, then check first, then out of scope. The
+    // intake stops at the first "yes" (D27), so a less urgent question asked
+    // earlier would hide a more urgent "yes" asked later.
+    for (final (i, q) in this.redFlagQuestions.indexed.skip(1)) {
+      final previous = this.redFlagQuestions[i - 1];
+      if (q.level.isMoreUrgentThan(previous.level)) {
         throw FormatException(
-          'questionnaire: urgent red-flag question "${q.id}" must come '
-          'before every other red-flag question',
+          'questionnaire: red-flag question "${q.id}" (${q.level.name}) '
+          'must come before every ${previous.level.name} question',
         );
       }
     }
@@ -405,7 +404,8 @@ final class IntakeQuestionnaire {
   /// In data order. Unmodifiable.
   final List<ConcernRegion> regions;
 
-  /// Never empty. Urgent questions first (D27). Unmodifiable.
+  /// Never empty. Ordered from most to least urgent level (D27).
+  /// Unmodifiable.
   final List<RedFlagQuestion> redFlagQuestions;
 
   /// The advice for each level, shown unless the question answered "yes"

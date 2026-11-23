@@ -105,7 +105,9 @@ final class IntakeController extends Notifier<IntakeState> {
     final ProgrammeResult result;
     try {
       result = engine.generate(intake);
-    } on ArgumentError {
+    } on ArgumentError catch (e) {
+      // A RangeError is a bug, not stale data.
+      if (e is RangeError) rethrow;
       // The stored intake answers a question the current content no longer
       // has (e.g. daily sitting time, removed in D28): ask again.
       return IntakeState();
@@ -204,14 +206,20 @@ final class IntakeController extends Notifier<IntakeState> {
   ///
   /// A "yes" ends the red-flag step at once: the rule engine gives the
   /// advice for its level without the rest being asked. A "no" to the last
-  /// question moves on to the other questions.
+  /// question moves on to the other questions without asking the engine.
   void answerRedFlag(String questionId, {required bool yes}) {
     if (_finished || state.step != IntakeStep.redFlags) return;
     if (currentRedFlag?.id != questionId) return;
     state = state._with(
       redFlagAnswers: {...state.redFlagAnswers, questionId: yes},
     );
-    if (yes || currentRedFlag == null) submit();
+    if (yes) {
+      submit();
+    } else if (currentRedFlag == null) {
+      // Every answer is "no": continue to the other questions, which end
+      // with "View my programme" (D27), even if they are already answered.
+      state = state._with(step: IntakeStep.questions);
+    }
   }
 
   void answer(String questionId, String optionId) {

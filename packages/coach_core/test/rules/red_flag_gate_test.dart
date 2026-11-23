@@ -206,7 +206,8 @@ void main() {
         'advice is shown', () {
       final json = demoQuestionnaireJson();
       final questions = json['redFlagQuestions']! as List;
-      questions.add({
+      // After rf2, so the levels stay most urgent first.
+      questions.insert(2, {
         'id': 'rf4',
         'text': 'Test question',
         'status': 'reviewed',

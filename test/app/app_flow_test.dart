@@ -304,6 +304,19 @@ void main() {
       final state = container.read(intakeControllerProvider);
       expect(state.redFlagAnswers, {'rf1': false, 'rf2': false});
       expect(state.answers, {'time': 'long'});
+
+      // With every other answer already given, a "no" again still leads to
+      // the questions page and "View my programme", not straight to a
+      // programme (D27).
+      await tapKey(tester, 'rf3_no');
+      await tapKey(tester, 'hips_more_no');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'rf3_no');
+      expect(find.text('Test time question'), findsOneWidget);
+      expect(container.read(intakeControllerProvider).result, isNull);
+      await tapText(tester, 'View my programme');
+      expect(find.byType(ProgrammeScreen), findsOneWidget);
     });
 
     for (final (index, MapEntry(key: id, value: level))

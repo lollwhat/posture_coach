@@ -126,7 +126,7 @@ void main() {
       }
     });
 
-    test('urgent red-flag questions must come first', () {
+    test('red-flag questions are ordered most urgent first', () {
       // An urgent question after a check-first one.
       expect(
         () => parse((j) => (redFlags(j)[2]! as Map)['level'] = 'urgent'),
@@ -146,11 +146,15 @@ void main() {
         'urgent',
         'outOfScope',
       ]);
-      final mixed = parse((j) {
-        (redFlags(j)[1]! as Map)['level'] = 'outOfScope';
-        (redFlags(j)[2]! as Map)['level'] = 'checkFirst';
-      });
-      expect(mixed.redFlagQuestions, hasLength(3));
+      // Out of scope before check first would hide a check-first "yes"
+      // behind an earlier out-of-scope "yes", since the intake stops there.
+      expect(
+        () => parse((j) {
+          (redFlags(j)[1]! as Map)['level'] = 'outOfScope';
+          (redFlags(j)[2]! as Map)['level'] = 'checkFirst';
+        }),
+        throwsA(formatError('must come before')),
+      );
     });
 
     test('advice is needed for every level, and only known levels', () {

@@ -127,8 +127,7 @@ class _Generator {
   bool _chance(double p) => _rng.nextDouble() < p;
 
   /// The demo questionnaire with 1 to 7 red-flag questions, random ids in
-  /// random order, random levels (urgent ones first, the others mixed, as
-  /// loading requires) and sometimes a question's own advice. The rule table
+  /// random order, random levels (most urgent first, as loading requires) and sometimes a question's own advice. The rule table
   /// never reads red-flag questions, so the demo table still fits.
   ProgrammeRuleEngine engine() {
     final n = 1 + _rng.nextInt(7);
@@ -136,14 +135,9 @@ class _Generator {
     while (ids.length < n) {
       ids.add('rf_${_rng.nextInt(1000)}');
     }
-    final levels = [for (var i = 0; i < n; i++) _pick(RedFlagLevel.values)];
-    final urgentCount = levels.where((l) => l == RedFlagLevel.urgent).length;
-    final others = levels.where((l) => l != RedFlagLevel.urgent).toList()
-      ..shuffle(_rng);
-    final ordered = [
-      for (var i = 0; i < urgentCount; i++) RedFlagLevel.urgent,
-      ...others,
-    ];
+    // Loading requires the most urgent levels first.
+    final ordered = [for (var i = 0; i < n; i++) _pick(RedFlagLevel.values)]
+      ..sort((a, b) => a.index.compareTo(b.index));
     final json = demoQuestionnaireJson()
       ..['redFlagQuestions'] = [
         for (final (i, id) in ids.indexed)

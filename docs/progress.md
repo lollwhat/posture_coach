@@ -2,7 +2,7 @@
 
 One page for where the project stands. The plan itself is in [`requirements.md`](requirements.md) section 11.1 (D20), and decisions are in its section 0. Update this file whenever a PR merges or a week ends.
 
-Last updated: 20 Nov 2026 (PR #15 open). Deadline: 18 Dec 2026. No feature freeze (D25).
+Last updated: 20 Nov 2026 (after PR #13). Deadline: 18 Dec 2026. No feature freeze (D25).
 
 Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cut (decision in brackets)
 
@@ -12,7 +12,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | --- | --- | --- | --- |
 | Before re-plan (26 Oct–16 Nov) | ✅ | Pose pipeline core and rule engine | PRs #1–#6 |
 | 1 (16–22 Nov) | ✅ build · ⬜ content | Coaching runs end to end on the iPhone for wall slide and split squat | PRs #7–#9; guards and tests PRs #10–#12. Not done: red-flag questions and dosage drafted from published sources |
-| 2 (23–29 Nov) | ⬜ | O1 and O2 measured; exercise list final | |
+| 2 (23–29 Nov) | ⬜ | O1 and O2 measured; one cue per exercise working on fixtures (D26) | |
 | 3 (30 Nov–6 Dec) | ⬜ | Evaluation data collected (UAT with 3 participants, O3 labels); Android smoke test | |
 | 4 (7–13 Dec) | ⬜ | Report draft | |
 | 5 (14–18 Dec) | ⬜ | Submitted | |
@@ -28,7 +28,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | ON-1 | M | ✅ | #7 | widget (router gate), device #9 | |
 | ON-2 | M | ✅ | #7 | widget, device #9 | Bug: a fast tap on "I understand and accept" can land on "I am under 18" (#9 finding 3) |
 | ON-3 | M | ✅ | #7 | widget, device #9 | |
-| ON-4 | M | ✅ | #9 | device (deny, then allow in Settings) | iOS kills the app when the permission changes; since #15 the app reopens at the stored programme (device check pending) |
+| ON-4 | M | ✅ | #9 | device (deny, then allow in Settings) | iOS kills the app when the permission changes; since #15 the app reopens at the stored programme (iPhone check not run yet) |
 
 ### Intake (IQ)
 
@@ -71,16 +71,16 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | FC-4 | M | 🟡 | #8 | device (debug-only thresholds) | Cue path works; needs real thresholds |
 | FC-5 | M | 🟡 | #5, #8 | unit, device (debug) | Same as FC-4 |
 | FC-6 | M | 🟡 | #5, #8, #9, #13 | fixture (11/11 on 3 takes), device (2/2 and 8/8), property (rep counter vs reference model, hysteresis, null frames) | Reps done; hold timer built but no hold exercise in data yet; rear-camera take skipped (D14) |
-| FC-7 | M | ✅ | #5, #9, #15 | unit, device, contract (fake and SQLite), widget | Each rep stored with the rule ids that fired, in rule order; shown in history. Device run of the stored flags waits for thresholds |
+| FC-7 | M | ✅ | #5, #9, #15 | unit, device (in memory), contract (fake and SQLite), widget | Each rep stored with the rule ids that fired, in rule order; shown in history. Stored flags not yet checked on the iPhone (needs thresholds and the device check) |
 | FC-8 | S | ⬜ | | | Cut first if time runs short (D23) |
 
 ### History, education and extras (HE)
 
 | ID | Pri | Status | PR | Verified | Notes |
 | --- | --- | --- | --- | --- | --- |
-| HE-1 | M | 🟡 | #15 | contract (fake and SQLite, incl. reopen), widget (restart keeps programme and today's sets) | SQLite via `sqflite` (D24). One session per programme per day. Not yet run on the iPhone: complete a set, kill the app, reopen, see history |
+| HE-1 | M | 🟡 | #15 | contract (fake and SQLite, incl. reopen), widget (restart keeps programme and today's sets) | SQLite via `sqflite` (D24). One session per programme per day. iPhone check (restart restores the programme and history; delete-all empties everything) not run yet: no data cable, and the school Wi-Fi blocks wireless debugging |
 | HE-2 | M | 🟡 | #6, #8 | | Setup text and reasons exist; instructions content not written |
-| HE-3 | M | 🟡 | #15 | contract (fake and SQLite: no rows and no stored text left in the file), widget (confirm, cancel, restart after delete) | "Delete all my data" on the history screen; clears database and all settings, back to the disclaimer. Device check pending |
+| HE-3 | M | 🟡 | #15 | contract (fake and SQLite: no rows and no stored text left in the file), widget (confirm, cancel, failed delete, restart after delete) | "Delete all my data" on the history screen; clears database and all settings, back to the disclaimer. iPhone check (restart restores the programme and history; delete-all empties everything) not run yet: no data cable, and the school Wi-Fi blocks wireless debugging |
 | HE-4 | C | ✂️ | | | Cut (D23) |
 | HE-5 | C | ✂️ | | | Cut (D23) |
 
@@ -92,7 +92,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | NF-2 | ⬜ | | | Cue latency not measured |
 | NF-3 | ⬜ | | | O1 angle baseline, week 2 |
 | NF-4 | ✅ | #10, #15 | guard (exact dependency allow-list (`sqflite` added in #15), no network or camera-save APIs, no INTERNET permission, coaching path never reaches concrete storage even indirectly, recording mode imported only from dev tools; coach_core stays pure Dart) | Guards are static and were each shown failing on an injected violation; recording mode compiled out relies on a const flag (review point) |
-| NF-5 | 🟡 | #15 | contract, widget | All user data is local (SQLite and `shared_preferences`) and deletable; device check pending with HE-3 |
+| NF-5 | 🟡 | #15 | contract, widget | All user data is local (SQLite and `shared_preferences`) and deletable; iPhone check not run yet (with HE-3) |
 | NF-6 | 🟡 | #11 | guard (copy guard on assets and app strings) | Placeholder content still to be replaced and re-checked |
 | NF-7 | ✅ | #6, #7, #9, #12 | unit, property tests, widget (router) | Planted-bug check (#12): property tests caught 8/8 planted gate bugs, the earlier tests 3/8 |
 | NF-8 | ⬜ | | | UAT with 3 participants, week 3 (D21) |
@@ -108,7 +108,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | --- | --- | --- |
 | O1 angle accuracy | ⬜ | Week 2 |
 | O2 real time | 🟡 | fps checked on short runs; cue latency not measured |
-| O3 form agreement | ⬜ | Week 3: developer's own reps vs developer's labels (D21) |
+| O3 form agreement | ⬜ | Week 3: developer's own reps vs developer's labels (D21); research question reframed to match (D26) |
 | O4 usability | ⬜ | Week 3: UAT with 3 participants; SUS deferred (D21) |
 | O5 rule engine safe | ✅ | PRs #6, #12: every red-flag path and rule entry tested; property tests caught 8/8 planted gate bugs (earlier tests 3/8) |
 
@@ -117,16 +117,19 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | Item | From | Needs |
 | --- | --- | --- |
 | Fast tap on the disclaimer can end onboarding at "under 18" | #9 | Fix (ignore taps during the transition, or move the buttons) |
-| Split squat says "each side" but only the left side is supported | #9 | Decision: drop per-side for v1, or add right-side data |
-| Programme lost when iOS kills the app after a permission change | #9 | Fixed in #15 (programme stored, restored through the rule engine); confirm on the iPhone |
+| Split squat says "each side" but only the left side is supported | #9 | Decided (D29, amended): coach the left leg, then a self-paced right side confirmed with Done or Skip, marked self-reported in history; not built yet |
+| Programme lost when iOS kills the app after a permission change | #9 | Fixed in #15 (programme stored, restored through the rule engine); confirm on the iPhone once a cable or a debug-friendly network is available |
+| Every red-flag "yes" goes to one routine advice screen, losing urgency for emergency symptoms | external review, 20 Nov | Action levels per question (D27); not built yet |
+| First use is long (3 onboarding + 3 intake steps); no clear finish after the last set | external review, 20 Nov | Shorter flow and Next exercise / Finish session (D28); not built yet |
 | Lag before the camera preview appears on first start | #9 | Measure; fix if large |
 | Split squat rep thresholds rest on two takes, 3–5° margins | #5, #8 | More takes during the week 2 baseline |
 | Should a wording-only content change bump the content version? | #11 | Decision (D18) |
 | Red-flag questions must be yes/no questions ending in "?" (copy guard) | #11 | Keep in mind when sourcing them |
 | PR #11 squash commit (b060b0e) says 116 app tests; the real count was 127 | #11 | Nothing (main not rewritten); cite the PR body, not the commit message |
-| History shows form rule ids (e.g. `trunk_lean`), not cue text | #15 | Decide whether to show cue text from the exercise data |
+| History shows form rule ids (e.g. `trunk_lean`), not cue text | #15 | Decide whether to show cue text from the exercise data before UAT |
 | "Delete all my data" is only on the history screen, reached from the programme | #15 | Also offer it before a programme exists (intake screen)? |
-| Pre-commit hook failed inside worktrees (Flutter read the repo's git variables as its own and cached version 0.0.0-unknown) | #15 | Fixed in the hook; worktrees whose `core.hooksPath` points at the main checkout use the old hook until #15 is merged |
+| A wording-only content change regenerates the programme as a new record, so today's sets drop off the programme screen after a restart | #15 | Ties to the D18 version question |
+| Pre-commit hook failed inside worktrees (Flutter read the repo's git variables and cached version 0.0.0-unknown) | #15 | Fixed in the hook; worktrees whose `core.hooksPath` points at the main checkout use the old hook until #15 is merged |
 
 ### Next verification steps (agreed 19 Nov)
 
@@ -136,7 +139,7 @@ In priority order. Device-only behaviour stays a manual check.
 | --- | --- | --- |
 | ✅ Property tests for coaching maths: angles in [0, 180] or `null` (never NaN), a mirrored buffer converts to the same frame as an un-mirrored one, EMA gives the same result for one long gap or several short ones (constant target), rep state machine needs both thresholds and ignores jitter (hysteresis). 16 planted bugs: new tests caught 16/16, the existing suites 15/16 (missed: no clamp before `acos`, so a straight limb could read NaN) | Done 20 Nov (#13) | PP-3, PP-4, FC-6 (adds evidence; the fixture criteria for PP-3 and FC-6 still stand) |
 | Fixture regression: replay recorded fixtures through `CoachingSession` and assert hand-counted reps, holds and form-rule triggers | As fixtures are recorded (week 2) | FC-2–FC-6, O1, O3 |
-| ✅ Storage contract tests: one suite (19 tests) on the in-memory fake and the SQLite store (sqflite_common_ffi), plus 2 SQLite-only checks; round-trip of every entity, history order, rep-level flags, rule-table version, delete leaving no rows and no stored text in the file, settings cleared. 30 planted bugs: 30/30 caught, every test failing on at least one. App wiring: 16 planted bugs, 16/16 caught by the new widget tests | Done 20 Nov (#15) | HE-1, HE-3, NF-5, FC-7, RE-5 |
+| ✅ Storage contract tests: one suite (19 tests) on the in-memory fake and the SQLite store (sqflite_common_ffi), plus SQLite-only checks; round-trip of every entity, history order, rep-level flags, rule-table version, delete leaving no rows and no stored text in the file, settings cleared. Planted bugs: store 30/30, app wiring 16/16, review fixes 5/5, every test failing on at least one | Done 20 Nov (#15) | HE-1, HE-3, NF-5, FC-7, RE-5 |
 | Written device smoke checklist (camera, overlay alignment, voice cues, live reps, red flag to advice, delete data), run on the iPhone and Android with date and result recorded here | Week 3 | NF-1, NF-9, NF-12, NF-13 |
 
 ## 4. Log
@@ -150,5 +153,5 @@ In priority order. Device-only behaviour stays a manual check.
 - **17 Nov:** Onboarding, intake and programme screens (#7). Live coaching screen and split squat re-record, front leg nearest the camera (#8). Programme connected to coaching, full flow run on the iPhone (#9). Week 1 build done.
 - **18 Nov:** Architecture guard tests and pre-commit hook (#10).
 - **19 Nov:** Spec and CLAUDE.md brought in line with D21 and PRs #7–#10 (30c2ec1). Verification rules added to CLAUDE.md: every commit ends with a `Verified:` line, a new guard must be shown failing in a scratch copy, stop and hand over after three failed fix attempts, never `--no-verify`. Copy guard for NF-6, reviewer upgrades and a CI format check (#11). Property tests for the red-flag gate, checked against 8 planted bugs (#12). Progress page started.
-- **20 Nov:** Storage decided: SQLite via `sqflite` (D24). Feature freeze removed (D25). Coaching-maths property tests (PP-3, PP-4, FC-6), checked against 16 planted bugs: new tests 16/16, existing suites 15/16 (#13).
-- **20 Nov:** Local storage, session history and delete-all (#15, open): SQLite store and in-memory fake behind `UserDataStore`, one contract suite on both; the app reopens at the stored programme; pre-commit hook fixed for worktrees.
+- **20 Nov:** External review of the idea and flow adopted: research question reframed and v1 cut to wall slide and split squat (D26), red-flag action levels (D27), shorter flow (D28), split squat right side uncoached (D29). A second review amended D26 (held-out recordings; report catch rate and false-cue rate), D27 (urgent first; any yes exits at once), D28 (emphasis questions only if they change sets) and D29 (self-paced, Done/Skip instead of a timer); spec 5.2 corrected to D21. Red-flag and dosage research written (`docs/content/`). Storage decided: SQLite via `sqflite` (D24). Feature freeze removed (D25). Coaching-maths property tests (PP-3, PP-4, FC-6), checked against 16 planted bugs: new tests 16/16, existing suites 15/16 (#13).
+- **20 Nov:** Local storage, session history and delete-all (#15): SQLite store and in-memory fake behind `UserDataStore`, one contract suite on both; the app reopens at the stored programme; pre-commit hook fixed for worktrees. A combined local build of #14 and #15 passed all host checks. iPhone check not run yet (no data cable; school Wi-Fi blocks wireless debugging).

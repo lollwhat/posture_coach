@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../platform/pose/live_pose_source.dart';
 import '../../platform/pose/pose_source.dart';
 import '../../platform/speech/speaker.dart';
+import '../onboarding/onboarding_controller.dart';
 import 'coaching_providers.dart';
 
 /// What to coach: the exercise, the side facing the camera (side views
@@ -20,8 +21,12 @@ typedef CoachingArgs = ({
   int? targetHoldSeconds,
 });
 
-/// The three steps of one coached exercise.
+/// The steps of one coached exercise.
 enum CoachingStep {
+  /// How the camera is used (ON-3), before anything can ask for camera
+  /// access. Only until the user has seen it once (D28).
+  cameraPrivacy,
+
   /// Placement guidance (PP-1); the camera is off.
   setup,
 
@@ -236,7 +241,23 @@ class CoachingController extends Notifier<CoachingState> {
       highlight.dispose();
     });
     unawaited(_load());
-    return const CoachingState();
+    // ON-3, D28: the camera-privacy explanation comes before the setup step,
+    // and so before the camera permission request in [startLive].
+    final privacySeen = ref
+        .read(onboardingControllerProvider)
+        .record
+        .privacyAcknowledged;
+    return CoachingState(
+      step: privacySeen ? CoachingStep.setup : CoachingStep.cameraPrivacy,
+    );
+  }
+
+  /// Leaves the camera-privacy step for the setup step, and stores that the
+  /// user has seen it so it is not shown again.
+  Future<void> acknowledgeCameraPrivacy() async {
+    if (state.step != CoachingStep.cameraPrivacy) return;
+    state = state.copyWith(step: CoachingStep.setup);
+    await ref.read(onboardingControllerProvider.notifier).acknowledgePrivacy();
   }
 
   Future<void> _load() async {

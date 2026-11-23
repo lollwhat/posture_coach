@@ -10,6 +10,7 @@ import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/intake/intake_controller.dart';
+import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import 'package:posture_coach/features/programme/programme_run.dart';
 import 'package:posture_coach/features/programme/programme_screen.dart';
 
@@ -43,12 +44,16 @@ void main() {
   late FakeSpeaker speaker;
 
   /// Onboarded app with a shoulders-only programme: wall slide, 2 × 8.
-  Future<ProviderContainer> openProgramme(WidgetTester tester) async {
+  Future<ProviderContainer> openProgramme(
+    WidgetTester tester, {
+    OnboardingRecord onboarding = completedOnboarding,
+  }) async {
     source = FakePoseSource();
     speaker = FakeSpeaker();
     rootBundle.clear();
     final container = await pumpApp(
       tester,
+      onboarding: onboarding,
       overrides: [
         poseSourceFactoryProvider.overrideWithValue(() => source),
         speakerFactoryProvider.overrideWithValue(() => speaker),
@@ -119,6 +124,32 @@ void main() {
     );
     // Leaving the screen disposed the camera source.
     expect(source.disposed, isTrue);
+  });
+
+  testWidgets('the first Start shows the camera-privacy explanation before '
+      'the setup step and the camera request; later Starts do not (ON-3, '
+      'ON-4, D28)', (tester) async {
+    await openProgramme(
+      tester,
+      onboarding: const OnboardingRecord(
+        disclaimerAccepted: true,
+        adultConfirmed: true,
+      ),
+    );
+    await start(tester);
+    expect(find.text('Your camera stays private'), findsOneWidget);
+    expect(find.text('Set up'), findsNothing);
+    expect(source.starts, 0);
+    await tapText(tester, 'Continue');
+    expect(find.text('Set up'), findsOneWidget);
+    expect(source.starts, 0);
+
+    // Leave before the camera starts, then start again.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await start(tester);
+    expect(find.text('Your camera stays private'), findsNothing);
+    expect(find.text('Set up'), findsOneWidget);
   });
 
   testWidgets('a coached set is saved to history through the coaching '

@@ -6,9 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/features/coaching/coaching_controller.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/coaching/debug_thresholds.dart';
+import 'package:posture_coach/features/onboarding/onboarding_controller.dart';
+import 'package:posture_coach/features/onboarding/onboarding_record.dart';
+import 'package:posture_coach/features/onboarding/settings_repository.dart';
 
 import '../../support/coaching_fakes.dart';
 
@@ -40,6 +44,7 @@ void main() {
 
   late FakePoseSource source;
   late FakeSpeaker speaker;
+  late InMemorySettingsRepository settings;
 
   Future<void> pumpScreen(
     WidgetTester tester, {
@@ -50,8 +55,10 @@ void main() {
     Map<String, double> wallSlideThresholds = const {},
     ExerciseTable? table,
     bool denyAccess = false,
+    bool privacySeen = true,
   }) async {
     source = FakePoseSource()..denyAccess = denyAccess;
+    settings = InMemorySettingsRepository();
     speaker = FakeSpeaker();
     // Asset futures cached by an earlier test never complete in this one.
     rootBundle.clear();
@@ -60,6 +67,14 @@ void main() {
         overrides: [
           poseSourceFactoryProvider.overrideWithValue(() => source),
           speakerFactoryProvider.overrideWithValue(() => speaker),
+          settingsRepositoryProvider.overrideWithValue(settings),
+          initialOnboardingProvider.overrideWithValue(
+            OnboardingRecord(
+              disclaimerAccepted: true,
+              adultConfirmed: true,
+              privacyAcknowledged: privacySeen,
+            ),
+          ),
           // Test-only thresholds, to exercise the cue path: every shipped
           // threshold is still null.
           if (table != null)
@@ -141,6 +156,60 @@ void main() {
     testWidgets('is not asked for on the setup step', (tester) async {
       await pumpScreen(tester);
       expect(source.starts, 0);
+    });
+
+    testWidgets('the camera-privacy explanation comes first, before camera '
+        'access is asked for, and is stored once seen (ON-3, D28)', (
+      tester,
+    ) async {
+      await pumpScreen(tester, privacySeen: false);
+      expect(find.text('Your camera stays private'), findsOneWidget);
+      expect(
+        find.textContaining('never stored and never sent'),
+        findsOneWidget,
+      );
+      expect(find.text("I'm set up"), findsNothing);
+      expect(source.starts, 0);
+
+      // Nothing but Continue gets past it.
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(CoachingScreen)),
+      );
+      await container
+          .read(
+            coachingControllerProvider((
+              exerciseId: 'wall_slide',
+              nearSide: null,
+              targetReps: null,
+              targetHoldSeconds: null,
+            )).notifier,
+          )
+          .startLive();
+      await tester.pump();
+      expect(source.starts, 0);
+      expect(find.text('Your camera stays private'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('camera-privacy-continue')));
+      await tester.pump();
+      expect(find.text("I'm set up"), findsOneWidget);
+      expect(source.starts, 0);
+      expect((await settings.loadOnboarding()).privacyAcknowledged, isTrue);
+      expect(
+        container.read(onboardingControllerProvider).record.privacyAcknowledged,
+        isTrue,
+      );
+
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      expect(source.starts, 1);
+    });
+
+    testWidgets('once seen, the explanation is not shown again', (
+      tester,
+    ) async {
+      await pumpScreen(tester);
+      expect(find.text('Your camera stays private'), findsNothing);
+      expect(find.text("I'm set up"), findsOneWidget);
     });
 
     testWidgets('a denial shows how to turn it on, without crashing, and '

@@ -22,10 +22,8 @@ import '../support/test_content.dart';
 
 const _everyLocation = [
   '/',
-  Routes.disclaimer,
-  Routes.age,
+  Routes.welcome,
   Routes.underAge,
-  Routes.privacy,
   Routes.intake,
   Routes.professionalAdvice,
   Routes.programme,
@@ -43,12 +41,14 @@ List<String> _pathsToTry(ProviderContainer container) => [
   Routes.coach('split_squat'),
 ];
 
-/// Every onboarding record that is not complete.
+/// Every onboarding record that is not complete. Camera privacy (p) is no
+/// longer part of onboarding (D28): it is shown before the first camera
+/// permission request, so it does not decide completeness.
 final _incompleteRecords = [
   for (final d in [false, true])
     for (final a in [false, true])
       for (final p in [false, true])
-        if (!(d && a && p))
+        if (!(d && a))
           OnboardingRecord(
             disclaimerAccepted: d,
             adultConfirmed: a,
@@ -107,10 +107,9 @@ void main() {
       }
     });
 
-    test('nothing past the disclaimer until it is accepted (ON-1)', () {
-      for (final record in _incompleteRecords.where(
-        (r) => !r.disclaimerAccepted,
-      )) {
+    test('nothing past the welcome page until it is accepted (ON-1, '
+        'ON-2)', () {
+      for (final record in _incompleteRecords) {
         for (final location in _everyLocation) {
           expect(
             redirectFor(
@@ -119,7 +118,7 @@ void main() {
                   intake: IntakeState(),
                 ) ??
                 location,
-            Routes.disclaimer,
+            Routes.welcome,
           );
         }
       }
@@ -240,14 +239,14 @@ void main() {
   });
 
   group('router', () {
-    testWidgets('first launch opens the disclaimer, and no route gets past '
+    testWidgets('first launch opens the welcome page, and no route gets past '
         'it (ON-1)', (tester) async {
       final container = await pumpApp(
         tester,
         onboarding: const OnboardingRecord(),
         devTools: true,
       );
-      expect(find.byType(DisclaimerScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
       expect(allRoutePaths(container), contains(Routes.coachPattern));
       for (final path in _pathsToTry(container)) {
         for (final navigate in [
@@ -257,8 +256,8 @@ void main() {
         ]) {
           navigate(path);
           await tester.pumpAndSettle();
-          expect(locationOf(container), Routes.disclaimer, reason: path);
-          expect(find.byType(DisclaimerScreen), findsOneWidget);
+          expect(locationOf(container), Routes.welcome, reason: path);
+          expect(find.byType(WelcomeScreen), findsOneWidget);
           expect(find.byType(CoachingScreen), findsNothing);
         }
       }

@@ -434,7 +434,7 @@ void main() {
       expect(await store.sessions(), isEmpty);
       expect(await store.latestProgramme(), isNull);
       expect(await settings.loadOnboarding(), const OnboardingRecord());
-      expect(locationOf(container), Routes.disclaimer);
+      expect(locationOf(container), Routes.welcome);
       final intake = container.read(intakeControllerProvider);
       expect(intake.programme, isNull);
       expect(intake.regions, isEmpty);
@@ -442,7 +442,7 @@ void main() {
 
       // A restart finds nothing either.
       final restarted = await launch(tester);
-      expect(locationOf(restarted), Routes.disclaimer);
+      expect(locationOf(restarted), Routes.welcome);
     });
 
     testWidgets('a failed delete keeps everything and says so', (tester) async {

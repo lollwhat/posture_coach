@@ -121,6 +121,10 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     return switch (state.step) {
+      CoachingStep.cameraPrivacy => _CameraPrivacyStep(
+        exercise: exercise,
+        onContinue: _controller.acknowledgeCameraPrivacy,
+      ),
       CoachingStep.setup => _SetupStep(
         exercise: exercise,
         nearSide: state.nearSide,
@@ -223,6 +227,60 @@ class _SetupStep extends StatelessWidget {
                 ),
               ),
               FilledButton(onPressed: onStart, child: const Text("I'm set up")),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ON-3: how the camera is used, shown before the first camera permission
+/// request (D28: moved here from onboarding, so it appears when it matters).
+class _CameraPrivacyStep extends StatelessWidget {
+  const _CameraPrivacyStep({required this.exercise, required this.onContinue});
+
+  final ExerciseDefinition exercise;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(exercise.name)),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Your camera stays private',
+                style: theme.textTheme.headlineSmall,
+              ),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final p in const [
+                      'During an exercise the app uses the front camera to '
+                          'follow how you move.',
+                      'Camera frames are processed on this phone. They are '
+                          'never stored and never sent anywhere.',
+                      'Your phone will ask you to allow camera access when '
+                          'the exercise starts.',
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(p, style: theme.textTheme.bodyLarge),
+                      ),
+                  ],
+                ),
+              ),
+              FilledButton(
+                key: const Key('camera-privacy-continue'),
+                onPressed: onContinue,
+                child: const Text('Continue'),
+              ),
             ],
           ),
         ),

@@ -20,8 +20,8 @@ import 'routes.dart';
 /// Where [location] must go instead, or null to allow it. Every navigation
 /// passes through here, so these are the app's safety gates:
 ///
-/// - ON-1, ON-2: until onboarding is complete, only the next onboarding
-///   step is reachable. After "under 18", only the explanation.
+/// - ON-1, ON-2: until the welcome page is accepted, only it is reachable.
+///   After "under 18", only the explanation.
 /// - NF-7: after a red-flag "yes", only the professional-advice screen.
 /// - The programme screen needs a programme the rule engine generated.
 /// - Coaching opens only for an exercise in that programme.
@@ -36,9 +36,7 @@ String? redirectFor({
 
   final record = onboarding.record;
   if (onboarding.underAge) return only(Routes.underAge);
-  if (!record.disclaimerAccepted) return only(Routes.disclaimer);
-  if (!record.adultConfirmed) return only(Routes.age);
-  if (!record.privacyAcknowledged) return only(Routes.privacy);
+  if (!record.isComplete) return only(Routes.welcome);
 
   if (intake.advisedToSeeProfessional) return only(Routes.professionalAdvice);
 
@@ -61,10 +59,16 @@ String? redirectFor({
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  // Re-run the redirect whenever onboarding or the intake changes.
+  // Re-run the redirect whenever onboarding or the intake changes. Only the
+  // onboarding fields the redirect reads: storing the camera-privacy note
+  // during coaching (D28) must not refresh the router, which would drop
+  // the pending push of the coaching route, so Start would stop working.
   final refresh = ValueNotifier(0);
   ref
-    ..listen(onboardingControllerProvider, (_, _) => refresh.value++)
+    ..listen(
+      onboardingControllerProvider.select((s) => (s.isComplete, s.underAge)),
+      (_, _) => refresh.value++,
+    )
     ..listen(intakeControllerProvider, (_, _) => refresh.value++);
 
   final router = GoRouter(
@@ -77,23 +81,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
     routes: [
       GoRoute(
-        path: Routes.disclaimer,
+        path: Routes.welcome,
         pageBuilder: (_, state) =>
-            _onboardingPage(state, const DisclaimerScreen()),
-      ),
-      GoRoute(
-        path: Routes.age,
-        pageBuilder: (_, state) => _onboardingPage(state, const AgeScreen()),
+            _onboardingPage(state, const WelcomeScreen()),
       ),
       GoRoute(
         path: Routes.underAge,
         pageBuilder: (_, state) =>
             _onboardingPage(state, const UnderAgeScreen()),
-      ),
-      GoRoute(
-        path: Routes.privacy,
-        pageBuilder: (_, state) =>
-            _onboardingPage(state, const CameraPrivacyScreen()),
       ),
       GoRoute(path: Routes.intake, builder: (_, _) => const IntakeGateScreen()),
       GoRoute(

@@ -5,7 +5,7 @@ import '../history/history_providers.dart';
 import 'programme_content.dart';
 
 /// The pages of the intake, in order. Red-flag questions come before every
-/// other question (IQ-2).
+/// other question (IQ-2), one at a time in data order, urgent first (D27).
 enum IntakeStep { regions, redFlags, questions }
 
 /// The intake so far, and its outcome once the rule engine has given one.
@@ -102,7 +102,14 @@ final class IntakeController extends Notifier<IntakeState> {
 
   IntakeState _restore(ProgrammeRuleEngine engine, SavedProgramme stored) {
     final intake = stored.intake;
-    final result = engine.generate(intake);
+    final ProgrammeResult result;
+    try {
+      result = engine.generate(intake);
+    } on ArgumentError {
+      // The stored intake answers a question the current content no longer
+      // has (e.g. daily sitting time, removed in D28): ask again.
+      return IntakeState();
+    }
     final restored = IntakeState(
       step: IntakeStep.questions,
       regions: intake.regions,
@@ -183,11 +190,28 @@ final class IntakeController extends Notifier<IntakeState> {
     state = state._with(step: IntakeStep.redFlags);
   }
 
+  /// The red-flag question to ask now: the first one, in data order, with
+  /// no answer. Null once every one is answered.
+  RedFlagQuestion? get currentRedFlag {
+    for (final q in _engine.questionnaire.redFlagQuestions) {
+      if (!state.redFlagAnswers.containsKey(q.id)) return q;
+    }
+    return null;
+  }
+
+  /// Answers the current red-flag question; any other is ignored, so the
+  /// questions are always answered in data order, urgent first (D27).
+  ///
+  /// A "yes" ends the red-flag step at once: the rule engine gives the
+  /// advice for its level without the rest being asked. A "no" to the last
+  /// question moves on to the other questions.
   void answerRedFlag(String questionId, {required bool yes}) {
-    if (_finished) return;
+    if (_finished || state.step != IntakeStep.redFlags) return;
+    if (currentRedFlag?.id != questionId) return;
     state = state._with(
       redFlagAnswers: {...state.redFlagAnswers, questionId: yes},
     );
+    if (yes || currentRedFlag == null) submit();
   }
 
   void answer(String questionId, String optionId) {
@@ -195,10 +219,25 @@ final class IntakeController extends Notifier<IntakeState> {
     state = state._with(answers: {...state.answers, questionId: optionId});
   }
 
-  /// One page back; nothing once there is a result.
+  /// One page back; nothing once there is a result. Within the red-flag
+  /// step, back asks the previous red-flag question again.
   void back() {
     if (_finished || state.step == IntakeStep.regions) return;
-    state = state._with(step: IntakeStep.values[state.step.index - 1]);
+    final answered = [
+      for (final q in _engine.questionnaire.redFlagQuestions)
+        if (state.redFlagAnswers.containsKey(q.id)) q.id,
+    ];
+    if (answered.isEmpty) {
+      state = state._with(step: IntakeStep.regions);
+      return;
+    }
+    // Only "no" answers can be here: a "yes" has already ended the intake.
+    state = IntakeState(
+      step: IntakeStep.redFlags,
+      regions: state.regions,
+      redFlagAnswers: {...state.redFlagAnswers}..remove(answered.last),
+      answers: state.answers,
+    );
   }
 
   /// Hands the answers so far to the rule engine. Called at the end of the

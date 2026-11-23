@@ -56,7 +56,8 @@ final _incompleteRecords = [
           ),
 ];
 
-/// Runs a real intake through the rule engine on the test content.
+/// Runs a real intake through the rule engine on the test content. With
+/// [redFlag], the check-first question is answered "yes".
 Future<IntakeState> _intake({required bool redFlag}) async {
   final container = ProviderContainer(
     overrides: [
@@ -71,9 +72,9 @@ Future<IntakeState> _intake({required bool redFlag}) async {
     ..toggleRegion('shoulders')
     ..submitRegions()
     ..answerRedFlag('rf1', yes: false)
-    ..answerRedFlag('rf2', yes: redFlag)
-    ..submit();
+    ..answerRedFlag('rf2', yes: redFlag);
   if (!redFlag) {
+    controller.answerRedFlag('rf3', yes: false);
     controller
       ..answer('time', 'long')
       ..answer('shoulders_more', 'no')
@@ -264,65 +265,75 @@ void main() {
       }
     });
 
-    testWidgets('after a red-flag yes no route leads to a programme (NF-7)', (
-      tester,
-    ) async {
-      final container = await pumpApp(tester, devTools: true);
-      await tapKey(tester, 'region_shoulders');
-      await tapText(tester, 'Continue');
-      await tapKey(tester, 'rf1_yes');
-      await tapKey(tester, 'rf2_no');
-      await tapText(tester, 'Continue');
-
-      expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
-      expect(allRoutePaths(container), contains(Routes.programme));
-      expect(allRoutePaths(container), contains(Routes.coachPattern));
-      for (final path in _pathsToTry(container)) {
-        for (final navigate in [
-          routerOf(container).go,
-          routerOf(container).push,
-          routerOf(container).replace,
-        ]) {
-          navigate(path);
-          await tester.pumpAndSettle();
-          expect(locationOf(container), Routes.professionalAdvice);
-          expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
-          expect(find.byType(ProgrammeScreen), findsNothing);
-          expect(find.byType(IntakeScreen), findsNothing);
-          expect(find.byType(CoachingScreen), findsNothing);
+    for (final (index, MapEntry(key: id, value: level))
+        in testRedFlagLevels.entries.indexed) {
+      testWidgets('after a $level red-flag yes no route leads to a programme '
+          '(NF-7, D27)', (tester) async {
+        final container = await pumpApp(tester, devTools: true);
+        await tapKey(tester, 'region_shoulders');
+        await tapText(tester, 'Continue');
+        for (final earlier in testRedFlagLevels.keys.take(index)) {
+          await tapKey(tester, '${earlier}_no');
         }
-      }
+        await tapKey(tester, '${id}_yes');
 
-      // The system back button does not leave the screen either.
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
+        expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
+        expect(find.byKey(ValueKey('advice_$level')), findsOneWidget);
+        expect(allRoutePaths(container), contains(Routes.programme));
+        expect(allRoutePaths(container), contains(Routes.coachPattern));
+        for (final path in _pathsToTry(container)) {
+          for (final navigate in [
+            routerOf(container).go,
+            routerOf(container).push,
+            routerOf(container).replace,
+          ]) {
+            navigate(path);
+            await tester.pumpAndSettle();
+            expect(locationOf(container), Routes.professionalAdvice);
+            expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
+            expect(find.byKey(ValueKey('advice_$level')), findsOneWidget);
+            expect(find.byType(ProgrammeScreen), findsNothing);
+            expect(find.byType(IntakeScreen), findsNothing);
+            expect(find.byType(CoachingScreen), findsNothing);
+          }
+        }
 
-      // And the intake can no longer be changed into a programme.
-      container.read(intakeControllerProvider.notifier)
-        ..answerRedFlag('rf1', yes: false)
-        ..answer('time', 'long')
-        ..answer('shoulders_more', 'no')
-        ..submit();
-      await tester.pumpAndSettle();
-      expect(container.read(intakeControllerProvider).programme, isNull);
-      expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
-    });
+        // The system back button does not leave the screen either.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
 
-    testWidgets('the professional-advice screen has nothing to tap', (
-      tester,
-    ) async {
-      await pumpApp(tester);
-      await tapKey(tester, 'region_hips');
-      await tapText(tester, 'Continue');
-      await tapKey(tester, 'rf1_no');
-      await tapKey(tester, 'rf2_yes');
-      await tapText(tester, 'Continue');
-      expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
-      expect(find.bySubtype<ButtonStyleButton>(), findsNothing);
-      expect(find.bySubtype<IconButton>(), findsNothing);
-      expect(find.bySubtype<InkResponse>(), findsNothing);
-    });
+        // And the intake can no longer be changed into a programme.
+        final controller = container.read(intakeControllerProvider.notifier)
+          ..back();
+        for (final rf in testRedFlagLevels.keys) {
+          controller.answerRedFlag(rf, yes: false);
+        }
+        controller
+          ..answer('time', 'long')
+          ..answer('shoulders_more', 'no')
+          ..submit();
+        await tester.pumpAndSettle();
+        expect(container.read(intakeControllerProvider).programme, isNull);
+        expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
+      });
+
+      testWidgets('the $level advice screen has nothing to tap', (
+        tester,
+      ) async {
+        await pumpApp(tester);
+        await tapKey(tester, 'region_hips');
+        await tapText(tester, 'Continue');
+        for (final earlier in testRedFlagLevels.keys.take(index)) {
+          await tapKey(tester, '${earlier}_no');
+        }
+        await tapKey(tester, '${id}_yes');
+        expect(find.byKey(ValueKey('advice_$level')), findsOneWidget);
+        expect(find.bySubtype<ButtonStyleButton>(), findsNothing);
+        expect(find.bySubtype<IconButton>(), findsNothing);
+        expect(find.bySubtype<InkResponse>(), findsNothing);
+      });
+    }
 
     testWidgets('the programme route is closed until a programme exists', (
       tester,

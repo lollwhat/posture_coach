@@ -90,6 +90,130 @@ void main() {
       expect(q.isPlaceholder, isTrue);
     });
 
+    List<Object?> redFlags(Map<String, Object?> json) =>
+        json['redFlagQuestions']! as List<Object?>;
+
+    test('red-flag questions load their level and advice (D27)', () {
+      final q = parse((j) {
+        (redFlags(j)[2]! as Map)['advice'] = {
+          'title': 'Own',
+          'body': ['One.', 'Two.'],
+        };
+      });
+      expect(
+        [for (final rf in q.redFlagQuestions) rf.level],
+        [RedFlagLevel.urgent, RedFlagLevel.checkFirst, RedFlagLevel.outOfScope],
+      );
+      expect(q.redFlagQuestions[0].advice, isNull);
+      expect(q.redFlagQuestions[2].advice!.body, ['One.', 'Two.']);
+      expect(q.redFlagAdvice.keys, RedFlagLevel.values);
+      expect(q.redFlagAdvice[RedFlagLevel.urgent]!.title, 'Advice urgent');
+      expect(q.redFlagQuestion('rf2')!.level, RedFlagLevel.checkFirst);
+      expect(q.redFlagQuestion('time'), isNull);
+    });
+
+    test('a red-flag question with a missing or unknown level is rejected', () {
+      expect(
+        () => parse((j) => (redFlags(j)[1]! as Map).remove('level')),
+        throwsA(formatError('level')),
+      );
+      for (final bad in ['emergency', 'Urgent', '', 'check_first']) {
+        expect(
+          () => parse((j) => (redFlags(j)[1]! as Map)['level'] = bad),
+          throwsA(formatError('red-flag level')),
+          reason: bad,
+        );
+      }
+    });
+
+    test('urgent red-flag questions must come first', () {
+      // An urgent question after a check-first one.
+      expect(
+        () => parse((j) => (redFlags(j)[2]! as Map)['level'] = 'urgent'),
+        throwsA(formatError('must come before')),
+      );
+      expect(
+        () => parse((j) => redFlags(j).add(redFlags(j).removeAt(0))),
+        throwsA(formatError('must come before')),
+      );
+      // Several urgent questions first, the rest in any order, is fine.
+      final q = parse((j) {
+        (redFlags(j)[1]! as Map)['level'] = 'urgent';
+        redFlags(j).add(redFlags(j).removeAt(2));
+      });
+      expect(q.redFlagQuestions.map((rf) => rf.level.name), [
+        'urgent',
+        'urgent',
+        'outOfScope',
+      ]);
+      final mixed = parse((j) {
+        (redFlags(j)[1]! as Map)['level'] = 'outOfScope';
+        (redFlags(j)[2]! as Map)['level'] = 'checkFirst';
+      });
+      expect(mixed.redFlagQuestions, hasLength(3));
+    });
+
+    test('advice is needed for every level, and only known levels', () {
+      for (final level in RedFlagLevel.values) {
+        expect(
+          () => parse((j) => (j['redFlagAdvice']! as Map).remove(level.name)),
+          throwsA(formatError('no red-flag advice')),
+          reason: level.name,
+        );
+      }
+      expect(
+        () => parse(
+          (j) => (j['redFlagAdvice']! as Map)['soon'] =
+              (j['redFlagAdvice']! as Map)['urgent'],
+        ),
+        throwsA(formatError('red-flag level')),
+      );
+      expect(
+        () => parse((j) => j.remove('redFlagAdvice')),
+        throwsA(formatError('redFlagAdvice')),
+      );
+    });
+
+    test('advice needs a title and at least one non-empty paragraph', () {
+      Map<Object?, Object?> urgent(Map<String, Object?> j) =>
+          (j['redFlagAdvice']! as Map)['urgent'] as Map;
+      expect(
+        () => parse((j) => urgent(j)['title'] = ' '),
+        throwsA(formatError('title')),
+      );
+      expect(
+        () => parse((j) => urgent(j)['body'] = <Object?>[]),
+        throwsA(formatError('body')),
+      );
+      expect(
+        () => parse((j) => urgent(j)['body'] = ['Fine.', '']),
+        throwsA(formatError('body')),
+      );
+      expect(
+        () => parse((j) => urgent(j).remove('status')),
+        throwsFormatException,
+      );
+      expect(
+        () => parse(
+          (j) => (redFlags(j)[0]! as Map)['advice'] = {'title': 'No body'},
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => parse((j) => (redFlags(j)[0]! as Map)['advice'] = 'text'),
+        throwsA(formatError('advice')),
+      );
+    });
+
+    test('placeholder advice marks the whole file', () {
+      final q = parse(
+        (j) => ((j['redFlagAdvice']! as Map)['checkFirst'] as Map)['status'] =
+            'placeholder',
+      );
+      expect(q.status, ContentStatus.reviewed);
+      expect(q.isPlaceholder, isTrue);
+    });
+
     test('needs exactly one session time question', () {
       expect(
         () => parse((j) => questions(j).removeAt(0)),

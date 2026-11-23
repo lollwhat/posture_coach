@@ -26,10 +26,13 @@ const _cases = 500;
 const _seeds = [1, 2, 3, 4];
 
 /// The outcome the spec requires, as a comparable string:
-/// `advice [ids]`, `incomplete [ids]`, `rejected` or `programme`.
+/// `advice [ids] <level>: <title>`, `incomplete [ids]`, `rejected` or
+/// `programme`.
 ///
 /// The red-flag gate decides first (IQ-2, NF-7): any "yes" is advice
-/// naming every "yes" in questionnaire order; otherwise any unanswered
+/// naming every "yes" in questionnaire order, at the most urgent level
+/// answered "yes", with the own advice of the first such question if it has
+/// one and the level's advice otherwise (D27); otherwise any unanswered
 /// red-flag question is incomplete. Only after an explicit "no" to every
 /// red-flag question may the rest of the intake decide: an unknown region,
 /// red-flag id, question or option is rejected; a missing answer is
@@ -40,7 +43,21 @@ String _expected(IntakeQuestionnaire q, IntakeResponse r) {
     for (final id in redFlagIds)
       if (r.redFlagAnswers[id] == true) id,
   ];
-  if (yes.isNotEmpty) return 'advice $yes';
+  if (yes.isNotEmpty) {
+    // Levels counted by hand rather than with the enum's order helpers, so
+    // a slip there is caught.
+    const urgency = {'urgent': 0, 'checkFirst': 1, 'outOfScope': 2};
+    final answered = [
+      for (final rf in q.redFlagQuestions)
+        if (r.redFlagAnswers[rf.id] == true) rf,
+    ];
+    final top = answered
+        .map((rf) => urgency[rf.level.name]!)
+        .reduce((a, b) => a < b ? a : b);
+    final first = answered.firstWhere((rf) => urgency[rf.level.name] == top);
+    final advice = first.advice ?? q.redFlagAdvice[first.level]!;
+    return 'advice $yes ${first.level.name}: ${advice.title}';
+  }
   final missing = [
     for (final id in redFlagIds)
       if (!r.redFlagAnswers.containsKey(id)) id,
@@ -66,8 +83,12 @@ String _expected(IntakeQuestionnaire q, IntakeResponse r) {
 String _actual(ProgrammeRuleEngine engine, IntakeResponse r) {
   try {
     return switch (engine.generate(r)) {
-      ProfessionalAdvice(:final redFlagQuestionIds) =>
-        'advice $redFlagQuestionIds',
+      ProfessionalAdvice(
+        :final redFlagQuestionIds,
+        :final level,
+        :final advice,
+      ) =>
+        'advice $redFlagQuestionIds ${level.name}: ${advice.title}',
       IntakeIncomplete(:final unansweredQuestionIds) =>
         'incomplete $unansweredQuestionIds',
       ProgrammeGenerated() => 'programme',
@@ -80,7 +101,7 @@ String _actual(ProgrammeRuleEngine engine, IntakeResponse r) {
 typedef _Case = ({ProgrammeRuleEngine engine, IntakeResponse response});
 
 String _describe(_Case c) =>
-    'red flags ${[for (final rf in c.engine.questionnaire.redFlagQuestions) rf.id]}, '
+    'red flags ${[for (final rf in c.engine.questionnaire.redFlagQuestions) '${rf.id}:${rf.level.name}${rf.advice == null ? '' : '+own'}']}, '
     'answers ${c.response.redFlagAnswers}, regions ${c.response.regions}, '
     'other answers ${c.response.answers}';
 
@@ -106,22 +127,37 @@ class _Generator {
   bool _chance(double p) => _rng.nextDouble() < p;
 
   /// The demo questionnaire with 1 to 7 red-flag questions, random ids in
-  /// random order. The rule table never reads red-flag questions, so the
-  /// demo table still fits.
+  /// random order, random levels (urgent ones first, the others mixed, as
+  /// loading requires) and sometimes a question's own advice. The rule table
+  /// never reads red-flag questions, so the demo table still fits.
   ProgrammeRuleEngine engine() {
     final n = 1 + _rng.nextInt(7);
     final ids = <String>{};
     while (ids.length < n) {
       ids.add('rf_${_rng.nextInt(1000)}');
     }
+    final levels = [for (var i = 0; i < n; i++) _pick(RedFlagLevel.values)];
+    final urgentCount = levels.where((l) => l == RedFlagLevel.urgent).length;
+    final others = levels.where((l) => l != RedFlagLevel.urgent).toList()
+      ..shuffle(_rng);
+    final ordered = [
+      for (var i = 0; i < urgentCount; i++) RedFlagLevel.urgent,
+      ...others,
+    ];
     final json = demoQuestionnaireJson()
       ..['redFlagQuestions'] = [
-        for (final id in ids)
+        for (final (i, id) in ids.indexed)
           {
             'id': id,
             'text': 'Test question?',
             'status': 'reviewed',
             'source': 't',
+            'level': ordered[i].name,
+            if (_chance(0.3))
+              'advice': {
+                'title': 'Own advice of $id',
+                'body': ['Own advice.'],
+              },
           },
       ];
     return demoEngine(questionnaire: json);
@@ -142,15 +178,17 @@ class _Generator {
 
   /// A response to [engine]'s questionnaire. Red-flag answers are yes, no
   /// or missing per question, sometimes with answers for foreign ids,
-  /// inserted in random order. The other answers are sometimes incomplete
+  /// inserted in random order. Sometimes several questions are "yes", so
+  /// the most urgent level has to be chosen among them. The other answers are sometimes incomplete
   /// or invalid, and the region sometimes unknown.
   _Case response(ProgrammeRuleEngine engine) {
     final q = engine.questionnaire;
 
     // Bias towards "no" so that cleared and near-cleared cases are common.
+    final yesRate = _chance(0.2) ? 0.6 : 0.15;
     final entries = <MapEntry<String, bool>>[
       for (final rf in q.redFlagQuestions)
-        if (_chance(0.85)) MapEntry(rf.id, _chance(0.15)),
+        if (_chance(0.85)) MapEntry(rf.id, _chance(yesRate)),
     ];
     if (_chance(0.2)) {
       for (var i = 0, n = 1 + _rng.nextInt(2); i < n; i++) {
@@ -261,7 +299,8 @@ void main() {
         });
 
         test('changing any one red-flag answer to "yes" gives professional '
-            'advice naming every "yes" in order (seed $seed)', () {
+            'advice naming every "yes" in order, at the most urgent level '
+            'answered "yes" (seed $seed)', () {
           for (final c in _Generator(seed).cases(shipped: shipped)) {
             final q = c.engine.questionnaire;
             for (final rf in q.redFlagQuestions) {
@@ -278,6 +317,42 @@ void main() {
               );
             }
           }
+        });
+
+        test('every level is reported, including when a less urgent "yes" '
+            'comes first or several are "yes" (seed $seed)', () {
+          final levels = <String, int>{};
+          var mixed = 0;
+          var ownAdvice = 0;
+          for (final c in _Generator(seed).cases(shipped: shipped)) {
+            if (_actual(c.engine, c.response) case final a
+                when a.startsWith('advice')) {
+              final result =
+                  c.engine.generate(c.response) as ProfessionalAdvice;
+              levels.update(result.level.name, (n) => n + 1, ifAbsent: () => 1);
+              final yesLevels = {
+                for (final id in result.redFlagQuestionIds)
+                  c.engine.questionnaire.redFlagQuestion(id)!.level,
+              };
+              if (yesLevels.length > 1) mixed++;
+              if (c.engine.questionnaire.redFlagQuestions.any(
+                (rf) =>
+                    rf.advice != null && identical(rf.advice, result.advice),
+              )) {
+                ownAdvice++;
+              }
+            }
+          }
+          // Not vacuous: the level choice is exercised.
+          for (final level in RedFlagLevel.values) {
+            expect(
+              levels[level.name] ?? 0,
+              greaterThan(_cases ~/ 50),
+              reason: level.name,
+            );
+          }
+          expect(mixed, greaterThan(_cases ~/ 50));
+          if (!shipped) expect(ownAdvice, greaterThan(_cases ~/ 50));
         });
 
         test('the outcome does not depend on the order answers were given '

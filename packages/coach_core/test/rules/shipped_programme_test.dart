@@ -54,6 +54,31 @@ void main() {
       }
     });
 
+    test('there is a red-flag question of every level, so every advice path '
+        'can be tested (D27)', () {
+      expect({
+        for (final q in questionnaire.redFlagQuestions) q.level,
+      }, RedFlagLevel.values.toSet());
+    });
+
+    test('the urgent advice says to seek urgent or emergency care now, and '
+        'its local emergency step is a marked placeholder (D27)', () {
+      final urgent = questionnaire.redFlagAdvice[RedFlagLevel.urgent]!;
+      final text = [urgent.title, ...urgent.body].join(' ').toLowerCase();
+      expect(text, contains('urgent or emergency medical care now'));
+      // TODO(content): confirm local emergency number (D27). When it is
+      // confirmed, this test changes to expect the number.
+      expect(urgent.status, ContentStatus.placeholder);
+      expect(
+        urgent.body.where(
+          (p) =>
+              p.startsWith('PLACEHOLDER') &&
+              p.contains('TODO(content): confirm local emergency number'),
+        ),
+        hasLength(1),
+      );
+    });
+
     test('nothing is marked reviewed, and every entry carries its TODO', () {
       for (final e in table.exercises.values) {
         expect(e.status, isNot(ContentStatus.reviewed), reason: e.id);

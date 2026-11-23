@@ -45,7 +45,8 @@ final class AnswerOption {
 
 /// What an [IntakeQuestion] is for.
 enum QuestionKind {
-  /// About the user's day, e.g. daily sitting time (IQ-3).
+  /// About the user's day (IQ-3). v1 ships none: daily sitting time was
+  /// removed (D28).
   context,
 
   /// Time available per session (IQ-3). Its answer is the programme's time
@@ -138,17 +139,94 @@ final class IntakeQuestion {
   }
 }
 
+/// How soon a red-flag "yes" needs a professional, and so which advice the
+/// user sees (D27). Declared from most to least urgent: a lower [index] is
+/// more urgent.
+enum RedFlagLevel {
+  /// Seek urgent or emergency medical care now, with a local emergency step.
+  urgent,
+
+  /// Speak to a doctor or physiotherapist before starting.
+  checkFirst,
+
+  /// This app is not designed for the user's situation; follow their
+  /// clinician's advice.
+  outOfScope;
+
+  /// Whether this level needs a professional sooner than [other].
+  bool isMoreUrgentThan(RedFlagLevel other) => index < other.index;
+
+  /// Throws [FormatException] for an unknown name.
+  static RedFlagLevel fromName(String name) =>
+      values.asNameMap()[name] ??
+      (throw FormatException('Unknown red-flag level "$name"'));
+}
+
+/// What the professional-advice screen shows after a red-flag "yes" (D27).
+/// The wording is data (RE-3); the screen adds only that no programme was
+/// created and that the app does not diagnose.
+final class RedFlagAdvice {
+  RedFlagAdvice({
+    required this.title,
+    required List<String> body,
+    required this.status,
+    required this.source,
+  }) : body = List.unmodifiable(body) {
+    if (title.trim().isEmpty) {
+      throw const FormatException('Red-flag advice: "title" must not be empty');
+    }
+    if (this.body.isEmpty || this.body.any((p) => p.trim().isEmpty)) {
+      throw const FormatException(
+        'Red-flag advice: "body" needs at least one non-empty paragraph',
+      );
+    }
+  }
+
+  /// Reads `title` and `body`. [status] and [source] are read from [json]
+  /// unless given, as they are for a question's own advice, which shares
+  /// the question's.
+  factory RedFlagAdvice.fromJson(
+    Map<String, Object?> json, {
+    ContentStatus? status,
+    String? source,
+  }) {
+    const type = 'Red-flag advice';
+    return RedFlagAdvice(
+      title: readString(json, 'title', type),
+      body: readStrings(json, 'body', type),
+      status:
+          status ?? ContentStatus.fromName(readString(json, 'status', type)),
+      source: source ?? readText(json, 'source', type),
+    );
+  }
+
+  /// Shown as the heading.
+  final String title;
+
+  /// Paragraphs, in order. Never empty. Unmodifiable.
+  final List<String> body;
+
+  final ContentStatus status;
+
+  /// Where the wording came from, or the `TODO(content)` note.
+  final String source;
+}
+
 /// A yes/no safety question (IQ-2). A "yes" stops the flow: the user is
-/// advised to see a professional and gets no programme (NF-7).
+/// shown the advice for the question's [level] and gets no programme
+/// (NF-7, D27).
 ///
 /// The answers are fixed as yes or no in code, not data, so no data edit can
-/// turn a "yes" into anything other than a stop.
+/// turn a "yes" into anything other than a stop. Data sets only how urgent
+/// the advice is.
 final class RedFlagQuestion {
   RedFlagQuestion({
     required this.id,
     required this.text,
     required this.status,
     required this.source,
+    required this.level,
+    this.advice,
   }) {
     checkId(id, 'Red-flag question');
     if (text.trim().isEmpty) {
@@ -156,15 +234,29 @@ final class RedFlagQuestion {
     }
   }
 
-  factory RedFlagQuestion.fromJson(Map<String, Object?> json) =>
-      RedFlagQuestion(
-        id: readString(json, 'id', 'Red-flag question'),
-        text: readString(json, 'text', 'Red-flag question'),
-        status: ContentStatus.fromName(
-          readString(json, 'status', 'Red-flag question'),
+  /// Throws [FormatException] if [json] is malformed, including a missing or
+  /// unknown `level`.
+  factory RedFlagQuestion.fromJson(Map<String, Object?> json) {
+    const type = 'Red-flag question';
+    final status = ContentStatus.fromName(readString(json, 'status', type));
+    final source = readText(json, 'source', type);
+    return RedFlagQuestion(
+      id: readString(json, 'id', type),
+      text: readString(json, 'text', type),
+      status: status,
+      source: source,
+      level: RedFlagLevel.fromName(readString(json, 'level', type)),
+      advice: switch (json['advice']) {
+        null => null,
+        final Map<String, Object?> m => RedFlagAdvice.fromJson(
+          m,
+          status: status,
+          source: source,
         ),
-        source: readText(json, 'source', 'Red-flag question'),
-      );
+        _ => throw const FormatException('$type: "advice" must be a map'),
+      },
+    );
+  }
 
   final String id;
 
@@ -177,6 +269,14 @@ final class RedFlagQuestion {
 
   /// Where the wording came from, or the `TODO(content)` note.
   final String source;
+
+  /// How urgent the advice after a "yes" is (D27).
+  final RedFlagLevel level;
+
+  /// This question's own advice, shown instead of the [level]'s, so the
+  /// source's wording and urgency can be kept (D27). Null for the level's
+  /// advice. Shares the question's [status] and [source].
+  final RedFlagAdvice? advice;
 }
 
 /// The intake questionnaire, loaded from one JSON file (RE-3):
@@ -188,9 +288,11 @@ final class IntakeQuestionnaire {
     required this.status,
     required List<ConcernRegion> regions,
     required List<RedFlagQuestion> redFlagQuestions,
+    required Map<RedFlagLevel, RedFlagAdvice> redFlagAdvice,
     required List<IntakeQuestion> questions,
   }) : regions = List.unmodifiable(regions),
        redFlagQuestions = List.unmodifiable(redFlagQuestions),
+       redFlagAdvice = Map.unmodifiable(redFlagAdvice),
        questions = List.unmodifiable(questions) {
     if (version.isEmpty) {
       throw const FormatException('questionnaire: empty version');
@@ -203,6 +305,26 @@ final class IntakeQuestionnaire {
       throw const FormatException(
         'questionnaire: needs at least one red-flag question',
       );
+    }
+    // Urgent questions come first, so nobody with an urgent answer is asked
+    // anything else before seeing the advice (D27).
+    var pastUrgent = false;
+    for (final q in this.redFlagQuestions) {
+      if (q.level != RedFlagLevel.urgent) {
+        pastUrgent = true;
+      } else if (pastUrgent) {
+        throw FormatException(
+          'questionnaire: urgent red-flag question "${q.id}" must come '
+          'before every other red-flag question',
+        );
+      }
+    }
+    for (final level in RedFlagLevel.values) {
+      if (!this.redFlagAdvice.containsKey(level)) {
+        throw FormatException(
+          'questionnaire: no red-flag advice for level "${level.name}"',
+        );
+      }
     }
     final regionIds = <String>{};
     for (final r in this.regions) {
@@ -252,6 +374,19 @@ final class IntakeQuestionnaire {
           for (final q in readMaps(json, 'redFlagQuestions', 'questionnaire'))
             RedFlagQuestion.fromJson(q),
         ],
+        redFlagAdvice: {
+          for (final MapEntry(:key, :value) in readMap(
+            json,
+            'redFlagAdvice',
+            'questionnaire',
+          ).entries)
+            RedFlagLevel.fromName(key): switch (value) {
+              final Map<String, Object?> m => RedFlagAdvice.fromJson(m),
+              _ => throw FormatException(
+                'questionnaire: red-flag advice "$key" must be a map',
+              ),
+            },
+        },
         questions: [
           for (final q in readMaps(json, 'questions', 'questionnaire'))
             IntakeQuestion.fromJson(q),
@@ -270,8 +405,12 @@ final class IntakeQuestionnaire {
   /// In data order. Unmodifiable.
   final List<ConcernRegion> regions;
 
-  /// Never empty. Unmodifiable.
+  /// Never empty. Urgent questions first (D27). Unmodifiable.
   final List<RedFlagQuestion> redFlagQuestions;
+
+  /// The advice for each level, shown unless the question answered "yes"
+  /// has its own (D27). Has every level. Unmodifiable.
+  final Map<RedFlagLevel, RedFlagAdvice> redFlagAdvice;
 
   /// Context and emphasis questions in data order. Unmodifiable.
   final List<IntakeQuestion> questions;
@@ -284,7 +423,16 @@ final class IntakeQuestionnaire {
   bool get isPlaceholder =>
       status == ContentStatus.placeholder ||
       redFlagQuestions.any((q) => q.status == ContentStatus.placeholder) ||
+      redFlagAdvice.values.any((a) => a.status == ContentStatus.placeholder) ||
       questions.any((q) => q.status == ContentStatus.placeholder);
+
+  /// The red-flag question with [id], or null.
+  RedFlagQuestion? redFlagQuestion(String id) {
+    for (final q in redFlagQuestions) {
+      if (q.id == id) return q;
+    }
+    return null;
+  }
 
   /// The question with [id] (not a red-flag question), or null.
   IntakeQuestion? question(String id) {

@@ -53,13 +53,15 @@ void main() {
   Future<void> answerIntake(WidgetTester tester, {bool redFlag = false}) async {
     await tapKey(tester, 'region_shoulders');
     await tapText(tester, 'Continue');
-    await tapKey(tester, 'rf1_no');
-    await tapKey(tester, redFlag ? 'rf2_yes' : 'rf2_no');
-    await tapText(tester, 'Continue');
-    if (redFlag) return;
+    if (redFlag) {
+      await tapKey(tester, 'rf1_no');
+      await tapKey(tester, 'rf2_yes');
+      return;
+    }
+    await answerRedFlagsNo(tester);
     await tapKey(tester, 'time_long');
     await tapKey(tester, 'shoulders_more_no');
-    await tapText(tester, 'See my programme');
+    await tapText(tester, 'View my programme');
     expect(find.byType(ProgrammeScreen), findsOneWidget);
   }
 

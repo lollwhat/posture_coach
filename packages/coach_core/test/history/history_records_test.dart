@@ -17,23 +17,28 @@ ProgrammeExercise _exercise(String id, {int sets = 2, int? reps = 8}) =>
       estimatedSeconds: 90,
     );
 
-CompletedSet _set(String id, DateTime at, {List<List<String>>? flags}) =>
-    CompletedSet(
-      exerciseId: id,
-      exerciseName: 'Name of $id',
-      startedAt: at,
-      finishedAt: at.add(const Duration(minutes: 1)),
-      isHold: false,
-      held: Duration.zero,
-      reps: [
-        for (final (i, f) in (flags ?? [[], []]).indexed)
-          RepResult(
-            number: i + 1,
-            completedAt: Duration(milliseconds: 1500 * (i + 1)),
-            flaggedRules: f,
-          ),
-      ],
-    );
+CompletedSet _set(
+  String id,
+  DateTime at, {
+  List<List<String>>? flags,
+  SelfReportedSide? selfReported,
+}) => CompletedSet(
+  selfReported: selfReported,
+  exerciseId: id,
+  exerciseName: 'Name of $id',
+  startedAt: at,
+  finishedAt: at.add(const Duration(minutes: 1)),
+  isHold: false,
+  held: Duration.zero,
+  reps: [
+    for (final (i, f) in (flags ?? [[], []]).indexed)
+      RepResult(
+        number: i + 1,
+        completedAt: Duration(milliseconds: 1500 * (i + 1)),
+        flaggedRules: f,
+      ),
+  ],
+);
 
 const _minute = Duration(minutes: 1);
 
@@ -86,6 +91,36 @@ void main() {
       expect(back.summary.flaggedRepCount, 2);
     });
 
+    test('the self-reported side round-trips apart from the measured reps '
+        '(D29)', () {
+      for (final done in [true, false]) {
+        final s = _set(
+          'split_squat',
+          DateTime(2026, 11, 20, 10),
+          flags: [
+            ['knee_forward'],
+            [],
+          ],
+          selfReported: SelfReportedSide(side: Side.right, done: done),
+        );
+        final back = CompletedSet.fromJson(_viaText(s.toJson()));
+        expect(back.toJson(), s.toJson());
+        expect(
+          back.selfReported,
+          SelfReportedSide(side: Side.right, done: done),
+        );
+        // The measured reps are the coached side's, unchanged.
+        expect(back.reps, hasLength(2));
+        expect(back.summary.flaggedRepCount, 1);
+      }
+      final plain = _set('wall_slide', DateTime(2026, 11, 20, 10));
+      expect(plain.toJson()['selfReported'], isNull);
+      expect(
+        CompletedSet.fromJson(_viaText(plain.toJson())).selfReported,
+        isNull,
+      );
+    });
+
     test('malformed data is a FormatException, not a crash', () {
       expect(
         () => Programme.fromJson({'ruleTableVersion': 1}),
@@ -95,6 +130,23 @@ void main() {
         () => CompletedSet.fromJson({'exerciseId': 'x'}),
         throwsFormatException,
       );
+      final good = _set(
+        'x',
+        DateTime(2026, 11, 20),
+        selfReported: const SelfReportedSide(side: Side.left, done: true),
+      ).toJson();
+      for (final bad in [
+        'done',
+        {'side': 'middle', 'done': true},
+        {'side': 'left', 'done': 'yes'},
+        {'side': 'left'},
+      ]) {
+        expect(
+          () => CompletedSet.fromJson({...good, 'selfReported': bad}),
+          throwsFormatException,
+          reason: '$bad',
+        );
+      }
       expect(
         () => IntakeResponse.fromJson({
           'answeredAtUs': 0,
@@ -223,6 +275,16 @@ void main() {
       expect(nextStep(p, [_set('a', t), _set('b', t)]), DoSet(a, 2));
     });
 
+    test('after Skip on the uncoached side, the set is offered again '
+        '(D29)', () {
+      final skipped = _set(
+        'b',
+        t,
+        selfReported: const SelfReportedSide(side: Side.right, done: false),
+      );
+      expect(nextStep(p, [_set('a', t), _set('a', t), skipped]), DoSet(b, 1));
+    });
+
     test('a set of an exercise no longer in the programme is ignored', () {
       expect(nextStep(p, [_set('gone', t)]), DoSet(a, 1));
     });
@@ -252,6 +314,27 @@ void main() {
         coversProgramme(p, [_set('a', t), _set('b', t), _set('a', t)]),
         isTrue,
       );
+    });
+
+    test('a set whose uncoached side was skipped does not count (D29)', () {
+      final skipped = _set(
+        'b',
+        t,
+        selfReported: const SelfReportedSide(side: Side.right, done: false),
+      );
+      final done = _set(
+        'b',
+        t,
+        selfReported: const SelfReportedSide(side: Side.right, done: true),
+      );
+      expect(skipped.countsAsFullSet, isFalse);
+      expect(done.countsAsFullSet, isTrue);
+      expect(_set('b', t).countsAsFullSet, isTrue);
+      expect(
+        coversProgramme(p, [_set('a', t), _set('a', t), skipped]),
+        isFalse,
+      );
+      expect(coversProgramme(p, [_set('a', t), _set('a', t), done]), isTrue);
     });
 
     test('an empty programme is never complete', () {

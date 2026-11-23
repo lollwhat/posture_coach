@@ -71,12 +71,14 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
   }
 
   /// Adds one coached set: [summary] of [exerciseName], begun at
-  /// [startedAt] and finished now. Returns once it is stored, or failed to
+  /// [startedAt] and finished now, with the self-reported [otherSide] of a
+  /// per-side exercise (D29). Returns once it is stored, or failed to
   /// be; the programme screen shows the set at once either way.
   Future<void> record(
     ExerciseSummary summary, {
     required String exerciseName,
     required DateTime startedAt,
+    SelfReportedSide? otherSide,
   }) {
     final intake = ref.read(intakeControllerProvider);
     final programme = intake.programme;
@@ -88,6 +90,7 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
       exerciseName: exerciseName,
       startedAt: startedAt,
       finishedAt: ref.read(clockProvider)(),
+      selfReported: otherSide,
     );
     final current = state.session;
     final continues = continuesSession(

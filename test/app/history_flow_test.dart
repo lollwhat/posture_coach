@@ -518,6 +518,46 @@ void main() {
       expect(find.text('Test wall slide: 2 reps'), findsOneWidget);
     });
 
+    testWidgets('a per-side set shows the tracked side and the self-reported '
+        'side apart (D29)', (tester) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+      final notifier = container.read(currentSessionProvider.notifier);
+      for (final done in [true, false]) {
+        await notifier.record(
+          wallSlide(
+            flags: [
+              ['knee_forward'],
+              [],
+            ],
+          ),
+          exerciseName: 'Split squat',
+          startedAt: now,
+          otherSide: SelfReportedSide(side: Side.right, done: done),
+        );
+      }
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'open_history');
+      expect(
+        find.text(
+          'Split squat: Left side 2 reps, 1 with a form cue (tracked); '
+          'right side done, not tracked',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Split squat: Left side 2 reps, 1 with a form cue (tracked); '
+          'right side skipped',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Form cues, left side: rep 1 (knee_forward)'),
+        findsNWidgets(2),
+      );
+    });
+
     testWidgets('shows a note when there is no session yet', (tester) async {
       await launch(tester);
       await answerIntake(tester);

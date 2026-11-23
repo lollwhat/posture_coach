@@ -202,6 +202,84 @@ void main() {
     expect(stored.sets, hasLength(2));
   });
 
+  testWidgets('split squat through the programme: left side coached, right '
+      'side self-reported, stored apart, and Skip does not count (D29)', (
+    tester,
+  ) async {
+    source = FakePoseSource();
+    speaker = FakeSpeaker();
+    rootBundle.clear();
+    final container = await pumpApp(
+      tester,
+      overrides: [
+        poseSourceFactoryProvider.overrideWithValue(
+          () => source = FakePoseSource(),
+        ),
+        speakerFactoryProvider.overrideWithValue(() => speaker),
+      ],
+    );
+    await tapKey(tester, 'region_hips');
+    await tapText(tester, 'Continue');
+    await tapKey(tester, 'rf1_no');
+    await tapKey(tester, 'rf2_no');
+    await tapText(tester, 'Continue');
+    await tapKey(tester, 'time_long');
+    await tapKey(tester, 'hips_more_no');
+    await tapText(tester, 'See my programme');
+
+    Future<void> leftSideThen(String key) async {
+      await tester.tap(find.byKey(const ValueKey('main_action')));
+      await tester.pump();
+      for (var i = 0; i < 50; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+        if (find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('other-side-prompt')), findsOneWidget);
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Done');
+      expect(locationOf(container), Routes.programme);
+    }
+
+    await leftSideThen('other-side-done');
+    String progress() => tester
+        .widget<Text>(find.byKey(const ValueKey('done_split_squat')))
+        .data!;
+    expect(
+      progress(),
+      'Set 1 of 3 done: Left side 0 reps (tracked); right side done, '
+      'not tracked',
+    );
+
+    await leftSideThen('other-side-skip');
+    expect(
+      progress(),
+      '1 of 3 sets done. Last set: Left side 0 reps (tracked); right side '
+      'skipped',
+    );
+    // The skipped set is offered again.
+    expect(find.text('Start set 2 of 3: Test split squat'), findsOneWidget);
+
+    final sets =
+        (await container.read(userDataStoreProvider).sessions()).single.sets;
+    expect(
+      [for (final s in sets) s.selfReported],
+      [
+        const SelfReportedSide(side: Side.right, done: true),
+        const SelfReportedSide(side: Side.right, done: false),
+      ],
+    );
+    expect(sets.every((s) => s.reps.isEmpty), isTrue);
+  });
+
   testWidgets('a coached set is saved to history through the coaching '
       'route (HE-1)', (tester) async {
     final container = await openProgramme(tester);

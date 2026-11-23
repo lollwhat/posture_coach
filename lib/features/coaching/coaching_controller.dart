@@ -12,13 +12,16 @@ import '../onboarding/onboarding_controller.dart';
 import 'coaching_providers.dart';
 
 /// What to coach: the exercise, the side facing the camera (side views
-/// only; `null` uses the side the exercise data names) and, optionally, the
-/// reps or held seconds after which the exercise ends by itself.
+/// only; `null` uses the side the exercise data names), optionally the reps
+/// or held seconds after which the exercise ends by itself, and whether
+/// the dosage is per side ([perSide]: the other side follows, self-paced
+/// and not tracked, D29).
 typedef CoachingArgs = ({
   String exerciseId,
   Side? nearSide,
   int? targetReps,
   int? targetHoldSeconds,
+  bool perSide,
 });
 
 /// The steps of one coached exercise.
@@ -32,6 +35,10 @@ enum CoachingStep {
 
   /// Camera on: framing check, then coaching.
   live,
+
+  /// A per-side exercise's other side (D29): camera off, self-paced; the
+  /// user taps Done or Skip.
+  otherSide,
 
   /// End-of-exercise summary (FC-7).
   summary,
@@ -72,6 +79,7 @@ class CoachingState {
     this.processedFps,
     this.summary,
     this.performance,
+    this.otherSide,
   });
 
   final CoachingStep step;
@@ -111,6 +119,10 @@ class CoachingState {
   /// Frame-rate report for the coaching stage (NF-1); aggregates only.
   final String? performance;
 
+  /// The uncoached side of a per-side exercise, once the user tapped Done
+  /// or Skip (D29). Never measured.
+  final SelfReportedSide? otherSide;
+
   CoachingState copyWith({
     CoachingStep? step,
     ExerciseDefinition? exercise,
@@ -127,6 +139,7 @@ class CoachingState {
     int? processedFps,
     ExerciseSummary? summary,
     String? performance,
+    SelfReportedSide? otherSide,
   }) => CoachingState(
     step: step ?? this.step,
     exercise: exercise ?? this.exercise,
@@ -143,6 +156,7 @@ class CoachingState {
     processedFps: processedFps ?? this.processedFps,
     summary: summary ?? this.summary,
     performance: performance ?? this.performance,
+    otherSide: otherSide ?? this.otherSide,
   );
 
   @override
@@ -162,7 +176,8 @@ class CoachingState {
       other.cueText == cueText &&
       other.processedFps == processedFps &&
       other.summary == summary &&
-      other.performance == performance;
+      other.performance == performance &&
+      other.otherSide == otherSide;
 
   @override
   int get hashCode => Object.hash(
@@ -181,6 +196,7 @@ class CoachingState {
     processedFps,
     summary,
     performance,
+    otherSide,
   );
 }
 
@@ -358,8 +374,10 @@ class CoachingController extends Notifier<CoachingState> {
     }
   }
 
-  /// Ends the exercise and shows the summary (FC-7).
-  Future<void> finish() async {
+  /// Ends the coached part and shows the summary (FC-7). For a per-side
+  /// exercise, the other side comes first (D29): its prompt is spoken after
+  /// [lead] (e.g. "8. Done."), which would otherwise be cut off.
+  Future<void> finish({String? lead}) async {
     final coach = _coach;
     if (coach == null || state.step != CoachingStep.live) return;
     final report = _performanceReport();
@@ -371,13 +389,32 @@ class CoachingController extends Notifier<CoachingState> {
     }
     highlight.value = const {};
     latestFrame.value = null;
+    final otherSide = args.perSide && state.nearSide != null;
     state = state.copyWith(
-      step: CoachingStep.summary,
+      step: otherSide ? CoachingStep.otherSide : CoachingStep.summary,
       summary: coach.summary(),
       performance: report,
       cueText: () => null,
     );
+    final spoken = [
+      ?lead,
+      if (otherSide)
+        otherSidePrompt(isHold: coach.exercise.movement is HoldDefinition),
+    ];
+    if (spoken.isNotEmpty) unawaited(_speaker.say(spoken.join(' ')));
     await _source.stop();
+  }
+
+  /// The user did the other side at their own pace ([done]) or skipped it
+  /// (D29). Nothing about it is measured; the coached side's summary stays
+  /// as it was.
+  void confirmOtherSide({required bool done}) {
+    final near = state.nearSide;
+    if (state.step != CoachingStep.otherSide || near == null) return;
+    state = state.copyWith(
+      step: CoachingStep.summary,
+      otherSide: SelfReportedSide(side: near.other, done: done),
+    );
   }
 
   void _onEvent(PipelineEvent event) {
@@ -470,8 +507,7 @@ class CoachingController extends Notifier<CoachingState> {
     );
 
     if (reachedTarget) {
-      unawaited(_speaker.say(rep != null ? '${rep.number}. Done.' : 'Done.'));
-      unawaited(finish());
+      unawaited(finish(lead: rep != null ? '${rep.number}. Done.' : 'Done.'));
     }
   }
 
@@ -528,6 +564,14 @@ class CoachingController extends Notifier<CoachingState> {
     return report;
   }
 }
+
+/// The words shown and spoken for the other side of a per-side exercise
+/// (D29). No timer: the user decides when it is done.
+String otherSidePrompt({bool isHold = false}) => isHold
+    ? 'Switch sides. Hold for the same time at your own pace. This side '
+          "isn't tracked. Tap Done when you finish."
+    : 'Switch legs. Do the same number of reps at your own pace. This side '
+          "isn't tracked. Tap Done when you finish.";
 
 /// The words shown and spoken for a framing problem.
 String framingPrompt(FramingProblem problem, Side? nearSide) =>

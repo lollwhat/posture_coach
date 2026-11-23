@@ -1,6 +1,7 @@
 import '../coaching/coaching_session.dart';
 import '../coaching/json_read.dart';
 import '../coaching/live_coach.dart';
+import '../coaching/measurement.dart';
 import '../rules/intake.dart';
 import '../rules/programme.dart';
 
@@ -29,6 +30,44 @@ final class SavedProgramme {
   String get ruleTableVersion => programme.ruleTableVersion;
 }
 
+/// The side of a per-side exercise that the camera does not coach (D29):
+/// the user did it at their own pace and tapped Done, or tapped Skip.
+/// Self-reported: nothing about it was measured, so it has no reps, hold
+/// time or form events.
+final class SelfReportedSide {
+  const SelfReportedSide({required this.side, required this.done});
+
+  /// Reads what [toJson] wrote. Throws [FormatException] if malformed.
+  factory SelfReportedSide.fromJson(Map<String, Object?> json) {
+    const type = 'Self-reported side';
+    return SelfReportedSide(
+      side: Side.fromName(readString(json, 'side', type)),
+      done: switch (json['done']) {
+        final bool b => b,
+        _ => throw FormatException('$type: "done" must be true or false'),
+      },
+    );
+  }
+
+  /// The uncoached side.
+  final Side side;
+
+  /// The user tapped Done (true) or Skip (false).
+  final bool done;
+
+  Map<String, Object?> toJson() => {'side': side.name, 'done': done};
+
+  @override
+  bool operator ==(Object other) =>
+      other is SelfReportedSide && other.side == side && other.done == done;
+
+  @override
+  int get hashCode => Object.hash(side, done);
+
+  @override
+  String toString() => 'SelfReportedSide(${side.name}, done: $done)';
+}
+
 /// One coached set (spec section 8, ExerciseResult): when it was done, reps
 /// or hold time, and each rep's form flags with rule ids (FC-7, HE-1).
 ///
@@ -42,6 +81,7 @@ final class CompletedSet {
     required this.isHold,
     required List<RepResult> reps,
     required this.held,
+    this.selfReported,
   }) : reps = List.unmodifiable(reps) {
     if (finishedAt.isBefore(startedAt)) {
       throw ArgumentError.value(finishedAt, 'finishedAt', 'before startedAt');
@@ -53,12 +93,14 @@ final class CompletedSet {
     }
   }
 
-  /// [summary] as done between [startedAt] and [finishedAt].
+  /// [summary] as done between [startedAt] and [finishedAt], with the
+  /// uncoached side of a per-side exercise in [selfReported] (D29).
   factory CompletedSet.of(
     ExerciseSummary summary, {
     required String exerciseName,
     required DateTime startedAt,
     required DateTime finishedAt,
+    SelfReportedSide? selfReported,
   }) => CompletedSet(
     exerciseId: summary.exerciseId,
     exerciseName: exerciseName,
@@ -67,6 +109,7 @@ final class CompletedSet {
     isHold: summary.isHold,
     reps: summary.reps,
     held: summary.held,
+    selfReported: selfReported,
   );
 
   /// Reads what [toJson] wrote. Throws [FormatException] if malformed.
@@ -90,6 +133,13 @@ final class CompletedSet {
             flaggedRules: readStrings(r, 'flaggedRules', 'Rep'),
           ),
       ],
+      selfReported: switch (json['selfReported']) {
+        null => null,
+        final Map<String, Object?> m => SelfReportedSide.fromJson(m),
+        _ => throw const FormatException(
+          '$type: "selfReported" must be an object',
+        ),
+      },
     );
   }
 
@@ -107,15 +157,22 @@ final class CompletedSet {
 
   final bool isHold;
 
-  /// Every completed rep with the form rules that fired during it (FC-7).
-  /// Numbered from 1. Unmodifiable.
+  /// Every completed rep with the form rules that fired during it (FC-7),
+  /// as the camera measured them. For a per-side exercise, these are the
+  /// coached side's only. Numbered from 1. Unmodifiable.
   final List<RepResult> reps;
 
-  /// Time in position, for a hold.
+  /// Time in position, for a hold, as measured (coached side only).
   final Duration held;
 
-  /// Counts as one of the exercise's prescribed sets.
-  bool get countsAsFullSet => true;
+  /// For a per-side exercise, the side the camera did not coach (D29); null
+  /// otherwise. Never measured: it adds no reps or form events above.
+  final SelfReportedSide? selfReported;
+
+  /// Counts as one of the exercise's prescribed sets: not when the
+  /// uncoached side was skipped (D29: Skip keeps the coached side's work
+  /// without crediting the other side).
+  bool get countsAsFullSet => selfReported?.done ?? true;
 
   /// The set as the programme screen shows it.
   ExerciseSummary get summary => ExerciseSummary(
@@ -142,6 +199,7 @@ final class CompletedSet {
           'flaggedRules': r.flaggedRules,
         },
     ],
+    'selfReported': selfReported?.toJson(),
   };
 }
 

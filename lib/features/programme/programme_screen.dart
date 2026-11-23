@@ -54,7 +54,15 @@ class ProgrammeScreen extends StatelessWidget {
       bottomNavigationBar: next == null
           ? null
           : _MainAction(
-              label: mainActionText(next, started: started),
+              label: mainActionText(
+                next,
+                started: started,
+                attempts: switch (next) {
+                  DoSet(:final exercise) =>
+                    completed[exercise.exerciseId]?.length ?? 0,
+                  FinishSession() => 0,
+                },
+              ),
               onPressed: switch (next) {
                 DoSet(:final exercise) => () => onStartExercise(
                   context,
@@ -143,11 +151,16 @@ class ProgrammeScreen extends StatelessWidget {
 
 /// The main action's label (D28): "Start Wall slide", "Start set 2 of 2:
 /// Wall slide", "Next exercise: Split squat" or "Finish session".
-/// [started]: a set has been done in this session.
-String mainActionText(NextStep next, {required bool started}) => switch (next) {
-  DoSet(:final exercise, setNumber: 1) when started =>
+/// [started]: a set has been done in this session; [attempts]: sets of
+/// the named exercise done in it, counted in full or not.
+String mainActionText(
+  NextStep next, {
+  required bool started,
+  int attempts = 0,
+}) => switch (next) {
+  DoSet(:final exercise) when attempts == 0 && started =>
     'Next exercise: ${exercise.name}',
-  DoSet(:final exercise, setNumber: 1) => 'Start ${exercise.name}',
+  DoSet(:final exercise) when attempts == 0 => 'Start ${exercise.name}',
   DoSet(:final exercise, :final setNumber) =>
     'Start set $setNumber of ${exercise.sets}: ${exercise.name}',
   FinishSession() => 'Finish session',
@@ -167,8 +180,18 @@ String setText(ExerciseSummary s) {
       : '$reps, ${s.flaggedRepCount} with a form cue';
 }
 
-/// [set] as the programme and history show it.
-String completedSetText(CompletedSet set) => setText(set.summary);
+/// [set] as the programme and history show it. For a per-side exercise the
+/// tracked side and the self-reported side are kept apart (D29): "Left side
+/// 8 reps (tracked); right side done, not tracked".
+String completedSetText(CompletedSet set) => switch (set.selfReported) {
+  null => setText(set.summary),
+  final other =>
+    '${_cap(other.side.other.name)} side ${setText(set.summary)} '
+        '(tracked); ${other.side.name} side '
+        '${other.done ? 'done, not tracked' : 'skipped'}',
+};
+
+String _cap(String s) => s[0].toUpperCase() + s.substring(1);
 
 /// Progress on [e] today: "Set 1 of 2 done: 8 reps" or "All 2 sets
 /// done. Last set: 8 reps". Each Start coaches one set.

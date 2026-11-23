@@ -142,7 +142,9 @@ CompletedSet _reps(
   String exerciseId,
   DateTime finishedAt, {
   List<List<String>> flags = const [[], [], []],
+  SelfReportedSide? selfReported,
 }) => CompletedSet(
+  selfReported: selfReported,
   exerciseId: exerciseId,
   exerciseName: 'Name of $exerciseId',
   startedAt: finishedAt.subtract(const Duration(seconds: 75)),
@@ -381,6 +383,52 @@ void _contract(_Factory create) {
       expect((await store.sessions()).single.completed, isTrue);
     });
 
+    test('the uncoached side is stored as self-reported, apart from the '
+        'measured reps and form events (D29)', () async {
+      final id = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      final done = _reps(
+        'split_squat',
+        _t0,
+        flags: [
+          ['knee_forward'],
+          [],
+        ],
+        selfReported: const SelfReportedSide(side: Side.right, done: true),
+      );
+      final skipped = _reps(
+        'split_squat',
+        _t0.add(const Duration(minutes: 2)),
+        flags: [[]],
+        selfReported: const SelfReportedSide(side: Side.right, done: false),
+      );
+      final plain = _reps('wall_slide', _t0.add(const Duration(minutes: 4)));
+      for (final s in [done, skipped, plain]) {
+        await store.addSet(id, s);
+      }
+
+      Future<void> check(UserDataStore from) async {
+        final sets = (await from.sessions()).single.sets;
+        expect(
+          [for (final s in sets) s.toJson()],
+          [
+            for (final s in [done, skipped, plain]) s.toJson(),
+          ],
+        );
+        expect(sets[0].selfReported, done.selfReported);
+        expect(sets[0].reps, hasLength(2));
+        expect(sets[0].summary.flaggedRepCount, 1);
+        expect(sets[0].countsAsFullSet, isTrue);
+        expect(sets[1].selfReported, skipped.selfReported);
+        expect(sets[1].reps, hasLength(1));
+        expect(sets[1].countsAsFullSet, isFalse);
+        expect(sets[2].selfReported, isNull);
+      }
+
+      await check(store);
+      final reopen = subject.reopen;
+      if (reopen != null) await check(await reopen());
+    });
+
     test('finishSession is stored, for that session only (D28)', () async {
       final one = await store.startSession(programmeId: 'p1', startedAt: _t0);
       final two = await store.startSession(
@@ -462,6 +510,14 @@ void _contract(_Factory create) {
           ),
         );
         await store.addSet(s, _hold(_t0));
+        await store.addSet(
+          s,
+          _reps(
+            'split_squat',
+            _t0,
+            selfReported: const SelfReportedSide(side: Side.right, done: true),
+          ),
+        );
         await store.markCompleted(s);
       }
     }
@@ -579,10 +635,63 @@ void _sqliteOnly() {
     await store.close();
   });
 
+  test('a self-reported side adds one row of its own and no rep or form '
+      'event rows (D29)', () async {
+    final store = await open();
+    await store.saveProgramme(_programme('p1'));
+    final s = await store.startSession(programmeId: 'p1', startedAt: _t0);
+    await store.addSet(
+      s,
+      _reps(
+        'split_squat',
+        _t0,
+        flags: [
+          ['knee_forward'],
+          [],
+          [],
+        ],
+        selfReported: const SelfReportedSide(side: Side.right, done: true),
+      ),
+    );
+    await store.close();
+    final db = await databaseFactoryFfi.openDatabase(path);
+    Future<int> count(String table) async =>
+        (await db.rawQuery('SELECT COUNT(*) AS n FROM $table')).single['n']!
+            as int;
+    expect(await count('reps'), 3);
+    expect(await count('form_events'), 1);
+    expect(await db.query('self_reported_sides'), [
+      {'exercise_result_id': 1, 'side': 'right', 'done': 1},
+    ]);
+    // Its table has nowhere to put a measurement.
+    final columns = await db.rawQuery('PRAGMA table_info(self_reported_sides)');
+    expect(
+      {for (final c in columns) c['name']},
+      {'exercise_result_id', 'side', 'done'},
+    );
+    await expectLater(
+      db.insert('self_reported_sides', {
+        'exercise_result_id': 1,
+        'side': 'middle',
+        'done': 1,
+      }),
+      throwsA(isA<DatabaseException>()),
+    );
+    await db.close();
+  });
+
   test('delete all leaves no rows, and no stored text in the file', () async {
     final store = await open();
     await store.saveProgramme(_programme('p1'));
     final s = await store.startSession(programmeId: 'p1', startedAt: _t0);
+    await store.addSet(
+      s,
+      _reps(
+        'split_squat',
+        _t0,
+        selfReported: const SelfReportedSide(side: Side.right, done: false),
+      ),
+    );
     await store.addSet(
       s,
       _reps(

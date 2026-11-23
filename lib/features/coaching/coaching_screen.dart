@@ -27,6 +27,7 @@ class CoachingScreen extends StatelessWidget {
     this.nearSide,
     this.targetReps,
     this.targetHoldSeconds,
+    this.perSide = false,
     this.onFinished,
   });
 
@@ -45,9 +46,14 @@ class CoachingScreen extends StatelessWidget {
   /// to the Finish button.
   final int? targetHoldSeconds;
 
-  /// Called with the summary when the person leaves the summary step.
+  /// The dosage is per side: after the coached side, the other side is
+  /// done at the user's own pace and confirmed with Done or Skip (D29).
+  final bool perSide;
+
+  /// Called with the coached side's summary and, for a per-side exercise,
+  /// the self-reported other side, when the person leaves the summary step.
   /// Defaults to popping the route with the summary as its result.
-  final void Function(ExerciseSummary summary)? onFinished;
+  final CoachingFinished? onFinished;
 
   @override
   Widget build(BuildContext context) => ProviderScope(
@@ -57,17 +63,23 @@ class CoachingScreen extends StatelessWidget {
         nearSide: nearSide,
         targetReps: targetReps,
         targetHoldSeconds: targetHoldSeconds,
+        perSide: perSide,
       ),
       onFinished: onFinished,
     ),
   );
 }
 
+/// What [CoachingScreen.onFinished] gets: the coached (measured) side, and
+/// the other side of a per-side exercise as the user reported it (D29).
+typedef CoachingFinished =
+    void Function(ExerciseSummary summary, SelfReportedSide? otherSide);
+
 class _CoachingView extends ConsumerStatefulWidget {
   const _CoachingView({required this.args, this.onFinished});
 
   final CoachingArgs args;
-  final void Function(ExerciseSummary summary)? onFinished;
+  final CoachingFinished? onFinished;
 
   @override
   ConsumerState<_CoachingView> createState() => _CoachingViewState();
@@ -139,13 +151,19 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
         controller: _controller,
         nearSide: state.nearSide,
       ),
+      CoachingStep.otherSide => _OtherSideStep(
+        exercise: exercise,
+        state: state,
+        onDone: () => _controller.confirmOtherSide(done: true),
+        onSkip: () => _controller.confirmOtherSide(done: false),
+      ),
       CoachingStep.summary => _SummaryStep(
         exercise: exercise,
         state: state,
         onDone: () {
           final summary = state.summary!;
           if (widget.onFinished case final f?) {
-            f(summary);
+            f(summary, state.otherSide);
           } else {
             Navigator.of(context).pop(summary);
           }
@@ -552,8 +570,94 @@ class _Banner extends StatelessWidget {
   );
 }
 
-/// FC-7: reps (or hold time) and the reps each rule flagged. In memory
-/// only; nothing is stored yet.
+/// D29: the other side of a per-side exercise. The camera is off and
+/// nothing is measured; no timer decides when it is done. Done credits the
+/// set; Skip (or Back) keeps the coached side's work without crediting
+/// this side.
+class _OtherSideStep extends StatelessWidget {
+  const _OtherSideStep({
+    required this.exercise,
+    required this.state,
+    required this.onDone,
+    required this.onSkip,
+  });
+
+  final ExerciseDefinition exercise;
+  final CoachingState state;
+  final VoidCallback onDone;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final summary = state.summary!;
+    final coached = _cap(state.nearSide!.name);
+    final isHold = summary.isHold;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onSkip();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(exercise.name),
+          automaticallyImplyLeading: false,
+        ),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  isHold
+                      ? '$coached side done: held for '
+                            '${_clock(summary.held.inSeconds)}'
+                      : '$coached side done: ${summary.repCount} '
+                            '${summary.repCount == 1 ? 'rep' : 'reps'}',
+                  key: const Key('coached-side-result'),
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      Text(
+                        otherSidePrompt(isHold: isHold),
+                        key: const Key('other-side-prompt'),
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton(
+                  key: const Key('other-side-done'),
+                  onPressed: onDone,
+                  child: const Text('Done'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  key: const Key('other-side-skip'),
+                  onPressed: onSkip,
+                  child: const Text('Skip'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Right side: done at your own pace, not tracked" or "Right side:
+/// skipped" (D29).
+String otherSideText(SelfReportedSide other) =>
+    '${_cap(other.side.name)} side: '
+    '${other.done ? 'done at your own pace, not tracked' : 'skipped'}';
+
+/// FC-7: reps (or hold time) and the reps each rule flagged, and the
+/// self-reported other side of a per-side exercise (D29).
 class _SummaryStep extends StatelessWidget {
   const _SummaryStep({
     required this.exercise,
@@ -594,6 +698,18 @@ class _SummaryStep extends StatelessWidget {
                 key: const Key('summary-count'),
                 style: theme.textTheme.displaySmall,
               ),
+              if (state.otherSide case final other?) ...[
+                Text(
+                  '${_cap(other.side.other.name)} side, tracked',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  otherSideText(other),
+                  key: const Key('summary-other-side'),
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
               const SizedBox(height: 8),
               if (!summary.isHold)
                 Text(

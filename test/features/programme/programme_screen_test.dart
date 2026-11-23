@@ -95,8 +95,14 @@ void main() {
       'Next exercise: Name of a',
     );
     expect(
-      mainActionText(DoSet(e, 2), started: true),
+      mainActionText(DoSet(e, 2), started: true, attempts: 1),
       'Start set 2 of 2: Name of a',
+    );
+    // A set whose other side was skipped (D29) does not count, but the
+    // exercise is not new either.
+    expect(
+      mainActionText(DoSet(e, 1), started: true, attempts: 1),
+      'Start set 1 of 2: Name of a',
     );
     expect(
       mainActionText(const FinishSession(), started: true),

@@ -250,7 +250,8 @@ class _CoachingRouteState extends ConsumerState<_CoachingRoute> {
       exerciseId: exercise.exerciseId,
       targetReps: exercise.reps,
       targetHoldSeconds: exercise.holdSeconds,
-      onFinished: (summary) {
+      perSide: exercise.perSide,
+      onFinished: (summary, otherSide) {
         // Saving finishes in the background; the programme shows the set
         // at once.
         ref
@@ -259,6 +260,7 @@ class _CoachingRouteState extends ConsumerState<_CoachingRoute> {
               summary,
               exerciseName: exercise.name,
               startedAt: _startedAt,
+              otherSide: otherSide,
             );
         if (context.canPop()) {
           context.pop();

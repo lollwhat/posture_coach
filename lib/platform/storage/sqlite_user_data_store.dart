@@ -10,7 +10,8 @@ import '../../features/history/user_data_store.dart';
 /// Holds session summaries only: no camera frames or landmarks (NF-4).
 /// Programmes and intakes are kept as JSON next to the columns history
 /// needs (the rule-table version, RE-5); sessions, sets, reps and form
-/// events are tables, one row per rep and per rule that fired (FC-7).
+/// events are tables, one row per rep and per rule that fired (FC-7). The
+/// self-reported side of a per-side set has its own table (D29).
 final class SqliteUserDataStore implements UserDataStore {
   SqliteUserDataStore._(this._db);
 
@@ -69,12 +70,24 @@ final class SqliteUserDataStore implements UserDataStore {
     ],
     // 2: Finish session (D28). Null while the session is open.
     ['ALTER TABLE sessions ADD COLUMN finished_at_us INTEGER'],
+    // 3: the uncoached side of a per-side set (D29), self-reported. Its own
+    // table, apart from the measured reps and form events, with nothing to
+    // hold a rep count, hold time or form event.
+    [
+      'CREATE TABLE self_reported_sides ( '
+          'exercise_result_id INTEGER PRIMARY KEY '
+          'REFERENCES exercise_results (id) ON DELETE CASCADE, '
+          "side TEXT NOT NULL CHECK (side IN ('left', 'right')), "
+          'done INTEGER NOT NULL CHECK (done IN (0, 1)) '
+          ')',
+    ],
   ];
 
   static int get schemaVersion => migrations.length;
 
   /// Every table, children first.
   static const tables = [
+    'self_reported_sides',
     'form_events',
     'reps',
     'exercise_results',
@@ -213,6 +226,13 @@ final class SqliteUserDataStore implements UserDataStore {
           'held_us': set.held.inMicroseconds,
         });
         final batch = txn.batch();
+        if (set.selfReported case final other?) {
+          batch.insert('self_reported_sides', {
+            'exercise_result_id': resultId,
+            'side': other.side.name,
+            'done': other.done ? 1 : 0,
+          });
+        }
         for (final rep in set.reps) {
           batch.insert('reps', {
             'exercise_result_id': resultId,
@@ -302,6 +322,20 @@ final class SqliteUserDataStore implements UserDataStore {
           ids,
         );
 
+        final otherSides = await txn.rawQuery(
+          'SELECT o.* FROM self_reported_sides o '
+          'JOIN exercise_results e ON e.id = o.exercise_result_id '
+          'WHERE e.session_id IN ($marks)',
+          ids,
+        );
+        final otherSideByResult = {
+          for (final o in otherSides)
+            o['exercise_result_id']! as int: SelfReportedSide(
+              side: Side.fromName(o['side']! as String),
+              done: o['done'] == 1,
+            ),
+        };
+
         final rulesByRep = <(int, int), List<String>>{};
         for (final f in events) {
           (rulesByRep[(
@@ -335,6 +369,7 @@ final class SqliteUserDataStore implements UserDataStore {
               isHold: e['is_hold'] == 1,
               held: Duration(microseconds: e['held_us']! as int),
               reps: repsByResult[id] ?? const [],
+              selfReported: otherSideByResult[id],
             ),
           );
         }

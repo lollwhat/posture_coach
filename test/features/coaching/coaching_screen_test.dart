@@ -56,6 +56,8 @@ void main() {
     ExerciseTable? table,
     bool denyAccess = false,
     bool privacySeen = true,
+    bool perSide = false,
+    CoachingFinished? onFinished,
   }) async {
     source = FakePoseSource()..denyAccess = denyAccess;
     settings = InMemorySettingsRepository();
@@ -105,6 +107,8 @@ void main() {
             nearSide: nearSide,
             targetReps: targetReps,
             targetHoldSeconds: targetHoldSeconds,
+            perSide: perSide,
+            onFinished: onFinished,
           ),
         ),
       ),
@@ -117,6 +121,11 @@ void main() {
       await tester.pump();
       if (find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
     }
+  }
+
+  Future<void> tapDone(WidgetTester tester) async {
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
   }
 
   Future<void> play(WidgetTester tester, Iterable<PoseFrame> frames) async {
@@ -182,6 +191,7 @@ void main() {
               nearSide: null,
               targetReps: null,
               targetHoldSeconds: null,
+              perSide: false,
             )).notifier,
           )
           .startLive();
@@ -407,6 +417,133 @@ void main() {
     // The last rep is counted once, in "3. Done.", not also as "3".
     expect(speaker.said, containsAllInOrder(['1', '2', '3. Done.']));
     expect(speaker.said, isNot(contains('3')));
+  });
+
+  group('per-side exercise: the other side (D29)', () {
+    const prompt =
+        'Switch legs. Do the same number of reps at your own pace. This '
+        "side isn't tracked. Tap Done when you finish.";
+    final splitSquat = PoseFixture.decode(
+      File(
+        'packages/coach_core/test/fixtures/recorded/'
+        'split_squat_side_v2_front_developer_20261117T073602Z.json',
+      ).readAsStringSync(),
+    );
+    final splitSquatLive = [
+      for (var ms = 0; ms < leadIn.inMilliseconds; ms += 40)
+        at(splitSquat.frames.first, Duration(milliseconds: ms)),
+      for (final f in splitSquat.frames) at(f, f.timestamp + leadIn),
+    ];
+
+    Future<List<(ExerciseSummary, SelfReportedSide?)>> coachLeftSide(
+      WidgetTester tester, {
+      int? targetReps,
+    }) async {
+      final finished = <(ExerciseSummary, SelfReportedSide?)>[];
+      await pumpScreen(
+        tester,
+        exerciseId: 'split_squat',
+        perSide: true,
+        targetReps: targetReps,
+        onFinished: (summary, other) => finished.add((summary, other)),
+      );
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      await play(tester, splitSquatLive);
+      await tester.pumpAndSettle();
+      if (targetReps == null) {
+        await tester.tap(find.text('Finish'));
+        await tester.pumpAndSettle();
+      }
+      return finished;
+    }
+
+    testWidgets('the coached left side ends in the other-side step, shown '
+        'and spoken, with the camera off', (tester) async {
+      await coachLeftSide(tester, targetReps: 2);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('other-side-prompt'))).data,
+        prompt,
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('coached-side-result'))).data,
+        'Left side done: 2 reps',
+      );
+      // Said after the count, in one utterance, so neither cuts the other.
+      expect(speaker.said.last, '2. Done. $prompt');
+      expect(source.running, isFalse);
+    });
+
+    testWidgets('no timer: the step waits for Done', (tester) async {
+      await coachLeftSide(tester);
+      await tester.pump(const Duration(minutes: 10));
+      expect(find.byKey(const Key('other-side-prompt')), findsOneWidget);
+      expect(find.byKey(const Key('summary-count')), findsNothing);
+    });
+
+    testWidgets('Done credits the right side as self-reported; the measured '
+        'summary is the left side\'s alone', (tester) async {
+      final finished = await coachLeftSide(tester);
+      final left = tester
+          .widget<Text>(find.byKey(const Key('coached-side-result')))
+          .data;
+      await tester.tap(find.byKey(const Key('other-side-done')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('summary-other-side'))).data,
+        'Right side: done at your own pace, not tracked',
+      );
+      await tapDone(tester);
+      final (summary, other) = finished.single;
+      expect(other, const SelfReportedSide(side: Side.right, done: true));
+      expect(left, 'Left side done: ${summary.repCount} reps');
+    });
+
+    testWidgets('Skip keeps the left side without crediting the right', (
+      tester,
+    ) async {
+      final finished = await coachLeftSide(tester);
+      await tester.tap(find.byKey(const Key('other-side-skip')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('summary-other-side'))).data,
+        'Right side: skipped',
+      );
+      await tapDone(tester);
+      expect(
+        finished.single.$2,
+        const SelfReportedSide(side: Side.right, done: false),
+      );
+    });
+
+    testWidgets('Back on the other-side step counts as Skip', (tester) async {
+      await coachLeftSide(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('summary-other-side'))).data,
+        'Right side: skipped',
+      );
+    });
+
+    testWidgets('without a per-side dosage there is no other-side step', (
+      tester,
+    ) async {
+      final finished = <SelfReportedSide?>[];
+      await pumpScreen(
+        tester,
+        exerciseId: 'split_squat',
+        onFinished: (_, other) => finished.add(other),
+      );
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('other-side-prompt')), findsNothing);
+      expect(find.byKey(const Key('summary-other-side')), findsNothing);
+      await tapDone(tester);
+      expect(finished, [null]);
+    });
   });
 
   testWidgets('a hold ends by itself at the target time', (tester) async {

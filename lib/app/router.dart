@@ -76,13 +76,22 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: Routes.disclaimer,
-        builder: (_, _) => const DisclaimerScreen(),
+        pageBuilder: (_, state) =>
+            _onboardingPage(state, const DisclaimerScreen()),
       ),
-      GoRoute(path: Routes.age, builder: (_, _) => const AgeScreen()),
-      GoRoute(path: Routes.underAge, builder: (_, _) => const UnderAgeScreen()),
+      GoRoute(
+        path: Routes.age,
+        pageBuilder: (_, state) => _onboardingPage(state, const AgeScreen()),
+      ),
+      GoRoute(
+        path: Routes.underAge,
+        pageBuilder: (_, state) =>
+            _onboardingPage(state, const UnderAgeScreen()),
+      ),
       GoRoute(
         path: Routes.privacy,
-        builder: (_, _) => const CameraPrivacyScreen(),
+        pageBuilder: (_, state) =>
+            _onboardingPage(state, const CameraPrivacyScreen()),
       ),
       GoRoute(path: Routes.intake, builder: (_, _) => const IntakeGateScreen()),
       GoRoute(
@@ -107,6 +116,19 @@ final routerProvider = Provider<GoRouter>((ref) {
     ..onDispose(refresh.dispose);
   return router;
 });
+
+/// Onboarding pages fade in over [onboardingTransition]. Without this, go_router
+/// gave these pages no transition here (checked in widget tests), so the page
+/// change was instant. The onboarding pages wait for this transition to finish
+/// before taking taps (ON-2, see onboarding_screens).
+Page<void> _onboardingPage(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: onboardingTransition,
+      transitionsBuilder: (_, animation, _, page) =>
+          FadeTransition(opacity: animation, child: page),
+    );
 
 class _ProgrammeRoute extends ConsumerStatefulWidget {
   const _ProgrammeRoute();

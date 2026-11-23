@@ -26,7 +26,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | ID | Pri | Status | PR | Verified | Notes |
 | --- | --- | --- | --- | --- | --- |
 | ON-1 | M | ✅ | #7 | widget (router gate), device #9 | |
-| ON-2 | M | ✅ | #7 | widget, device #9 | Bug: a fast tap on "I understand and accept" can land on "I am under 18" (#9 finding 3) |
+| ON-2 | M | ✅ | #7; fix for #9 finding 3 in #14 | widget (tap during transition ignored; deliberate tap ends onboarding), device: not run | A fast tap on "I understand and accept" used to land on "I am under 18" (#9 finding 3). Onboarding pages now ignore taps until their 300 ms fade ends; a slower second tap is not covered. iPhone check not run yet: no data cable, and school Wi-Fi blocks wireless debugging |
 | ON-3 | M | ✅ | #7 | widget, device #9 | |
 | ON-4 | M | ✅ | #9 | device (deny, then allow in Settings) | iOS kills the app when the permission changes, losing the in-memory programme until HE-1 |
 
@@ -116,7 +116,6 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 
 | Item | From | Needs |
 | --- | --- | --- |
-| Fast tap on the disclaimer can end onboarding at "under 18" | #9 | Fix (ignore taps during the transition, or move the buttons) |
 | Split squat says "each side" but only the left side is supported | #9 | Decided (D29, amended): coach the left leg, then a self-paced right side confirmed with Done or Skip, marked self-reported in history; not built yet |
 | Programme lost when iOS kills the app after a permission change | #9 | Fixed by storing the programme (HE-1, week 2) |
 | Every red-flag "yes" goes to one routine advice screen, losing urgency for emergency symptoms | external review, 20 Nov | Action levels per question (D27); not built yet |

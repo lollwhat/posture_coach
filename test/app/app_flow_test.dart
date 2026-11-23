@@ -8,6 +8,7 @@ import 'package:posture_coach/features/intake/content_screens.dart';
 import 'package:posture_coach/features/intake/intake_controller.dart';
 import 'package:posture_coach/features/intake/intake_screen.dart';
 import 'package:posture_coach/features/intake/professional_advice_screen.dart';
+import 'package:posture_coach/features/onboarding/onboarding_controller.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import 'package:posture_coach/features/onboarding/onboarding_screens.dart';
 import 'package:posture_coach/features/onboarding/settings_repository.dart';
@@ -76,6 +77,51 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(UnderAgeScreen), findsOneWidget);
+      expect((await settings.loadOnboarding()).adultConfirmed, isFalse);
+    });
+
+    testWidgets('a tap on the age screen during its page transition does not '
+        'end onboarding (ON-2)', (tester) async {
+      // The accept button sits where "I am under 18" appears on the next
+      // screen, so a second tap during the transition must not count.
+      final settings = InMemorySettingsRepository();
+      final container = await pumpApp(
+        tester,
+        onboarding: const OnboardingRecord(),
+        settings: settings,
+      );
+      await tester.tap(find.text('I understand and accept'));
+      await tester.pump();
+      // Still inside the transition: the 50 ms here must stay shorter than
+      // onboardingTransition, or this test stops testing the transition.
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(AgeScreen), findsOneWidget);
+
+      await tester.tap(find.text('I am under 18'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(container.read(onboardingControllerProvider).underAge, isFalse);
+      expect(find.byType(UnderAgeScreen), findsNothing);
+      expect(find.byType(AgeScreen), findsOneWidget);
+      expect((await settings.loadOnboarding()).adultConfirmed, isFalse);
+    });
+
+    testWidgets('a deliberate tap on "I am under 18" after the transition '
+        'ends onboarding (ON-2)', (tester) async {
+      final settings = InMemorySettingsRepository();
+      final container = await pumpApp(
+        tester,
+        onboarding: const OnboardingRecord(),
+        settings: settings,
+      );
+      await tapText(tester, 'I understand and accept');
+      expect(find.byType(AgeScreen), findsOneWidget);
+
+      await tapText(tester, 'I am under 18');
+
+      expect(container.read(onboardingControllerProvider).underAge, isTrue);
+      expect(find.byType(UnderAgeScreen), findsOneWidget);
+      expect(find.textContaining('aged 18 or older'), findsOneWidget);
       expect((await settings.loadOnboarding()).adultConfirmed, isFalse);
     });
 

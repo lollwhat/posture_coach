@@ -54,6 +54,10 @@ class AgeScreen extends ConsumerWidget {
   }
 }
 
+/// How long an onboarding page takes to fade in. The router uses it for the
+/// page change, and the guard below waits for it to finish.
+const onboardingTransition = Duration(milliseconds: 300);
+
 /// ON-2: the end of onboarding for a user under 18. Offers no way forward.
 class UnderAgeScreen extends StatelessWidget {
   const UnderAgeScreen({super.key});
@@ -115,32 +119,94 @@ class _OnboardingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: ListView(
-                  children: [
-                    const SizedBox(height: 24),
-                    Text(title, style: text.headlineMedium),
-                    for (final p in paragraphs) ...[
-                      const SizedBox(height: 16),
-                      Text(p, style: text.bodyLarge),
+      body: _SettledPointers(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ListView(
+                    children: [
+                      const SizedBox(height: 24),
+                      Text(title, style: text.headlineMedium),
+                      for (final p in paragraphs) ...[
+                        const SizedBox(height: 16),
+                        Text(p, style: text.bodyLarge),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              for (final action in actions) ...[
-                const SizedBox(height: 12),
-                action,
+                for (final action in actions) ...[
+                  const SizedBox(height: 12),
+                  action,
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Ignores pointer input until this page's route has finished its enter
+/// transition. Otherwise a second tap, aimed at the button of the previous
+/// page that sat in the same place, lands on this page's buttons. Without
+/// this, "I understand and accept" could carry through to "I am under 18"
+/// (ON-2). Applies to every onboarding page, so a later change to the page
+/// order cannot bring the bug back.
+class _SettledPointers extends StatefulWidget {
+  const _SettledPointers({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SettledPointers> createState() => _SettledPointersState();
+}
+
+class _SettledPointersState extends State<_SettledPointers> {
+  Animation<double>? _animation;
+  bool _settled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final animation = ModalRoute.of(context)?.animation;
+    if (identical(animation, _animation)) return;
+    _animation?.removeStatusListener(_onStatus);
+    _animation = animation;
+    _settled = false;
+    animation?.addStatusListener(_onStatus);
+    // The route's status can read "completed" while it is still being built
+    // and only starts moving a frame later, so check once the frame is done.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _checkSettled(animation),
+    );
+  }
+
+  void _checkSettled(Animation<double>? animation) {
+    if (!mounted || !identical(animation, _animation)) return;
+    if (animation == null || animation.isCompleted) _markSettled();
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) _markSettled();
+  }
+
+  void _markSettled() {
+    if (!mounted || _settled) return;
+    setState(() => _settled = true);
+  }
+
+  @override
+  void dispose() {
+    _animation?.removeStatusListener(_onStatus);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      AbsorbPointer(absorbing: !_settled, child: widget.child);
 }

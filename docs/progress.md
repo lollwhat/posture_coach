@@ -2,7 +2,7 @@
 
 One page for where the project stands. The plan itself is in [`requirements.md`](requirements.md) section 11.1 (D20), and decisions are in its section 0. Update this file whenever a PR merges or a week ends.
 
-Last updated: 20 Nov 2026 (after PR #13). Deadline: 18 Dec 2026. No feature freeze (D25).
+Last updated: 23 Nov 2026 (D28/D29 flow PR open; after PR #15). Deadline: 18 Dec 2026. No feature freeze (D25).
 
 Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cut (decision in brackets)
 
@@ -25,10 +25,10 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 
 | ID | Pri | Status | PR | Verified | Notes |
 | --- | --- | --- | --- | --- | --- |
-| ON-1 | M | ✅ | #7 | widget (router gate), device #9 | |
-| ON-2 | M | ✅ | #7; fix for #9 finding 3 in #14 | widget (tap during transition ignored; deliberate tap ends onboarding), device: not run | A fast tap on "I understand and accept" used to land on "I am under 18" (#9 finding 3). Onboarding pages now ignore taps until their 300 ms fade ends; a slower second tap is not covered. iPhone check not run yet: no data cable, and school Wi-Fi blocks wireless debugging |
-| ON-3 | M | ✅ | #7 | widget, device #9 | |
-| ON-4 | M | ✅ | #9 | device (deny, then allow in Settings) | iOS kills the app when the permission changes; since #15 the app reopens at the stored programme (iPhone check not run yet) |
+| ON-1 | M | ✅ | #7; one welcome page (D28) in the D28/D29 PR | widget (router gate: go/push/replace blocked until accepted), device #9 | Introduction, disclaimer and age on one page, one tap to accept (D28). New page not checked on the iPhone yet |
+| ON-2 | M | ✅ | #7; fix for #9 finding 3 in #14; D28/D29 PR | widget (under 18 ends onboarding; tap during the page transition ignored; deliberate tap ends onboarding), device: not run | Age is now on the welcome page, so the #14 accept-then-age tap-through cannot happen; the #14 guard stays on every onboarding page and its tests now use the page that still fades in under a finger (welcome page after "Delete all my data"). A slower second tap is not covered. iPhone check not run yet: no data cable, and school Wi-Fi blocks wireless debugging |
+| ON-3 | M | ✅ | #7; moved in the D28/D29 PR | widget (shown before the setup step and before any camera start; stored once seen; nothing but Continue gets past it), device: not run | Moved out of onboarding (D28): the coaching screen shows it on the first Start, before the setup step, so before the permission prompt on "I'm set up" |
+| ON-4 | M | ✅ | #9 | device (deny, then allow in Settings) | iOS kills the app when the permission changes; since #15 the app reopens at the stored programme (iPhone check not run yet). The first permission prompt now follows the camera-privacy step (D28) |
 
 ### Intake (IQ)
 
@@ -70,15 +70,15 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | FC-3 | M | 🟡 | #5 | unit | Same as FC-2 |
 | FC-4 | M | 🟡 | #8 | device (debug-only thresholds) | Cue path works; needs real thresholds |
 | FC-5 | M | 🟡 | #5, #8 | unit, device (debug) | Same as FC-4 |
-| FC-6 | M | 🟡 | #5, #8, #9, #13 | fixture (11/11 on 3 takes), device (2/2 and 8/8), property (rep counter vs reference model, hysteresis, null frames) | Reps done; hold timer built but no hold exercise in data yet; rear-camera take skipped (D14) |
-| FC-7 | M | ✅ | #5, #9, #15 | unit, device (in memory), contract (fake and SQLite), widget | Each rep stored with the rule ids that fired, in rule order; shown in history. Stored flags not yet checked on the iPhone (needs thresholds and the device check) |
+| FC-6 | M | 🟡 | #5, #8, #9, #13; D28/D29 PR | fixture (11/11 on 3 takes), device (2/2 and 8/8), property (rep counter vs reference model, hysteresis, null frames), widget (split squat left side to its target on a recorded take, then the right-side step) | Reps done; hold timer built but no hold exercise in data yet; rear-camera take skipped (D14). Split squat: left side counted, right side self-paced and self-reported with Done or Skip, no timer (D29); not checked on the iPhone yet |
+| FC-7 | M | ✅ | #5, #9, #15; D28/D29 PR | unit, device (in memory), contract (fake and SQLite), widget | Each rep stored with the rule ids that fired, in rule order; shown in history. The right side of a split squat set is stored as self-reported in its own table, with no reps or form events (D29); form cues on such a set are labelled with the tracked side. Stored flags not yet checked on the iPhone (needs thresholds and the device check) |
 | FC-8 | S | ⬜ | | | Cut first if time runs short (D23) |
 
 ### History, education and extras (HE)
 
 | ID | Pri | Status | PR | Verified | Notes |
 | --- | --- | --- | --- | --- | --- |
-| HE-1 | M | 🟡 | #15 | contract (fake and SQLite, incl. reopen), widget (restart keeps programme and today's sets) | SQLite via `sqflite` (D24). One session per programme per day. iPhone check (restart restores the programme and history; delete-all empties everything) not run yet: no data cable, and the school Wi-Fi blocks wireless debugging |
+| HE-1 | M | 🟡 | #15; D28/D29 PR | contract (fake and SQLite, incl. reopen and a version-1 file upgraded), widget (restart keeps programme and today's sets; Finish session; per-side text) | SQLite via `sqflite` (D24), schema 3 (finished sessions, self-reported sides). One open session per programme per day; Finish session ends it and shows a summary, and the next set starts a new one (D28). iPhone check (restart restores the programme and history; delete-all empties everything; finish and summary) not run yet: no data cable, and the school Wi-Fi blocks wireless debugging |
 | HE-2 | M | 🟡 | #6, #8 | | Setup text and reasons exist; instructions content not written |
 | HE-3 | M | 🟡 | #15 | contract (fake and SQLite: no rows and no stored text left in the file), widget (confirm, cancel, failed delete, restart after delete) | "Delete all my data" on the history screen; clears database and all settings, back to the disclaimer. iPhone check (restart restores the programme and history; delete-all empties everything) not run yet: no data cable, and the school Wi-Fi blocks wireless debugging |
 | HE-4 | C | ✂️ | | | Cut (D23) |
@@ -116,10 +116,14 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 
 | Item | From | Needs |
 | --- | --- | --- |
-| Split squat says "each side" but only the left side is supported | #9 | Decided (D29, amended): coach the left leg, then a self-paced right side confirmed with Done or Skip, marked self-reported in history; not built yet |
+| Split squat says "each side" but only the left side is supported | #9 | Built in the D28/D29 PR (D29): left leg coached, right side self-paced with Done or Skip, stored as self-reported; a skipped right side does not count as a set. Check on the iPhone that the spoken prompt is heard in full |
 | Programme lost when iOS kills the app after a permission change | #9 | Fixed in #15 (programme stored, restored through the rule engine); confirm on the iPhone once a cable or a debug-friendly network is available |
 | Every red-flag "yes" goes to one routine advice screen, losing urgency for emergency symptoms | external review, 20 Nov | Action levels per question (D27); not built yet |
-| First use is long (3 onboarding + 3 intake steps); no clear finish after the last set | external review, 20 Nov | Shorter flow and Next exercise / Finish session (D28); not built yet |
+| First use is long (3 onboarding + 3 intake steps); no clear finish after the last set | external review, 20 Nov | Onboarding is one page and the camera note moved to the first Start; the programme screen's main action leads to the next exercise and then Finish session, with a summary (D28, D28/D29 PR). The intake part of D28 (questions removed) is with the red-flag/intake work. UAT will show whether participants recognise the finish |
+| Back on the coaching summary step discards the set (not saved) | D28/D29 PR (seen while building) | Decide: save on Back, or ask; existing behaviour, not changed here |
+| After Skip on the split squat right side, the main action offers the same set again ("Start set 1 of 2"); Finish session stays the smaller button | D28/D29 PR review | Decide: keep (D29: Skip does not credit) or move the main action on |
+| The left side's measured set is saved only when the summary's Done is tapped; closing the app during the self-paced right side loses it (Back counts as Skip and keeps it) | D28/D29 PR review | Decide: accept, or save at the end of the left side and attach the right side afterwards |
+| Dev-only pose spike and recording screens can ask for the camera before the privacy note was seen (onboarding no longer includes it) | D28/D29 PR review | Normal builds unaffected; add the note there if dev builds go to participants |
 | Lag before the camera preview appears on first start | #9 | Measure; fix if large |
 | Split squat rep thresholds rest on two takes, 3–5° margins | #5, #8 | More takes during the week 2 baseline |
 | Should a wording-only content change bump the content version? | #11 | Decision (D18) |
@@ -153,4 +157,5 @@ In priority order. Device-only behaviour stays a manual check.
 - **18 Nov:** Architecture guard tests and pre-commit hook (#10).
 - **19 Nov:** Spec and CLAUDE.md brought in line with D21 and PRs #7–#10 (30c2ec1). Verification rules added to CLAUDE.md: every commit ends with a `Verified:` line, a new guard must be shown failing in a scratch copy, stop and hand over after three failed fix attempts, never `--no-verify`. Copy guard for NF-6, reviewer upgrades and a CI format check (#11). Property tests for the red-flag gate, checked against 8 planted bugs (#12). Progress page started.
 - **20 Nov:** External review of the idea and flow adopted: research question reframed and v1 cut to wall slide and split squat (D26), red-flag action levels (D27), shorter flow (D28), split squat right side uncoached (D29). A second review amended D26 (held-out recordings; report catch rate and false-cue rate), D27 (urgent first; any yes exits at once), D28 (emphasis questions only if they change sets) and D29 (self-paced, Done/Skip instead of a timer); spec 5.2 corrected to D21. Red-flag and dosage research written (`docs/content/`). Storage decided: SQLite via `sqflite` (D24). Feature freeze removed (D25). Coaching-maths property tests (PP-3, PP-4, FC-6), checked against 16 planted bugs: new tests 16/16, existing suites 15/16 (#13).
+- **23 Nov:** D28/D29 flow PR opened: one welcome page; camera-privacy note before the first camera request; one main action on the programme screen leading to Finish session and a summary (sessions now have a finish time); split squat right side self-paced with Done/Skip and stored as self-reported. Planted bugs: 7/7, 16/16, 19/19, review fixes 5/5. iPhone check not run (no data cable).
 - **20 Nov:** Local storage, session history and delete-all (#15): SQLite store and in-memory fake behind `UserDataStore`, one contract suite on both; the app reopens at the stored programme; pre-commit hook fixed for worktrees. A combined local build of #14 and #15 passed all host checks. iPhone check not run yet (no data cable; school Wi-Fi blocks wireless debugging).

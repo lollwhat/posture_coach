@@ -415,6 +415,10 @@ void main() {
       expect(locationOf(container), Routes.programme);
       // A fresh start: no sets shown, and the next set is a new session.
       expect(find.byKey(const ValueKey('done_wall_slide')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('session_finished_note')),
+        findsOneWidget,
+      );
       expect(mainLabel(tester), 'Start Test wall slide');
       await recordSet(tester, container, wallSlide());
       final history = await store.sessions();
@@ -430,7 +434,14 @@ void main() {
       final container = await launch(tester);
       await answerIntake(tester);
       await recordSet(tester, container, wallSlide());
+      // A mis-tap is caught: Keep going leaves the session open.
       await tapKey(tester, 'finish_early');
+      await tapText(tester, 'Keep going');
+      expect(locationOf(container), Routes.programme);
+      expect((await store.sessions()).single.finishedAt, isNull);
+
+      await tapKey(tester, 'finish_early');
+      await tapKey(tester, 'confirm_finish_early');
       expect(find.text('You finished part of your programme.'), findsOneWidget);
       expect(find.text('Test wall slide: 1 of 2 sets'), findsOneWidget);
       final stored = (await store.sessions()).single;
@@ -445,13 +456,26 @@ void main() {
       await answerIntake(tester);
       await recordSet(tester, container, wallSlide());
       await tapKey(tester, 'finish_early');
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'confirm_finish_early');
 
       container = await launch(tester);
       expect(locationOf(container), Routes.programme);
       expect(find.byKey(const ValueKey('done_wall_slide')), findsNothing);
+      // Still says today's session is done, after the restart too.
+      expect(
+        find.byKey(const ValueKey('session_finished_note')),
+        findsOneWidget,
+      );
       await recordSet(tester, container, wallSlide());
       expect(await store.sessions(), hasLength(2));
+      expect(find.byKey(const ValueKey('session_finished_note')), findsNothing);
+
+      // Not on a later day.
+      await tapKey(tester, 'finish_early');
+      await tapKey(tester, 'confirm_finish_early');
+      now = DateTime(2026, 11, 21, 8);
+      await launch(tester);
+      expect(find.byKey(const ValueKey('session_finished_note')), findsNothing);
     });
 
     testWidgets('Finish session right after a set ends the session that set '

@@ -7,7 +7,7 @@ import '../intake/intake_controller.dart';
 /// Today's workout on the current programme: the sets done so far, and
 /// whether saving any of them failed.
 final class CurrentSession {
-  const CurrentSession({this.session, this.saveFailed = false});
+  const CurrentSession({this.session, this.saveFailed = false, this.finished});
 
   /// Null until the first set today, and again after Finish session. Its id
   /// is 0 until the session is stored.
@@ -15,6 +15,10 @@ final class CurrentSession {
 
   /// A set could not be stored. It still shows here, but not in history.
   final bool saveFailed;
+
+  /// Today's session on this programme that the user finished (D28), until
+  /// the next set starts a new one. The programme screen says it is done.
+  final SessionRecord? finished;
 
   /// The sets of the open session, in the order they were done.
   List<CompletedSet> get sets => session?.sets ?? const [];
@@ -49,6 +53,14 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
   /// inside the queue, where earlier saves have already set it.
   ({DateTime startedAt, int id})? _stored;
 
+  /// Bumped on every [build]: jobs still running on an older queue (from a
+  /// previous programme) must not write [_stored] for the new one.
+  int _generation = 0;
+
+  void _setStored(int generation, DateTime startedAt, int id) {
+    if (generation == _generation) _stored = (startedAt: startedAt, id: id);
+  }
+
   @override
   CurrentSession build() {
     // A different programme starts a new session.
@@ -57,15 +69,20 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
     );
     _queue = Future.value();
     _stored = null;
+    _generation++;
     final latest = ref.read(storedAtStartProvider).latestSession;
+    final now = ref.read(clockProvider)();
     if (programmeId != null &&
-        continuesSession(
-          latest,
-          programmeId: programmeId,
-          at: ref.read(clockProvider)(),
-        )) {
+        continuesSession(latest, programmeId: programmeId, at: now)) {
       _stored = (startedAt: latest!.startedAt, id: latest.id);
       return CurrentSession(session: latest);
+    }
+    // Finished earlier today on this programme: say so after a restart.
+    if (latest != null &&
+        latest.finishedAt != null &&
+        latest.programmeId == programmeId &&
+        _sameDay(latest.startedAt, now)) {
+      return CurrentSession(finished: latest);
     }
     return const CurrentSession();
   }
@@ -112,6 +129,7 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
     final wasCompleted = continues && current!.completed;
     final waitForProgramme = ref.read(intakeControllerProvider.notifier).saving;
     final repository = ref.read(sessionRepositoryProvider);
+    final generation = _generation;
     return _queue = _queue.then((_) async {
       try {
         await waitForProgramme;
@@ -127,7 +145,7 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
           );
           // Before adding the set, so a failed set does not leave the next
           // one to start a second session.
-          _stored = (startedAt: session.startedAt, id: id);
+          _setStored(generation, session.startedAt, id);
           if (ref.mounted && state.session?.startedAt == session.startedAt) {
             state = CurrentSession(
               session: state.session!.copyWith(id: id),
@@ -156,7 +174,7 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
     final session = state.session;
     if (session == null || session.sets.isEmpty) return null;
     final finished = session.copyWith(finishedAt: ref.read(clockProvider)());
-    state = CurrentSession(saveFailed: state.saveFailed);
+    state = CurrentSession(saveFailed: state.saveFailed, finished: finished);
     final repository = ref.read(sessionRepositoryProvider);
     _queue = _queue.then((_) async {
       final known = _stored;
@@ -176,9 +194,19 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
   /// The set stays on screen; history lacks it.
   void _saveFailed() {
     if (ref.mounted) {
-      state = CurrentSession(session: state.session, saveFailed: true);
+      state = CurrentSession(
+        session: state.session,
+        saveFailed: true,
+        finished: state.finished,
+      );
     }
   }
+}
+
+bool _sameDay(DateTime a, DateTime b) {
+  final x = a.toLocal();
+  final y = b.toLocal();
+  return x.year == y.year && x.month == y.month && x.day == y.day;
 }
 
 /// The sets of today's open session, by exercise id, in the order they

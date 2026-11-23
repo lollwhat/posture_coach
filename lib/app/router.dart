@@ -179,6 +179,8 @@ class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
       showPlaceholderBanner: gate is ContentReady && gate.showPlaceholderBanner,
       completed: ref.watch(programmeRunProvider),
       next: ref.watch(nextStepProvider),
+      sessionFinished:
+          ref.watch(currentSessionProvider.select((s) => s.finished)) != null,
       onFinishSession: () {
         final finished = ref.read(currentSessionProvider.notifier).finish();
         if (finished != null) {

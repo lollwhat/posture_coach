@@ -16,6 +16,7 @@ class ProgrammeScreen extends StatelessWidget {
     this.next,
     this.onFinishSession,
     this.saveFailed = false,
+    this.sessionFinished = false,
     this.onOpenHistory,
   });
 
@@ -40,6 +41,9 @@ class ProgrammeScreen extends StatelessWidget {
 
   /// A set could not be saved to history.
   final bool saveFailed;
+
+  /// Today's session was finished and no set has been done since (D28).
+  final bool sessionFinished;
 
   /// Opens session history; no button when null.
   final VoidCallback? onOpenHistory;
@@ -70,7 +74,9 @@ class ProgrammeScreen extends StatelessWidget {
                 ),
                 FinishSession() => onFinishSession,
               },
-              onFinishEarly: next is DoSet && started ? onFinishSession : null,
+              onFinishEarly: next is DoSet && started && onFinishSession != null
+                  ? () => _confirmFinishEarly(context, onFinishSession!)
+                  : null,
             ),
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -112,6 +118,7 @@ class ProgrammeScreen extends StatelessWidget {
                           key: ValueKey('save_failed'),
                         ),
                       ),
+                    if (sessionFinished) const _FinishedNote(),
                     Text(
                       'About $minutes '
                       '${minutes == 1 ? 'minute' : 'minutes'}, built from '
@@ -282,6 +289,67 @@ class _ExerciseCard extends StatelessWidget {
                     child: const Text('Do another set'),
                   ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Finishing before every exercise has its sets is easy to tap by mistake,
+/// right under the main action, so it asks first (D28).
+Future<void> _confirmFinishEarly(
+  BuildContext context,
+  VoidCallback onFinish,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Finish the session now?'),
+      content: const Text(
+        "Some exercises still have sets left. What you've done is saved "
+        'either way.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Keep going'),
+        ),
+        FilledButton(
+          key: const ValueKey('confirm_finish_early'),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Finish session'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) onFinish();
+}
+
+/// Shown after Finish session until the next set (D28), so a fresh Start
+/// does not read as unfinished work.
+class _FinishedNote extends StatelessWidget {
+  const _FinishedNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('session_finished_note'),
+      color: colors.primaryContainer,
+      margin: const EdgeInsets.only(bottom: 16),
+      child: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(Icons.check_circle),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                "Today's session is finished and saved in your history. "
+                'You can start another one whenever you like.',
+              ),
             ),
           ],
         ),

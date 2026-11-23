@@ -12,7 +12,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | --- | --- | --- | --- |
 | Before re-plan (26 Oct–16 Nov) | ✅ | Pose pipeline core and rule engine | PRs #1–#6 |
 | 1 (16–22 Nov) | ✅ build · ⬜ content | Coaching runs end to end on the iPhone for wall slide and split squat | PRs #7–#9; guards and tests PRs #10–#12. Not done: red-flag questions and dosage drafted from published sources |
-| 2 (23–29 Nov) | ⬜ | O1 and O2 measured; exercise list final | |
+| 2 (23–29 Nov) | ⬜ | O1 and O2 measured; one cue per exercise working on fixtures (D26) | |
 | 3 (30 Nov–6 Dec) | ⬜ | Evaluation data collected (UAT with 3 participants, O3 labels); Android smoke test | |
 | 4 (7–13 Dec) | ⬜ | Report draft | |
 | 5 (14–18 Dec) | ⬜ | Submitted | |
@@ -26,7 +26,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | ID | Pri | Status | PR | Verified | Notes |
 | --- | --- | --- | --- | --- | --- |
 | ON-1 | M | ✅ | #7 | widget (router gate), device #9 | |
-| ON-2 | M | ✅ | #7; fix for #9 finding 3 in #14 | widget (tap during transition ignored; deliberate tap ends onboarding), device: not run | A fast tap on "I understand and accept" used to land on "I am under 18" (#9 finding 3). Onboarding pages now ignore taps until their 300 ms fade ends; a slower second tap is not covered. Device check pending |
+| ON-2 | M | ✅ | #7; fix for #9 finding 3 in #14 | widget (tap during transition ignored; deliberate tap ends onboarding), device: not run | A fast tap on "I understand and accept" used to land on "I am under 18" (#9 finding 3). Onboarding pages now ignore taps until their 300 ms fade ends; a slower second tap is not covered. iPhone check not run yet: no data cable, and school Wi-Fi blocks wireless debugging |
 | ON-3 | M | ✅ | #7 | widget, device #9 | |
 | ON-4 | M | ✅ | #9 | device (deny, then allow in Settings) | iOS kills the app when the permission changes, losing the in-memory programme until HE-1 |
 
@@ -108,7 +108,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | --- | --- | --- |
 | O1 angle accuracy | ⬜ | Week 2 |
 | O2 real time | 🟡 | fps checked on short runs; cue latency not measured |
-| O3 form agreement | ⬜ | Week 3: developer's own reps vs developer's labels (D21) |
+| O3 form agreement | ⬜ | Week 3: developer's own reps vs developer's labels (D21); research question reframed to match (D26) |
 | O4 usability | ⬜ | Week 3: UAT with 3 participants; SUS deferred (D21) |
 | O5 rule engine safe | ✅ | PRs #6, #12: every red-flag path and rule entry tested; property tests caught 8/8 planted gate bugs (earlier tests 3/8) |
 
@@ -116,8 +116,10 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 
 | Item | From | Needs |
 | --- | --- | --- |
-| Split squat says "each side" but only the left side is supported | #9 | Decision: drop per-side for v1, or add right-side data |
+| Split squat says "each side" but only the left side is supported | #9 | Decided (D29, amended): coach the left leg, then a self-paced right side confirmed with Done or Skip, marked self-reported in history; not built yet |
 | Programme lost when iOS kills the app after a permission change | #9 | Fixed by storing the programme (HE-1, week 2) |
+| Every red-flag "yes" goes to one routine advice screen, losing urgency for emergency symptoms | external review, 20 Nov | Action levels per question (D27); not built yet |
+| First use is long (3 onboarding + 3 intake steps); no clear finish after the last set | external review, 20 Nov | Shorter flow and Next exercise / Finish session (D28); not built yet |
 | Lag before the camera preview appears on first start | #9 | Measure; fix if large |
 | Split squat rep thresholds rest on two takes, 3–5° margins | #5, #8 | More takes during the week 2 baseline |
 | Should a wording-only content change bump the content version? | #11 | Decision (D18) |
@@ -146,4 +148,4 @@ In priority order. Device-only behaviour stays a manual check.
 - **17 Nov:** Onboarding, intake and programme screens (#7). Live coaching screen and split squat re-record, front leg nearest the camera (#8). Programme connected to coaching, full flow run on the iPhone (#9). Week 1 build done.
 - **18 Nov:** Architecture guard tests and pre-commit hook (#10).
 - **19 Nov:** Spec and CLAUDE.md brought in line with D21 and PRs #7–#10 (30c2ec1). Verification rules added to CLAUDE.md: every commit ends with a `Verified:` line, a new guard must be shown failing in a scratch copy, stop and hand over after three failed fix attempts, never `--no-verify`. Copy guard for NF-6, reviewer upgrades and a CI format check (#11). Property tests for the red-flag gate, checked against 8 planted bugs (#12). Progress page started.
-- **20 Nov:** Storage decided: SQLite via `sqflite` (D24). Feature freeze removed (D25). Coaching-maths property tests (PP-3, PP-4, FC-6), checked against 16 planted bugs: new tests 16/16, existing suites 15/16 (#13).
+- **20 Nov:** External review of the idea and flow adopted: research question reframed and v1 cut to wall slide and split squat (D26), red-flag action levels (D27), shorter flow (D28), split squat right side uncoached (D29). A second review amended D26 (held-out recordings; report catch rate and false-cue rate), D27 (urgent first; any yes exits at once), D28 (emphasis questions only if they change sets) and D29 (self-paced, Done/Skip instead of a timer); spec 5.2 corrected to D21. Red-flag and dosage research written (`docs/content/`). Storage decided: SQLite via `sqflite` (D24). Feature freeze removed (D25). Coaching-maths property tests (PP-3, PP-4, FC-6), checked against 16 planted bugs: new tests 16/16, existing suites 15/16 (#13).

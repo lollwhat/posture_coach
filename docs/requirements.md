@@ -33,10 +33,14 @@ v0.3 (16 Nov 2026): re-plan after a two-week gap (D20–D23). The supervisor app
 | D19 | Placeholder guard: release builds refuse to run intake on content marked `placeholder`, and a content load failure stops the flow; there is never a default programme | Agreed 16 Nov | Placeholder red-flag and rule content must never reach a user (NF-6, NF-7); built with the intake screens |
 | D20 | Re-plan to the 4 weeks and 4 days left (16 Nov to 18 Dec): plan in 11.1 (the 2 Dec feature freeze was removed on 20 Nov, D25) | Agreed 16 Nov | No work landed between 27 Oct and 16 Nov |
 | D21 | Evaluation without a physiotherapist or participant recordings: thresholds from the developer's baseline and literature; red-flag questions from a published source, unconfirmed; O3 compares the app with the developer's own labels on recordings of the developer; O4 becomes UAT with 3 participants, with SUS deferred | Agreed 16 Nov | No physiotherapist available; ethics covers surveys only; the report requires 3 for UAT. All are reported as limitations |
-| D22 | v1 exercises: wall slide and split squat (Must); half-kneeling hip flexor stretch and standing W-pull (Should, decided by 29 Nov); push-up plus and glute bridge dropped | Agreed 16 Nov | The first two are built and recorded; the stretch is the only hold exercise; the W-pull reuses wall slide's measurement types; the dropped two carry the visibility and occlusion risks in 7.1 |
+| D22 | *(Should part superseded by D26.)* v1 exercises: wall slide and split squat (Must); half-kneeling hip flexor stretch and standing W-pull (Should, decided by 29 Nov); push-up plus and glute bridge dropped | Agreed 16 Nov | The first two are built and recorded; the stretch is the only hold exercise; the W-pull reuses wall slide's measurement types; the dropped two carry the visibility and occlusion risks in 7.1 |
 | D23 | Scope cuts: HE-4, HE-5 and the evaluation export are dropped; participants are never recorded (no video, no landmarks); FC-1 is portrait-only. Cut next if time runs short: IQ-5, FC-8, PP-6 | Agreed 16 Nov | Time, and the ethics approval covers surveys only |
 | D24 | Local storage: SQLite via `sqflite` for sessions, programmes and intake; settings stay in `shared_preferences`; everything behind repository interfaces, with one contract test suite run against the in-memory fake and the SQLite store | Agreed 20 Nov | Fits the relational history queries (section 8) and makes delete-all simple (HE-3); no code generation, which saves time |
 | D25 | No feature freeze: features may continue until the report weeks; bug fixes and evaluation still take priority from 30 Nov | Agreed 20 Nov (developer's decision) | Replaces the 2 Dec freeze in D20. Risk: features built after UAT are not covered by the UAT evidence |
+| D26 | Research question reframed (section 1): rep counting and selected visible form deviations, judged against the developer's labels. Aim for one dependable cue per exercise (split squat partial depth, wall slide uneven elbow height). Hip flexor stretch and W-pull dropped from v1; supersedes the Should part of D22. **Dependable** is defined before tuning: thresholds are tuned only on tuning recordings, and separate held-out recordings are used for evaluation; each cue reports (a) the share of labelled deviations it caught and (b) how often it fired on an ordinary rep. No pass mark is set in advance; both numbers are reported (amended 20 Nov) | Agreed 20 Nov | Without a physiotherapist (D21) the original question cannot be answered; depth and elbow asymmetry were clearly visible in the fixtures; one working cue per exercise is worth more than more exercises. Prompted by an external review of the idea and flow |
+| D27 | Red-flag questions get an action level: **urgent** (seek urgent medical care now, with a local emergency step), **check first** (speak to a doctor or physiotherapist before starting) or **out of scope** (this app is not designed for your situation; follow your clinician's advice). Questions are few, tied to the scope exclusions in section 2, and keep the source's symptom context. The advice screen shows the most urgent level answered yes. An all-no intake leads to exercise guidance worded so it does not imply medical clearance. Every yes still blocks the programme (NF-7 unchanged). Amended 20 Nov: urgent questions are asked first, and any yes ends the red-flag step at once and shows its advice, so nobody with an urgent answer has to answer the rest; each question's advice keeps its source's urgency (emergency care shown directly where the source says so); an all-no intake continues with "View my programme" | Agreed 20 Nov | A single routine referral screen loses the urgency of symptoms that guidance treats as an emergency; the source questionnaires give answer-specific follow-up |
+| D28 | Shorter first use: age confirmation combined with the introduction and disclaimer; the camera-privacy explanation moves to just before the camera permission request (still satisfies ON-3); the daily sitting time question and the desk-break rule are removed, and an emphasis question is kept only if its answer changes what v1 delivers (sets of wall slide or split squat) (amended 20 Nov); after the prescribed sets the main action is the next exercise, then Finish session | Agreed 20 Nov | Fewer steps before the first coached rep; questions whose answers cannot change the session are deferred; users must be able to finish a workout without help; UAT tests this with the task "complete your workout", observing whether participants recognise when they are finished |
+| D29 | Split squat each side (amended 20 Nov): the left leg is coached; finishing it records the left-side result and opens a right-side step with a spoken prompt ("Switch legs. Do the same number of reps at your own pace. This side isn't tracked. Tap Done when you finish."). The right side is self-paced and user-confirmed: **Done** completes the bilateral set, **Skip** keeps the left-side work without crediting the right. History marks the right side as self-reported, not measured | Agreed 20 Nov; timer replaced after review | Published dosage is per side, but right-side coaching would need new recordings and thresholds; elapsed time cannot show the reps were done; history must stay accurate about what the camera measured |
 
 ## 1. Introduction
 
@@ -44,7 +48,7 @@ The app helps sedentary people who already notice a postural concern do the righ
 
 **Positioning.** The app is a preventative self-management tool. It does not diagnose, treat, or replace a physiotherapist. Anyone reporting pain red flags is advised to see a professional and is not given a programme.
 
-**Core contribution.** Transparent, rule-based, on-device form coaching on a standard smartphone, evaluated against a physiotherapist's judgement. Research question: *can single-camera, rule-based pose estimation judge corrective exercise form as reliably as a physiotherapist?*
+**Core contribution.** Transparent, rule-based, on-device exercise coaching on a standard smartphone, evaluated against recorded, labelled reps. Research question (reframed 20 Nov, D26): *how accurately can a single phone camera count reps and detect selected, visible form deviations during wall slides and split squats?* (The earlier question, whether the app judges form as reliably as a physiotherapist, cannot be answered without a physiotherapist, D21.)
 
 ### Definitions
 
@@ -145,12 +149,12 @@ Priorities use MoSCoW: M = Must, S = Should, C = Could. Every Must has a testabl
 | ID | Requirement | Pri | Acceptance criterion |
 | --- | --- | --- | --- |
 | IQ-1 | User selects one or two concern regions (shoulders, hips) | M | Selection of 0 or 3+ regions is prevented |
-| IQ-2 | Ask red-flag questions before any programme is shown | M | Any red-flag answer routes to the professional-help screen and generates no programme |
-| IQ-3 | Ask context questions: daily sitting time, time available per session | M | Answers stored and used by the rule engine |
+| IQ-2 | Ask red-flag questions before any programme is shown | M | Any red-flag answer generates no programme and shows advice matching the most urgent level answered yes (D27) |
+| IQ-3 | Ask context questions: time available per session (daily sitting time removed, D28) | M | Answers stored and used by the rule engine |
 | IQ-4 | Ask per-region emphasis questions (e.g. overhead reach feels stiff; upper back tires by day's end) | M | Each answer maps to at least one rule in the rule table |
 | IQ-5 | Allow the user to retake intake | S | Retaking replaces the active programme; history is kept |
 
-Red-flag questions and their wording are drafted by the developer and confirmed by a physiotherapist (D5).
+Red-flag questions and their wording are drafted by the developer from published guidance, each with a cited source and an action level (D27). There is no clinical review (D21); this is reported as a limitation.
 
 ### 5.3 Rule engine and programme (RE)
 
@@ -228,8 +232,8 @@ Chosen for evidence and for camera coachability: standing or side-on, bodyweight
 | --- | --- | --- | --- | --- | --- |
 | Incline or wall push-up plus | Shoulders | Strengthening | Side | Elbow angle, shoulder–hip–ankle line, extra protraction at top | Dropped from v1 (D22). Protraction is subtle from landmarks |
 | Wall slide | Shoulders | Strengthening / mobility | Front or side (TBD) | Arm elevation angle, elbow height symmetry | Wall contact not visible |
-| Standing scapular retraction (W-pull) | Shoulders | Strengthening | Front | Elbow height and symmetry, shoulder shrug (ear–shoulder distance) | Retraction itself not directly visible |
-| Half-kneeling hip flexor stretch with pelvic tuck | Hips | Stretching | Side | Knee angles, trunk upright, hip extension | Pelvic tilt not measurable from landmarks |
+| Standing scapular retraction (W-pull) | Shoulders (dropped from v1, D26) | Strengthening | Front | Elbow height and symmetry, shoulder shrug (ear–shoulder distance) | Retraction itself not directly visible |
+| Half-kneeling hip flexor stretch with pelvic tuck | Hips (dropped from v1, D26) | Stretching | Side | Knee angles, trunk upright, hip extension | Pelvic tilt not measurable from landmarks |
 | Glute bridge, progressing to single-leg | Hips | Strengthening | Side | Hip extension at top, knee angle, pelvis level (single-leg) | Dropped from v1 (D22). Floor position; check occlusion |
 | Split squat | Hips | Strengthening | Side | Front knee angle, trunk lean, depth | Low |
 
@@ -330,7 +334,7 @@ These objectives replace the IR's non-measurable ones. Each maps to requirements
 | --- | --- | --- | --- |
 | O1 | Joint angles are accurate enough to coach | Compare app angles with a goniometer or manually annotated video on fixed poses | Mean absolute error per joint; ≤ 10° in-plane (*provisional*) (NF-3) |
 | O2 | Coaching runs in real time on a mid-range phone | Log frame rate and cue latency during sessions | ≥ 20 fps; cue latency ≤ 500 ms (*provisional*) (NF-1, NF-2) |
-| O3 | The app judges rep form consistently with a human rater | The developer performs scripted good and faulty reps; the app and the developer's labels are compared per rep. If possible a second person labels video of the developer independently | Cohen's kappa per exercise; moderate agreement or better (κ ≥ 0.41). Limitation: no physiotherapist (D21) |
+| O3 | The app judges rep form consistently with a human rater | The developer performs scripted good and faulty reps; the app and the developer's labels are compared per rep. If possible a second person labels video of the developer independently | Per cue: share of labelled deviations caught and rate of cues on ordinary reps, on held-out recordings (D26); Cohen's kappa per exercise; moderate agreement or better (κ ≥ 0.41). Limitation: no physiotherapist (D21) |
 | O4 | Users can complete the app's main tasks | UAT: 3 participants follow a task list (onboarding and intake, programme, one coached exercise, history); each task is recorded as completed or not | Task completion per scenario (NF-8). SUS deferred (D21) |
 | O5 | The rule engine is correct and safe | Unit tests over every rule-table entry and every red-flag path | 100% pass (RE-1, NF-7) |
 
@@ -347,7 +351,8 @@ Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 
 | Week | Build | Evaluation and report | Exit criterion |
 | --- | --- | --- | --- |
 | 1 (16–22 Nov) | Re-record split squat (D15); live coaching screen (FC-1, FC-4, FC-5, PP-1, PP-2, PP-5); onboarding and intake screens with the placeholder guard (ON-1–4, IQ-1–4, D19) | Draft red-flag questions and dosage from published sources | Coaching runs end to end on the iPhone for wall slide and split squat |
-| 2 (23–29 Nov) | O1 angle baseline and O2 with coaching running; thresholds set; Should exercises (D22); history and delete-data (HE-1, HE-3) | Start the design chapters | O1 and O2 measured; exercise list final |
+| 1–2 (20–27 Nov) | Red-flag action levels and sourced questions (D27); shorter flow and clear finish (D28); split squat right side (D29) | Developer chooses red-flag questions and levels from `docs/content/red-flag-research.md` | Red-flag content and flow changes merged before UAT |
+| 2 (23–29 Nov) | O1 angle baseline and O2 with coaching running; thresholds set and one dependable cue per exercise (D26); history and delete-data (HE-1, HE-3) | Start the design chapters | O1 and O2 measured; one cue per exercise working on fixtures |
 | 3 (30 Nov–6 Dec) | Android smoke test (NF-12); bug fixes; remaining features if needed (D25) | UAT with 3 participants (O4); record and label the developer's reps (O3) | Evaluation data collected |
 | 4 (7–13 Dec) | Bug fixes only | Analyse results; write the report | Report draft |
 | 5 (14–18 Dec) | None | Finish the report; presentation | Submitted |
@@ -366,7 +371,8 @@ Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 
 
 - [x] Supervisor approval of the pivot (D1)
 - [x] Choose the local storage package: `sqflite` (D24)
-- [ ] Draft red-flag questions, dosage and form thresholds from published sources, each with a citation (no physiotherapist review, D21)
+- [ ] Choose red-flag questions and their action levels (D27) and the dosage for wall slide and split squat from `docs/content/` research (drafted 20 Nov); set form thresholds from the baseline
+- [ ] Confirm the local emergency step for urgent red-flag advice (Malaysia, D27)
 - [ ] Set form-rule thresholds after the Increment 1 baseline
 - [x] Decide wall slide camera view: front view (spike, 26 Oct)
 - [ ] Update IR problem statements and objectives to match this spec

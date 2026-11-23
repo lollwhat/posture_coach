@@ -13,6 +13,7 @@ export 'fixtures/fixture_recorder.dart';
 export 'fixtures/pose_fixture.dart';
 export 'fixtures/recording_script.dart';
 export 'geometry/geometry.dart';
+export 'history/history_records.dart';
 export 'pose/joint.dart';
 export 'pose/landmark.dart';
 export 'pose/landmark_smoother.dart';

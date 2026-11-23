@@ -26,6 +26,9 @@ const _allowedDependencies = {
   'google_mlkit_pose_detection',
   'path_provider',
   'shared_preferences',
+  // Local SQLite database for history (D24): platform channels to the
+  // system SQLite, no network.
+  'sqflite',
 };
 
 /// APIs that open network connections (`dart:io`, `dart:html`).
@@ -44,10 +47,10 @@ final _cameraSaveApi = RegExp(r'\b(takePicture|startVideoRecording|saveTo)\b');
 const _fileWriteAllowList = {'lib/platform/storage/fixture_file_store.dart'};
 
 /// Concrete storage: what the coaching path must never reach. Persistence
-/// (e.g. session summaries, Increment 4) goes through a repository
-/// interface whose implementation is wired in `lib/main.dart`.
+/// (session history, D24) goes through a repository interface whose
+/// implementation is wired in `lib/main.dart`.
 bool _isStorage(String path) => path.startsWith('lib/platform/storage/');
-const _storagePackages = {'path_provider', 'shared_preferences'};
+const _storagePackages = {'path_provider', 'shared_preferences', 'sqflite'};
 
 final _directive = RegExp(
   r'''^\s*(?:import|export|part)\s+(['"][^;]*);''',

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/coaching/coaching_screen.dart';
+import '../features/history/history_providers.dart';
+import '../features/history/history_screen.dart';
 import '../features/intake/intake_controller.dart';
 import '../features/intake/intake_screen.dart';
 import '../features/intake/professional_advice_screen.dart';
@@ -102,6 +104,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.programme,
         builder: (_, _) => const _ProgrammeRoute(),
       ),
+      GoRoute(path: Routes.history, builder: (_, _) => const HistoryScreen()),
       GoRoute(
         path: Routes.coachPattern,
         builder: (_, state) =>
@@ -164,26 +167,44 @@ class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
       programme: programme,
       showPlaceholderBanner: gate is ContentReady && gate.showPlaceholderBanner,
       completed: ref.watch(programmeRunProvider),
+      saveFailed:
+          ref.watch(currentSessionProvider.select((s) => s.saveFailed)) ||
+          ref.watch(storedAtStartProvider.select((s) => s.notSaved)),
       onStartExercise: _start,
+      onOpenHistory: () => context.push<void>(Routes.history),
     );
   }
 }
 
 /// Coaches one programme exercise with its prescribed reps or hold time,
-/// then marks it done and returns to the programme. The side facing the
-/// camera comes from the exercise data (D15).
-class _CoachingRoute extends ConsumerWidget {
+/// then saves the set to history (HE-1) and returns to the programme. The
+/// side facing the camera comes from the exercise data (D15).
+class _CoachingRoute extends ConsumerStatefulWidget {
   const _CoachingRoute({required this.exerciseId});
 
   final String exerciseId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CoachingRoute> createState() => _CoachingRouteState();
+}
+
+class _CoachingRouteState extends ConsumerState<_CoachingRoute> {
+  /// When the screen opened: the set's start time.
+  late final DateTime _startedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _startedAt = ref.read(clockProvider)();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final exercise = ref
         .watch(intakeControllerProvider)
         .programme
         ?.exercises
-        .where((e) => e.exerciseId == exerciseId)
+        .where((e) => e.exerciseId == widget.exerciseId)
         .firstOrNull;
     // The redirect only lets this route open for a programme exercise.
     if (exercise == null) return const SizedBox.shrink();
@@ -192,7 +213,15 @@ class _CoachingRoute extends ConsumerWidget {
       targetReps: exercise.reps,
       targetHoldSeconds: exercise.holdSeconds,
       onFinished: (summary) {
-        ref.read(programmeRunProvider.notifier).record(summary);
+        // Saving finishes in the background; the programme shows the set
+        // at once.
+        ref
+            .read(currentSessionProvider.notifier)
+            .record(
+              summary,
+              exerciseName: exercise.name,
+              startedAt: _startedAt,
+            );
         if (context.canPop()) {
           context.pop();
         } else {

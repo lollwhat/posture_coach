@@ -1,3 +1,4 @@
+import '../coaching/json_read.dart';
 import 'programme_rule_table.dart';
 
 /// One exercise in a generated programme, with its dosage and the reasons it
@@ -24,6 +25,53 @@ final class ProgrammeExercise {
       );
     }
   }
+
+  /// Reads what [toJson] wrote. Throws [FormatException] if [json] is
+  /// malformed, or [ArgumentError] if it has no reason.
+  factory ProgrammeExercise.fromJson(Map<String, Object?> json) =>
+      ProgrammeExercise(
+        exerciseId: readString(json, 'exerciseId', 'Programme exercise'),
+        name: readString(json, 'name', 'Programme exercise'),
+        region: switch (json['region']) {
+          null => null,
+          final String s => s,
+          _ => throw const FormatException(
+            'Programme exercise: "region" must be a string',
+          ),
+        },
+        block: ExerciseBlock.fromName(
+          readString(json, 'block', 'Programme exercise'),
+        ),
+        sets: readInt(json, 'sets', 'Programme exercise'),
+        reps: readOptionalInt(json, 'reps', 'Programme exercise'),
+        holdSeconds: readOptionalInt(json, 'holdSeconds', 'Programme exercise'),
+        perSide: switch (json['perSide']) {
+          final bool b => b,
+          _ => throw const FormatException(
+            'Programme exercise: "perSide" must be true or false',
+          ),
+        },
+        reasons: readStrings(json, 'reasons', 'Programme exercise'),
+        estimatedSeconds: readInt(
+          json,
+          'estimatedSeconds',
+          'Programme exercise',
+        ),
+      );
+
+  /// For storage; [ProgrammeExercise.fromJson] reads it back.
+  Map<String, Object?> toJson() => {
+    'exerciseId': exerciseId,
+    'name': name,
+    'region': region,
+    'block': block.name,
+    'sets': sets,
+    'reps': reps,
+    'holdSeconds': holdSeconds,
+    'perSide': perSide,
+    'reasons': reasons,
+    'estimatedSeconds': estimatedSeconds,
+  };
 
   final String exerciseId;
   final String name;
@@ -98,6 +146,32 @@ final class Programme {
   }) : exercises = List.unmodifiable(exercises),
        omittedForTime = List.unmodifiable(omittedForTime),
        omittedWithoutCoaching = List.unmodifiable(omittedWithoutCoaching);
+
+  /// Reads what [toJson] wrote. Throws [FormatException] if [json] is
+  /// malformed.
+  factory Programme.fromJson(Map<String, Object?> json) => Programme(
+    ruleTableVersion: readString(json, 'ruleTableVersion', 'Programme'),
+    sessionSeconds: readInt(json, 'sessionSeconds', 'Programme'),
+    exercises: [
+      for (final e in readMaps(json, 'exercises', 'Programme'))
+        ProgrammeExercise.fromJson(e),
+    ],
+    omittedForTime: readStrings(json, 'omittedForTime', 'Programme'),
+    omittedWithoutCoaching: readStrings(
+      json,
+      'omittedWithoutCoaching',
+      'Programme',
+    ),
+  );
+
+  /// For storage; [Programme.fromJson] reads it back.
+  Map<String, Object?> toJson() => {
+    'ruleTableVersion': ruleTableVersion,
+    'sessionSeconds': sessionSeconds,
+    'exercises': [for (final e in exercises) e.toJson()],
+    'omittedForTime': omittedForTime,
+    'omittedWithoutCoaching': omittedWithoutCoaching,
+  };
 
   /// The rule table this programme was built from (RE-5).
   final String ruleTableVersion;

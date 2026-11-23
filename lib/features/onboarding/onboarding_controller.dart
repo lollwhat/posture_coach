@@ -53,6 +53,10 @@ final class OnboardingController extends Notifier<OnboardingState> {
     await _update(state.record.copyWith(privacyAcknowledged: true));
   }
 
+  /// Back to nothing accepted, after the user deleted their data (HE-3).
+  /// The stored record is cleared by the caller.
+  void reset() => state = const OnboardingState(record: OnboardingRecord());
+
   Future<void> _update(OnboardingRecord record) async {
     if (state.underAge) return;
     state = OnboardingState(record: record);

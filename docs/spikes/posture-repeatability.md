@@ -2,7 +2,7 @@
 
 Gate for D31 (`docs/requirements.md` section 0). Question: is the side-view posture measurement repeatable enough that a change between two weekly checks could be real, rather than noise?
 
-Status: protocol ready, **not run yet**. Branch: `spike/posture-repeatability`.
+Status: run once, 26 Nov 2026 (one session, one person). Result: **partial on a single capture; pass, narrowly, if a weekly check averages 3 captures**, which needs a second-day session to confirm. Code: PR #21, diagnostics PR #22.
 
 ## What is measured
 
@@ -70,4 +70,36 @@ If it fails: v1 ships coaching only, and this spike is reported as a finding. Co
 
 ## Results
 
-Not run yet.
+Run on 26 Nov 2026: iPhone 16 Plus, iOS 27.2.1, profile build with recording mode (Developer tools), front camera, medium resolution. Developer only, left side near, same clothing and light. Every trial counted; none was deleted.
+
+Trial 1 was taken earlier the same day, as a first try with the diagnostics build, and was then kept as the first condition A trial. Condition A was run before condition B.
+
+Head angle per trial (median of a 3 s capture, degrees):
+
+| Condition | Trials | Values |
+| --- | --- | --- |
+| A: phone left in place | 11 | 75.4, 70.3, 71.5, 70.0, 68.2, 67.3, 74.8, 69.9, 68.0, 70.7, 70.6 |
+| B: phone re-placed | 10 | 69.0, 70.7, 71.1, 70.0, 68.9, 70.4, 69.9, 67.9, 70.5, 68.8 |
+
+Within a capture the frame-to-frame SD (smoothed) was 0.4° to 1.8°, and every frame was measurable.
+
+| | SD | MDC95, 1 capture | 3 captures averaged | Captures to reach ≤ 3.38° |
+| --- | --- | --- | --- | --- |
+| A | 2.57° | 7.1° | 4.1° | 5 |
+| B | 1.02° | 2.8° | 1.6° | 1 |
+| Pooled (A and B) | 1.99° | 5.5° | 3.2° | 3 |
+
+Shoulder ahead of hip: SD 0.020 (A) and 0.013 (B) torso lengths, MDC95 0.055 and 0.036. No published reference exists in these units, so it is reported only.
+
+**Against the decision rule**
+- A single capture is **partial** on the pooled estimate (5.5°, within the 5.9° hand-marked photo benchmark), and **fails** on condition A alone (7.1°).
+- Averaging 3 captures **passes** on the pooled estimate (3.2° ≤ 3.38°), with little margin, and is partial on condition A alone (4.1°).
+- Condition B alone passes with 1 capture (2.8°). This is not taken at face value; see below.
+
+**Reading it honestly**
+- **Condition B was less noisy than A**, the opposite of what was expected, so the phone's placement term (SD_B² − SD_A²) came out negative. In this session, picking the phone up and putting it back added no detectable noise. The likelier explanations are order and practice: A came first, and its two highest values are trial 1 (taken earlier in the day) and trial 7. Without trial 1, A's SD is 2.12° (MDC95 5.9°). No trial is excluded from the results above; that would be choosing data after seeing it.
+- **One session cannot show day-to-day variation.** Trial 1, the only one from a different time, sits about 5° above the rest. A weekly check faces that variation (clothing, time of day, tiredness), so the real MDC is likely larger than this session suggests.
+- **Frame rate fell during condition B**, from 84–90 frames per capture (about 29 fps) to 75 (25 fps), and to 61 (20 fps) on the last trial. The phone was probably warming up. Every frame was still measurable, but it is a note for NF-1.
+
+**Decision (D31)**
+The posture check goes ahead as a **3-capture check**: three side-view captures, stepping out of the picture between them, averaged (about a minute). It goes ahead on condition that a second-day session confirms it: 3 captures on each of at least 3 different days, with condition B run first, so the pooled MDC95 of the averaged check stays ≤ 3.38°. If it does not, the check ships as a snapshot only (partial), with no claim of change over time.

@@ -72,6 +72,46 @@ final class ProgrammeRuleEngine {
     final RedFlagsCleared cleared => _afterClearance(cleared, response),
   };
 
+  /// [programme] with at least [sets] sets of every exercise (D30), its
+  /// time estimates recomputed; exercises the rules already gave more sets
+  /// keep them. [reason] is added to each exercise whose sets went up
+  /// (RE-2). Null if that would exceed the programme's session time (RE-4),
+  /// or if an exercise is not in this rule table.
+  Programme? withSetsPerExercise(
+    Programme programme,
+    int sets, {
+    String? reason,
+  }) {
+    final exercises = <ProgrammeExercise>[];
+    for (final e in programme.exercises) {
+      final catalogue = table.exercises[e.exerciseId];
+      if (catalogue == null) return null;
+      final n = e.sets > sets ? e.sets : sets;
+      exercises.add(
+        ProgrammeExercise(
+          exerciseId: e.exerciseId,
+          name: e.name,
+          region: e.region,
+          block: e.block,
+          sets: n,
+          reps: e.reps,
+          holdSeconds: e.holdSeconds,
+          perSide: e.perSide,
+          reasons: [...e.reasons, if (reason != null && n > e.sets) reason],
+          estimatedSeconds: table.timing.secondsFor(catalogue, n),
+        ),
+      );
+    }
+    final result = Programme(
+      ruleTableVersion: programme.ruleTableVersion,
+      sessionSeconds: programme.sessionSeconds,
+      exercises: exercises,
+      omittedForTime: programme.omittedForTime,
+      omittedWithoutCoaching: programme.omittedWithoutCoaching,
+    );
+    return result.estimatedSeconds > result.sessionSeconds ? null : result;
+  }
+
   ProgrammeResult _afterClearance(
     RedFlagsCleared clearance,
     IntakeResponse response,

@@ -7,6 +7,7 @@ import '../../app/routes.dart';
 import '../intake/intake_controller.dart';
 import '../onboarding/onboarding_controller.dart';
 import '../programme/programme_screen.dart' show completedSetText;
+import '../programme/set_progression.dart' show feelRatingText;
 import 'history_providers.dart';
 import 'user_data_store.dart';
 
@@ -134,6 +135,12 @@ class _SessionCard extends StatelessWidget {
               '${session.completed ? 'Programme completed' : 'Partly done'}',
               style: text.bodySmall,
             ),
+            if (session.feelRating case final rating?)
+              Text(
+                'How it felt: ${feelRatingText(rating)}',
+                key: ValueKey('feel_${session.id}'),
+                style: text.bodySmall,
+              ),
             const SizedBox(height: 8),
             for (final set in session.sets) ...[
               Text('${set.exerciseName}: ${completedSetText(set)}'),

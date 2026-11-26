@@ -4,6 +4,7 @@ import '../coaching/live_coach.dart';
 import '../coaching/measurement.dart';
 import '../rules/intake.dart';
 import '../rules/programme.dart';
+import '../rules/set_progression.dart';
 
 /// A generated programme as stored (spec section 8): the [intake] it came
 /// from, an [id] and when it was created. The rule-table version is part of
@@ -254,6 +255,7 @@ final class SessionRecord {
     required this.completed,
     required List<CompletedSet> sets,
     this.finishedAt,
+    this.feelRating,
   }) : sets = List.unmodifiable(sets);
 
   final int id;
@@ -266,6 +268,10 @@ final class SessionRecord {
   /// When the user tapped Finish session (D28), or null while the session
   /// is open. A finished session takes no more sets.
   final DateTime? finishedAt;
+
+  /// The user's answer to "How did that feel?" on the summary (D30), or
+  /// null if they did not answer.
+  final FeelRating? feelRating;
 
   /// In the order they were done. Unmodifiable.
   final List<CompletedSet> sets;
@@ -291,6 +297,7 @@ final class SessionRecord {
     bool? completed,
     List<CompletedSet>? sets,
     DateTime? finishedAt,
+    FeelRating? feelRating,
   }) => SessionRecord(
     id: id ?? this.id,
     programmeId: programmeId,
@@ -298,6 +305,7 @@ final class SessionRecord {
     completed: completed ?? this.completed,
     sets: sets ?? this.sets,
     finishedAt: finishedAt ?? this.finishedAt,
+    feelRating: feelRating ?? this.feelRating,
   );
 
   /// For comparison in tests and debugging.
@@ -307,6 +315,7 @@ final class SessionRecord {
     'startedAtUs': startedAt.microsecondsSinceEpoch,
     'completed': completed,
     'finishedAtUs': finishedAt?.microsecondsSinceEpoch,
+    'feelRating': feelRating?.name,
     'sets': [for (final s in sets) s.toJson()],
   };
 }

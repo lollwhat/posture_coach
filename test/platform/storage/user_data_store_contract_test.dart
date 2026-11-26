@@ -4,7 +4,8 @@
 ///
 /// Covers HE-1 (sessions round-trip and keep their order), FC-7 (rep-level
 /// form flags with rule ids), RE-5 (each programme keeps its rule-table
-/// version) and HE-3 / NF-5 (delete-all leaves nothing, settings included).
+/// version), RE-6 / D30 (feel ratings and set levels) and HE-3 / NF-5
+/// (delete-all leaves nothing, settings included).
 library;
 
 import 'dart:convert';
@@ -538,7 +539,69 @@ void _contract(_Factory create) {
       await expectLater(store.addSet(999, _hold(_t0)), throwsArgumentError);
       await expectLater(store.markCompleted(999), throwsArgumentError);
       await expectLater(store.finishSession(999, _t0), throwsArgumentError);
+      await expectLater(
+        store.rateSession(999, FeelRating.tooEasy),
+        throwsArgumentError,
+      );
       expect(await store.sessions(), isEmpty);
+    });
+  });
+
+  group('feel rating and set level (D30, RE-6)', () {
+    setUp(() async {
+      await store.saveProgramme(_programme('p1'));
+      await store.saveProgramme(_programme('p2'));
+    });
+
+    test('a session has no rating until rated, and each rating is stored '
+        'for that session only', () async {
+      final one = await store.startSession(programmeId: 'p1', startedAt: _t0);
+      final two = await store.startSession(
+        programmeId: 'p1',
+        startedAt: _t0.add(const Duration(hours: 1)),
+      );
+      expect((await store.latestSession())!.feelRating, isNull);
+      for (final rating in FeelRating.values) {
+        await store.rateSession(one, rating);
+        final byId = {for (final s in await store.sessions()) s.id: s};
+        expect(byId[one]!.feelRating, rating);
+        expect(byId[two]!.feelRating, isNull);
+      }
+
+      final reopen = subject.reopen;
+      if (reopen == null) return;
+      final reopened = await reopen();
+      final again = {for (final s in await reopened.sessions()) s.id: s};
+      expect(again[one]!.feelRating, FeelRating.values.last);
+      expect(again[two]!.feelRating, isNull);
+    });
+
+    test('a programme starts at 1 set; a saved level is read back for that '
+        'programme only and replaces the earlier one', () async {
+      expect(await store.setLevel('p1'), SetLevel());
+      expect(await store.setLevel('never-stored'), SetLevel());
+      await store.saveSetLevel('p1', SetLevel(sets: 1, offerAnsweredAfter: 4));
+      await store.saveSetLevel('p1', SetLevel(sets: 2, offerAnsweredAfter: 5));
+      expect(
+        await store.setLevel('p1'),
+        SetLevel(sets: 2, offerAnsweredAfter: 5),
+      );
+      expect(await store.setLevel('p2'), SetLevel());
+
+      final reopen = subject.reopen;
+      if (reopen == null) return;
+      final reopened = await reopen();
+      expect(
+        await reopened.setLevel('p1'),
+        SetLevel(sets: 2, offerAnsweredAfter: 5),
+      );
+    });
+
+    test('a level for an unknown programme is an ArgumentError', () async {
+      await expectLater(
+        store.saveSetLevel('nope', SetLevel(sets: 2)),
+        throwsArgumentError,
+      );
     });
   });
 
@@ -598,6 +661,8 @@ void _contract(_Factory create) {
           ),
         );
         await store.markCompleted(s);
+        await store.rateSession(s, FeelRating.aboutRight);
+        await store.saveSetLevel(id, SetLevel(sets: 2, offerAnsweredAfter: s));
       }
     }
 
@@ -610,6 +675,8 @@ void _contract(_Factory create) {
       expect(await store.programme('p2'), isNull);
       expect(await store.sessions(), isEmpty);
       expect(await store.latestSession(), isNull);
+      expect(await store.setLevel('p1'), SetLevel());
+      expect(await store.setLevel('p2'), SetLevel());
       expect(await subject.settings.loadOnboarding(), const OnboardingRecord());
     });
 
@@ -621,6 +688,7 @@ void _contract(_Factory create) {
       final reopened = await reopen();
       expect(await reopened.latestProgramme(), isNull);
       expect(await reopened.sessions(), isEmpty);
+      expect(await reopened.setLevel('p1'), SetLevel());
     });
 
     test('the store works as new afterwards', () async {
@@ -633,6 +701,9 @@ void _contract(_Factory create) {
       _expectSameProgramme(await store.latestProgramme(), p);
       expect((await store.sessions()).single.sets, hasLength(1));
       expect((await store.sessions()).single.completed, isFalse);
+      expect((await store.sessions()).single.feelRating, isNull);
+      // The set level saved before delete-all does not come back.
+      expect(await store.setLevel('p1'), SetLevel());
     });
   });
 }
@@ -774,6 +845,62 @@ void _sqliteOnly() {
     await store.close();
   });
 
+  test('a version-4 database is upgraded: sessions keep their history with '
+      'no rating, and programmes start at 1 set (D30)', () async {
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 4,
+        onCreate: (db, _) async {
+          for (final step in SqliteUserDataStore.migrations.take(4)) {
+            for (final sql in step) {
+              await db.execute(sql);
+            }
+          }
+        },
+      ),
+    );
+    await old.insert('programmes', {
+      'id': 'p1',
+      'created_at_us': _t0.microsecondsSinceEpoch,
+      'rule_table_version': 'rules-1',
+      'intake_json': jsonEncode(_programme('p1').intake.toJson()),
+      'programme_json': jsonEncode(_programme('p1').programme.toJson()),
+    });
+    await old.insert('sessions', {
+      'programme_id': 'p1',
+      'started_at_us': _t0.microsecondsSinceEpoch,
+      'finished_at_us': _t0.microsecondsSinceEpoch,
+    });
+    await old.close();
+
+    final store = await open();
+    final session = (await store.sessions()).single;
+    expect(session.feelRating, isNull);
+    expect(session.finishedAt, _t0);
+    expect(await store.setLevel('p1'), SetLevel());
+    await store.rateSession(session.id, FeelRating.tooHard);
+    expect((await store.latestSession())!.feelRating, FeelRating.tooHard);
+    await store.close();
+  });
+
+  test('the database rejects a rating or set count outside D30', () async {
+    final store = await open();
+    await store.saveProgramme(_programme('p1'));
+    final s = await store.startSession(programmeId: 'p1', startedAt: _t0);
+    await store.close();
+    final db = await databaseFactoryFfi.openDatabase(path);
+    await expectLater(
+      db.update('sessions', {'feel_rating': 'fine'}, where: 'id = $s'),
+      throwsA(isA<DatabaseException>()),
+    );
+    await expectLater(
+      db.insert('set_levels', {'programme_id': 'p1', 'sets': 3}),
+      throwsA(isA<DatabaseException>()),
+    );
+    await db.close();
+  });
+
   test('a self-reported side adds one row of its own and no rep or form '
       'event rows (D29)', () async {
     final store = await open();
@@ -841,6 +968,8 @@ void _sqliteOnly() {
         ],
       ),
     );
+    await store.rateSession(s, FeelRating.tooEasy);
+    await store.saveSetLevel('p1', SetLevel(sets: 2, offerAnsweredAfter: s));
     expect(_fileHas(path, 'marker_rule_zq'), isTrue);
 
     await store.deleteAll();

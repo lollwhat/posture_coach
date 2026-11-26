@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../history/history_providers.dart';
 import '../intake/intake_controller.dart';
+import 'set_progression.dart';
 
 /// Today's workout on the current programme: the sets done so far, and
 /// whether saving any of them failed.
@@ -106,9 +107,8 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
     required DateTime startedAt,
     Side? coachedSide,
   }) {
-    final intake = ref.read(intakeControllerProvider);
-    final programme = intake.programme;
-    final programmeId = intake.programmeId;
+    final programme = ref.read(activeProgrammeProvider);
+    final programmeId = ref.read(intakeControllerProvider).programmeId;
     if (programme == null || programmeId == null) return Future.value();
 
     final set = CompletedSet.of(
@@ -195,7 +195,7 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
       ...current.sets.take(current.sets.length - 1),
       last.withOtherSide(other),
     ];
-    final programme = ref.read(intakeControllerProvider).programme;
+    final programme = ref.read(activeProgrammeProvider);
     final completed = programme != null && coversProgramme(programme, sets);
     final wasCompleted = current.completed;
     state = CurrentSession(
@@ -245,6 +245,19 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
       // Never stored: its sets already failed to save, and the programme
       // screen says so.
       if (known == null || known.startedAt != finished.startedAt) return;
+      // Finish may come before the first save returned the session's id:
+      // the D30 offer must name the stored session.
+      final shown = state.finished;
+      if (ref.mounted &&
+          shown != null &&
+          shown.id == 0 &&
+          shown.startedAt == finished.startedAt) {
+        state = CurrentSession(
+          session: state.session,
+          saveFailed: state.saveFailed,
+          finished: shown.copyWith(id: known.id),
+        );
+      }
       try {
         await repository.finishSession(known.id, finished.finishedAt!);
       } on Exception {
@@ -253,6 +266,29 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
       if (ref.mounted) ref.invalidate(historyProvider);
     });
     return finished;
+  }
+
+  /// Stores the user's answer to "How did that feel?" for the session just
+  /// finished (D30), replacing an earlier answer. Does nothing without a
+  /// finished session. The rating shows at once; storing runs after the
+  /// session's other saves.
+  Future<void> rate(FeelRating rating) {
+    final finished = state.finished;
+    if (finished == null) return Future.value();
+    final rated = finished.copyWith(feelRating: rating);
+    state = CurrentSession(saveFailed: state.saveFailed, finished: rated);
+    final repository = ref.read(sessionRepositoryProvider);
+    return _queue = _queue.then((_) async {
+      final known = _stored;
+      // Never stored: the summary already says so.
+      if (known == null || known.startedAt != rated.startedAt) return;
+      try {
+        await repository.rateSession(known.id, rating);
+      } on Exception {
+        _saveFailed();
+      }
+      if (ref.mounted) ref.invalidate(historyProvider);
+    });
   }
 
   /// The set stays on screen; history lacks it.
@@ -283,9 +319,7 @@ final programmeRunProvider = Provider<Map<String, List<CompletedSet>>>(
 /// exercise, or Finish session once every exercise has its sets. Null
 /// without a programme or for one with no exercises.
 final nextStepProvider = Provider<NextStep?>((ref) {
-  final programme = ref.watch(
-    intakeControllerProvider.select((s) => s.programme),
-  );
+  final programme = ref.watch(activeProgrammeProvider);
   if (programme == null) return null;
   return nextStep(programme, ref.watch(currentSessionProvider).sets);
 });

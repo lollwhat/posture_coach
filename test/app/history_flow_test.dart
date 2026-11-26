@@ -797,6 +797,17 @@ final class _FlakyAddSet implements UserDataStore {
       _inner.finishSession(sessionId, at);
 
   @override
+  Future<void> rateSession(int sessionId, FeelRating rating) =>
+      _inner.rateSession(sessionId, rating);
+
+  @override
+  Future<SetLevel> setLevel(String programmeId) => _inner.setLevel(programmeId);
+
+  @override
+  Future<void> saveSetLevel(String programmeId, SetLevel level) =>
+      _inner.saveSetLevel(programmeId, level);
+
+  @override
   Future<List<SessionRecord>> sessions() => _inner.sessions();
 
   @override
@@ -846,6 +857,17 @@ final class _FailingSessions implements UserDataStore {
   @override
   Future<void> finishSession(int sessionId, DateTime at) =>
       _inner.finishSession(sessionId, at);
+
+  @override
+  Future<void> rateSession(int sessionId, FeelRating rating) =>
+      _inner.rateSession(sessionId, rating);
+
+  @override
+  Future<SetLevel> setLevel(String programmeId) => _inner.setLevel(programmeId);
+
+  @override
+  Future<void> saveSetLevel(String programmeId, SetLevel level) =>
+      _inner.saveSetLevel(programmeId, level);
 
   @override
   Future<List<SessionRecord>> sessions() => _inner.sessions();

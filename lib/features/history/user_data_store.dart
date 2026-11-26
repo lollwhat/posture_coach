@@ -17,6 +17,14 @@ abstract interface class ProgrammeRepository {
 
   /// The programme with [id], or null.
   Future<SavedProgramme?> programme(String id);
+
+  /// The set level of programme [programmeId] (D30): 1 set with no
+  /// answered offer until [saveSetLevel] stores another.
+  Future<SetLevel> setLevel(String programmeId);
+
+  /// Stores [level] for programme [programmeId], replacing any earlier one
+  /// (D30, RE-6). Throws [ArgumentError] if the programme is not stored.
+  Future<void> saveSetLevel(String programmeId, SetLevel level);
 }
 
 /// Workout history (HE-1): sessions, their sets, each rep's form flags.
@@ -47,6 +55,11 @@ abstract interface class SessionRepository {
   /// more sets. Throws [ArgumentError] if it does not exist.
   Future<void> finishSession(int sessionId, DateTime at);
 
+  /// Stores the user's answer to "How did that feel?" for the session
+  /// (D30), replacing an earlier answer. Throws [ArgumentError] if it does
+  /// not exist.
+  Future<void> rateSession(int sessionId, FeelRating rating);
+
   /// Every session, newest first (by start time, then by id).
   Future<List<SessionRecord>> sessions();
 
@@ -58,8 +71,8 @@ abstract interface class SessionRepository {
 /// place, so it can all be deleted at once (HE-3, NF-5).
 abstract interface class UserDataStore
     implements ProgrammeRepository, SessionRepository {
-  /// Deletes every programme, intake and session, leaving nothing to read
-  /// back.
+  /// Deletes every programme, intake, set level and session (with its
+  /// feel rating), leaving nothing to read back.
   Future<void> deleteAll();
 }
 
@@ -77,6 +90,7 @@ final class InMemoryUserDataStore implements UserDataStore {
 
   final Future<void> Function()? _alsoDelete;
   final _programmes = <String, _StoredProgramme>{};
+  final _setLevels = <String, ({int sets, int? answeredAfter})>{};
   final _sessions = <int, _StoredSession>{};
   var _nextSessionId = 1;
 
@@ -107,6 +121,24 @@ final class InMemoryUserDataStore implements UserDataStore {
 
   @override
   Future<SavedProgramme?> programme(String id) async => _programmes[id]?.read();
+
+  @override
+  Future<SetLevel> setLevel(String programmeId) async =>
+      switch (_setLevels[programmeId]) {
+        final l? => SetLevel(sets: l.sets, offerAnsweredAfter: l.answeredAfter),
+        null => SetLevel(),
+      };
+
+  @override
+  Future<void> saveSetLevel(String programmeId, SetLevel level) async {
+    if (!_programmes.containsKey(programmeId)) {
+      throw ArgumentError.value(programmeId, 'programmeId', 'not stored');
+    }
+    _setLevels[programmeId] = (
+      sets: level.sets,
+      answeredAfter: level.offerAnsweredAfter,
+    );
+  }
 
   @override
   Future<int> startSession({
@@ -163,6 +195,11 @@ final class InMemoryUserDataStore implements UserDataStore {
     _session(sessionId).finishedAtUs = at.microsecondsSinceEpoch;
   }
 
+  @override
+  Future<void> rateSession(int sessionId, FeelRating rating) async {
+    _session(sessionId).feelRating = rating.name;
+  }
+
   _StoredSession _session(int id) =>
       _sessions[id] ?? (throw ArgumentError.value(id, 'sessionId', 'unknown'));
 
@@ -185,6 +222,7 @@ final class InMemoryUserDataStore implements UserDataStore {
   Future<void> deleteAll() async {
     await _alsoDelete?.call();
     _programmes.clear();
+    _setLevels.clear();
     _sessions.clear();
   }
 }
@@ -226,6 +264,7 @@ final class _StoredSession {
   final int startedAtUs;
   var completed = false;
   int? finishedAtUs;
+  String? feelRating;
   final sets = <String>[];
 
   SessionRecord read() => SessionRecord(
@@ -237,6 +276,10 @@ final class _StoredSession {
       final us? => DateTime.fromMicrosecondsSinceEpoch(us),
       null => null,
     },
+    feelRating: switch (feelRating) {
+      final name? => FeelRating.fromName(name),
+      null => null,
+    },
     sets: [
       for (final s in sets)
         CompletedSet.fromJson(jsonDecode(s) as Map<String, Object?>),
@@ -245,7 +288,8 @@ final class _StoredSession {
 }
 
 /// Deletes everything the app stored about the user (HE-3, NF-5):
-/// programmes, intakes and sessions in [store], and every setting,
+/// programmes, intakes, set levels and sessions with their feel ratings
+/// in [store] (D30), and every setting,
 /// including onboarding acceptance, in [settings].
 ///
 /// Developer fixture recordings (build-flag recording mode only) are not

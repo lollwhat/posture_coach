@@ -1,7 +1,7 @@
 {
-  "ruleTableVersion": "0.2.0",
+  "ruleTableVersion": "0.3.0",
   "status": "placeholder",
-  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER rule table for building and testing the rule engine; not for users. Exercises are the provisional list in spec 7.1; rules are the illustrative ones in spec 7.2. Every set, rep and hold figure is a stand-in, not a prescription. The 7.2 rule 'has 10 minutes or less: use the shortest programme variant' is not a rule entry: the engine trims every programme to the stated session time (RE-4). D28 removed the desk-break rule and catalogue entry and the rules for questions that cannot change wall slide or split squat sets.",
+  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER rule table for building and testing the rule engine; not for users. Exercises are the provisional list in spec 7.1; rules are the illustrative ones in spec 7.2. Every set, rep and hold figure is a stand-in, not a prescription. The 7.2 rule 'has 10 minutes or less: use the shortest programme variant' is not a rule entry: the engine trims every programme to the stated session time (RE-4). D28 removed the desk-break rule and catalogue entry and the rules for questions that cannot change wall slide or split squat sets. D30 (0.3.0): every exercise starts at 1 set (ACSM: a single set is enough for novices); the user's feel rating offers a second set (RE-6). Wall slide and split squat reps are 10, from docs/content/dosage-research.md. D30 also removed the overhead-stiffness rule: under 'every exercise starts at 1 set' its added wall slide set had no place, so its question changes nothing (D28).",
   "timing": {
     "secondsPerRep": 4,
     "restSecondsBetweenSets": 30,
@@ -16,7 +16,7 @@
       "region": "shoulders",
       "block": "strengthening",
       "dosage": {
-        "sets": 2,
+        "sets": 1,
         "minSets": 1,
         "reps": 8
       },
@@ -29,7 +29,7 @@
       "region": "shoulders",
       "block": "strengthening",
       "dosage": {
-        "sets": 2,
+        "sets": 1,
         "minSets": 1,
         "reps": 8
       },
@@ -42,9 +42,9 @@
       "region": "shoulders",
       "block": "mobility",
       "dosage": {
-        "sets": 2,
+        "sets": 1,
         "minSets": 1,
-        "reps": 8
+        "reps": 10
       },
       "status": "placeholder",
       "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1, which lists it as strengthening / mobility; block and dosage are stand-ins."
@@ -55,9 +55,9 @@
       "region": "hips",
       "block": "strengthening",
       "dosage": {
-        "sets": 2,
+        "sets": 1,
         "minSets": 1,
-        "reps": 8,
+        "reps": 10,
         "perSide": true
       },
       "status": "placeholder",
@@ -69,7 +69,7 @@
       "region": "hips",
       "block": "strengthening",
       "dosage": {
-        "sets": 2,
+        "sets": 1,
         "minSets": 1,
         "reps": 8
       },
@@ -82,7 +82,7 @@
       "region": "hips",
       "block": "stretching",
       "dosage": {
-        "sets": 2,
+        "sets": 1,
         "minSets": 1,
         "holdSeconds": 20,
         "perSide": true
@@ -121,26 +121,5 @@
       }
     ]
   },
-  "rules": [
-    {
-      "id": "overhead_stiff_adds_shoulder_mobility",
-      "when": {
-        "question": "shoulders_overhead_stiff",
-        "anyOf": [
-          "yes"
-        ]
-      },
-      "then": [
-        {
-          "action": "addSets",
-          "region": "shoulders",
-          "block": "mobility",
-          "sets": 1
-        }
-      ],
-      "reason": "Because you said reaching overhead feels stiff.",
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Illustrative rule from spec 7.2. Adds a mobility set rather than the wall slide itself, because the wall slide is now the shoulders base exercise (D16)."
-    }
-  ]
+  "rules": []
 }

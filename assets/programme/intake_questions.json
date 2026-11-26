@@ -1,7 +1,7 @@
 {
-  "questionnaireVersion": "0.4.0",
+  "questionnaireVersion": "0.5.0",
   "status": "placeholder",
-  "notes": "Red-flag questions (D27, IQ-2): two, chosen by the developer from docs/content/red-flag-research.md and each drafted from a published source (D21): rf_told_to_limit (checkFirst, topic sources PAR-Q+ and the CSEP Get Active Questionnaire, wording independent) and rf_injury_or_operation (outOfScope, NHS shoulder, back and hip pain pages under OGL v3.0, plus docs/requirements.md section 2). No urgent red-flag question: the developer chose not to include one. Dropped items, a limitation for the report: chest pain, fainting or dizziness, and numbness or bladder or bowel changes (research C1, C2, C7). The urgent advice stays because the loader needs advice for every level; it is never shown in this version. STILL PLACEHOLDER: the file status stays placeholder (D19) because the shoulders emphasis question and the session-time options come from illustrative examples in spec 5.2 and 7.2 with no published source yet (TODO(content): pending a published source, D21), and the programme rule table is a placeholder. No physiotherapist confirms any of it (D21).",
+  "notes": "Red-flag questions (D27, IQ-2): two, chosen by the developer from docs/content/red-flag-research.md and each drafted from a published source (D21): rf_told_to_limit (checkFirst, topic sources PAR-Q+ and the CSEP Get Active Questionnaire, wording independent) and rf_injury_or_operation (outOfScope, NHS shoulder, back and hip pain pages under OGL v3.0, plus docs/requirements.md section 2). No urgent red-flag question: the developer chose not to include one. Dropped items, a limitation for the report: chest pain, fainting or dizziness, and numbness or bladder or bowel changes (research C1, C2, C7). The urgent advice stays because the loader needs advice for every level; it is never shown in this version. STILL PLACEHOLDER: the file status stays placeholder (D19) because the session-time options come from an illustrative example in spec 7.2 with no published source yet; D30 removed the last emphasis question (shoulders_overhead_stiff), so no emphasis question ships (TODO(content): pending a published source, D21), and the programme rule table is a placeholder. No physiotherapist confirms any of it (D21).",
   "regions": [
     {
       "id": "shoulders",
@@ -76,23 +76,6 @@
           "id": "thirty_minutes",
           "label": "30 minutes or more",
           "minutes": 30
-        }
-      ]
-    },
-    {
-      "id": "shoulders_overhead_stiff",
-      "status": "provisional",
-      "kind": "emphasis",
-      "region": "shoulders",
-      "text": "Does reaching overhead feel stiff?",
-      "options": [
-        {
-          "id": "yes",
-          "label": "Yes"
-        },
-        {
-          "id": "no",
-          "label": "No"
         }
       ]
     }

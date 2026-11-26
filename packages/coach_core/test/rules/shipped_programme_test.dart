@@ -133,6 +133,13 @@ void main() {
       }
     }
 
+    test('ships no emphasis rule (D30)', () {
+      // D30 removed the only one (overhead stiffness added a wall slide
+      // set; every exercise now starts at 1 set, RE-6). Restoring a rule
+      // must change this test, so the loop below is not silently empty.
+      expect(table.rules, isEmpty);
+    });
+
     for (final rule in table.rules) {
       final question = questionnaire.question(rule.when.questionId)!;
       // Select every region so rules on any region can act.
@@ -224,7 +231,8 @@ void main() {
         expected += combos;
       }
       expect(responses.length, expected);
-      expect(responses.length, greaterThanOrEqualTo(10));
+      // 9 since D30 removed the overhead-stiffness question (was 10).
+      expect(responses.length, greaterThanOrEqualTo(9));
       for (final q in questionnaire.questions) {
         for (final o in q.options) {
           expect(
@@ -275,9 +283,37 @@ void main() {
       }
     });
 
-    test('the shortest session trims something for some intake', () {
-      // Otherwise the RE-4 test above would pass without testing trimming.
-      expect(programmes.where((p) => p.omittedForTime.isNotEmpty), isNotEmpty);
+    // D30 changed this expectation. The old test here was "the shortest
+    // session trims something for some intake"; at 1 set per exercise the
+    // shipped content needs no trimming for any intake. Trimming itself is
+    // tested on synthetic tables in programme_rule_engine_test. This checks
+    // RE-6 and RE-4 at the most sets (D30) instead.
+    test('every new programme has 1 set per exercise (RE-6)', () {
+      for (final p in programmes) {
+        for (final e in p.exercises) {
+          expect(e.sets, SetProgression.startingSets, reason: e.exerciseId);
+        }
+      }
+    });
+
+    test('at the most sets (D30) a programme is either within its time or '
+        'not offered (RE-4)', () {
+      final most = [
+        for (final p in programmes)
+          engine.withSetsPerExercise(p, SetProgression.maxSets),
+      ];
+      for (final (i, m) in most.indexed) {
+        if (m == null) continue;
+        expect(m.estimatedSeconds, lessThanOrEqualTo(m.sessionSeconds));
+        expect(m.estimatedSeconds, greaterThan(programmes[i].estimatedSeconds));
+        expect(m.exercises.every((e) => e.sets == 2), isTrue);
+      }
+      // Both outcomes happen, so neither branch is untested. The null
+      // branch comes from the full catalogue (this engine has no coachable
+      // restriction); with only wall slide and split squat every programme
+      // fits at 2 sets (coachable_exercises_test).
+      expect(most.whereType<Programme>(), isNotEmpty);
+      expect(most.where((m) => m == null), isNotEmpty);
     });
 
     test('only selected regions and general exercises appear', () {
@@ -351,7 +387,8 @@ void main() {
 
     test('a rule added to the data takes effect', () {
       final json = shippedTableJson();
-      final question = questionnaire.question('shoulders_overhead_stiff')!;
+      // The session-time question: D30 left no emphasis question.
+      final question = questionnaire.sessionTimeQuestion;
       (json['exercises']! as List).add(newExercise);
       (json['rules']! as List).add({
         'id': 'brand_new_rule',

@@ -207,6 +207,28 @@ void main() {
     );
   });
 
+  group('SessionRecord feel rating (D30)', () {
+    final session = SessionRecord(
+      id: 1,
+      programmeId: 'p',
+      startedAt: DateTime.utc(2026, 11, 26),
+      completed: true,
+      sets: const [],
+    );
+
+    test('is null until set, kept by copyWith, and in toJson', () {
+      expect(session.feelRating, isNull);
+      expect(session.toJson()['feelRating'], isNull);
+      final rated = session.copyWith(feelRating: FeelRating.aboutRight);
+      expect(rated.feelRating, FeelRating.aboutRight);
+      expect(rated.toJson()['feelRating'], 'aboutRight');
+      expect(
+        rated.copyWith(completed: false).feelRating,
+        FeelRating.aboutRight,
+      );
+    });
+  });
+
   group('continuesSession', () {
     final day = DateTime(2026, 11, 20, 8);
     final session = SessionRecord(

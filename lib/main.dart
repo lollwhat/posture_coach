@@ -43,9 +43,11 @@ Future<void> main() async {
   }
   var stored = StoredAtStart(notSaved: notSaved);
   try {
+    final programme = await store.latestProgramme();
     stored = StoredAtStart(
-      programme: await store.latestProgramme(),
+      programme: programme,
       latestSession: await store.latestSession(),
+      setLevel: programme == null ? null : await store.setLevel(programme.id),
       notSaved: notSaved,
     );
   } catch (_) {

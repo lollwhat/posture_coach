@@ -6,8 +6,8 @@ import 'package:posture_coach/features/posture_spike/posture_spike_screen.dart';
 
 import '../../support/coaching_fakes.dart';
 
-Landmark p(double x, double y, [double z = 0]) =>
-    Landmark(x: x, y: y, z: z, likelihood: 1);
+Landmark p(double x, double y, [double z = 0, double likelihood = 1]) =>
+    Landmark(x: x, y: y, z: z, likelihood: likelihood);
 
 /// Side view, facing image-right, with [side] nearest the camera by depth
 /// (smaller z), unless [depthNear] says otherwise. The [side] ear sits
@@ -17,6 +17,7 @@ PoseFrame pose(
   Duration at, {
   Side side = Side.left,
   Side? depthNear,
+  bool farHidden = false,
   double forward = 40,
 }) {
   Joint j(Side s, String name) => Joint.values.byName(
@@ -34,8 +35,8 @@ PoseFrame pose(
       j(side, 'ear'): p(200 + forward, 160),
       j(side, 'shoulder'): p(200, 200, z(side)),
       j(side, 'hip'): p(200, 400, z(side)),
-      j(far, 'shoulder'): p(190, 200, z(far)),
-      j(far, 'hip'): p(190, 400, z(far)),
+      j(far, 'shoulder'): p(190, 200, z(far), farHidden ? 0.2 : 1),
+      j(far, 'hip'): p(190, 400, z(far), farHidden ? 0.2 : 1),
     },
   );
 }
@@ -167,7 +168,61 @@ void main() {
     final head = c.trials.single.result.headAngle;
     expect(head.frames, greaterThan(80));
     expect(head.measurable, 0);
+    expect(c.trials.single.issues, {
+      PostureFrameIssue.depthOtherSide: head.frames,
+    });
     expect(speaker.said.last, startsWith('Could not measure'));
+  });
+
+  testWidgets('a hidden far side is reported as the reason', (tester) async {
+    await c.start();
+    c.startTrial();
+    await countDown(tester);
+    emitFor(
+      const Duration(milliseconds: 3100),
+      (at) => pose(at, farHidden: true),
+    );
+    final t = c.trials.single;
+    expect(t.issues, {
+      PostureFrameIssue.depthUnknown: t.result.headAngle.frames,
+    });
+    expect(c.liveIssue, PostureFrameIssue.depthUnknown);
+    expect(c.report(), contains('not measured: depthUnknown 9'));
+  });
+
+  testWidgets('reason counts add up to the unmeasured frames', (tester) async {
+    await c.start();
+    for (final f in <PoseFrame? Function(Duration)>[
+      (at) => pose(at, farHidden: true),
+      (at) => at.inMilliseconds % 66 < 33 ? pose(at) : null,
+      (at) => pose(at, depthNear: Side.right),
+    ]) {
+      c.startTrial();
+      await countDown(tester);
+      emitFor(const Duration(milliseconds: 3100), f);
+    }
+    for (final t in c.trials) {
+      final h = t.result.headAngle;
+      expect(t.issues.values.fold(0, (a, b) => a + b), h.frames - h.measurable);
+    }
+  });
+
+  testWidgets('a measurable capture after a failed one reports no reasons', (
+    tester,
+  ) async {
+    await c.start();
+    c.startTrial();
+    await countDown(tester);
+    emitFor(
+      const Duration(milliseconds: 3100),
+      (at) => pose(at, farHidden: true),
+    );
+    c.startTrial();
+    await countDown(tester);
+    emitFor(const Duration(milliseconds: 3100));
+    expect(c.trials.first.issues, isNotEmpty);
+    expect(c.trials.last.issues, isEmpty);
+    expect(c.liveIssue, isNull);
   });
 
   testWidgets('measures the chosen near side', (tester) async {

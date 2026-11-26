@@ -57,6 +57,8 @@ Map<Joint, Landmark> moved(
 };
 
 void main() {
+  issueTests();
+
   group('facingDirection', () {
     test('is 1 when the nose is to the right of the near ear', () {
       expect(facingDirection(frame(profile()), leftNear), 1);
@@ -215,6 +217,85 @@ void main() {
         shoulderAheadOfHip(frame(profile()..remove(Joint.nose)), leftNear),
         isNull,
       );
+    });
+  });
+}
+
+/// [profile] with depth: left (near) shoulder and hip at z -100, right at
+/// +100, so the D13 depth check passes with the left side near.
+Map<Joint, Landmark> withDepth(Map<Joint, Landmark> pose) => {
+  ...pose,
+  for (final j in [Joint.leftShoulder, Joint.leftHip])
+    if (pose[j] case final l?)
+      j: Landmark(x: l.x, y: l.y, z: -100, likelihood: l.likelihood),
+  Joint.rightShoulder: const Landmark(x: 190, y: 200, z: 100, likelihood: 1),
+  Joint.rightHip: const Landmark(x: 190, y: 400, z: 100, likelihood: 1),
+};
+
+void issueTests() {
+  group('postureFrameIssue', () {
+    PostureFrameIssue? issue(Map<Joint, Landmark>? pose) =>
+        postureFrameIssue(pose == null ? null : frame(pose), leftNear);
+
+    test('is null for a measurable frame', () {
+      expect(issue(withDepth(profile())), isNull);
+    });
+
+    test('reports no pose', () {
+      expect(issue(null), PostureFrameIssue.noPose);
+      expect(issue({}), PostureFrameIssue.noPose);
+    });
+
+    test('reports a hidden far side as depth unknown', () {
+      final pose = withDepth(profile())
+        ..[Joint.rightHip] = const Landmark(
+          x: 190,
+          y: 400,
+          z: 100,
+          likelihood: 0.2,
+        );
+      expect(issue(pose), PostureFrameIssue.depthUnknown);
+      expect(issue(profile()), PostureFrameIssue.depthUnknown, reason: 'no z');
+    });
+
+    test('reports depth putting the other side nearest', () {
+      expect(
+        postureFrameIssue(frame(withDepth(profile())), rightNear),
+        PostureFrameIssue.depthOtherSide,
+      );
+    });
+
+    test('reports the first missing near-side point', () {
+      expect(
+        issue(withDepth(profile())..remove(Joint.nose)),
+        PostureFrameIssue.noseMissing,
+      );
+      expect(
+        issue(withDepth(profile())..remove(Joint.leftEar)),
+        PostureFrameIssue.nearEarMissing,
+      );
+    });
+
+    test('reports an unreadable facing direction', () {
+      expect(
+        issue(withDepth(profile(nose: p(241, 150)))),
+        PostureFrameIssue.facingUnreadable,
+      );
+    });
+
+    test('agrees with headAngle on every reported case', () {
+      final poses = [
+        withDepth(profile()),
+        withDepth(profile(nose: p(241, 150))),
+        withDepth(profile())..remove(Joint.leftEar),
+      ];
+      for (final pose in poses) {
+        final f = frame(pose);
+        expect(
+          postureFrameIssue(f, leftNear) == null,
+          headAngle(f, leftNear) != null,
+        );
+      }
     });
   });
 }

@@ -2,7 +2,7 @@
 
 One page for where the project stands. The plan itself is in [`requirements.md`](requirements.md) section 11.1 (D20), and decisions are in its section 0. Update this file whenever a PR merges or a week ends.
 
-Last updated: 20 Nov 2026 (after PR #13). Deadline: 18 Dec 2026. No feature freeze (D25).
+Last updated: 26 Nov 2026 (after PR #16). Deadline: 18 Dec 2026. No feature freeze (D25).
 
 Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cut (decision in brackets)
 
@@ -35,9 +35,9 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | ID | Pri | Status | PR | Verified | Notes |
 | --- | --- | --- | --- | --- | --- |
 | IQ-1 | M | ✅ | #6, #7 | unit, widget | |
-| IQ-2 | M | 🟡 | #6, #7, #12, red-flag levels PR | unit (every answer combination), property tests with a level reference model, widget (router, every level) | Action levels built (D27): most urgent first (urgent, check first, out of scope; loading enforces it), one question at a time, any "yes" exits at once to its level's advice (data, with optional per-question advice). Red-flag **questions are placeholders** (one per level) and the local emergency step is a marked placeholder (D21) |
-| IQ-3 | M | 🟡 | #6, #7, red-flag levels PR | unit, widget | Only session time remains; daily sitting time removed (D28). Wording and options provisional |
-| IQ-4 | M | 🟡 | #6, #7, red-flag levels PR | unit, widget, guard (every answer changes wall slide or split squat sets) | Only "reaching overhead feels stiff" remains (adds a wall slide set). Upper-back-tires and the hips placeholder removed (D28): they reached no coachable exercise. **Hips has no emphasis question** until a sourced one changes split squat sets |
+| IQ-2 | M | 🟡 | #6, #7, #12, #16 | unit (every answer combination), property tests with a level reference model, widget (router, every level) | Action levels built (D27): most urgent first (urgent, check first, out of scope; loading enforces it), one question at a time, any "yes" exits at once to its level's advice (data, with optional per-question advice). Red-flag **questions are placeholders** (one per level) and the local emergency step is a marked placeholder (D21) |
+| IQ-3 | M | 🟡 | #6, #7, #16 | unit, widget | Only session time remains; daily sitting time removed (D28). Wording and options provisional |
+| IQ-4 | M | 🟡 | #6, #7, #16 | unit, widget, guard (every answer changes wall slide or split squat sets) | Only "reaching overhead feels stiff" remains (adds a wall slide set). Upper-back-tires and the hips placeholder removed (D28): they reached no coachable exercise. **Hips has no emphasis question** until a sourced one changes split squat sets |
 | IQ-5 | S | ⬜ | | | Cut first if time runs short (D23) |
 
 ### Rule engine and programme (RE)
@@ -94,7 +94,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | NF-4 | ✅ | #10, #15 | guard (exact dependency allow-list (`sqflite` added in #15), no network or camera-save APIs, no INTERNET permission, coaching path never reaches concrete storage even indirectly, recording mode imported only from dev tools; coach_core stays pure Dart) | Guards are static and were each shown failing on an injected violation; recording mode compiled out relies on a const flag (review point) |
 | NF-5 | 🟡 | #15 | contract, widget | All user data is local (SQLite and `shared_preferences`) and deletable; iPhone check not run yet (with HE-3) |
 | NF-6 | 🟡 | #11 | guard (copy guard on assets and app strings) | Placeholder content still to be replaced and re-checked |
-| NF-7 | ✅ | #6, #7, #9, #12, red-flag levels PR | unit, property tests, widget (router, every level) | Planted-bug check (#12): property tests caught 8/8 planted gate bugs, the earlier tests 3/8. With levels (D27): 8/8 planted level and loading bugs caught (6 by the property tests, 2 loading bugs by unit tests); 3/3 planted screen-flow bugs caught by widget tests. Every "yes", at every level, still blocks the programme |
+| NF-7 | ✅ | #6, #7, #9, #12, #16 | unit, property tests, widget (router, every level) | Planted-bug check (#12): property tests caught 8/8 planted gate bugs, the earlier tests 3/8. With levels (D27): 8/8 planted level and loading bugs caught (6 by the property tests, 2 loading bugs by unit tests); 3/3 planted screen-flow bugs caught by widget tests. Every "yes", at every level, still blocks the programme |
 | NF-8 | ⬜ | | | UAT with 3 participants, week 3 (D21) |
 | NF-9 | 🟡 | #8, #9 | device | Prompts and counts spoken; form cues wait for thresholds |
 | NF-10 | ✅ | #3, #10, #11 | CI on every push, pre-commit hook | |
@@ -118,11 +118,11 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | --- | --- | --- |
 | Split squat says "each side" but only the left side is supported | #9 | Decided (D29, amended): coach the left leg, then a self-paced right side confirmed with Done or Skip, marked self-reported in history; not built yet |
 | Programme lost when iOS kills the app after a permission change | #9 | Fixed in #15 (programme stored, restored through the rule engine); confirm on the iPhone once a cable or a debug-friendly network is available |
-| Every red-flag "yes" goes to one routine advice screen, losing urgency for emergency symptoms | external review, 20 Nov | Built (D27, red-flag levels PR). Still needed: the developer chooses the questions, levels and sources from `docs/content/red-flag-research.md`, and confirms the local emergency step (marked `TODO(content)` in `assets/programme/intake_questions.json`) |
-| Hips has no emphasis question after D28 | red-flag levels PR | Add a sourced hips question only if its answer changes split squat sets (the new guard enforces this) |
-| A tap on "Yes" to a red-flag question ends the intake at once, with no undo | red-flag levels PR | By design (D27); check in UAT whether anyone taps it by mistake |
-| The catalogue still lists exercises dropped from v1 (push-up plus, W-pull, glute bridge, hip flexor stretch) | red-flag levels PR | Remove with the dosage content (D26); they are never offered (no coaching data) |
-| First use is long (3 onboarding + 3 intake steps); no clear finish after the last set | external review, 20 Nov | Shorter flow and Next exercise / Finish session (D28). Intake data part built (red-flag levels PR: sitting time and set-neutral emphasis questions removed); onboarding and finish in progress in a parallel PR |
+| Every red-flag "yes" goes to one routine advice screen, losing urgency for emergency symptoms | external review, 20 Nov | Built (D27, #16). Still needed: the developer chooses the questions, levels and sources from `docs/content/red-flag-research.md`, and confirms the local emergency step (marked `TODO(content)` in `assets/programme/intake_questions.json`) |
+| Hips has no emphasis question after D28 | #16 | Add a sourced hips question only if its answer changes split squat sets (the new guard enforces this) |
+| A tap on "Yes" to a red-flag question ends the intake at once, with no undo | #16 | By design (D27); check in UAT whether anyone taps it by mistake |
+| The catalogue still lists exercises dropped from v1 (push-up plus, W-pull, glute bridge, hip flexor stretch) | #16 | Remove with the dosage content (D26); they are never offered (no coaching data) |
+| First use is long (3 onboarding + 3 intake steps); no clear finish after the last set | external review, 20 Nov | Shorter flow and Next exercise / Finish session (D28). Intake data part built (#16: sitting time and set-neutral emphasis questions removed); onboarding and finish in progress in a parallel PR |
 | Lag before the camera preview appears on first start | #9 | Measure; fix if large |
 | Split squat rep thresholds rest on two takes, 3–5° margins | #5, #8 | More takes during the week 2 baseline |
 | Should a wording-only content change bump the content version? | #11 | Decision (D18) |
@@ -157,3 +157,4 @@ In priority order. Device-only behaviour stays a manual check.
 - **19 Nov:** Spec and CLAUDE.md brought in line with D21 and PRs #7–#10 (30c2ec1). Verification rules added to CLAUDE.md: every commit ends with a `Verified:` line, a new guard must be shown failing in a scratch copy, stop and hand over after three failed fix attempts, never `--no-verify`. Copy guard for NF-6, reviewer upgrades and a CI format check (#11). Property tests for the red-flag gate, checked against 8 planted bugs (#12). Progress page started.
 - **20 Nov:** External review of the idea and flow adopted: research question reframed and v1 cut to wall slide and split squat (D26), red-flag action levels (D27), shorter flow (D28), split squat right side uncoached (D29). A second review amended D26 (held-out recordings; report catch rate and false-cue rate), D27 (urgent first; any yes exits at once), D28 (emphasis questions only if they change sets) and D29 (self-paced, Done/Skip instead of a timer); spec 5.2 corrected to D21. Red-flag and dosage research written (`docs/content/`). Storage decided: SQLite via `sqflite` (D24). Feature freeze removed (D25). Coaching-maths property tests (PP-3, PP-4, FC-6), checked against 16 planted bugs: new tests 16/16, existing suites 15/16 (#13).
 - **20 Nov:** Local storage, session history and delete-all (#15): SQLite store and in-memory fake behind `UserDataStore`, one contract suite on both; the app reopens at the stored programme; pre-commit hook fixed for worktrees. A combined local build of #14 and #15 passed all host checks. iPhone check not run yet (no data cable; school Wi-Fi blocks wireless debugging).
+- **26 Nov:** Red-flag action levels and D28 intake data (#16): urgent, check first and out of scope levels, any "yes" exits to its level's advice; sitting time and set-neutral emphasis questions removed. Questions and the local emergency step are still placeholders. iPhone check not run (no data cable). Shorter flow and split squat right side (D28, D29) in progress in PR #17.

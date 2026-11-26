@@ -13,14 +13,25 @@ class ProgrammeScreen extends StatelessWidget {
     required this.onStartExercise,
     this.showPlaceholderBanner = false,
     this.completed = const {},
+    this.next,
+    this.onFinishSession,
     this.saveFailed = false,
+    this.sessionFinished = false,
     this.onOpenHistory,
   });
 
   final Programme programme;
 
-  /// Sets coached today, by exercise id, with their summaries.
-  final Map<String, List<ExerciseSummary>> completed;
+  /// Sets of today's open session, by exercise id, in order.
+  final Map<String, List<CompletedSet>> completed;
+
+  /// The one main action (D28): the next set, the next exercise or Finish
+  /// session. No main action when null.
+  final NextStep? next;
+
+  /// Ends today's session. Offered as the main action once every exercise
+  /// has its sets, and as a smaller button before that once a set is done.
+  final VoidCallback? onFinishSession;
 
   /// Opens coaching for one exercise.
   final void Function(BuildContext context, ProgrammeExercise exercise)
@@ -31,6 +42,9 @@ class ProgrammeScreen extends StatelessWidget {
   /// A set could not be saved to history.
   final bool saveFailed;
 
+  /// Today's session was finished and no set has been done since (D28).
+  final bool sessionFinished;
+
   /// Opens session history; no button when null.
   final VoidCallback? onOpenHistory;
 
@@ -38,7 +52,24 @@ class ProgrammeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final minutes = (programme.estimatedSeconds / 60).ceil();
+    final next = this.next;
+    final started = completed.isNotEmpty;
     return Scaffold(
+      bottomNavigationBar: next == null
+          ? null
+          : _MainAction(
+              label: mainActionText(next, started: started),
+              onPressed: switch (next) {
+                DoSet(:final exercise) => () => onStartExercise(
+                  context,
+                  exercise,
+                ),
+                FinishSession() => onFinishSession,
+              },
+              onFinishEarly: next is DoSet && started && onFinishSession != null
+                  ? () => _confirmFinishEarly(context, onFinishSession!)
+                  : null,
+            ),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: const Text('Your programme'),
@@ -79,6 +110,7 @@ class ProgrammeScreen extends StatelessWidget {
                           key: ValueKey('save_failed'),
                         ),
                       ),
+                    if (sessionFinished) const _FinishedNote(),
                     Text(
                       'About $minutes '
                       '${minutes == 1 ? 'minute' : 'minutes'}, built from '
@@ -117,6 +149,18 @@ class ProgrammeScreen extends StatelessWidget {
   }
 }
 
+/// The main action's label (D28): "Start Wall slide", "Start set 2 of 2:
+/// Wall slide", "Next exercise: Split squat" or "Finish session".
+/// [started]: a set has been done in this session.
+String mainActionText(NextStep next, {required bool started}) => switch (next) {
+  DoSet(:final exercise, setNumber: 1) when started =>
+    'Next exercise: ${exercise.name}',
+  DoSet(:final exercise, setNumber: 1) => 'Start ${exercise.name}',
+  DoSet(:final exercise, :final setNumber) =>
+    'Start set $setNumber of ${exercise.sets}: ${exercise.name}',
+  FinishSession() => 'Finish session',
+};
+
 /// What one coached set did: "8 reps", "8 reps, 2 with a form cue" or
 /// "held for 0:20" (FC-7). Says nothing about form when no cue fired: with
 /// rule thresholds still unset, no cue does not mean good form.
@@ -131,15 +175,41 @@ String setText(ExerciseSummary s) {
       : '$reps, ${s.flaggedRepCount} with a form cue';
 }
 
-/// Progress on [e] today: "Set 1 of 2 done: 8 reps" or "All 2 sets
-/// done. Last set: 8 reps". Each Start coaches one set; a per-side
-/// exercise is coached on one side only (D15).
-String progressText(ProgrammeExercise e, List<ExerciseSummary> done) {
-  final last = setText(done.last);
-  return done.length >= e.sets
-      ? 'All ${e.sets} ${e.sets == 1 ? 'set' : 'sets'} done. Last set: $last'
-      : 'Set ${done.length} of ${e.sets} done: $last';
+/// [set] as the programme and history show it. For a per-side exercise the
+/// tracked side and the self-reported side are kept apart (D29): "Left side
+/// 8 reps (tracked); right side done, not tracked". A Skip is not stored, so
+/// in history a skipped side reads "not recorded", like one never answered.
+String completedSetText(CompletedSet set) {
+  final coached = set.coachedSide ?? set.selfReported?.side.other;
+  if (coached == null) return setText(set.summary);
+  final other = switch (set.selfReported) {
+    SelfReportedSide(done: true) => 'done, not tracked',
+    SelfReportedSide(done: false) => 'skipped',
+    null => 'not recorded',
+  };
+  return '${_cap(coached.name)} side ${setText(set.summary)} (tracked); '
+      '${coached.other.name} side $other';
 }
+
+String _cap(String s) => s[0].toUpperCase() + s.substring(1);
+
+/// Progress on [e] today: "Set 1 of 2 done: 8 reps" or "All 2 sets
+/// done. Last set: 8 reps". Each Start coaches one set.
+String progressText(ProgrammeExercise e, List<CompletedSet> done) {
+  final last = completedSetText(done.last);
+  final full = fullSetCount(done);
+  if (full >= e.sets) {
+    return 'All ${e.sets} ${e.sets == 1 ? 'set' : 'sets'} done. '
+        'Last set: $last';
+  }
+  return full == done.length
+      ? 'Set $full of ${e.sets} done: $last'
+      : '$full of ${e.sets} sets done. Last set: $last';
+}
+
+/// How many of [sets] count towards the prescribed sets.
+int fullSetCount(Iterable<CompletedSet> sets) =>
+    sets.where((s) => s.countsAsFullSet).length;
 
 /// "2 × 8 reps each side" or "2 × 20 second hold".
 String dosageText(ProgrammeExercise e) {
@@ -159,8 +229,8 @@ class _ExerciseCard extends StatelessWidget {
 
   final ProgrammeExercise exercise;
 
-  /// The sets coached in this run, in order.
-  final List<ExerciseSummary> done;
+  /// The sets of the open session, in order.
+  final List<CompletedSet> done;
   final VoidCallback onStart;
 
   @override
@@ -197,10 +267,13 @@ class _ExerciseCard extends StatelessWidget {
                 ] else
                   const Spacer(),
                 const SizedBox(width: 8),
+                // Secondary: the main action at the bottom leads the way
+                // (D28); these let the user pick an exercise or add a set.
                 if (done.isEmpty)
-                  FilledButton(onPressed: onStart, child: const Text('Start'))
+                  OutlinedButton(onPressed: onStart, child: const Text('Start'))
+                // Counts every set done, as the main action does (D29).
                 else if (done.length < exercise.sets)
-                  FilledButton(
+                  OutlinedButton(
                     onPressed: onStart,
                     child: Text('Start set ${done.length + 1}'),
                   )
@@ -216,6 +289,105 @@ class _ExerciseCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Finishing before every exercise has its sets is easy to tap by mistake,
+/// right under the main action, so it asks first (D28).
+Future<void> _confirmFinishEarly(
+  BuildContext context,
+  VoidCallback onFinish,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Finish the session now?'),
+      content: const Text(
+        "Some exercises still have sets left. What you've done is saved "
+        'either way.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Keep going'),
+        ),
+        FilledButton(
+          key: const ValueKey('confirm_finish_early'),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Finish session'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) onFinish();
+}
+
+/// Shown after Finish session until the next set (D28), so a fresh Start
+/// does not read as unfinished work.
+class _FinishedNote extends StatelessWidget {
+  const _FinishedNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('session_finished_note'),
+      color: colors.primaryContainer,
+      margin: const EdgeInsets.only(bottom: 16),
+      child: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(Icons.check_circle),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                "Today's session is finished and saved in your history. "
+                'You can start another one whenever you like.',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The one main action, always in view at the bottom (D28), with "Finish
+/// session" under it while the session is not done yet.
+class _MainAction extends StatelessWidget {
+  const _MainAction({
+    required this.label,
+    required this.onPressed,
+    required this.onFinishEarly,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final VoidCallback? onFinishEarly;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            key: const ValueKey('main_action'),
+            onPressed: onPressed,
+            child: Text(label, textAlign: TextAlign.center),
+          ),
+          if (onFinishEarly != null)
+            TextButton(
+              key: const ValueKey('finish_early'),
+              onPressed: onFinishEarly,
+              child: const Text('Finish session'),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Note extends StatelessWidget {

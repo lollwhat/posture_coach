@@ -3,51 +3,40 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'onboarding_controller.dart';
 
-/// ON-1: the app is not diagnosis or treatment. Must be accepted before any
-/// other screen is reachable; the router enforces that.
-class DisclaimerScreen extends ConsumerWidget {
-  const DisclaimerScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => _OnboardingPage(
-    title: 'Before you start',
-    paragraphs: const [
-      'Posture Coach guides you through exercises and gives feedback on how '
-          'you move.',
-      'It is not a medical device. It does not diagnose, treat or assess '
-          'any condition, and it does not replace advice from a doctor or '
-          'physiotherapist.',
-      'If you are in pain, injured, or unsure whether exercise is right for '
-          'you, speak to a qualified health professional first.',
-    ],
-    actions: [
-      FilledButton(
-        onPressed: () =>
-            ref.read(onboardingControllerProvider.notifier).acceptDisclaimer(),
-        child: const Text('I understand and accept'),
-      ),
-    ],
-  );
-}
-
-/// ON-2: confirm the user is 18 or older.
-class AgeScreen extends ConsumerWidget {
-  const AgeScreen({super.key});
+/// The whole of onboarding on one page (D28): a short introduction, the
+/// disclaimer that must be accepted (ON-1) and the age confirmation (ON-2).
+/// One tap accepts and confirms 18 or older; "under 18" ends onboarding.
+/// The router keeps every other screen closed until then.
+///
+/// The camera-privacy explanation (ON-3) is not here: it is shown just
+/// before the camera permission request, when the user first starts an
+/// exercise (coaching screen).
+class WelcomeScreen extends ConsumerWidget {
+  const WelcomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(onboardingControllerProvider.notifier);
     return _OnboardingPage(
-      title: 'Are you 18 or older?',
-      paragraphs: const ['Posture Coach is for adults only.'],
+      title: 'Welcome to Posture Coach',
+      paragraphs: const [
+        'Posture Coach guides you through exercises and gives feedback on '
+            'how you move.',
+        'It is not a medical device. It does not diagnose, treat or assess '
+            'any condition, and it does not replace advice from a doctor or '
+            'physiotherapist.',
+        'If you are in pain, injured, or unsure whether exercise is right for '
+            'you, speak to a qualified health professional first.',
+        'Posture Coach is for adults aged 18 or older.',
+      ],
       actions: [
         FilledButton(
-          onPressed: controller.confirmAdult,
-          child: const Text('I am 18 or older'),
+          onPressed: controller.acceptAsAdult,
+          child: const Text("I'm 18 or older and I accept"),
         ),
         OutlinedButton(
           onPressed: controller.declareUnderAge,
-          child: const Text('I am under 18'),
+          child: const Text("I'm under 18"),
         ),
       ],
     );
@@ -75,32 +64,6 @@ class UnderAgeScreen extends StatelessWidget {
       ],
       actions: [],
     ),
-  );
-}
-
-/// ON-3: how the camera is used, shown before any camera permission request
-/// (the coaching screen asks for permission when it is first needed, ON-4).
-class CameraPrivacyScreen extends ConsumerWidget {
-  const CameraPrivacyScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => _OnboardingPage(
-    title: 'Your camera stays private',
-    paragraphs: const [
-      'During an exercise the app uses the camera to follow how you move.',
-      'Camera frames are processed on this phone. They are never stored '
-          'and never sent anywhere.',
-      'The app will ask for camera permission when you start your first '
-          'exercise.',
-    ],
-    actions: [
-      FilledButton(
-        onPressed: () => ref
-            .read(onboardingControllerProvider.notifier)
-            .acknowledgePrivacy(),
-        child: const Text('Continue'),
-      ),
-    ],
   );
 }
 
@@ -153,10 +116,12 @@ class _OnboardingPage extends StatelessWidget {
 
 /// Ignores pointer input until this page's route has finished its enter
 /// transition. Otherwise a second tap, aimed at the button of the previous
-/// page that sat in the same place, lands on this page's buttons. Without
-/// this, "I understand and accept" could carry through to "I am under 18"
-/// (ON-2). Applies to every onboarding page, so a later change to the page
-/// order cannot bring the bug back.
+/// page that sat in the same place, lands on this page's buttons. Before
+/// D28 put age on the welcome page, "I understand and accept" carried
+/// through to "I am under 18" this way (ON-2, PR #14). The welcome page
+/// still fades in when onboarding starts again after "Delete all my data",
+/// over whatever button was under the finger. Applies to every onboarding
+/// page, so a later change to the page order cannot bring the bug back.
 class _SettledPointers extends StatefulWidget {
   const _SettledPointers({required this.child});
 

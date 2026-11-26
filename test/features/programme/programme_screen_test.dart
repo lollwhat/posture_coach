@@ -83,8 +83,58 @@ void main() {
     expect(find.textContaining('not a diagnosis or treatment'), findsOneWidget);
     expect(find.textContaining('left out'), findsNothing);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Start').last);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Start').last);
     expect(started, ['two']);
+  });
+
+  test('mainActionText (D28)', () {
+    final e = _exercise('a', reps: 8);
+    expect(mainActionText(DoSet(e, 1), started: false), 'Start Name of a');
+    expect(
+      mainActionText(DoSet(e, 1), started: true),
+      'Next exercise: Name of a',
+    );
+    expect(
+      mainActionText(DoSet(e, 2), started: true),
+      'Start set 2 of 2: Name of a',
+    );
+    expect(
+      mainActionText(const FinishSession(), started: true),
+      'Finish session',
+    );
+  });
+
+  testWidgets('the main action starts the exercise it names, and finishes '
+      'the session when everything is done (D28)', (tester) async {
+    final one = _exercise('one', reps: 8);
+    final two = _exercise('two', reps: 8);
+    final programme = Programme(
+      ruleTableVersion: 'v',
+      sessionSeconds: 600,
+      exercises: [one, two],
+    );
+    final started = <String>[];
+    var finished = 0;
+    Future<void> pump(NextStep next) => tester.pumpWidget(
+      ProviderScope(
+        overrides: [devToolsEnabledProvider.overrideWithValue(false)],
+        child: MaterialApp(
+          home: ProgrammeScreen(
+            programme: programme,
+            next: next,
+            onStartExercise: (_, e) => started.add(e.exerciseId),
+            onFinishSession: () => finished++,
+          ),
+        ),
+      ),
+    );
+    await pump(DoSet(two, 1));
+    await tester.tap(find.byKey(const ValueKey('main_action')));
+    expect(started, ['two']);
+    await pump(const FinishSession());
+    expect(find.text('Finish session'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('main_action')));
+    expect(finished, 1);
   });
 
   testWidgets('says when exercises were left out', (tester) async {
@@ -116,5 +166,6 @@ void main() {
     );
     expect(find.textContaining('nothing to show'), findsOneWidget);
     expect(find.text('Start'), findsNothing);
+    expect(find.byKey(const ValueKey('main_action')), findsNothing);
   });
 }

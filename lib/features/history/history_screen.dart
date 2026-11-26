@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/routes.dart';
 import '../intake/intake_controller.dart';
 import '../onboarding/onboarding_controller.dart';
-import '../programme/programme_screen.dart' show setText;
+import '../programme/programme_screen.dart' show completedSetText;
 import 'history_providers.dart';
 import 'user_data_store.dart';
 
@@ -136,7 +136,7 @@ class _SessionCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             for (final set in session.sets) ...[
-              Text('${set.exerciseName}: ${setText(set.summary)}'),
+              Text('${set.exerciseName}: ${completedSetText(set)}'),
               if (flaggedRepsText(set) case final flags?)
                 Padding(
                   padding: const EdgeInsets.only(left: 16, bottom: 4),
@@ -182,11 +182,15 @@ String durationText(Duration d) {
 }
 
 /// "Form cues: rep 2 (trunk_lean), rep 4 (elbow_drop, trunk_lean)", or
-/// null when no rep was flagged (FC-7).
+/// null when no rep was flagged (FC-7). For a per-side exercise the cues
+/// are the tracked side's, and say so: "Form cues, left side: …" (D29).
 String? flaggedRepsText(CompletedSet set) {
   final flagged = [
     for (final r in set.reps)
       if (r.flagged) 'rep ${r.number} (${r.flaggedRules.join(', ')})',
   ];
-  return flagged.isEmpty ? null : 'Form cues: ${flagged.join(', ')}';
+  if (flagged.isEmpty) return null;
+  final side = (set.coachedSide ?? set.selfReported?.side.other)?.name;
+  return 'Form cues${side == null ? '' : ', $side side'}: '
+      '${flagged.join(', ')}';
 }

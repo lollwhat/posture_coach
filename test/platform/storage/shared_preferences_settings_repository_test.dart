@@ -21,6 +21,21 @@ void main() {
     );
     final reopened = await SharedPreferencesSettingsRepository.open();
     expect(await reopened.loadOnboarding(), record);
-    expect((await reopened.loadOnboarding()).isComplete, isFalse);
+    // D28: the camera-privacy note is no longer part of onboarding.
+    expect((await reopened.loadOnboarding()).isComplete, isTrue);
+  });
+
+  test('the camera-privacy note, seen later, is stored too (ON-3)', () async {
+    SharedPreferences.setMockInitialValues({});
+    const record = OnboardingRecord(
+      disclaimerAccepted: true,
+      adultConfirmed: true,
+      privacyAcknowledged: true,
+    );
+    await (await SharedPreferencesSettingsRepository.open()).saveOnboarding(
+      record,
+    );
+    final reopened = await SharedPreferencesSettingsRepository.open();
+    expect(await reopened.loadOnboarding(), record);
   });
 }

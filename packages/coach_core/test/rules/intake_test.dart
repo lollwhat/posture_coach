@@ -126,6 +126,27 @@ void main() {
       }
     });
 
+    test('a questionnaire with no urgent red-flag question loads, if the rest '
+        'is in order (the shipped set has none, by developer choice)', () {
+      // Drop the urgent question; the check-first and out-of-scope ones stay
+      // in order. The urgent advice stays, since every level needs advice.
+      final q = parse((j) => redFlags(j).removeAt(0));
+      expect(q.redFlagQuestions.map((rf) => rf.level.name), [
+        'checkFirst',
+        'outOfScope',
+      ]);
+      expect(q.redFlagAdvice.keys, containsAll(RedFlagLevel.values));
+      // Dropping the urgent one cannot let an out-of-scope question come
+      // first: the order rule still holds.
+      expect(
+        () => parse((j) {
+          redFlags(j).removeAt(0);
+          redFlags(j).insert(0, redFlags(j).removeAt(1));
+        }),
+        throwsA(formatError('must come before')),
+      );
+    });
+
     test('red-flag questions are ordered most urgent first', () {
       // An urgent question after a check-first one.
       expect(

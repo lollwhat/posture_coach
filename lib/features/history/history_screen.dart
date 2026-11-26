@@ -1,7 +1,9 @@
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../app/routes.dart';
 import '../intake/intake_controller.dart';
 import '../onboarding/onboarding_controller.dart';
 import '../programme/programme_screen.dart' show completedSetText;
@@ -60,6 +62,12 @@ class HistoryScreen extends ConsumerWidget {
               icon: const Icon(Icons.delete_forever),
               label: const Text('Delete all my data'),
               onPressed: () => _confirmDelete(context, ref),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              key: const ValueKey('about_credits'),
+              onPressed: () => context.push<void>(Routes.about),
+              child: const Text('About and credits'),
             ),
           ],
         ),

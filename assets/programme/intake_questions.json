@@ -1,7 +1,7 @@
 {
   "questionnaireVersion": "0.5.0",
   "status": "placeholder",
-  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER content for building and testing the rule engine; not for users. Red-flag questions must be drafted from a published source with its citation; no physiotherapist confirms them (D21, spec 5.2). Emphasis questions come from the illustrative examples in spec 5.2 and 7.2. D28 removed daily sitting time and every emphasis question whose answer cannot change the sets of wall slide or split squat (upper back tires, the hips placeholder); hips has no emphasis question until a sourced one changes split squat sets. Red-flag questions carry a level (urgent, checkFirst or outOfScope; urgent first) and may carry their own \"advice\" ({title, body}) to keep the source's urgency; otherwise redFlagAdvice for the level is shown (D27).",
+  "notes": "Red-flag questions (D27, IQ-2): two, chosen by the developer from docs/content/red-flag-research.md and each drafted from a published source (D21): rf_told_to_limit (checkFirst, topic sources PAR-Q+ and the CSEP Get Active Questionnaire, wording independent) and rf_injury_or_operation (outOfScope, NHS shoulder, back and hip pain pages under OGL v3.0, plus docs/requirements.md section 2). No urgent red-flag question: the developer chose not to include one. Dropped items, a limitation for the report: chest pain, fainting or dizziness, and numbness or bladder or bowel changes (research C1, C2, C7). The urgent advice stays because the loader needs advice for every level; it is never shown in this version. STILL PLACEHOLDER: the file status stays placeholder (D19) because the session-time options come from an illustrative example in spec 7.2 with no published source yet; D30 removed the last emphasis question (shoulders_overhead_stiff), so no emphasis question ships (TODO(content): pending a published source, D21), and the programme rule table is a placeholder. No physiotherapist confirms any of it (D21).",
   "regions": [
     {
       "id": "shoulders",
@@ -14,25 +14,18 @@
   ],
   "redFlagQuestions": [
     {
-      "id": "rf_placeholder_urgent",
-      "level": "urgent",
-      "text": "PLACEHOLDER – urgent red-flag question pending a published source (D21)",
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). The developer chooses the question, its level and its source from docs/content/red-flag-research.md (D27)."
-    },
-    {
-      "id": "rf_placeholder_check_first",
+      "id": "rf_told_to_limit",
       "level": "checkFirst",
-      "text": "PLACEHOLDER – check-first red-flag question pending a published source (D21)",
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). The developer chooses the question, its level and its source from docs/content/red-flag-research.md (D27)."
+      "text": "Has a doctor or another health professional advised you to change or stop any kind of exercise, or to train only with supervision?",
+      "status": "provisional",
+      "source": "Topic sources, wording written independently (not copied from either): PAR-Q+ (PAR-Q+ Collaboration, 2025), item on advice from a health professional about physical activity; CSEP Get Active Questionnaire (2017), item on the same topic. See docs/content/red-flag-research.md, C3 and section 4 (licensing)."
     },
     {
-      "id": "rf_placeholder_out_of_scope",
+      "id": "rf_injury_or_operation",
       "level": "outOfScope",
-      "text": "PLACEHOLDER – out-of-scope red-flag question pending a published source (D21)",
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). The developer chooses the question, its level and its source from docs/content/red-flag-research.md (D27)."
+      "text": "Did your shoulder, back or hip problem start after a fall, an accident or an injury, or are you recovering from an operation?",
+      "status": "provisional",
+      "source": "Adapted from NHS website pages on shoulder pain, back pain and hip pain (nhs.uk), which contain public sector information licensed under the Open Government Licence v3.0; not attributed to the NHS in the app. Scope exclusions (acute injury, post-surgical rehabilitation): docs/requirements.md section 2. See docs/content/red-flag-research.md, C4."
     }
   ],
   "redFlagAdvice": {
@@ -40,10 +33,10 @@
       "title": "Please get urgent medical help now",
       "body": [
         "From your answer, please seek urgent or emergency medical care now.",
-        "PLACEHOLDER – local emergency step. TODO(content): confirm local emergency number (D27)."
+        "Call 999 (Malaysia's emergency number) or go to the nearest emergency department."
       ],
-      "status": "placeholder",
-      "source": "Level wording from D27 (docs/requirements.md section 0). TODO(content): confirm local emergency number and how to reach emergency care in Malaysia (D27)."
+      "status": "provisional",
+      "source": "Level wording from D27 (docs/requirements.md section 0). 999 is Malaysia's national emergency number. No clinical review (D21). No urgent red-flag question exists in this version, so this advice is not shown."
     },
     "checkFirst": {
       "title": "Please speak to a professional first",

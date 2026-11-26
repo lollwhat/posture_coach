@@ -19,6 +19,8 @@ export 'pose/landmark.dart';
 export 'pose/landmark_smoother.dart';
 export 'pose/pose_frame.dart';
 export 'pose/pose_stream_stats.dart';
+export 'posture/posture_capture.dart';
+export 'posture/posture_measures.dart';
 export 'rules/content_status.dart' show ContentStatus;
 export 'rules/intake.dart';
 export 'rules/programme.dart';

@@ -1,5 +1,5 @@
 {
-  "questionnaireVersion": "0.3.0",
+  "questionnaireVersion": "0.5.0",
   "status": "placeholder",
   "notes": "TODO(content): pending a published source (D21). PLACEHOLDER content for building and testing the rule engine; not for users. Red-flag questions must be drafted from a published source with its citation; no physiotherapist confirms them (D21, spec 5.2). Emphasis questions come from the illustrative examples in spec 5.2 and 7.2. D28 removed daily sitting time and every emphasis question whose answer cannot change the sets of wall slide or split squat (upper back tires, the hips placeholder); hips has no emphasis question until a sourced one changes split squat sets. Red-flag questions carry a level (urgent, checkFirst or outOfScope; urgent first) and may carry their own \"advice\" ({title, body}) to keep the source's urgency; otherwise redFlagAdvice for the level is shown (D27).",
   "regions": [
@@ -83,23 +83,6 @@
           "id": "thirty_minutes",
           "label": "30 minutes or more",
           "minutes": 30
-        }
-      ]
-    },
-    {
-      "id": "shoulders_overhead_stiff",
-      "status": "provisional",
-      "kind": "emphasis",
-      "region": "shoulders",
-      "text": "Does reaching overhead feel stiff?",
-      "options": [
-        {
-          "id": "yes",
-          "label": "Yes"
-        },
-        {
-          "id": "no",
-          "label": "No"
         }
       ]
     }

@@ -11,7 +11,9 @@ import '../../features/history/user_data_store.dart';
 /// Programmes and intakes are kept as JSON next to the columns history
 /// needs (the rule-table version, RE-5); sessions, sets, reps and form
 /// events are tables, one row per rep and per rule that fired (FC-7). The
-/// self-reported side of a per-side set has its own table (D29).
+/// self-reported side of a per-side set has its own table (D29). Each
+/// session may hold the user's feel rating, and each programme its set
+/// level (D30).
 final class SqliteUserDataStore implements UserDataStore {
   SqliteUserDataStore._(this._db);
 
@@ -92,12 +94,27 @@ final class SqliteUserDataStore implements UserDataStore {
           'FROM self_reported_sides o WHERE o.exercise_result_id = '
           'exercise_results.id)',
     ],
+    // 5: D30. The user's answer to "How did that feel?" per session (null
+    // if not answered), and each programme's set level: the sets per
+    // exercise and the rated session whose offer was answered. A programme
+    // without a row is at 1 set.
+    [
+      'ALTER TABLE sessions ADD COLUMN feel_rating TEXT '
+          "CHECK (feel_rating IN ('tooEasy', 'aboutRight', 'tooHard'))",
+      'CREATE TABLE set_levels ( '
+          'programme_id TEXT PRIMARY KEY '
+          'REFERENCES programmes (id) ON DELETE CASCADE, '
+          'sets INTEGER NOT NULL CHECK (sets BETWEEN 1 AND 2), '
+          'offer_answered_after INTEGER '
+          ')',
+    ],
   ];
 
   static int get schemaVersion => migrations.length;
 
   /// Every table, children first.
   static const tables = [
+    'set_levels',
     'self_reported_sides',
     'form_events',
     'reps',
@@ -203,6 +220,36 @@ final class SqliteUserDataStore implements UserDataStore {
       ),
       programme: programme,
     );
+  }
+
+  @override
+  Future<SetLevel> setLevel(String programmeId) async {
+    final rows = await _db.query(
+      'set_levels',
+      where: 'programme_id = ?',
+      whereArgs: [programmeId],
+    );
+    if (rows.isEmpty) return SetLevel();
+    return SetLevel(
+      sets: rows.single['sets']! as int,
+      offerAnsweredAfter: rows.single['offer_answered_after'] as int?,
+    );
+  }
+
+  @override
+  Future<void> saveSetLevel(String programmeId, SetLevel level) async {
+    try {
+      await _db.insert('set_levels', {
+        'programme_id': programmeId,
+        'sets': level.sets,
+        'offer_answered_after': level.offerAnsweredAfter,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    } on DatabaseException catch (e) {
+      if (_isForeignKeyError(e)) {
+        throw ArgumentError.value(programmeId, 'programmeId', 'not stored');
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -333,6 +380,19 @@ final class SqliteUserDataStore implements UserDataStore {
   }
 
   @override
+  Future<void> rateSession(int sessionId, FeelRating rating) async {
+    final changed = await _db.update(
+      'sessions',
+      {'feel_rating': rating.name},
+      where: 'id = ?',
+      whereArgs: [sessionId],
+    );
+    if (changed == 0) {
+      throw ArgumentError.value(sessionId, 'sessionId', 'unknown');
+    }
+  }
+
+  @override
   Future<List<SessionRecord>> sessions() => _sessions();
 
   @override
@@ -434,6 +494,10 @@ final class SqliteUserDataStore implements UserDataStore {
               completed: s['completed'] == 1,
               finishedAt: switch (s['finished_at_us']) {
                 final int us => _time(us),
+                _ => null,
+              },
+              feelRating: switch (s['feel_rating']) {
+                final String name => FeelRating.fromName(name),
                 _ => null,
               },
               sets: setsBySession[s['id']! as int] ?? const [],

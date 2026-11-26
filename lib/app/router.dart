@@ -15,6 +15,7 @@ import '../features/onboarding/onboarding_screens.dart';
 import '../features/programme/programme_run.dart';
 import '../features/programme/programme_screen.dart';
 import '../features/programme/session_finished_screen.dart';
+import '../features/programme/set_progression.dart';
 import 'dev_tools.dart';
 import 'routes.dart';
 
@@ -109,7 +110,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => switch (state.extra) {
           final SessionRecord session => SessionFinishedScreen(
             session: session,
-            programme: ref.read(intakeControllerProvider).programme,
+            programme: ref.read(activeProgrammeProvider),
           ),
           // Opened without a session (not from Finish session).
           _ => const _GoToProgramme(),
@@ -170,7 +171,7 @@ class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
 
   @override
   Widget build(BuildContext context) {
-    final programme = ref.watch(intakeControllerProvider).programme;
+    final programme = ref.watch(activeProgrammeProvider);
     // The redirect only lets this route open with a programme.
     if (programme == null) return const SizedBox.shrink();
     final gate = ref.watch(contentGateProvider).value;
@@ -192,6 +193,13 @@ class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
           ref.watch(storedAtStartProvider.select((s) => s.notSaved)),
       onStartExercise: _start,
       onOpenHistory: () => context.push<void>(Routes.history),
+      offeredSets: ref.watch(setOfferProvider)?.sets,
+      onAnswerOffer: (accepted) {
+        final offer = ref.read(setOfferProvider);
+        if (offer != null) {
+          ref.read(setLevelProvider.notifier).answer(offer, accepted: accepted);
+        }
+      },
     );
   }
 }

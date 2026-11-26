@@ -25,3 +25,4 @@ export 'rules/programme.dart';
 export 'rules/programme_rule_engine.dart';
 export 'rules/programme_rule_table.dart';
 export 'rules/red_flag_gate.dart';
+export 'rules/set_progression.dart';

@@ -18,6 +18,8 @@ class ProgrammeScreen extends StatelessWidget {
     this.saveFailed = false,
     this.sessionFinished = false,
     this.onOpenHistory,
+    this.offeredSets,
+    this.onAnswerOffer,
   });
 
   final Programme programme;
@@ -47,6 +49,14 @@ class ProgrammeScreen extends StatelessWidget {
 
   /// Opens session history; no button when null.
   final VoidCallback? onOpenHistory;
+
+  /// Sets of each exercise offered for this session after a rating of Too
+  /// easy or About right (D30); no offer when null. Shown only before the
+  /// first set.
+  final int? offeredSets;
+
+  /// The user accepted (true) or declined the offer.
+  final void Function(bool accepted)? onAnswerOffer;
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +121,9 @@ class ProgrammeScreen extends StatelessWidget {
                         ),
                       ),
                     if (sessionFinished) const _FinishedNote(),
+                    if (offeredSets case final sets?
+                        when !started && onAnswerOffer != null)
+                      _SetOfferCard(sets: sets, onAnswer: onAnswerOffer!),
                     Text(
                       'About $minutes '
                       '${minutes == 1 ? 'minute' : 'minutes'}, built from '
@@ -344,6 +357,58 @@ class _FinishedNote extends StatelessWidget {
                 "Today's session is finished and saved in your history. "
                 'You can start another one whenever you like.',
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The D30 offer: after a session rated Too easy or About right, more
+/// sets of each exercise, which the user accepts or declines.
+class _SetOfferCard extends StatelessWidget {
+  const _SetOfferCard({required this.sets, required this.onAnswer});
+
+  final int sets;
+  final void Function(bool accepted) onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      key: const ValueKey('set_offer'),
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Ready for $sets sets?', style: text.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Your last session was not too hard. Would you like to do '
+              '$sets sets of each exercise from now on?',
+              style: text.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonal(
+                  key: const ValueKey('accept_offer'),
+                  onPressed: () => onAnswer(true),
+                  child: Text('Yes, $sets sets'),
+                ),
+                TextButton(
+                  key: const ValueKey('decline_offer'),
+                  onPressed: () => onAnswer(false),
+                  child: Text(
+                    'Stay at ${sets - 1} set${sets - 1 == 1 ? '' : 's'}',
+                  ),
+                ),
+              ],
             ),
           ],
         ),

@@ -168,4 +168,54 @@ void main() {
     expect(find.text('Start'), findsNothing);
     expect(find.byKey(const ValueKey('main_action')), findsNothing);
   });
+
+  testWidgets('the 2-set offer (D30) answers yes or no, and only shows '
+      'before the first set', (tester) async {
+    final answers = <bool>[];
+    final programme = Programme(
+      ruleTableVersion: 'v',
+      sessionSeconds: 600,
+      exercises: [_exercise('one', sets: 1, reps: 8)],
+    );
+    Widget screen({Map<String, List<CompletedSet>> completed = const {}}) =>
+        ProviderScope(
+          overrides: [devToolsEnabledProvider.overrideWithValue(false)],
+          child: MaterialApp(
+            home: ProgrammeScreen(
+              programme: programme,
+              onStartExercise: (_, _) {},
+              offeredSets: 2,
+              onAnswerOffer: answers.add,
+              completed: completed,
+            ),
+          ),
+        );
+    await tester.pumpWidget(screen());
+    expect(find.text('Ready for 2 sets?'), findsOneWidget);
+    expect(find.text('Yes, 2 sets'), findsOneWidget);
+    expect(find.text('Stay at 1 set'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('accept_offer')));
+    await tester.tap(find.byKey(const ValueKey('decline_offer')));
+    expect(answers, [true, false]);
+
+    final at = DateTime(2026, 11, 26, 9);
+    await tester.pumpWidget(
+      screen(
+        completed: {
+          'one': [
+            CompletedSet(
+              exerciseId: 'one',
+              exerciseName: 'Name of one',
+              startedAt: at,
+              finishedAt: at,
+              isHold: false,
+              reps: const [],
+              held: Duration.zero,
+            ),
+          ],
+        },
+      ),
+    );
+    expect(find.byKey(const ValueKey('set_offer')), findsNothing);
+  });
 }

@@ -211,5 +211,23 @@ void main() {
         }
       }
     });
+
+    test('with the exercises the app coaches, every programme starts at 1 '
+        'set and fits its time at 2 sets, so the D30 offer can always be '
+        'made (RE-4, RE-6)', () {
+      final engine = ProgrammeRuleEngine(
+        questionnaire: questionnaire,
+        table: table,
+        coachableExerciseIds: const {'wall_slide', 'split_squat'},
+      );
+      for (final response in allClearedResponses(questionnaire)) {
+        final p = programmeFor(engine, response);
+        expect(p.exercises.map((e) => e.sets), everyElement(1));
+        final two = engine.withSetsPerExercise(p, SetProgression.maxSets);
+        expect(two, isNotNull, reason: '${response.answers}');
+        expect(two!.exercises.map((e) => e.sets), everyElement(2));
+        expect(two.estimatedSeconds, lessThanOrEqualTo(p.sessionSeconds));
+      }
+    });
   });
 }

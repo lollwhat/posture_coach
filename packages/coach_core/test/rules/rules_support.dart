@@ -85,8 +85,28 @@ List<Map<String, bool>> blockingRedFlagPatterns(IntakeQuestionnaire q) {
 Map<String, Object?> copyJson(Map<String, Object?> json) =>
     jsonDecode(jsonEncode(json)) as Map<String, Object?>;
 
+/// The red-flag levels of the demo questionnaire's questions, in order: one
+/// of each level, urgent first (D27).
+const demoRedFlagLevels = {
+  'rf1': RedFlagLevel.urgent,
+  'rf2': RedFlagLevel.checkFirst,
+  'rf3': RedFlagLevel.outOfScope,
+};
+
+/// Advice for every level; each title is `Advice <level>`.
+Map<String, Object?> redFlagAdviceJson({String status = 'reviewed'}) => {
+  for (final level in RedFlagLevel.values)
+    level.name: {
+      'title': 'Advice ${level.name}',
+      'body': ['Test advice for ${level.name}.'],
+      'status': status,
+      'source': 't',
+    },
+};
+
 /// A small made-up questionnaire with easy numbers. Regions `a` and `b`,
-/// three red-flag questions, and session times of 1, 2, 3, 4 and 60 minutes.
+/// three red-flag questions (one per level, see [demoRedFlagLevels]), and
+/// session times of 1, 2, 3, 4 and 60 minutes.
 Map<String, Object?> demoQuestionnaireJson() => copyJson({
   'questionnaireVersion': 't1',
   'status': 'reviewed',
@@ -95,9 +115,16 @@ Map<String, Object?> demoQuestionnaireJson() => copyJson({
     {'id': 'b', 'label': 'Region B'},
   ],
   'redFlagQuestions': [
-    for (final id in ['rf1', 'rf2', 'rf3'])
-      {'id': id, 'text': 'Test question', 'status': 'reviewed', 'source': 't'},
+    for (final MapEntry(key: id, value: level) in demoRedFlagLevels.entries)
+      {
+        'id': id,
+        'text': 'Test question',
+        'status': 'reviewed',
+        'source': 't',
+        'level': level.name,
+      },
   ],
+  'redFlagAdvice': redFlagAdviceJson(),
   'questions': [
     {
       'id': 'time',

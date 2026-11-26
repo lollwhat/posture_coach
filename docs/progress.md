@@ -35,9 +35,9 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | ID | Pri | Status | PR | Verified | Notes |
 | --- | --- | --- | --- | --- | --- |
 | IQ-1 | M | ✅ | #6, #7 | unit, widget | |
-| IQ-2 | M | 🟡 | #6, #7, #12 | unit (every answer combination), property tests, widget (router) | Mechanism done; red-flag **questions are placeholders** (D21) |
-| IQ-3 | M | 🟡 | #6, #7 | unit, widget | Wording and options provisional |
-| IQ-4 | M | 🟡 | #6, #7 | unit, widget | Hips question is a placeholder |
+| IQ-2 | M | 🟡 | #6, #7, #12, red-flag levels PR | unit (every answer combination), property tests with a level reference model, widget (router, every level) | Action levels built (D27): most urgent first (urgent, check first, out of scope; loading enforces it), one question at a time, any "yes" exits at once to its level's advice (data, with optional per-question advice). Red-flag **questions are placeholders** (one per level) and the local emergency step is a marked placeholder (D21) |
+| IQ-3 | M | 🟡 | #6, #7, red-flag levels PR | unit, widget | Only session time remains; daily sitting time removed (D28). Wording and options provisional |
+| IQ-4 | M | 🟡 | #6, #7, red-flag levels PR | unit, widget, guard (every answer changes wall slide or split squat sets) | Only "reaching overhead feels stiff" remains (adds a wall slide set). Upper-back-tires and the hips placeholder removed (D28): they reached no coachable exercise. **Hips has no emphasis question** until a sourced one changes split squat sets |
 | IQ-5 | S | ⬜ | | | Cut first if time runs short (D23) |
 
 ### Rule engine and programme (RE)
@@ -94,7 +94,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | NF-4 | ✅ | #10, #15 | guard (exact dependency allow-list (`sqflite` added in #15), no network or camera-save APIs, no INTERNET permission, coaching path never reaches concrete storage even indirectly, recording mode imported only from dev tools; coach_core stays pure Dart) | Guards are static and were each shown failing on an injected violation; recording mode compiled out relies on a const flag (review point) |
 | NF-5 | 🟡 | #15 | contract, widget | All user data is local (SQLite and `shared_preferences`) and deletable; iPhone check not run yet (with HE-3) |
 | NF-6 | 🟡 | #11 | guard (copy guard on assets and app strings) | Placeholder content still to be replaced and re-checked |
-| NF-7 | ✅ | #6, #7, #9, #12 | unit, property tests, widget (router) | Planted-bug check (#12): property tests caught 8/8 planted gate bugs, the earlier tests 3/8 |
+| NF-7 | ✅ | #6, #7, #9, #12, red-flag levels PR | unit, property tests, widget (router, every level) | Planted-bug check (#12): property tests caught 8/8 planted gate bugs, the earlier tests 3/8. With levels (D27): 8/8 planted level and loading bugs caught (6 by the property tests, 2 loading bugs by unit tests); 3/3 planted screen-flow bugs caught by widget tests. Every "yes", at every level, still blocks the programme |
 | NF-8 | ⬜ | | | UAT with 3 participants, week 3 (D21) |
 | NF-9 | 🟡 | #8, #9 | device | Prompts and counts spoken; form cues wait for thresholds |
 | NF-10 | ✅ | #3, #10, #11 | CI on every push, pre-commit hook | |
@@ -118,12 +118,15 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | --- | --- | --- |
 | Split squat says "each side" but only the left side is supported | #9 | Decided (D29, amended): coach the left leg, then a self-paced right side confirmed with Done or Skip, marked self-reported in history; not built yet |
 | Programme lost when iOS kills the app after a permission change | #9 | Fixed in #15 (programme stored, restored through the rule engine); confirm on the iPhone once a cable or a debug-friendly network is available |
-| Every red-flag "yes" goes to one routine advice screen, losing urgency for emergency symptoms | external review, 20 Nov | Action levels per question (D27); not built yet |
-| First use is long (3 onboarding + 3 intake steps); no clear finish after the last set | external review, 20 Nov | Shorter flow and Next exercise / Finish session (D28); not built yet |
+| Every red-flag "yes" goes to one routine advice screen, losing urgency for emergency symptoms | external review, 20 Nov | Built (D27, red-flag levels PR). Still needed: the developer chooses the questions, levels and sources from `docs/content/red-flag-research.md`, and confirms the local emergency step (marked `TODO(content)` in `assets/programme/intake_questions.json`) |
+| Hips has no emphasis question after D28 | red-flag levels PR | Add a sourced hips question only if its answer changes split squat sets (the new guard enforces this) |
+| A tap on "Yes" to a red-flag question ends the intake at once, with no undo | red-flag levels PR | By design (D27); check in UAT whether anyone taps it by mistake |
+| The catalogue still lists exercises dropped from v1 (push-up plus, W-pull, glute bridge, hip flexor stretch) | red-flag levels PR | Remove with the dosage content (D26); they are never offered (no coaching data) |
+| First use is long (3 onboarding + 3 intake steps); no clear finish after the last set | external review, 20 Nov | Shorter flow and Next exercise / Finish session (D28). Intake data part built (red-flag levels PR: sitting time and set-neutral emphasis questions removed); onboarding and finish in progress in a parallel PR |
 | Lag before the camera preview appears on first start | #9 | Measure; fix if large |
 | Split squat rep thresholds rest on two takes, 3–5° margins | #5, #8 | More takes during the week 2 baseline |
 | Should a wording-only content change bump the content version? | #11 | Decision (D18) |
-| Red-flag questions must be yes/no questions ending in "?" (copy guard) | #11 | Keep in mind when sourcing them |
+| Red-flag questions must be yes/no questions ending in "?" (copy guard) | #11 | Keep in mind when sourcing them. Each also needs a `level`, ordered urgent, then check first, then out of scope and may carry its own `advice` (D27) |
 | PR #11 squash commit (b060b0e) says 116 app tests; the real count was 127 | #11 | Nothing (main not rewritten); cite the PR body, not the commit message |
 | History shows form rule ids (e.g. `trunk_lean`), not cue text | #15 | Decide whether to show cue text from the exercise data before UAT |
 | "Delete all my data" is only on the history screen, reached from the programme | #15 | Also offer it before a programme exists (intake screen)? |

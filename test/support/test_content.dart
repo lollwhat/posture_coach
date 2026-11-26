@@ -24,8 +24,20 @@ const _yesNo = [
   {'id': 'no', 'label': 'No'},
 ];
 
-/// A made-up questionnaire: three regions, two red-flag questions, a context
-/// question, the session time and one emphasis question per region.
+/// The levels of the test red-flag questions `rf1` to `rf3`, in order: one of
+/// each, urgent first (D27).
+const testRedFlagLevels = {
+  'rf1': 'urgent',
+  'rf2': 'checkFirst',
+  'rf3': 'outOfScope',
+};
+
+/// The advice title the test content gives each level.
+String testAdviceTitle(String level) => 'Test advice title $level';
+
+/// A made-up questionnaire: three regions, three red-flag questions (one per
+/// level, [testRedFlagLevels]), the session time and one emphasis question
+/// per region.
 Map<String, Object?> testQuestionnaireJson({String status = 'reviewed'}) => {
   'questionnaireVersion': 'test-1',
   'status': status,
@@ -35,14 +47,25 @@ Map<String, Object?> testQuestionnaireJson({String status = 'reviewed'}) => {
     {'id': 'third', 'label': 'Test third region'},
   ],
   'redFlagQuestions': [
-    for (final n in [1, 2])
+    for (final (i, MapEntry(key: id, value: level))
+        in testRedFlagLevels.entries.indexed)
       {
-        'id': 'rf$n',
-        'text': 'Test safety question $n',
+        'id': id,
+        'level': level,
+        'text': 'Test safety question ${i + 1}',
         'status': status,
         'source': 'test',
       },
   ],
+  'redFlagAdvice': {
+    for (final level in testRedFlagLevels.values)
+      level: {
+        'title': testAdviceTitle(level),
+        'body': ['Test advice text for $level.'],
+        'status': status,
+        'source': 'test',
+      },
+  },
   'questions': [
     {
       'id': 'time',
@@ -225,6 +248,13 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+}
+
+/// Answers "no" to every red-flag question, one at a time (D27).
+Future<void> answerRedFlagsNo(WidgetTester tester) async {
+  for (final id in testRedFlagLevels.keys) {
+    await tapKey(tester, '${id}_no');
+  }
 }
 
 Future<void> tapText(WidgetTester tester, String text) async {

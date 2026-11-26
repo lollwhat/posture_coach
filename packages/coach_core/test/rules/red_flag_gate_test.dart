@@ -37,7 +37,16 @@ void main() {
               withRedFlags(r, {...allClear(questionnaire), id: true}),
             );
             expect(result, isA<ProfessionalAdvice>());
-            expect((result as ProfessionalAdvice).redFlagQuestionIds, [id]);
+            final advice = result as ProfessionalAdvice;
+            final question = questionnaire.redFlagQuestion(id)!;
+            expect(advice.redFlagQuestionIds, [id]);
+            expect(advice.level, question.level);
+            expect(
+              advice.advice,
+              same(
+                question.advice ?? questionnaire.redFlagAdvice[question.level],
+              ),
+            );
           }
         });
 
@@ -75,10 +84,16 @@ void main() {
             final result = engine.generate(withRedFlags(r, pattern));
             expect(result, isNot(isA<ProgrammeGenerated>()));
             switch (result) {
-              case ProfessionalAdvice(:final redFlagQuestionIds):
+              case ProfessionalAdvice(:final redFlagQuestionIds, :final level):
                 // A "yes" wins even when other questions are unanswered.
                 expect(redFlagQuestionIds, yes);
                 expect(yes, isNotEmpty);
+                // The most urgent level answered "yes" (D27).
+                final yesLevels = [
+                  for (final id in yes)
+                    questionnaire.redFlagQuestion(id)!.level.index,
+                ];
+                expect(level.index, yesLevels.reduce((a, b) => a < b ? a : b));
               case IntakeIncomplete(:final unansweredQuestionIds):
                 expect(yes, isEmpty);
                 expect(unansweredQuestionIds, missing);
@@ -116,6 +131,115 @@ void main() {
       });
     });
   }
+
+  group('red-flag levels (D27)', () {
+    final engine = demoEngine();
+    final q = engine.questionnaire;
+
+    ProfessionalAdvice adviceFor(
+      Map<String, bool> flags, [
+      ProgrammeRuleEngine? e,
+    ]) =>
+        (e ?? engine).generate(demoResponse(redFlags: flags))
+            as ProfessionalAdvice;
+
+    test('the demo data has one question of each level, urgent first', () {
+      expect([
+        for (final rf in q.redFlagQuestions) rf.level,
+      ], RedFlagLevel.values);
+    });
+
+    test('the most urgent "yes" decides the level, wherever it is', () {
+      expect(
+        adviceFor({'rf1': true, 'rf2': true, 'rf3': true}).level,
+        RedFlagLevel.urgent,
+      );
+      expect(
+        adviceFor({'rf2': true, 'rf3': true}).level,
+        RedFlagLevel.checkFirst,
+      );
+      expect(
+        adviceFor({'rf1': false, 'rf3': true}).level,
+        RedFlagLevel.outOfScope,
+      );
+      expect(
+        adviceFor({'rf1': true, 'rf3': true}).advice.title,
+        'Advice urgent',
+      );
+      // A less urgent "yes" listed after an urgent one still loses to it.
+      expect(adviceFor({'rf3': true, 'rf1': true}).level, RedFlagLevel.urgent);
+    });
+
+    test('a "yes" to an urgent question wins with the rest unanswered', () {
+      final advice = adviceFor({'rf1': true});
+      expect(advice.level, RedFlagLevel.urgent);
+      expect(advice.redFlagQuestionIds, ['rf1']);
+      expect(advice.advice, same(q.redFlagAdvice[RedFlagLevel.urgent]));
+    });
+
+    test("a question's own advice replaces its level's advice, never a more "
+        "urgent level's", () {
+      final json = demoQuestionnaireJson();
+      final rf2 = (json['redFlagQuestions']! as List)[1] as Map;
+      rf2['advice'] = {
+        'title': 'Own advice',
+        'body': ['As the source says.'],
+      };
+      final withOwn = demoEngine(questionnaire: json);
+      final own = adviceFor({'rf2': true}, withOwn).advice;
+      expect(own.title, 'Own advice');
+      expect(own.body, ['As the source says.']);
+      // It shares the question's status and source.
+      expect(own.status, ContentStatus.reviewed);
+      expect(own.source, 't');
+      expect(
+        adviceFor({'rf2': true, 'rf3': true}, withOwn).advice.title,
+        'Own advice',
+      );
+      expect(
+        adviceFor({'rf1': true, 'rf2': true}, withOwn).advice.title,
+        'Advice urgent',
+      );
+    });
+
+    test('of two "yes" answers at the same level, the first one\'s own '
+        'advice is shown', () {
+      final json = demoQuestionnaireJson();
+      final questions = json['redFlagQuestions']! as List;
+      // After rf2, so the levels stay most urgent first.
+      questions.insert(2, {
+        'id': 'rf4',
+        'text': 'Test question',
+        'status': 'reviewed',
+        'source': 't',
+        'level': 'checkFirst',
+        'advice': {
+          'title': 'Own advice of rf4',
+          'body': ['x'],
+        },
+      });
+      final e = demoEngine(questionnaire: json);
+      expect(
+        adviceFor({'rf2': true, 'rf4': true}, e).advice.title,
+        'Advice checkFirst',
+      );
+      expect(
+        adviceFor({'rf2': false, 'rf4': true}, e).advice.title,
+        'Own advice of rf4',
+      );
+    });
+
+    test('a "yes" at any level still gives no programme (NF-7)', () {
+      for (final level in RedFlagLevel.values) {
+        final id = q.redFlagQuestions.firstWhere((rf) => rf.level == level).id;
+        final result = engine.generate(
+          demoResponse(redFlags: {...allClear(q), id: true}),
+        );
+        expect(result, isNot(isA<ProgrammeGenerated>()), reason: level.name);
+        expect(result, isA<ProfessionalAdvice>(), reason: level.name);
+      }
+    });
+  });
 
   test('a rule cannot read a red-flag answer', () {
     final table = demoTableJson();

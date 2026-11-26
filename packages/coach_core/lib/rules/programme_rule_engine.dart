@@ -343,15 +343,24 @@ sealed class ProgrammeResult {
   const ProgrammeResult._();
 }
 
-/// A red-flag question was answered "yes": the user is advised to see a
-/// professional and there is no programme (IQ-2, NF-7).
+/// A red-flag question was answered "yes": the user is shown the advice for
+/// the most urgent level answered "yes", and there is no programme (IQ-2,
+/// NF-7, D27).
 final class ProfessionalAdvice extends ProgrammeResult {
   ProfessionalAdvice._(RedFlagsRaised raised)
     : redFlagQuestionIds = raised.questionIds,
+      level = raised.level,
+      advice = raised.advice,
       super._();
 
   /// The questions answered "yes". Never empty.
   final List<String> redFlagQuestionIds;
+
+  /// The most urgent level among [redFlagQuestionIds].
+  final RedFlagLevel level;
+
+  /// The advice to show for [level]; see [RedFlagsRaised.advice].
+  final RedFlagAdvice advice;
 }
 
 /// The intake is not finished, so there is no programme yet. Unanswered

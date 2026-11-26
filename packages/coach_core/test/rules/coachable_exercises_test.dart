@@ -144,6 +144,50 @@ void main() {
     );
     final table = ProgrammeRuleTable.parse(shippedRuleTableSource());
 
+    test('every context and emphasis answer can change the sets of a '
+        'coachable exercise; daily sitting time is gone (D28)', () {
+      const coachable = {'wall_slide', 'split_squat'};
+      final engine = ProgrammeRuleEngine(
+        questionnaire: questionnaire,
+        table: table,
+        coachableExerciseIds: coachable,
+      );
+      expect(questionnaire.question('sitting_time'), isNull);
+      expect(table.exercises.keys, isNot(contains('desk_break_placeholder')));
+      final longest = questionnaire.sessionTimeQuestion.options.reduce(
+        (a, b) => a.minutes! >= b.minutes! ? a : b,
+      );
+      final everyRegion = {for (final r in questionnaire.regions) r.id};
+      final base = {
+        for (final q in questionnaire.questionsFor(everyRegion))
+          q.id: q.options.first.id,
+        questionnaire.sessionTimeQuestion.id: longest.id,
+      };
+      Map<String, int> setsFor(Map<String, String> answers) => {
+        for (final e in programmeFor(
+          engine,
+          IntakeResponse(
+            answeredAt: answeredAt,
+            regions: everyRegion,
+            redFlagAnswers: allClear(questionnaire),
+            answers: answers,
+          ),
+        ).exercises)
+          e.exerciseId: e.sets,
+      };
+      for (final q in questionnaire.questions) {
+        if (q.kind == QuestionKind.sessionTime) continue;
+        final outcomes = {
+          for (final o in q.options) setsFor({...base, q.id: o.id}).toString(),
+        };
+        expect(
+          outcomes.length,
+          greaterThan(1),
+          reason: '${q.id}: no answer changes wall slide or split squat sets',
+        );
+      }
+    });
+
     test('every programme for every answer only names coachable exercises, '
         'fits the session and gives reasons', () {
       for (final coachable in [

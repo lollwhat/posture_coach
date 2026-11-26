@@ -36,7 +36,8 @@ class IntakeGateScreen extends ConsumerWidget {
 }
 
 /// The questionnaire, drawn entirely from [questionnaire] (RE-3): regions,
-/// then red-flag questions, then context and emphasis questions.
+/// then red-flag questions one at a time (urgent first; any "yes" ends the
+/// intake at once, D27), then context and emphasis questions.
 class IntakeScreen extends ConsumerWidget {
   const IntakeScreen({
     super.key,
@@ -53,27 +54,29 @@ class IntakeScreen extends ConsumerWidget {
     final controller = ref.read(intakeControllerProvider.notifier);
     final onFirstPage = state.step == IntakeStep.regions;
 
-    final (title, body, nextLabel, onNext) = switch (state.step) {
+    final (
+      String title,
+      Widget body,
+      String? nextLabel,
+      VoidCallback? onNext,
+    ) = switch (state.step) {
       IntakeStep.regions => (
         'What would you like to work on?',
         _RegionsPage(questionnaire, state, controller),
         'Continue',
         state.canLeaveRegions ? controller.submitRegions : null,
       ),
+      // Answering is the action: no button (D27).
       IntakeStep.redFlags => (
         'A few safety questions',
-        _RedFlagsPage(questionnaire, state, controller),
-        'Continue',
-        questionnaire.redFlagQuestions.every(
-              (q) => state.redFlagAnswers.containsKey(q.id),
-            )
-            ? controller.submit
-            : null,
+        _RedFlagPage(questionnaire, controller.currentRedFlag, controller),
+        null,
+        null,
       ),
       IntakeStep.questions => (
         'About you',
         _QuestionsPage(questionnaire, state, controller),
-        'See my programme',
+        'View my programme',
         questionnaire
                 .questionsFor(state.regions)
                 .every((q) => state.answers.containsKey(q.id))
@@ -113,10 +116,14 @@ class IntakeScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: FilledButton(onPressed: onNext, child: Text(nextLabel)),
-              ),
+              if (nextLabel != null)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: FilledButton(
+                    onPressed: onNext,
+                    child: Text(nextLabel),
+                  ),
+                ),
             ],
           ),
         ),
@@ -157,33 +164,40 @@ class _RegionsPage extends StatelessWidget {
   }
 }
 
-class _RedFlagsPage extends StatelessWidget {
-  const _RedFlagsPage(this.questionnaire, this.state, this.controller);
+/// The current red-flag question alone. Answering it is the next step:
+/// "yes" ends the intake with advice, "no" asks the next one (D27).
+class _RedFlagPage extends StatelessWidget {
+  const _RedFlagPage(this.questionnaire, this.question, this.controller);
 
   final IntakeQuestionnaire questionnaire;
-  final IntakeState state;
+
+  /// Null only for the moment between the last "no" and the next page.
+  final RedFlagQuestion? question;
   final IntakeController controller;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Text('Please answer every question.'),
-      for (final q in questionnaire.redFlagQuestions)
+  Widget build(BuildContext context) {
+    final q = question;
+    if (q == null) return const SizedBox.shrink();
+    final total = questionnaire.redFlagQuestions.length;
+    final number = questionnaire.redFlagQuestions.indexOf(q) + 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Question $number of $total'),
         _ChoiceQuestion(
+          // A new question gets a fresh widget, so no tap carries over.
+          key: ValueKey('red_flag_${q.id}'),
           questionId: q.id,
           text: q.text,
           // Yes and no are fixed in code, as in the rule engine.
           options: const [('yes', 'Yes'), ('no', 'No')],
-          selected: switch (state.redFlagAnswers[q.id]) {
-            true => 'yes',
-            false => 'no',
-            null => null,
-          },
+          selected: null,
           onSelected: (id) => controller.answerRedFlag(q.id, yes: id == 'yes'),
         ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _QuestionsPage extends StatelessWidget {
@@ -212,6 +226,7 @@ class _QuestionsPage extends StatelessWidget {
 /// One single-choice question.
 class _ChoiceQuestion extends StatelessWidget {
   const _ChoiceQuestion({
+    super.key,
     required this.questionId,
     required this.text,
     required this.options,

@@ -193,28 +193,44 @@ void main() {
       expect(container.read(intakeControllerProvider).step, IntakeStep.regions);
     });
 
-    testWidgets('red-flag questions are asked before any other question, '
-        'and all must be answered (IQ-2)', (tester) async {
+    testWidgets('red-flag questions are asked one at a time in data order, '
+        'urgent first, before any other question (IQ-2, D27)', (tester) async {
       final container = await pumpApp(tester);
       await tapKey(tester, 'region_shoulders');
       await tapText(tester, 'Continue');
 
+      expect(find.text('Question 1 of 3'), findsOneWidget);
       expect(find.text('Test safety question 1'), findsOneWidget);
-      expect(find.text('Test safety question 2'), findsOneWidget);
+      expect(find.text('Test safety question 2'), findsNothing);
       expect(find.text('Test time question'), findsNothing);
       expect(find.textContaining('emphasis question'), findsNothing);
-      expect(_enabled(tester, 'Continue'), isFalse);
+      // Answering is the step: there is no button to skip ahead.
+      expect(find.text('Continue'), findsNothing);
+      expect(find.text('View my programme'), findsNothing);
 
-      await tapKey(tester, 'rf1_no');
-      expect(_enabled(tester, 'Continue'), isFalse);
-      // Submitting with an unanswered red flag goes nowhere.
-      container.read(intakeControllerProvider.notifier).submit();
+      // A later question cannot be answered first.
+      final controller = container.read(intakeControllerProvider.notifier)
+        ..answerRedFlag('rf3', yes: true);
+      await tester.pumpAndSettle();
+      expect(container.read(intakeControllerProvider).redFlagAnswers, isEmpty);
+      // Submitting with unanswered red flags goes nowhere.
+      controller.submit();
       await tester.pumpAndSettle();
       expect(find.text('Test time question'), findsNothing);
 
+      await tapKey(tester, 'rf1_no');
+      expect(find.text('Question 2 of 3'), findsOneWidget);
+      expect(find.text('Test safety question 2'), findsOneWidget);
       await tapKey(tester, 'rf2_no');
-      await tapText(tester, 'Continue');
+      expect(find.text('Test safety question 3'), findsOneWidget);
+      expect(find.text('Test time question'), findsNothing);
+      await tapKey(tester, 'rf3_no');
       expect(find.text('Test time question'), findsOneWidget);
+      expect(container.read(intakeControllerProvider).redFlagAnswers, {
+        'rf1': false,
+        'rf2': false,
+        'rf3': false,
+      });
     });
 
     testWidgets('only the selected regions get emphasis questions, and a '
@@ -225,21 +241,19 @@ void main() {
       await tapKey(tester, 'region_shoulders');
       await tapKey(tester, 'region_hips');
       await tapText(tester, 'Continue');
-      await tapKey(tester, 'rf1_no');
-      await tapKey(tester, 'rf2_no');
-      await tapText(tester, 'Continue');
+      await answerRedFlagsNo(tester);
 
       expect(find.text('Test shoulders emphasis question'), findsOneWidget);
       expect(find.text('Test hips emphasis question'), findsOneWidget);
       expect(find.text('Test third emphasis question'), findsNothing);
       expect(find.text('Long session'), findsOneWidget);
-      expect(_enabled(tester, 'See my programme'), isFalse);
+      expect(_enabled(tester, 'View my programme'), isFalse);
 
       await tapKey(tester, 'time_long');
       await tapKey(tester, 'shoulders_more_yes');
-      expect(_enabled(tester, 'See my programme'), isFalse);
+      expect(_enabled(tester, 'View my programme'), isFalse);
       await tapKey(tester, 'hips_more_no');
-      await tapText(tester, 'See my programme');
+      await tapText(tester, 'View my programme');
 
       expect(locationOf(container), Routes.programme);
       expect(find.byType(ProgrammeScreen), findsOneWidget);
@@ -270,29 +284,96 @@ void main() {
       await tapKey(tester, 'region_hips');
       await tapText(tester, 'Continue');
       await tapKey(tester, 'rf1_no');
+      // Back asks the previous red-flag question again.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Test safety question 1'), findsOneWidget);
+      expect(container.read(intakeControllerProvider).redFlagAnswers, isEmpty);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Test hips'), findsOneWidget);
+      expect(container.read(intakeControllerProvider).regions, {'hips'});
+
+      // From the questions page, back returns to the last red-flag question.
+      await tapText(tester, 'Continue');
+      await answerRedFlagsNo(tester);
+      await tapKey(tester, 'time_long');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Test safety question 3'), findsOneWidget);
       final state = container.read(intakeControllerProvider);
-      expect(state.regions, {'hips'});
-      expect(state.redFlagAnswers, {'rf1': false});
+      expect(state.redFlagAnswers, {'rf1': false, 'rf2': false});
+      expect(state.answers, {'time': 'long'});
+
+      // With every other answer already given, a "no" again still leads to
+      // the questions page and "View my programme", not straight to a
+      // programme (D27).
+      await tapKey(tester, 'rf3_no');
+      await tapKey(tester, 'hips_more_no');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'rf3_no');
+      expect(find.text('Test time question'), findsOneWidget);
+      expect(container.read(intakeControllerProvider).result, isNull);
+      await tapText(tester, 'View my programme');
+      expect(find.byType(ProgrammeScreen), findsOneWidget);
     });
 
-    testWidgets('a red-flag yes ends at professional advice with no '
-        'programme, whatever the other answers (IQ-2, NF-7)', (tester) async {
-      final container = await pumpApp(tester);
+    for (final (index, MapEntry(key: id, value: level))
+        in testRedFlagLevels.entries.indexed) {
+      testWidgets('a "yes" to the $level question ends the intake at once '
+          'with the $level advice and no programme (IQ-2, NF-7, D27)', (
+        tester,
+      ) async {
+        final container = await pumpApp(tester);
+        await tapKey(tester, 'region_shoulders');
+        await tapText(tester, 'Continue');
+        for (final earlier in testRedFlagLevels.keys.take(index)) {
+          await tapKey(tester, '${earlier}_no');
+        }
+        await tapKey(tester, '${id}_yes');
+
+        expect(locationOf(container), Routes.professionalAdvice);
+        expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
+        expect(find.byKey(ValueKey('advice_$level')), findsOneWidget);
+        expect(find.text(testAdviceTitle(level)), findsOneWidget);
+        expect(find.text('Test advice text for $level.'), findsOneWidget);
+        expect(
+          find.textContaining('No programme has been created'),
+          findsOneWidget,
+        );
+        for (final other in testRedFlagLevels.values) {
+          if (other != level) {
+            expect(find.text(testAdviceTitle(other)), findsNothing);
+          }
+        }
+        final state = container.read(intakeControllerProvider);
+        expect(state.result, isA<ProfessionalAdvice>());
+        expect((state.result! as ProfessionalAdvice).level.name, level);
+        // The later questions were never asked.
+        expect(
+          state.redFlagAnswers.keys,
+          testRedFlagLevels.keys.take(index + 1),
+        );
+        expect(state.programme, isNull);
+      });
+    }
+
+    testWidgets('an all-"no" intake ends with exercise guidance that does not '
+        'imply medical clearance (D27)', (tester) async {
+      await pumpApp(tester);
       await tapKey(tester, 'region_shoulders');
       await tapText(tester, 'Continue');
-      await tapKey(tester, 'rf1_no');
-      await tapKey(tester, 'rf2_yes');
-      await tapText(tester, 'Continue');
-
-      expect(locationOf(container), Routes.professionalAdvice);
-      expect(find.byType(ProfessionalAdviceScreen), findsOneWidget);
-      expect(find.textContaining('doctor or physiotherapist'), findsOneWidget);
-      final state = container.read(intakeControllerProvider);
-      expect(state.result, isA<ProfessionalAdvice>());
-      expect(state.programme, isNull);
+      await answerRedFlagsNo(tester);
+      await tapKey(tester, 'time_long');
+      await tapKey(tester, 'shoulders_more_no');
+      await tapText(tester, 'View my programme');
+      expect(find.byType(ProgrammeScreen), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('not medical advice'),
+        200,
+      );
+      expect(find.textContaining('general exercise guidance'), findsOneWidget);
     });
 
     testWidgets('exercises without coaching data are not offered (D16)', (
@@ -302,13 +383,11 @@ void main() {
       await tapKey(tester, 'region_hips');
       await tapKey(tester, 'region_third');
       await tapText(tester, 'Continue');
-      await tapKey(tester, 'rf1_no');
-      await tapKey(tester, 'rf2_no');
-      await tapText(tester, 'Continue');
+      await answerRedFlagsNo(tester);
       await tapKey(tester, 'time_long');
       await tapKey(tester, 'hips_more_no');
       await tapKey(tester, 'third_more_no');
-      await tapText(tester, 'See my programme');
+      await tapText(tester, 'View my programme');
 
       expect(find.text('Test split squat'), findsOneWidget);
       expect(find.text('Test uncoachable move'), findsNothing);
@@ -380,12 +459,10 @@ void main() {
       );
       await tapKey(tester, 'region_shoulders');
       await tapText(tester, 'Continue');
-      await tapKey(tester, 'rf1_no');
-      await tapKey(tester, 'rf2_no');
-      await tapText(tester, 'Continue');
+      await answerRedFlagsNo(tester);
       await tapKey(tester, 'time_long');
       await tapKey(tester, 'shoulders_more_no');
-      await tapText(tester, 'See my programme');
+      await tapText(tester, 'View my programme');
       expect(find.byType(ProgrammeScreen), findsOneWidget);
       expect(find.byType(PlaceholderContentBanner), findsOneWidget);
     });

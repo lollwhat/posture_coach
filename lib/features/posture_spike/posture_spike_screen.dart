@@ -136,7 +136,8 @@ class _Readout extends StatelessWidget {
             ),
           ),
           Text(
-            'trials ${c.trials.length}   near side ${c.nearSide.name}',
+            'trials ${c.trials.length}   checks ${c.checks.length}   '
+            'near side ${c.nearSide.name}',
             style: style,
           ),
           for (final p in PhonePlacement.values)
@@ -162,12 +163,18 @@ class _StageBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final capturing = controller.stage == PostureSpikeStage.capturing;
+    final c = controller;
+    final capturing = c.stage == PostureSpikeStage.capturing;
+    final progress = c.checkRunning
+        ? 'Capture ${c.checkCapturesDone + 1} of '
+              '${PostureSpikeController.checkCaptures}\n'
+        : '';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       color: Colors.black54,
       child: Text(
-        capturing ? 'Hold still' : '${controller.secondsLeft}',
+        '$progress${capturing ? 'Hold still' : '${c.secondsLeft}'}',
+        textAlign: TextAlign.center,
         style: const TextStyle(color: Colors.white, fontSize: 48),
       ),
     );
@@ -191,6 +198,19 @@ class _Controls extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
         children: [
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Single capture')),
+              ButtonSegment(
+                value: true,
+                label: Text(
+                  '${PostureSpikeController.checkCaptures}-capture check',
+                ),
+              ),
+            ],
+            selected: {c.checkMode},
+            onSelectionChanged: locked ? null : (s) => c.setCheckMode(s.single),
+          ),
           SegmentedButton<PhonePlacement>(
             segments: [
               for (final p in PhonePlacement.values)

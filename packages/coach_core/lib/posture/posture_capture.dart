@@ -176,3 +176,36 @@ double _sampleSd(List<double> v) {
   final ss = v.fold<double>(0, (s, x) => s + (x - mean) * (x - mean));
   return math.sqrt(ss / (v.length - 1));
 }
+
+/// One posture check: several captures, the person stepping out of the
+/// picture between them, averaged into one reading (D31). Averaging
+/// reduces the variation in how the person stands each time; it does not
+/// reduce anything shared by the captures, such as the phone's placement.
+final class PostureCheck {
+  PostureCheck(List<PostureCaptureResult> captures)
+    : captures = List.unmodifiable(captures) {
+    if (captures.isEmpty) {
+      throw ArgumentError.value(captures, 'captures', 'must not be empty');
+    }
+  }
+
+  final List<PostureCaptureResult> captures;
+
+  /// Mean of the captures' head angle medians, or `null` unless every
+  /// capture is usable: a check averaged over fewer captures would be
+  /// noisier than the others, so it is not mixed in.
+  double? get headAngle => _mean((c) => c.headAngle);
+
+  /// As [headAngle], for shoulder ahead of hip.
+  double? get shoulderAheadOfHip => _mean((c) => c.shoulderAheadOfHip);
+
+  /// How many captures gave a head angle. Shoulder ahead of hip can still
+  /// be missing when this equals the number of captures.
+  int get usableCaptures => captures.where((c) => c.headAngle.usable).length;
+
+  double? _mean(CaptureSummary Function(PostureCaptureResult) of) {
+    final values = [for (final c in captures) of(c).median];
+    if (values.any((v) => v == null)) return null;
+    return values.fold<double>(0, (s, v) => s + v!) / values.length;
+  }
+}

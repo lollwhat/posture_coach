@@ -42,6 +42,29 @@ final class PostureTrial {
   final Map<PostureFrameIssue, int> issues;
 }
 
+/// A posture check in the spike: [captureCount] captures averaged (D31).
+final class PostureCheckRecord {
+  const PostureCheckRecord({
+    required this.number,
+    required this.at,
+    required this.placement,
+    required this.nearSide,
+    required this.trialNumbers,
+    required this.check,
+  });
+
+  final int number;
+
+  /// When the check finished, device local time.
+  final DateTime at;
+  final PhonePlacement placement;
+  final Side nearSide;
+
+  /// The trials (in [PostureSpikeController.trials]) the check averaged.
+  final List<int> trialNumbers;
+  final PostureCheck check;
+}
+
 /// State for the posture check repeatability spike (D31): a countdown so
 /// the person can walk into place, a 3-second capture, and a spoken result.
 ///
@@ -52,12 +75,14 @@ class PostureSpikeController extends ChangeNotifier {
     required this._source,
     required this._speaker,
     this.countdownSeconds = 10,
-  }) {
+    DateTime Function()? clock,
+  }) : _now = clock ?? DateTime.now {
     _sub = _source.events.listen(_onEvent);
   }
 
   final PoseSource _source;
   final Speaker _speaker;
+  final DateTime Function() _now;
   late final StreamSubscription<PipelineEvent> _sub;
   final _smoother = LandmarkSmoother();
 
@@ -83,6 +108,28 @@ class PostureSpikeController extends ChangeNotifier {
 
   /// Every finished capture, usable or not, oldest first.
   final List<PostureTrial> trials = [];
+
+  /// Captures in one posture check (D31: three averaged pass the spike's
+  /// pass mark on the pooled estimate; one does not).
+  static const int checkCaptures = 3;
+
+  /// Whether Measure runs a [checkCaptures]-capture check rather than a
+  /// single capture.
+  bool checkMode = false;
+
+  /// Every finished posture check, complete or not, oldest first.
+  final List<PostureCheckRecord> checks = [];
+
+  /// Captures finished in the running check, or `null` when no check runs.
+  List<PostureCaptureResult>? _checkResults;
+  final List<int> _checkTrialNumbers = [];
+
+  /// Captures finished so far in the running check (0 when none runs).
+  int get checkCapturesDone => _checkResults?.length ?? 0;
+
+  /// Whether a check is running (between its first countdown and its last
+  /// capture).
+  bool get checkRunning => _checkResults != null;
 
   Timer? _countdown;
   PostureCapture? _capture;
@@ -128,27 +175,48 @@ class PostureSpikeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Starts the countdown; the capture begins when it reaches zero.
+  void setCheckMode(bool value) {
+    if (busy || value == checkMode) return;
+    checkMode = value;
+    notifyListeners();
+  }
+
+  /// Starts the countdown; the capture begins when it reaches zero. In
+  /// [checkMode] this starts a [checkCaptures]-capture check, and each
+  /// later capture starts by itself.
   void startTrial() {
     if (busy) return;
+    if (checkMode) {
+      _checkResults = [];
+      _checkTrialNumbers.clear();
+    }
+    _startCountdown(
+      checkMode
+          ? 'Posture check, $checkCaptures captures. Measuring in '
+                '$countdownSeconds seconds. Stand side-on, relaxed, the way '
+                'you normally stand.'
+          : 'Measuring in $countdownSeconds seconds. '
+                'Stand side-on, relaxed, the way you normally stand.',
+    );
+  }
+
+  void _startCountdown(String prompt) {
     stage = PostureSpikeStage.countdown;
     secondsLeft = countdownSeconds;
-    unawaited(
-      _speaker.say(
-        'Measuring in $countdownSeconds seconds. '
-        'Stand side-on, relaxed, the way you normally stand.',
-      ),
-    );
-    _countdown = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    unawaited(_speaker.say(prompt));
+    // One timer for the whole trial or check, created when it starts: it
+    // ticks only while counting down, and later countdowns in a check reuse
+    // it. A reused timer keeps its phase, so those countdowns may run up to
+    // a second short; that does not matter for walking into place.
+    _countdown ??= Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     notifyListeners();
   }
 
   void _tick() {
+    if (stage != PostureSpikeStage.countdown) return;
     secondsLeft--;
     if (secondsLeft == 3) unawaited(_speaker.say('Hold still.'));
     if (secondsLeft <= 0) {
-      _countdown?.cancel();
-      _countdown = null;
       stage = PostureSpikeStage.capturing;
       _capture = PostureCapture(context: _context);
       _captureIssues.clear();
@@ -156,24 +224,33 @@ class PostureSpikeController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Stops the countdown or capture. A running check is abandoned: its
+  /// finished captures stay in [trials], but no check is recorded.
   void cancelTrial() {
     _countdown?.cancel();
     _countdown = null;
     _capture = null;
+    _checkResults = null;
     if (stage == PostureSpikeStage.idle) return;
     stage = PostureSpikeStage.idle;
     notifyListeners();
   }
 
+  /// Deletes the last trial, unless a recorded check averaged it (a check
+  /// refers to its trials by number).
   void deleteLastTrial() {
     if (busy || trials.isEmpty) return;
+    final last = trials.last.number;
+    if (checks.any((c) => c.trialNumbers.contains(last))) return;
     trials.removeLast();
     notifyListeners();
   }
 
+  /// Clears every trial and every check (checks refer to trials).
   void clearTrials() {
     if (busy) return;
     trials.clear();
+    checks.clear();
     notifyListeners();
   }
 
@@ -238,6 +315,9 @@ class PostureSpikeController extends ChangeNotifier {
   void _finish(PostureCapture capture) {
     _capture = null;
     stage = PostureSpikeStage.idle;
+    // Kept only if a check goes on to its next capture.
+    final timer = _countdown;
+    _countdown = null;
     final result = capture.result();
     trials.add(
       PostureTrial(
@@ -248,18 +328,63 @@ class PostureSpikeController extends ChangeNotifier {
         issues: Map.unmodifiable(_captureIssues),
       ),
     );
-    final head = result.headAngle.median;
-    unawaited(
-      _speaker.say(
-        head == null
-            ? 'Could not measure. Check you are side-on and in the picture, '
-                  'then try again.'
-            : 'Done. Head angle ${head.round()}.',
-      ),
-    );
+    final checkResults = _checkResults;
+    if (checkResults != null) {
+      _continueCheck(checkResults, result, timer);
+    } else {
+      timer?.cancel();
+      final head = result.headAngle.median;
+      unawaited(
+        _speaker.say(
+          head == null
+              ? 'Could not measure. Check you are side-on and in the '
+                    'picture, then try again.'
+              : 'Done. Head angle ${head.round()}.',
+        ),
+      );
+    }
     for (final line in report().split('\n')) {
       debugPrint(line);
     }
+  }
+
+  void _continueCheck(
+    List<PostureCaptureResult> results,
+    PostureCaptureResult result,
+    Timer? timer,
+  ) {
+    results.add(result);
+    _checkTrialNumbers.add(trials.length);
+    if (results.length < checkCaptures) {
+      _countdown = timer;
+      _startCountdown(
+        'Capture ${results.length} of $checkCaptures done. Step out of the '
+        'picture, then come back and stand side-on.',
+      );
+      return;
+    }
+    timer?.cancel();
+    _checkResults = null;
+    final check = PostureCheck(results);
+    checks.add(
+      PostureCheckRecord(
+        number: checks.length + 1,
+        at: _now(),
+        placement: placement,
+        nearSide: nearSide,
+        trialNumbers: List.unmodifiable(_checkTrialNumbers),
+        check: check,
+      ),
+    );
+    final head = check.headAngle;
+    unawaited(
+      _speaker.say(
+        head == null
+            ? 'Check incomplete: ${check.usableCaptures} of $checkCaptures '
+                  'captures measured. Run the check again.'
+            : 'Check done. Head angle ${head.round()}.',
+      ),
+    );
   }
 
   /// Plain-text report of every trial and the summaries, for copying into
@@ -294,8 +419,31 @@ class PostureSpikeController extends ChangeNotifier {
             '  head angle: ${summary(headSummary(p, s), 1)}',
             '  shoulder ahead of hip: ${summary(shoulderSummary(p, s), 3)}',
           ],
+      if (checks.isNotEmpty) ...[
+        'Posture checks ($checkCaptures captures averaged; no value unless '
+            'all are measurable):',
+        'check | time | placement | near | trials | head angle deg | '
+            'shoulder ahead of hip',
+        for (final c in checks)
+          '${c.number} | ${_time(c.at)} | ${c.placement.name} | '
+              '${c.nearSide.name} | ${c.trialNumbers.join(',')} | '
+              '${n(c.check.headAngle, 1)} | '
+              '${n(c.check.shoulderAheadOfHip, 3)}',
+        for (final p in PhonePlacement.values)
+          for (final s in Side.values)
+            if (checks.any((c) => c.placement == p && c.nearSide == s))
+              'checks, ${p.label}, ${s.name} side near: head angle '
+                  '${summary(RepeatabilitySummary.of([for (final c in checks)
+                    if (c.placement == p && c.nearSide == s) ?c.check.headAngle]), 1)}',
+      ],
       '=== END ===',
     ].join('\n');
+  }
+
+  static String _time(DateTime t) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${t.year}-${two(t.month)}-${two(t.day)} '
+        '${two(t.hour)}:${two(t.minute)}';
   }
 
   @override

@@ -135,8 +135,9 @@ class ProgrammeScreen extends StatelessWidget {
                       ),
                   ],
                   const _Note(
-                    'This programme is general exercise guidance based on '
-                    'your answers. It is not a diagnosis or treatment.',
+                    'This is general exercise guidance based on your '
+                    'answers, not medical advice. It is not a diagnosis or '
+                    'treatment.',
                   ),
                 ],
               ),

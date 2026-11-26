@@ -53,13 +53,15 @@ void main() {
   Future<void> answerIntake(WidgetTester tester, {bool redFlag = false}) async {
     await tapKey(tester, 'region_shoulders');
     await tapText(tester, 'Continue');
-    await tapKey(tester, 'rf1_no');
-    await tapKey(tester, redFlag ? 'rf2_yes' : 'rf2_no');
-    await tapText(tester, 'Continue');
-    if (redFlag) return;
+    if (redFlag) {
+      await tapKey(tester, 'rf1_no');
+      await tapKey(tester, 'rf2_yes');
+      return;
+    }
+    await answerRedFlagsNo(tester);
     await tapKey(tester, 'time_long');
     await tapKey(tester, 'shoulders_more_no');
-    await tapText(tester, 'See my programme');
+    await tapText(tester, 'View my programme');
     expect(find.byType(ProgrammeScreen), findsOneWidget);
   }
 
@@ -188,6 +190,36 @@ void main() {
       );
 
       final container = await launch(tester);
+      expect(locationOf(container), Routes.intake);
+      expect(find.byType(IntakeScreen), findsOneWidget);
+      expect(container.read(intakeControllerProvider).programme, isNull);
+    });
+    testWidgets('a stored intake that answers a question removed since '
+        '(daily sitting time, D28) goes back to the intake', (tester) async {
+      await launch(tester);
+      await answerIntake(tester);
+      await tester.pumpAndSettle();
+      final current = (await store.latestProgramme())!;
+      store = InMemoryUserDataStore();
+      await store.saveProgramme(
+        SavedProgramme(
+          id: 'old',
+          createdAt: DateTime(2026, 11, 1),
+          intake: IntakeResponse(
+            answeredAt: DateTime(2026, 11, 1),
+            regions: {'shoulders'},
+            redFlagAnswers: current.intake.redFlagAnswers,
+            answers: {
+              ...current.intake.answers,
+              'sitting_time': 'six_hours_or_more',
+            },
+          ),
+          programme: current.programme,
+        ),
+      );
+
+      final container = await launch(tester);
+      expect(tester.takeException(), isNull);
       expect(locationOf(container), Routes.intake);
       expect(find.byType(IntakeScreen), findsOneWidget);
       expect(container.read(intakeControllerProvider).programme, isNull);

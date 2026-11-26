@@ -1,45 +1,89 @@
 {
-  "questionnaireVersion": "0.1.0",
+  "questionnaireVersion": "0.3.0",
   "status": "placeholder",
-  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER content for building and testing the rule engine; not for users. Red-flag questions must be drafted from a published source with its citation; no physiotherapist confirms them (D21, spec 5.2). Emphasis questions come from the illustrative examples in spec 5.2 and 7.2.",
+  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER content for building and testing the rule engine; not for users. Red-flag questions must be drafted from a published source with its citation; no physiotherapist confirms them (D21, spec 5.2). Emphasis questions come from the illustrative examples in spec 5.2 and 7.2. D28 removed daily sitting time and every emphasis question whose answer cannot change the sets of wall slide or split squat (upper back tires, the hips placeholder); hips has no emphasis question until a sourced one changes split squat sets. Red-flag questions carry a level (urgent, checkFirst or outOfScope; urgent first) and may carry their own \"advice\" ({title, body}) to keep the source's urgency; otherwise redFlagAdvice for the level is shown (D27).",
   "regions": [
-    { "id": "shoulders", "label": "Shoulders and upper back" },
-    { "id": "hips", "label": "Hips" }
+    {
+      "id": "shoulders",
+      "label": "Shoulders and upper back"
+    },
+    {
+      "id": "hips",
+      "label": "Hips"
+    }
   ],
   "redFlagQuestions": [
     {
-      "id": "rf_placeholder_1",
-      "text": "PLACEHOLDER – red-flag question pending a published source (D21)",
+      "id": "rf_placeholder_urgent",
+      "level": "urgent",
+      "text": "PLACEHOLDER – urgent red-flag question pending a published source (D21)",
       "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21)"
+      "source": "TODO(content): pending a published source (D21). The developer chooses the question, its level and its source from docs/content/red-flag-research.md (D27)."
     },
     {
-      "id": "rf_placeholder_2",
-      "text": "PLACEHOLDER – red-flag question pending a published source (D21)",
+      "id": "rf_placeholder_check_first",
+      "level": "checkFirst",
+      "text": "PLACEHOLDER – check-first red-flag question pending a published source (D21)",
       "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21)"
+      "source": "TODO(content): pending a published source (D21). The developer chooses the question, its level and its source from docs/content/red-flag-research.md (D27)."
+    },
+    {
+      "id": "rf_placeholder_out_of_scope",
+      "level": "outOfScope",
+      "text": "PLACEHOLDER – out-of-scope red-flag question pending a published source (D21)",
+      "status": "placeholder",
+      "source": "TODO(content): pending a published source (D21). The developer chooses the question, its level and its source from docs/content/red-flag-research.md (D27)."
     }
   ],
-  "questions": [
-    {
-      "id": "sitting_time",
-      "status": "provisional",
-      "kind": "context",
-      "text": "About how long do you sit on a typical day?",
-      "options": [
-        { "id": "under_six_hours", "label": "Less than 6 hours" },
-        { "id": "six_hours_or_more", "label": "6 hours or more" }
-      ]
+  "redFlagAdvice": {
+    "urgent": {
+      "title": "Please get urgent medical help now",
+      "body": [
+        "From your answer, please seek urgent or emergency medical care now.",
+        "PLACEHOLDER – local emergency step. TODO(content): confirm local emergency number (D27)."
+      ],
+      "status": "placeholder",
+      "source": "Level wording from D27 (docs/requirements.md section 0). TODO(content): confirm local emergency number and how to reach emergency care in Malaysia (D27)."
     },
+    "checkFirst": {
+      "title": "Please speak to a professional first",
+      "body": [
+        "From your answer, please speak to a doctor or physiotherapist before starting an exercise programme."
+      ],
+      "status": "provisional",
+      "source": "Level wording from D27 (docs/requirements.md section 0); no clinical review (D21)."
+    },
+    "outOfScope": {
+      "title": "This app is not designed for your situation",
+      "body": [
+        "From your answer, this app is not designed for your situation. Please follow your clinician's advice."
+      ],
+      "status": "provisional",
+      "source": "Level wording from D27 (docs/requirements.md section 0); no clinical review (D21)."
+    }
+  },
+  "questions": [
     {
       "id": "session_time",
       "status": "provisional",
       "kind": "sessionTime",
       "text": "How much time do you have for each session?",
       "options": [
-        { "id": "ten_minutes", "label": "10 minutes or less", "minutes": 10 },
-        { "id": "twenty_minutes", "label": "About 20 minutes", "minutes": 20 },
-        { "id": "thirty_minutes", "label": "30 minutes or more", "minutes": 30 }
+        {
+          "id": "ten_minutes",
+          "label": "10 minutes or less",
+          "minutes": 10
+        },
+        {
+          "id": "twenty_minutes",
+          "label": "About 20 minutes",
+          "minutes": 20
+        },
+        {
+          "id": "thirty_minutes",
+          "label": "30 minutes or more",
+          "minutes": 30
+        }
       ]
     },
     {
@@ -49,30 +93,14 @@
       "region": "shoulders",
       "text": "Does reaching overhead feel stiff?",
       "options": [
-        { "id": "yes", "label": "Yes" },
-        { "id": "no", "label": "No" }
-      ]
-    },
-    {
-      "id": "shoulders_upper_back_tires",
-      "status": "provisional",
-      "kind": "emphasis",
-      "region": "shoulders",
-      "text": "Does your upper back feel tired by the end of the day?",
-      "options": [
-        { "id": "yes", "label": "Yes" },
-        { "id": "no", "label": "No" }
-      ]
-    },
-    {
-      "id": "hips_emphasis_placeholder_1",
-      "status": "placeholder",
-      "kind": "emphasis",
-      "region": "hips",
-      "text": "PLACEHOLDER – hips emphasis question pending a published source (D21)",
-      "options": [
-        { "id": "yes", "label": "Yes" },
-        { "id": "no", "label": "No" }
+        {
+          "id": "yes",
+          "label": "Yes"
+        },
+        {
+          "id": "no",
+          "label": "No"
+        }
       ]
     }
   ]

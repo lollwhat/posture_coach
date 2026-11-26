@@ -64,12 +64,10 @@ void main() {
     );
     await tapKey(tester, 'region_shoulders');
     await tapText(tester, 'Continue');
-    await tapKey(tester, 'rf1_no');
-    await tapKey(tester, 'rf2_no');
-    await tapText(tester, 'Continue');
+    await answerRedFlagsNo(tester);
     await tapKey(tester, 'time_long');
     await tapKey(tester, 'shoulders_more_no');
-    await tapText(tester, 'See my programme');
+    await tapText(tester, 'View my programme');
     expect(find.byType(ProgrammeScreen), findsOneWidget);
     expect(find.text('2 × 8 reps'), findsOneWidget);
     return container;
@@ -219,12 +217,10 @@ void main() {
     );
     await tapKey(tester, 'region_hips');
     await tapText(tester, 'Continue');
-    await tapKey(tester, 'rf1_no');
-    await tapKey(tester, 'rf2_no');
-    await tapText(tester, 'Continue');
+    await answerRedFlagsNo(tester);
     await tapKey(tester, 'time_long');
     await tapKey(tester, 'hips_more_no');
-    await tapText(tester, 'See my programme');
+    await tapText(tester, 'View my programme');
 
     final storedAtPrompt = <int>[];
     Future<void> leftSideThen(String key) async {

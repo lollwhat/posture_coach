@@ -128,6 +128,14 @@ class _Readout extends StatelessWidget {
             style: style,
           ),
           Text(
+            c.liveIssue == null
+                ? 'measurable'
+                : 'not measurable: ${c.liveIssue!.name}',
+            style: style.copyWith(
+              color: c.liveIssue == null ? Colors.greenAccent : Colors.amber,
+            ),
+          ),
+          Text(
             'trials ${c.trials.length}   near side ${c.nearSide.name}',
             style: style,
           ),

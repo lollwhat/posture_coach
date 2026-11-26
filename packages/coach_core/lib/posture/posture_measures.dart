@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import '../coaching/measurement.dart';
+import '../coaching/plausibility.dart';
 import '../fixtures/recording_script.dart';
+import '../pose/landmark.dart';
 import '../pose/pose_frame.dart';
 
 // Side-view posture measurements for the posture check spike (D31).
@@ -100,4 +102,56 @@ Side _nearSide(MeasureContext context) {
     );
   }
   return context.resolve(SideSelector.near)!;
+}
+
+/// Why a side-view frame gives no posture value, for diagnosing captures.
+/// Checked in declaration order; the first that applies is reported.
+enum PostureFrameIssue {
+  /// The detector found no pose.
+  noPose,
+
+  /// The side-view depth check (D13) cannot tell: a shoulder or hip on one
+  /// side is below the likelihood gate (often the far side, hidden by the
+  /// body when standing side-on), a z is not finite, or both sides sit at
+  /// exactly the same depth.
+  depthUnknown,
+
+  /// The depth check puts the other side nearest the camera: standing the
+  /// other way round from the chosen near side, or a label swap.
+  depthOtherSide,
+
+  noseMissing,
+  nearEarMissing,
+  nearShoulderMissing,
+  nearHipMissing,
+
+  /// Every point is there, but the nose is too close to the ear
+  /// horizontally to tell which way the person faces ([minNoseOffset]).
+  /// Also reported, rarely, when the ear and shoulder coincide.
+  facingUnreadable,
+}
+
+/// The first reason [raw] (a detector frame, before smoothing) gives no
+/// [headAngle] in a side view with the gates the spike applies, or `null`
+/// if it is measurable. Throws [ArgumentError] for a front-view [context].
+PostureFrameIssue? postureFrameIssue(PoseFrame? raw, MeasureContext context) {
+  final near = _nearSide(context);
+  if (raw == null || raw.landmarks.isEmpty) return PostureFrameIssue.noPose;
+  final depthNear = nearSideFromDepth(
+    raw,
+    minLikelihood: context.minLikelihood,
+  );
+  if (depthNear == null) return PostureFrameIssue.depthUnknown;
+  if (depthNear != near) return PostureFrameIssue.depthOtherSide;
+  Landmark? at(BodyPoint p) => context.point(raw, p, near);
+  if (at(BodyPoint.nose) == null) return PostureFrameIssue.noseMissing;
+  if (at(BodyPoint.ear) == null) return PostureFrameIssue.nearEarMissing;
+  if (at(BodyPoint.shoulder) == null) {
+    return PostureFrameIssue.nearShoulderMissing;
+  }
+  if (at(BodyPoint.hip) == null) return PostureFrameIssue.nearHipMissing;
+  if (headAngle(raw, context) == null) {
+    return PostureFrameIssue.facingUnreadable;
+  }
+  return null;
 }

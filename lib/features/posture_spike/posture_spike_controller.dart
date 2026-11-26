@@ -30,12 +30,16 @@ final class PostureTrial {
     required this.placement,
     required this.nearSide,
     required this.result,
+    this.issues = const {},
   });
 
   final int number;
   final PhonePlacement placement;
   final Side nearSide;
   final PostureCaptureResult result;
+
+  /// Why frames in the capture gave no head angle, with counts.
+  final Map<PostureFrameIssue, int> issues;
 }
 
 /// State for the posture check repeatability spike (D31): a countdown so
@@ -74,11 +78,15 @@ class PostureSpikeController extends ChangeNotifier {
   double? liveHeadAngle;
   double? liveShoulderAheadOfHip;
 
+  /// Why the latest frame gives no head angle, or `null` if it does.
+  PostureFrameIssue? liveIssue;
+
   /// Every finished capture, usable or not, oldest first.
   final List<PostureTrial> trials = [];
 
   Timer? _countdown;
   PostureCapture? _capture;
+  final Map<PostureFrameIssue, int> _captureIssues = {};
 
   MeasureContext get _context =>
       MeasureContext(view: CameraView.side, nearSide: nearSide);
@@ -143,6 +151,7 @@ class PostureSpikeController extends ChangeNotifier {
       _countdown = null;
       stage = PostureSpikeStage.capturing;
       _capture = PostureCapture(context: _context);
+      _captureIssues.clear();
     }
     notifyListeners();
   }
@@ -205,9 +214,23 @@ class PostureSpikeController extends ChangeNotifier {
     liveShoulderAheadOfHip = frame == null
         ? null
         : shoulderAheadOfHip(frame, context);
+    // A reason whenever the head angle the capture takes is missing, so
+    // a capture's counts add up to its unmeasured frames. The diagnosis
+    // reads the raw frame; smoothing can only move the facing gate, so a
+    // frame it passes but the smoothed one fails counts as facingUnreadable.
+    liveIssue = liveHeadAngle != null
+        ? null
+        : postureFrameIssue(raw, context) ?? PostureFrameIssue.facingUnreadable;
     final capture = _capture;
-    if (capture != null && capture.add(event.capturedAt, frame)) {
-      _finish(capture);
+    if (capture != null) {
+      final before = capture.result().headAngle.frames;
+      final done = capture.add(event.capturedAt, frame);
+      // Count only frames the capture actually took in.
+      final taken = capture.result().headAngle.frames > before;
+      if (liveIssue case final issue? when taken) {
+        _captureIssues.update(issue, (n) => n + 1, ifAbsent: () => 1);
+      }
+      if (done) _finish(capture);
     }
     notifyListeners();
   }
@@ -222,6 +245,7 @@ class PostureSpikeController extends ChangeNotifier {
         placement: placement,
         nearSide: nearSide,
         result: result,
+        issues: Map.unmodifiable(_captureIssues),
       ),
     );
     final head = result.headAngle.median;
@@ -261,7 +285,8 @@ class PostureSpikeController extends ChangeNotifier {
       for (final t in trials)
         '${t.number} | ${t.placement.name} | ${t.nearSide.name} | '
             '${capture(t.result.headAngle, 1)} | '
-            '${capture(t.result.shoulderAheadOfHip, 3)}',
+            '${capture(t.result.shoulderAheadOfHip, 3)}'
+            '${t.issues.isEmpty ? '' : ' | not measured: ${[for (final MapEntry(:key, :value) in t.issues.entries) '${key.name} $value'].join(', ')}'}',
       for (final p in PhonePlacement.values)
         for (final s in Side.values)
           if (trials.any((t) => t.placement == p && t.nearSide == s)) ...[

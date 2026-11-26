@@ -58,15 +58,7 @@ class ProgrammeScreen extends StatelessWidget {
       bottomNavigationBar: next == null
           ? null
           : _MainAction(
-              label: mainActionText(
-                next,
-                started: started,
-                attempts: switch (next) {
-                  DoSet(:final exercise) =>
-                    completed[exercise.exerciseId]?.length ?? 0,
-                  FinishSession() => 0,
-                },
-              ),
+              label: mainActionText(next, started: started),
               onPressed: switch (next) {
                 DoSet(:final exercise) => () => onStartExercise(
                   context,
@@ -158,16 +150,11 @@ class ProgrammeScreen extends StatelessWidget {
 
 /// The main action's label (D28): "Start Wall slide", "Start set 2 of 2:
 /// Wall slide", "Next exercise: Split squat" or "Finish session".
-/// [started]: a set has been done in this session; [attempts]: sets of
-/// the named exercise done in it, counted in full or not.
-String mainActionText(
-  NextStep next, {
-  required bool started,
-  int attempts = 0,
-}) => switch (next) {
-  DoSet(:final exercise) when attempts == 0 && started =>
+/// [started]: a set has been done in this session.
+String mainActionText(NextStep next, {required bool started}) => switch (next) {
+  DoSet(:final exercise, setNumber: 1) when started =>
     'Next exercise: ${exercise.name}',
-  DoSet(:final exercise) when attempts == 0 => 'Start ${exercise.name}',
+  DoSet(:final exercise, setNumber: 1) => 'Start ${exercise.name}',
   DoSet(:final exercise, :final setNumber) =>
     'Start set $setNumber of ${exercise.sets}: ${exercise.name}',
   FinishSession() => 'Finish session',
@@ -189,14 +176,19 @@ String setText(ExerciseSummary s) {
 
 /// [set] as the programme and history show it. For a per-side exercise the
 /// tracked side and the self-reported side are kept apart (D29): "Left side
-/// 8 reps (tracked); right side done, not tracked".
-String completedSetText(CompletedSet set) => switch (set.selfReported) {
-  null => setText(set.summary),
-  final other =>
-    '${_cap(other.side.other.name)} side ${setText(set.summary)} '
-        '(tracked); ${other.side.name} side '
-        '${other.done ? 'done, not tracked' : 'skipped'}',
-};
+/// 8 reps (tracked); right side done, not tracked". A Skip is not stored, so
+/// in history a skipped side reads "not recorded", like one never answered.
+String completedSetText(CompletedSet set) {
+  final coached = set.coachedSide ?? set.selfReported?.side.other;
+  if (coached == null) return setText(set.summary);
+  final other = switch (set.selfReported) {
+    SelfReportedSide(done: true) => 'done, not tracked',
+    SelfReportedSide(done: false) => 'skipped',
+    null => 'not recorded',
+  };
+  return '${_cap(coached.name)} side ${setText(set.summary)} (tracked); '
+      '${coached.other.name} side $other';
+}
 
 String _cap(String s) => s[0].toUpperCase() + s.substring(1);
 
@@ -278,10 +270,11 @@ class _ExerciseCard extends StatelessWidget {
                 // (D28); these let the user pick an exercise or add a set.
                 if (done.isEmpty)
                   OutlinedButton(onPressed: onStart, child: const Text('Start'))
-                else if (fullSetCount(done) < exercise.sets)
+                // Counts every set done, as the main action does (D29).
+                else if (done.length < exercise.sets)
                   OutlinedButton(
                     onPressed: onStart,
-                    child: Text('Start set ${fullSetCount(done) + 1}'),
+                    child: Text('Start set ${done.length + 1}'),
                   )
                 else
                   OutlinedButton(

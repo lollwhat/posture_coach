@@ -182,7 +182,7 @@ String? flaggedRepsText(CompletedSet set) {
       if (r.flagged) 'rep ${r.number} (${r.flaggedRules.join(', ')})',
   ];
   if (flagged.isEmpty) return null;
-  final side = set.selfReported?.side.other.name;
+  final side = (set.coachedSide ?? set.selfReported?.side.other)?.name;
   return 'Form cues${side == null ? '' : ', $side side'}: '
       '${flagged.join(', ')}';
 }

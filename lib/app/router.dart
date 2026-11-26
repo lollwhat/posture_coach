@@ -232,6 +232,9 @@ class _CoachingRouteState extends ConsumerState<_CoachingRoute> {
   /// When the screen opened: the set's start time.
   late final DateTime _startedAt;
 
+  /// The set was saved when its coached side ended (D29).
+  var _recorded = false;
+
   @override
   void initState() {
     super.initState();
@@ -253,17 +256,33 @@ class _CoachingRouteState extends ConsumerState<_CoachingRoute> {
       targetReps: exercise.reps,
       targetHoldSeconds: exercise.holdSeconds,
       perSide: exercise.perSide,
-      onFinished: (summary, otherSide) {
-        // Saving finishes in the background; the programme shows the set
-        // at once.
+      // D29: a per-side set is saved when its coached side ends, before the
+      // self-paced other side, and the other side joins it when reported.
+      onCoachedSideDone: (summary, side) {
+        _recorded = true;
         ref
             .read(currentSessionProvider.notifier)
             .record(
               summary,
               exerciseName: exercise.name,
               startedAt: _startedAt,
-              otherSide: otherSide,
+              coachedSide: side,
             );
+      },
+      onOtherSide: (other) =>
+          ref.read(currentSessionProvider.notifier).recordOtherSide(other),
+      onFinished: (summary, _) {
+        // Saving finishes in the background; the programme shows the set
+        // at once.
+        if (!_recorded) {
+          ref
+              .read(currentSessionProvider.notifier)
+              .record(
+                summary,
+                exerciseName: exercise.name,
+                startedAt: _startedAt,
+              );
+        }
         if (context.canPop()) {
           context.pop();
         } else {

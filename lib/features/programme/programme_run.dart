@@ -57,6 +57,11 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
   /// previous programme) must not write [_stored] for the new one.
   int _generation = 0;
 
+  /// The queue's last [SessionRepository.addSet] succeeded, so the other
+  /// side of a per-side set (D29) has its set to join. Read only inside the
+  /// queue.
+  bool _lastSetStored = false;
+
   void _setStored(int generation, DateTime startedAt, int id) {
     if (generation == _generation) _stored = (startedAt: startedAt, id: id);
   }
@@ -69,6 +74,7 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
     );
     _queue = Future.value();
     _stored = null;
+    _lastSetStored = false;
     _generation++;
     final latest = ref.read(storedAtStartProvider).latestSession;
     final now = ref.read(clockProvider)();
@@ -88,14 +94,17 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
   }
 
   /// Adds one coached set: [summary] of [exerciseName], begun at
-  /// [startedAt] and finished now, with the self-reported [otherSide] of a
-  /// per-side exercise (D29). Returns once it is stored, or failed to
-  /// be; the programme screen shows the set at once either way.
+  /// [startedAt] and finished now. For a per-side exercise, [coachedSide]
+  /// is the side the camera coached: the set is stored as soon as that side
+  /// ends, so it outlives the app closing during the other side, and
+  /// [recordOtherSide] adds the other side later (D29). Returns once it is
+  /// stored, or failed to be; the programme screen shows the set at once
+  /// either way.
   Future<void> record(
     ExerciseSummary summary, {
     required String exerciseName,
     required DateTime startedAt,
-    SelfReportedSide? otherSide,
+    Side? coachedSide,
   }) {
     final intake = ref.read(intakeControllerProvider);
     final programme = intake.programme;
@@ -107,7 +116,7 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
       exerciseName: exerciseName,
       startedAt: startedAt,
       finishedAt: ref.read(clockProvider)(),
-      selfReported: otherSide,
+      coachedSide: coachedSide,
     );
     final current = state.session;
     final continues = continuesSession(
@@ -131,6 +140,7 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
     final repository = ref.read(sessionRepositoryProvider);
     final generation = _generation;
     return _queue = _queue.then((_) async {
+      if (generation == _generation) _lastSetStored = false;
       try {
         await waitForProgramme;
         // An earlier save in the queue may have stored this session.
@@ -154,12 +164,66 @@ class CurrentSessionNotifier extends Notifier<CurrentSession> {
           }
         }
         await repository.addSet(id, set);
+        if (generation == _generation) _lastSetStored = true;
         if (completed && !wasCompleted) await repository.markCompleted(id);
       } on Exception {
         _saveFailed();
       } on ArgumentError {
         // The programme could not be stored, so the session cannot refer
         // to it. Other errors are bugs and are not hidden.
+        _saveFailed();
+      }
+      if (ref.mounted) ref.invalidate(historyProvider);
+    });
+  }
+
+  /// Adds the other side of the per-side set just recorded, as the user
+  /// reported it (D29). Done credits the set and is stored with it; Skip
+  /// only shows here: nothing is stored, and the set stays uncredited.
+  /// Does nothing unless the last set is per-side and still waits for its
+  /// other side.
+  Future<void> recordOtherSide(SelfReportedSide other) {
+    final current = state.session;
+    final last = current?.sets.lastOrNull;
+    if (current == null ||
+        last == null ||
+        last.coachedSide == null ||
+        last.selfReported != null) {
+      return Future.value();
+    }
+    final sets = [
+      ...current.sets.take(current.sets.length - 1),
+      last.withOtherSide(other),
+    ];
+    final programme = ref.read(intakeControllerProvider).programme;
+    final completed = programme != null && coversProgramme(programme, sets);
+    final wasCompleted = current.completed;
+    state = CurrentSession(
+      session: current.copyWith(sets: sets, completed: completed),
+      saveFailed: state.saveFailed,
+    );
+    if (!other.done) return Future.value();
+
+    final repository = ref.read(sessionRepositoryProvider);
+    final generation = _generation;
+    return _queue = _queue.then((_) async {
+      final known = _stored;
+      // The coached side was not stored: the programme screen already
+      // says a set could not be saved.
+      if (generation != _generation ||
+          !_lastSetStored ||
+          known == null ||
+          known.startedAt != current.startedAt) {
+        return;
+      }
+      try {
+        await repository.addOtherSide(known.id, other);
+        if (completed && !wasCompleted) {
+          await repository.markCompleted(known.id);
+        }
+      } on Exception {
+        _saveFailed();
+      } on ArgumentError {
         _saveFailed();
       }
       if (ref.mounted) ref.invalidate(historyProvider);

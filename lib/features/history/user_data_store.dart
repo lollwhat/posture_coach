@@ -32,6 +32,13 @@ abstract interface class SessionRepository {
   /// the session does not exist.
   Future<void> addSet(int sessionId, CompletedSet set);
 
+  /// Adds the self-reported [other] side to the session's last set, a
+  /// per-side set stored when its coached side ended (D29). Throws
+  /// [ArgumentError] if the session does not exist or has no sets, if the
+  /// last set has no coached side or [other] is that side, or if it already
+  /// has its other side.
+  Future<void> addOtherSide(int sessionId, SelfReportedSide other);
+
   /// Marks the session completed. Throws [ArgumentError] if it does not
   /// exist.
   Future<void> markCompleted(int sessionId);
@@ -121,6 +128,29 @@ final class InMemoryUserDataStore implements UserDataStore {
   @override
   Future<void> addSet(int sessionId, CompletedSet set) async {
     _session(sessionId).sets.add(jsonEncode(set.toJson()));
+  }
+
+  @override
+  Future<void> addOtherSide(int sessionId, SelfReportedSide other) async {
+    final sets = _session(sessionId).sets;
+    if (sets.isEmpty) {
+      throw ArgumentError.value(sessionId, 'sessionId', 'no set to add to');
+    }
+    final last = CompletedSet.fromJson(
+      jsonDecode(sets.last) as Map<String, Object?>,
+    );
+    if (last.coachedSide == null) {
+      throw ArgumentError.value(
+        other,
+        'other',
+        'the last set has no coached side',
+      );
+    }
+    if (last.selfReported != null) {
+      throw ArgumentError.value(other, 'other', 'already reported');
+    }
+    // Throws ArgumentError if [other] is the coached side.
+    sets.last = jsonEncode(last.withOtherSide(other).toJson());
   }
 
   @override

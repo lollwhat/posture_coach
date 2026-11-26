@@ -81,6 +81,17 @@ final class SqliteUserDataStore implements UserDataStore {
           'done INTEGER NOT NULL CHECK (done IN (0, 1)) '
           ')',
     ],
+    // 4: the side the camera coached in a per-side set (D29), stored with
+    // the set when the coached side ends, before the other side is
+    // reported. Sets stored under 3 with an other side get the opposite.
+    [
+      'ALTER TABLE exercise_results ADD COLUMN coached_side TEXT '
+          "CHECK (coached_side IN ('left', 'right'))",
+      'UPDATE exercise_results SET coached_side = ( '
+          "SELECT CASE o.side WHEN 'left' THEN 'right' ELSE 'left' END "
+          'FROM self_reported_sides o WHERE o.exercise_result_id = '
+          'exercise_results.id)',
+    ],
   ];
 
   static int get schemaVersion => migrations.length;
@@ -224,6 +235,7 @@ final class SqliteUserDataStore implements UserDataStore {
           'finished_at_us': set.finishedAt.microsecondsSinceEpoch,
           'is_hold': set.isHold ? 1 : 0,
           'held_us': set.held.inMicroseconds,
+          'coached_side': set.coachedSide?.name,
         });
         final batch = txn.batch();
         if (set.selfReported case final other?) {
@@ -257,6 +269,42 @@ final class SqliteUserDataStore implements UserDataStore {
       rethrow;
     }
   }
+
+  @override
+  Future<void> addOtherSide(int sessionId, SelfReportedSide other) =>
+      _db.transaction((txn) async {
+        final last = await txn.query(
+          'exercise_results',
+          columns: ['id', 'coached_side'],
+          where: 'session_id = ?',
+          whereArgs: [sessionId],
+          orderBy: 'id DESC',
+          limit: 1,
+        );
+        if (last.isEmpty) {
+          throw ArgumentError.value(sessionId, 'sessionId', 'no set to add to');
+        }
+        final coached = last.single['coached_side'];
+        if (coached is! String || coached == other.side.name) {
+          throw ArgumentError.value(
+            other,
+            'other',
+            'the last set has no coached side, or it is this one',
+          );
+        }
+        try {
+          await txn.insert('self_reported_sides', {
+            'exercise_result_id': last.single['id'],
+            'side': other.side.name,
+            'done': other.done ? 1 : 0,
+          }, conflictAlgorithm: ConflictAlgorithm.abort);
+        } on DatabaseException catch (e) {
+          if (e.isUniqueConstraintError()) {
+            throw ArgumentError.value(other, 'other', 'already reported');
+          }
+          rethrow;
+        }
+      });
 
   @override
   Future<void> markCompleted(int sessionId) async {
@@ -369,6 +417,10 @@ final class SqliteUserDataStore implements UserDataStore {
               isHold: e['is_hold'] == 1,
               held: Duration(microseconds: e['held_us']! as int),
               reps: repsByResult[id] ?? const [],
+              coachedSide: switch (e['coached_side']) {
+                final String name => Side.fromName(name),
+                _ => null,
+              },
               selfReported: otherSideByResult[id],
             ),
           );

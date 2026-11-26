@@ -21,8 +21,10 @@ CompletedSet _set(
   String id,
   DateTime at, {
   List<List<String>>? flags,
+  Side? coachedSide,
   SelfReportedSide? selfReported,
 }) => CompletedSet(
+  coachedSide: coachedSide,
   selfReported: selfReported,
   exerciseId: id,
   exerciseName: 'Name of $id',
@@ -113,8 +115,37 @@ void main() {
         expect(back.reps, hasLength(2));
         expect(back.summary.flaggedRepCount, 1);
       }
+      final pending = _set(
+        'split_squat',
+        DateTime(2026, 11, 20, 10),
+        coachedSide: Side.left,
+      );
+      final pendingBack = CompletedSet.fromJson(_viaText(pending.toJson()));
+      expect(pendingBack.coachedSide, Side.left);
+      expect(pendingBack.selfReported, isNull);
+      final reported = pending.withOtherSide(
+        const SelfReportedSide(side: Side.right, done: true),
+      );
+      expect(
+        CompletedSet.fromJson(_viaText(reported.toJson())).toJson(),
+        reported.toJson(),
+      );
+      expect(reported.coachedSide, Side.left);
+      expect(reported.reps, pending.reps);
+      // The other side can't be the coached one.
+      expect(
+        () => pending.withOtherSide(
+          const SelfReportedSide(side: Side.left, done: true),
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => CompletedSet.fromJson({...pending.toJson(), 'coachedSide': 'up'}),
+        throwsFormatException,
+      );
       final plain = _set('wall_slide', DateTime(2026, 11, 20, 10));
       expect(plain.toJson()['selfReported'], isNull);
+      expect(plain.coachedSide, isNull);
       expect(
         CompletedSet.fromJson(_viaText(plain.toJson())).selfReported,
         isNull,
@@ -275,14 +306,36 @@ void main() {
       expect(nextStep(p, [_set('a', t), _set('b', t)]), DoSet(a, 2));
     });
 
-    test('after Skip on the uncoached side, the set is offered again '
-        '(D29)', () {
+    test('after Skip on the uncoached side, it moves on rather than '
+        'offering the set again (D29)', () {
       final skipped = _set(
         'b',
         t,
+        coachedSide: Side.left,
         selfReported: const SelfReportedSide(side: Side.right, done: false),
       );
-      expect(nextStep(p, [_set('a', t), _set('a', t), skipped]), DoSet(b, 1));
+      expect(
+        nextStep(p, [_set('a', t), _set('a', t), skipped]),
+        const FinishSession(),
+      );
+      // Not reported at all (the app closed during the other side): the
+      // same.
+      final unreported = _set('b', t, coachedSide: Side.left);
+      expect(
+        nextStep(p, [_set('a', t), _set('a', t), unreported]),
+        const FinishSession(),
+      );
+      // Set 1 of 2 skipped: set 2 next, then the next exercise.
+      final twoEach = Programme(
+        ruleTableVersion: 'v',
+        sessionSeconds: 600,
+        exercises: [_exercise('b', sets: 2), _exercise('a', sets: 1)],
+      );
+      expect(nextStep(twoEach, [skipped]), DoSet(twoEach.exercises[0], 2));
+      expect(
+        nextStep(twoEach, [skipped, skipped]),
+        DoSet(twoEach.exercises[1], 1),
+      );
     });
 
     test('a set of an exercise no longer in the programme is ignored', () {
@@ -330,6 +383,20 @@ void main() {
       expect(skipped.countsAsFullSet, isFalse);
       expect(done.countsAsFullSet, isTrue);
       expect(_set('b', t).countsAsFullSet, isTrue);
+      // Coached side stored, other side not reported yet (Skip, or the
+      // app closed): not a full set.
+      final unreported = _set('b', t, coachedSide: Side.left);
+      expect(unreported.countsAsFullSet, isFalse);
+      expect(
+        unreported
+            .withOtherSide(const SelfReportedSide(side: Side.right, done: true))
+            .countsAsFullSet,
+        isTrue,
+      );
+      expect(
+        coversProgramme(p, [_set('a', t), _set('a', t), unreported]),
+        isFalse,
+      );
       expect(
         coversProgramme(p, [_set('a', t), _set('a', t), skipped]),
         isFalse,

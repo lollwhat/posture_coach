@@ -203,9 +203,8 @@ void main() {
   });
 
   testWidgets('split squat through the programme: left side coached, right '
-      'side self-reported, stored apart, and Skip does not count (D29)', (
-    tester,
-  ) async {
+      'side self-reported, stored apart, Skip does not count and moves '
+      'on (D29)', (tester) async {
     source = FakePoseSource();
     speaker = FakeSpeaker();
     rootBundle.clear();
@@ -227,6 +226,7 @@ void main() {
     await tapKey(tester, 'hips_more_no');
     await tapText(tester, 'See my programme');
 
+    final storedAtPrompt = <int>[];
     Future<void> leftSideThen(String key) async {
       await tester.tap(find.byKey(const ValueKey('main_action')));
       await tester.pump();
@@ -243,6 +243,13 @@ void main() {
       await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('other-side-prompt')), findsOneWidget);
+      // The left side is already stored, before Done or Skip: closing the
+      // app now keeps it.
+      final stored =
+          (await container.read(userDataStoreProvider).sessions()).single.sets;
+      expect(stored.last.coachedSide, Side.left);
+      expect(stored.last.selfReported, isNull);
+      storedAtPrompt.add(stored.length);
       await tester.tap(find.byKey(Key(key)));
       await tester.pumpAndSettle();
       await tapText(tester, 'Done');
@@ -265,19 +272,24 @@ void main() {
       '1 of 3 sets done. Last set: Left side 0 reps (tracked); right side '
       'skipped',
     );
-    // The skipped set is offered again.
-    expect(find.text('Start set 2 of 3: Test split squat'), findsOneWidget);
+    // The skipped set is not offered again: the main action moves on.
+    expect(find.text('Start set 3 of 3: Test split squat'), findsOneWidget);
+    expect(storedAtPrompt, [1, 2]);
 
     final sets =
         (await container.read(userDataStoreProvider).sessions()).single.sets;
+    // Done joins the set stored at the prompt; Skip stores nothing.
     expect(
-      [for (final s in sets) s.selfReported],
+      [for (final s in sets) (s.coachedSide, s.selfReported)],
       [
-        const SelfReportedSide(side: Side.right, done: true),
-        const SelfReportedSide(side: Side.right, done: false),
+        (Side.left, const SelfReportedSide(side: Side.right, done: true)),
+        (Side.left, null),
       ],
     );
     expect(sets.every((s) => s.reps.isEmpty), isTrue);
+
+    await leftSideThen('other-side-skip');
+    expect(find.text('Finish session'), findsOneWidget);
   });
 
   testWidgets('a coached set is saved to history through the coaching '

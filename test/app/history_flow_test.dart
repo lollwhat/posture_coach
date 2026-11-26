@@ -507,6 +507,91 @@ void main() {
     });
   });
 
+  group('the other side of a per-side set (D29)', () {
+    /// Records a per-side set as the coaching route does: the coached side
+    /// when it ends, then the other side as reported ([done] null: never
+    /// answered).
+    Future<void> perSideSet(
+      WidgetTester tester,
+      ProviderContainer container, {
+      required bool? done,
+    }) async {
+      final notifier = container.read(currentSessionProvider.notifier);
+      final started = now;
+      now = now.add(const Duration(minutes: 2));
+      await notifier.record(
+        wallSlide(),
+        exerciseName: 'Test wall slide',
+        startedAt: started,
+        coachedSide: Side.left,
+      );
+      if (done != null) {
+        await notifier.recordOtherSide(
+          SelfReportedSide(side: Side.right, done: done),
+        );
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Done on the last set completes the session in storage', (
+      tester,
+    ) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+      await perSideSet(tester, container, done: true);
+      await perSideSet(tester, container, done: null);
+      expect((await store.sessions()).single.completed, isFalse);
+      await container
+          .read(currentSessionProvider.notifier)
+          .recordOtherSide(
+            const SelfReportedSide(side: Side.right, done: true),
+          );
+      await tester.pumpAndSettle();
+      final stored = (await store.sessions()).single;
+      expect(stored.completed, isTrue);
+      expect([for (final s in stored.sets) s.countsAsFullSet], [true, true]);
+    });
+
+    testWidgets('after Skip the card offers the next set, not the same one', (
+      tester,
+    ) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+      await perSideSet(tester, container, done: false);
+      expect(find.widgetWithText(OutlinedButton, 'Start set 2'), findsOne);
+      expect(
+        find.text('Start set 2 of 2: Test wall slide'),
+        findsOneWidget,
+        reason: 'the main action moves on too',
+      );
+      expect((await store.sessions()).single.sets.single.selfReported, isNull);
+
+      await perSideSet(tester, container, done: false);
+      expect(find.widgetWithText(OutlinedButton, 'Do another set'), findsOne);
+      expect(find.text('Finish session'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('done_wall_slide'))).data,
+        startsWith('0 of 2 sets done.'),
+      );
+    });
+
+    testWidgets('if the coached side failed to save, Done is not added to an '
+        'earlier set', (tester) async {
+      final flaky = _FlakyAddSet();
+      store = flaky;
+      final container = await launch(tester);
+      await answerIntake(tester);
+      // Skipped: stored without its other side.
+      await perSideSet(tester, container, done: false);
+      flaky.failAddSet = true;
+      await perSideSet(tester, container, done: true);
+      final sets = (await store.sessions()).single.sets;
+      expect(sets, hasLength(1));
+      expect(sets.single.selfReported, isNull);
+      expect(find.byKey(const ValueKey('save_failed')), findsOneWidget);
+    });
+  });
+
   group('history screen', () {
     testWidgets('lists sessions newest first with sets and flagged reps', (
       tester,
@@ -557,7 +642,10 @@ void main() {
           ),
           exerciseName: 'Split squat',
           startedAt: now,
-          otherSide: SelfReportedSide(side: Side.right, done: done),
+          coachedSide: Side.left,
+        );
+        await notifier.recordOtherSide(
+          SelfReportedSide(side: Side.right, done: done),
         );
       }
       await tester.pumpAndSettle();
@@ -571,8 +659,10 @@ void main() {
       );
       expect(
         find.text(
+          // Skip is not stored (D29), so history can't tell it from a
+          // right side never answered.
           'Split squat: Left side 2 reps, 1 with a form cue (tracked); '
-          'right side skipped',
+          'right side not recorded',
         ),
         findsOneWidget,
       );
@@ -648,6 +738,52 @@ void main() {
   });
 }
 
+/// Like the in-memory store, but [addSet] fails while [failAddSet].
+final class _FlakyAddSet implements UserDataStore {
+  final _inner = InMemoryUserDataStore();
+  var failAddSet = false;
+
+  @override
+  Future<int> startSession({
+    required String programmeId,
+    required DateTime startedAt,
+  }) => _inner.startSession(programmeId: programmeId, startedAt: startedAt);
+
+  @override
+  Future<void> addSet(int sessionId, CompletedSet set) async =>
+      failAddSet ? throw Exception('disk full') : _inner.addSet(sessionId, set);
+
+  @override
+  Future<void> addOtherSide(int sessionId, SelfReportedSide other) =>
+      _inner.addOtherSide(sessionId, other);
+
+  @override
+  Future<void> markCompleted(int sessionId) => _inner.markCompleted(sessionId);
+
+  @override
+  Future<void> finishSession(int sessionId, DateTime at) =>
+      _inner.finishSession(sessionId, at);
+
+  @override
+  Future<List<SessionRecord>> sessions() => _inner.sessions();
+
+  @override
+  Future<SessionRecord?> latestSession() => _inner.latestSession();
+
+  @override
+  Future<void> saveProgramme(SavedProgramme programme) =>
+      _inner.saveProgramme(programme);
+
+  @override
+  Future<SavedProgramme?> latestProgramme() => _inner.latestProgramme();
+
+  @override
+  Future<SavedProgramme?> programme(String id) => _inner.programme(id);
+
+  @override
+  Future<void> deleteAll() => _inner.deleteAll();
+}
+
 /// Programmes store; sessions do not, and with [failDelete] neither does
 /// delete-all. Throws an [Exception], as a database error does.
 final class _FailingSessions implements UserDataStore {
@@ -667,6 +803,10 @@ final class _FailingSessions implements UserDataStore {
   @override
   Future<void> addSet(int sessionId, CompletedSet set) =>
       _inner.addSet(sessionId, set);
+
+  @override
+  Future<void> addOtherSide(int sessionId, SelfReportedSide other) =>
+      _inner.addOtherSide(sessionId, other);
 
   @override
   Future<void> markCompleted(int sessionId) => _inner.markCompleted(sessionId);

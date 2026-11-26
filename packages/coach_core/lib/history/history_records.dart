@@ -81,10 +81,20 @@ final class CompletedSet {
     required this.isHold,
     required List<RepResult> reps,
     required this.held,
+    this.coachedSide,
     this.selfReported,
   }) : reps = List.unmodifiable(reps) {
     if (finishedAt.isBefore(startedAt)) {
       throw ArgumentError.value(finishedAt, 'finishedAt', 'before startedAt');
+    }
+    if (selfReported != null &&
+        coachedSide != null &&
+        selfReported!.side == coachedSide) {
+      throw ArgumentError.value(
+        selfReported,
+        'selfReported',
+        'must be the side that was not coached',
+      );
     }
     for (var i = 0; i < this.reps.length; i++) {
       if (this.reps[i].number != i + 1) {
@@ -93,13 +103,14 @@ final class CompletedSet {
     }
   }
 
-  /// [summary] as done between [startedAt] and [finishedAt], with the
-  /// uncoached side of a per-side exercise in [selfReported] (D29).
+  /// [summary] as done between [startedAt] and [finishedAt]. For a
+  /// per-side exercise, [coachedSide] is the side the camera coached (D29).
   factory CompletedSet.of(
     ExerciseSummary summary, {
     required String exerciseName,
     required DateTime startedAt,
     required DateTime finishedAt,
+    Side? coachedSide,
     SelfReportedSide? selfReported,
   }) => CompletedSet(
     exerciseId: summary.exerciseId,
@@ -109,6 +120,7 @@ final class CompletedSet {
     isHold: summary.isHold,
     reps: summary.reps,
     held: summary.held,
+    coachedSide: coachedSide,
     selfReported: selfReported,
   );
 
@@ -133,6 +145,13 @@ final class CompletedSet {
             flaggedRules: readStrings(r, 'flaggedRules', 'Rep'),
           ),
       ],
+      coachedSide: switch (json['coachedSide']) {
+        null => null,
+        final String name => Side.fromName(name),
+        _ => throw const FormatException(
+          '$type: "coachedSide" must be a side name',
+        ),
+      },
       selfReported: switch (json['selfReported']) {
         null => null,
         final Map<String, Object?> m => SelfReportedSide.fromJson(m),
@@ -165,14 +184,35 @@ final class CompletedSet {
   /// Time in position, for a hold, as measured (coached side only).
   final Duration held;
 
-  /// For a per-side exercise, the side the camera did not coach (D29); null
-  /// otherwise. Never measured: it adds no reps or form events above.
+  /// For a per-side exercise, the side the camera coached (D29); null
+  /// otherwise. The reps, hold time and form events above are this side's.
+  final Side? coachedSide;
+
+  /// For a per-side exercise, the side the camera did not coach (D29),
+  /// once the user tapped Done or Skip; null before that and for other
+  /// exercises. Never measured: it adds no reps or form events above.
   final SelfReportedSide? selfReported;
 
-  /// Counts as one of the exercise's prescribed sets: not when the
-  /// uncoached side was skipped (D29: Skip keeps the coached side's work
-  /// without crediting the other side).
-  bool get countsAsFullSet => selfReported?.done ?? true;
+  /// Counts as one of the exercise's prescribed sets: a per-side set only
+  /// once the other side is reported done (D29: Skip, or closing the app
+  /// before Done, keeps the coached side's work without crediting the set).
+  bool get countsAsFullSet => switch (selfReported) {
+    final other? => other.done,
+    null => coachedSide == null,
+  };
+
+  /// This set with the other side as the user reported it (D29).
+  CompletedSet withOtherSide(SelfReportedSide other) => CompletedSet(
+    exerciseId: exerciseId,
+    exerciseName: exerciseName,
+    startedAt: startedAt,
+    finishedAt: finishedAt,
+    isHold: isHold,
+    reps: reps,
+    held: held,
+    coachedSide: coachedSide,
+    selfReported: other,
+  );
 
   /// The set as the programme screen shows it.
   ExerciseSummary get summary => ExerciseSummary(
@@ -199,6 +239,7 @@ final class CompletedSet {
           'flaggedRules': r.flaggedRules,
         },
     ],
+    'coachedSide': coachedSide?.name,
     'selfReported': selfReported?.toJson(),
   };
 }
@@ -338,11 +379,18 @@ final class FinishSession extends NextStep {
 /// [programme] (D28): the next set of the exercise done last while it has
 /// sets left; then the first exercise, in programme order, with sets left;
 /// once every exercise has its sets, [FinishSession]. Null for a programme
-/// with no exercises. Only sets that count in full ([CompletedSet.countsAsFullSet])
-/// count towards the prescribed sets.
+/// with no exercises.
+///
+/// Every set done counts here, in full or not: after a per-side set whose
+/// other side was skipped (D29), the main action moves on rather than
+/// offering that set again. Credit ([coversProgramme], the programme
+/// screen's "N of M sets done") still counts only full sets.
 NextStep? nextStep(Programme programme, Iterable<CompletedSet> sets) {
   if (programme.exercises.isEmpty) return null;
-  final done = _fullSets(sets);
+  final done = <String, int>{};
+  for (final s in sets) {
+    done[s.exerciseId] = (done[s.exerciseId] ?? 0) + 1;
+  }
   int left(ProgrammeExercise e) => e.sets - (done[e.exerciseId] ?? 0);
   final lastId = sets.isEmpty ? null : sets.last.exerciseId;
   final last = programme.exercises

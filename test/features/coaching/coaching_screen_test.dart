@@ -57,6 +57,8 @@ void main() {
     bool denyAccess = false,
     bool privacySeen = true,
     bool perSide = false,
+    void Function(ExerciseSummary, Side)? onCoachedSideDone,
+    void Function(SelfReportedSide)? onOtherSide,
     CoachingFinished? onFinished,
   }) async {
     source = FakePoseSource()..denyAccess = denyAccess;
@@ -108,6 +110,8 @@ void main() {
             targetReps: targetReps,
             targetHoldSeconds: targetHoldSeconds,
             perSide: perSide,
+            onCoachedSideDone: onCoachedSideDone,
+            onOtherSide: onOtherSide,
             onFinished: onFinished,
           ),
         ),
@@ -435,17 +439,27 @@ void main() {
       for (final f in splitSquat.frames) at(f, f.timestamp + leadIn),
     ];
 
+    /// What the screen reported, in order (D29).
+    late List<String> reported;
+
     Future<List<(ExerciseSummary, SelfReportedSide?)>> coachLeftSide(
       WidgetTester tester, {
       int? targetReps,
     }) async {
       final finished = <(ExerciseSummary, SelfReportedSide?)>[];
+      reported = [];
       await pumpScreen(
         tester,
         exerciseId: 'split_squat',
         perSide: true,
         targetReps: targetReps,
-        onFinished: (summary, other) => finished.add((summary, other)),
+        onCoachedSideDone: (summary, side) =>
+            reported.add('coached ${side.name}: ${summary.repCount} reps'),
+        onOtherSide: (other) => reported.add('other $other'),
+        onFinished: (summary, other) {
+          reported.add('finished');
+          finished.add((summary, other));
+        },
       );
       await tester.tap(find.text("I'm set up"));
       await tester.pump();
@@ -473,6 +487,39 @@ void main() {
       expect(speaker.said.last, '2. Done. $prompt');
       expect(source.running, isFalse);
     });
+
+    testWidgets('the coached side is reported as soon as it ends, before '
+        'the prompt is answered; the other side when it is', (tester) async {
+      await coachLeftSide(tester, targetReps: 2);
+      expect(find.byKey(const Key('other-side-prompt')), findsOneWidget);
+      expect(reported, ['coached left: 2 reps']);
+      await tester.tap(find.byKey(const Key('other-side-done')));
+      await tester.pumpAndSettle();
+      expect(reported, [
+        'coached left: 2 reps',
+        'other SelfReportedSide(right, done: true)',
+      ]);
+      await tapDone(tester);
+      expect(reported.last, 'finished');
+      expect(reported, hasLength(3));
+    });
+
+    for (final skip in [true, false]) {
+      testWidgets('${skip ? 'Skip' : 'Back'} reports the other side as '
+          'skipped', (tester) async {
+        await coachLeftSide(tester);
+        if (skip) {
+          await tester.tap(find.byKey(const Key('other-side-skip')));
+        } else {
+          await tester.binding.handlePopRoute();
+        }
+        await tester.pumpAndSettle();
+        expect(reported, [
+          startsWith('coached left'),
+          'other SelfReportedSide(right, done: false)',
+        ]);
+      });
+    }
 
     testWidgets('no timer: the step waits for Done', (tester) async {
       await coachLeftSide(tester);
@@ -530,9 +577,12 @@ void main() {
       tester,
     ) async {
       final finished = <SelfReportedSide?>[];
+      reported = [];
       await pumpScreen(
         tester,
         exerciseId: 'split_squat',
+        onCoachedSideDone: (_, _) => reported.add('coached'),
+        onOtherSide: (_) => reported.add('other'),
         onFinished: (_, other) => finished.add(other),
       );
       await tester.tap(find.text("I'm set up"));
@@ -543,6 +593,7 @@ void main() {
       expect(find.byKey(const Key('summary-other-side')), findsNothing);
       await tapDone(tester);
       expect(finished, [null]);
+      expect(reported, isEmpty);
     });
   });
 

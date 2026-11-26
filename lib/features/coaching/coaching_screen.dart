@@ -28,6 +28,8 @@ class CoachingScreen extends StatelessWidget {
     this.targetReps,
     this.targetHoldSeconds,
     this.perSide = false,
+    this.onCoachedSideDone,
+    this.onOtherSide,
     this.onFinished,
   });
 
@@ -50,6 +52,16 @@ class CoachingScreen extends StatelessWidget {
   /// done at the user's own pace and confirmed with Done or Skip (D29).
   final bool perSide;
 
+  /// For a per-side exercise: called with the coached side's summary and
+  /// side as soon as that side ends, before the other side's prompt, so the
+  /// set can be saved even if the app closes during the other side (D29).
+  final void Function(ExerciseSummary summary, Side coachedSide)?
+  onCoachedSideDone;
+
+  /// For a per-side exercise: called when the user taps Done or Skip (or
+  /// Back, which counts as Skip) for the other side (D29).
+  final void Function(SelfReportedSide other)? onOtherSide;
+
   /// Called with the coached side's summary and, for a per-side exercise,
   /// the self-reported other side, when the person leaves the summary step.
   /// Defaults to popping the route with the summary as its result.
@@ -65,6 +77,8 @@ class CoachingScreen extends StatelessWidget {
         targetHoldSeconds: targetHoldSeconds,
         perSide: perSide,
       ),
+      onCoachedSideDone: onCoachedSideDone,
+      onOtherSide: onOtherSide,
       onFinished: onFinished,
     ),
   );
@@ -76,9 +90,17 @@ typedef CoachingFinished =
     void Function(ExerciseSummary summary, SelfReportedSide? otherSide);
 
 class _CoachingView extends ConsumerStatefulWidget {
-  const _CoachingView({required this.args, this.onFinished});
+  const _CoachingView({
+    required this.args,
+    this.onCoachedSideDone,
+    this.onOtherSide,
+    this.onFinished,
+  });
 
   final CoachingArgs args;
+  final void Function(ExerciseSummary summary, Side coachedSide)?
+  onCoachedSideDone;
+  final void Function(SelfReportedSide other)? onOtherSide;
   final CoachingFinished? onFinished;
 
   @override
@@ -118,6 +140,19 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(coachingControllerProvider(widget.args), (previous, next) {
+      // D29: the coached side is reported when it ends, the other side when
+      // the user answers for it.
+      if (previous?.step != CoachingStep.otherSide &&
+          next.step == CoachingStep.otherSide) {
+        if ((next.summary, next.nearSide) case (final s?, final side?)) {
+          widget.onCoachedSideDone?.call(s, side);
+        }
+      }
+      if (previous?.otherSide == null) {
+        if (next.otherSide case final other?) widget.onOtherSide?.call(other);
+      }
+    });
     final state = ref.watch(coachingControllerProvider(widget.args));
     final exercise = state.exercise;
     if (state.error != null && state.step != CoachingStep.summary) {

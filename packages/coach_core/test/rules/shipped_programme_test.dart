@@ -45,39 +45,57 @@ void main() {
       expect(engine.usesPlaceholderContent, isTrue);
     });
 
-    test('red-flag questions are unwritten placeholders', () {
-      expect(questionnaire.redFlagQuestions, isNotEmpty);
+    test('the two red-flag questions are the developer-chosen C3 and C4, '
+        'each sourced and provisional (IQ-2, D21)', () {
+      expect(
+        [for (final q in questionnaire.redFlagQuestions) q.id],
+        ['rf_told_to_limit', 'rf_injury_or_operation'],
+      );
+      final told = questionnaire.redFlagQuestion('rf_told_to_limit')!;
+      expect(told.level, RedFlagLevel.checkFirst);
+      expect(told.text, endsWith('?'));
+      expect(told.status, ContentStatus.provisional);
+      expect(told.source, contains('PAR-Q+'));
+      expect(told.source, contains('Get Active Questionnaire'));
+
+      final injury = questionnaire.redFlagQuestion('rf_injury_or_operation')!;
+      expect(injury.level, RedFlagLevel.outOfScope);
+      expect(injury.text, endsWith('?'));
+      expect(injury.status, ContentStatus.provisional);
+      expect(injury.source, contains('Open Government Licence v3.0'));
+      expect(injury.source, contains('docs/requirements.md section 2'));
+
       for (final q in questionnaire.redFlagQuestions) {
-        expect(q.status, ContentStatus.placeholder, reason: q.id);
-        expect(q.text, startsWith('PLACEHOLDER'), reason: q.id);
-        expect(q.source, contains('TODO(content)'), reason: q.id);
+        expect(q.text, isNot(startsWith('PLACEHOLDER')), reason: q.id);
+        expect(q.source, isNot(contains('TODO(content)')), reason: q.id);
+        expect(q.id, isNot(startsWith('rf_placeholder')), reason: q.id);
       }
     });
 
-    test('there is a red-flag question of every level, so every advice path '
-        'can be tested (D27)', () {
-      expect({
-        for (final q in questionnaire.redFlagQuestions) q.level,
-      }, RedFlagLevel.values.toSet());
-    });
+    test(
+      'no urgent red-flag question is included (developer choice); the '
+      'levels present are checkFirst and outOfScope, in that order (D27)',
+      () {
+        expect(
+          [for (final q in questionnaire.redFlagQuestions) q.level],
+          [RedFlagLevel.checkFirst, RedFlagLevel.outOfScope],
+        );
+      },
+    );
 
-    test('the urgent advice says to seek urgent or emergency care now, and '
-        'its local emergency step is a marked placeholder (D27)', () {
-      final urgent = questionnaire.redFlagAdvice[RedFlagLevel.urgent]!;
-      final text = [urgent.title, ...urgent.body].join(' ').toLowerCase();
-      expect(text, contains('urgent or emergency medical care now'));
-      // TODO(content): confirm local emergency number (D27). When it is
-      // confirmed, this test changes to expect the number.
-      expect(urgent.status, ContentStatus.placeholder);
-      expect(
-        urgent.body.where(
-          (p) =>
-              p.startsWith('PLACEHOLDER') &&
-              p.contains('TODO(content): confirm local emergency number'),
-        ),
-        hasLength(1),
-      );
-    });
+    test(
+      'the urgent advice, kept because the loader needs advice for every '
+      'level, gives Malaysia\'s emergency number and no placeholder text (D27)',
+      () {
+        final urgent = questionnaire.redFlagAdvice[RedFlagLevel.urgent]!;
+        final text = [urgent.title, ...urgent.body].join(' ').toLowerCase();
+        expect(text, contains('urgent or emergency medical care now'));
+        expect(urgent.body.join(' '), contains('999'));
+        expect(text, isNot(contains('placeholder')));
+        expect(text, isNot(contains('todo')));
+        expect(urgent.status, ContentStatus.provisional);
+      },
+    );
 
     test('nothing is marked reviewed, and every entry carries its TODO', () {
       for (final e in table.exercises.values) {

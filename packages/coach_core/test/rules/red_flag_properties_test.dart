@@ -313,41 +313,58 @@ void main() {
           }
         });
 
-        test('every level is reported, including when a less urgent "yes" '
-            'comes first or several are "yes" (seed $seed)', () {
-          final levels = <String, int>{};
-          var mixed = 0;
-          var ownAdvice = 0;
-          for (final c in _Generator(seed).cases(shipped: shipped)) {
-            if (_actual(c.engine, c.response) case final a
-                when a.startsWith('advice')) {
-              final result =
-                  c.engine.generate(c.response) as ProfessionalAdvice;
-              levels.update(result.level.name, (n) => n + 1, ifAbsent: () => 1);
-              final yesLevels = {
-                for (final id in result.redFlagQuestionIds)
-                  c.engine.questionnaire.redFlagQuestion(id)!.level,
-              };
-              if (yesLevels.length > 1) mixed++;
-              if (c.engine.questionnaire.redFlagQuestions.any(
-                (rf) =>
-                    rf.advice != null && identical(rf.advice, result.advice),
-              )) {
-                ownAdvice++;
+        test(
+          'every level the questionnaire has is reported, including when a '
+          'less urgent "yes" comes first or several are "yes"; the shipped set '
+          'has no urgent question, so urgent is never reported there (seed $seed)',
+          () {
+            final levels = <String, int>{};
+            var mixed = 0;
+            var ownAdvice = 0;
+            for (final c in _Generator(seed).cases(shipped: shipped)) {
+              if (_actual(c.engine, c.response) case final a
+                  when a.startsWith('advice')) {
+                final result =
+                    c.engine.generate(c.response) as ProfessionalAdvice;
+                levels.update(
+                  result.level.name,
+                  (n) => n + 1,
+                  ifAbsent: () => 1,
+                );
+                final yesLevels = {
+                  for (final id in result.redFlagQuestionIds)
+                    c.engine.questionnaire.redFlagQuestion(id)!.level,
+                };
+                if (yesLevels.length > 1) mixed++;
+                if (c.engine.questionnaire.redFlagQuestions.any(
+                  (rf) =>
+                      rf.advice != null && identical(rf.advice, result.advice),
+                )) {
+                  ownAdvice++;
+                }
               }
             }
-          }
-          // Not vacuous: the level choice is exercised.
-          for (final level in RedFlagLevel.values) {
-            expect(
-              levels[level.name] ?? 0,
-              greaterThan(_cases ~/ 50),
-              reason: level.name,
-            );
-          }
-          expect(mixed, greaterThan(_cases ~/ 50));
-          if (!shipped) expect(ownAdvice, greaterThan(_cases ~/ 50));
-        });
+            // Not vacuous: the level choice is exercised. The shipped
+            // questionnaire has no urgent question (the developer's choice, so
+            // no urgent level can be reported), and the demo has all three.
+            final present = shipped
+                ? {RedFlagLevel.checkFirst, RedFlagLevel.outOfScope}
+                : RedFlagLevel.values.toSet();
+            for (final level in RedFlagLevel.values) {
+              if (present.contains(level)) {
+                expect(
+                  levels[level.name] ?? 0,
+                  greaterThan(_cases ~/ 50),
+                  reason: level.name,
+                );
+              } else {
+                expect(levels[level.name] ?? 0, 0, reason: level.name);
+              }
+            }
+            expect(mixed, greaterThan(_cases ~/ 50));
+            if (!shipped) expect(ownAdvice, greaterThan(_cases ~/ 50));
+          },
+        );
 
         test('the outcome does not depend on the order answers were given '
             '(seed $seed)', () {

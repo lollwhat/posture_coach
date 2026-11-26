@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/about/about_screen.dart';
 import '../features/coaching/coaching_screen.dart';
 import '../features/history/history_providers.dart';
 import '../features/history/history_screen.dart';
@@ -105,6 +106,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const _ProgrammeRoute(),
       ),
       GoRoute(path: Routes.history, builder: (_, _) => const HistoryScreen()),
+      GoRoute(path: Routes.about, builder: (_, _) => const AboutScreen()),
       GoRoute(
         path: Routes.coachPattern,
         builder: (_, state) =>

@@ -11,6 +11,9 @@ abstract final class Routes {
   /// Session history and "Delete all my data" (HE-1, HE-3).
   static const history = '/history';
 
+  /// About and credits, including the Open Government Licence statement.
+  static const about = '/about';
+
   /// Live coaching for one exercise of the programme: [coach] gives the
   /// path for an exercise id.
   static const coachPattern = '/coach/:exerciseId';

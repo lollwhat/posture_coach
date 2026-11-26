@@ -24,6 +24,8 @@ PoseFrame pose(Duration at, {double forward = 40}) => PoseFrame(
 Duration ms(int v) => Duration(milliseconds: v);
 
 void main() {
+  checkTests();
+
   group('CaptureSummary', () {
     List<double?> values(int measurable, {int missing = 0}) => [
       for (var i = 0; i < measurable; i++) 50.0 + i,
@@ -150,6 +152,53 @@ void main() {
     test('needs at least two captures', () {
       expect(RepeatabilitySummary.of(const []), isNull);
       expect(RepeatabilitySummary.of(const [50]), isNull);
+    });
+  });
+}
+
+PostureCaptureResult result(List<double?> head, List<double?> shoulder) =>
+    PostureCaptureResult(
+      headAngle: CaptureSummary.of(head),
+      shoulderAheadOfHip: CaptureSummary.of(shoulder),
+    );
+
+List<double?> steady(double v) => List.filled(20, v);
+
+void checkTests() {
+  group('PostureCheck', () {
+    test('averages the captures', () {
+      final check = PostureCheck([
+        result(steady(70), steady(-0.08)),
+        result(steady(71), steady(-0.06)),
+        result(steady(69.5), steady(-0.07)),
+      ]);
+      expect(check.headAngle, closeTo(70.1667, 1e-4));
+      expect(check.shoulderAheadOfHip, closeTo(-0.07, 1e-12));
+      expect(check.usableCaptures, 3);
+    });
+
+    test('has no value unless every capture is usable', () {
+      final check = PostureCheck([
+        result(steady(70), steady(-0.08)),
+        result(List.filled(20, null), List.filled(20, null)),
+        result(steady(69), steady(-0.07)),
+      ]);
+      expect(check.headAngle, isNull);
+      expect(check.shoulderAheadOfHip, isNull);
+      expect(check.usableCaptures, 2);
+    });
+
+    test('averages any number of captures', () {
+      final two = PostureCheck([
+        result(steady(70), steady(-0.08)),
+        result(steady(73), steady(-0.02)),
+      ]);
+      expect(two.headAngle, closeTo(71.5, 1e-12));
+      expect(two.shoulderAheadOfHip, closeTo(-0.05, 1e-12));
+    });
+
+    test('needs at least one capture', () {
+      expect(() => PostureCheck(const []), throwsArgumentError);
     });
   });
 }

@@ -54,6 +54,7 @@ void main() {
       source: source,
       speaker: speaker,
       countdownSeconds: 5,
+      clock: () => DateTime(2026, 11, 27, 8, 5),
     );
     clock = Duration.zero;
   });
@@ -188,6 +189,137 @@ void main() {
     });
     expect(c.liveIssue, PostureFrameIssue.depthUnknown);
     expect(c.report(), contains('not measured: depthUnknown 9'));
+  });
+
+  group('3-capture check', () {
+    Future<void> capture(
+      WidgetTester tester, [
+      PoseFrame? Function(Duration)? f,
+    ]) async {
+      await countDown(tester);
+      emitFor(const Duration(milliseconds: 3100), f);
+    }
+
+    testWidgets('runs three captures by itself and records their average', (
+      tester,
+    ) async {
+      await c.start();
+      c.setCheckMode(true);
+      c.startTrial();
+      expect(speaker.said.last, startsWith('Posture check, 3 captures'));
+      await capture(tester, (at) => pose(at, forward: 0)); // 90 degrees
+      expect(c.stage, PostureSpikeStage.countdown);
+      expect(c.checkCapturesDone, 1);
+      expect(speaker.said.last, startsWith('Capture 1 of 3 done'));
+      await capture(tester); // 45
+      await capture(tester); // 45
+      expect(c.stage, PostureSpikeStage.idle);
+      expect(c.checkRunning, isFalse);
+      final check = c.checks.single;
+      expect(check.trialNumbers, [1, 2, 3]);
+      expect(check.check.headAngle, closeTo(60, 1e-3));
+      expect(speaker.said.last, 'Check done. Head angle 60.');
+      expect(
+        c.report(),
+        contains('1 | 2026-11-27 08:05 | leftInPlace | left | 1,2,3 | 60.0 |'),
+      );
+    });
+
+    testWidgets('a check with an unmeasurable capture has no value', (
+      tester,
+    ) async {
+      await c.start();
+      c.setCheckMode(true);
+      c.startTrial();
+      await capture(tester);
+      await capture(tester, (_) => null);
+      await capture(tester);
+      expect(c.checks.single.check.headAngle, isNull);
+      expect(c.checks.single.check.usableCaptures, 2);
+      expect(speaker.said.last, startsWith('Check incomplete: 2 of 3'));
+    });
+
+    testWidgets('cancelling mid-check records no check but keeps captures', (
+      tester,
+    ) async {
+      await c.start();
+      c.setCheckMode(true);
+      c.startTrial();
+      await capture(tester);
+      await tester.pump(const Duration(seconds: 1));
+      c.cancelTrial();
+      await countDown(tester);
+      emitFor(const Duration(seconds: 4));
+      expect(c.checks, isEmpty);
+      expect(c.trials, hasLength(1));
+      expect(c.checkRunning, isFalse);
+
+      // A new check starts from its first capture.
+      c.startTrial();
+      await capture(tester);
+      await capture(tester);
+      await capture(tester);
+      expect(c.checks.single.trialNumbers, [2, 3, 4]);
+    });
+
+    testWidgets('a trial a check averaged cannot be deleted; clearing '
+        'removes checks too', (tester) async {
+      await c.start();
+      c.setCheckMode(true);
+      c.startTrial();
+      for (var i = 0; i < 3; i++) {
+        await capture(tester);
+      }
+      c.deleteLastTrial();
+      expect(c.trials, hasLength(3));
+      c.clearTrials();
+      expect(c.trials, isEmpty);
+      expect(c.checks, isEmpty);
+    });
+
+    testWidgets('check summaries keep phone placements apart', (tester) async {
+      await c.start();
+      c.setCheckMode(true);
+      for (final p in [
+        PhonePlacement.leftInPlace,
+        PhonePlacement.replaced,
+        PhonePlacement.replaced,
+      ]) {
+        c.setPlacement(p);
+        c.startTrial();
+        for (var i = 0; i < 3; i++) {
+          await capture(tester);
+        }
+      }
+      final report = c.report();
+      expect(
+        report,
+        contains(
+          'checks, Phone left in place, left side near: head angle '
+          'fewer than 2',
+        ),
+      );
+      expect(
+        report,
+        contains('checks, Phone re-placed, left side near: head angle n 2'),
+      );
+    });
+
+    testWidgets('single-capture mode records no check', (tester) async {
+      await c.start();
+      c.startTrial();
+      await capture(tester);
+      expect(c.checks, isEmpty);
+      expect(c.stage, PostureSpikeStage.idle);
+    });
+
+    testWidgets('the mode is locked while measuring', (tester) async {
+      await c.start();
+      c.startTrial();
+      c.setCheckMode(true);
+      expect(c.checkMode, isFalse);
+      c.cancelTrial();
+    });
   });
 
   testWidgets('reason counts add up to the unmeasured frames', (tester) async {

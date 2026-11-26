@@ -14,16 +14,18 @@ import '../features/onboarding/onboarding_controller.dart';
 import '../features/onboarding/onboarding_screens.dart';
 import '../features/programme/programme_run.dart';
 import '../features/programme/programme_screen.dart';
+import '../features/programme/session_finished_screen.dart';
 import 'dev_tools.dart';
 import 'routes.dart';
 
 /// Where [location] must go instead, or null to allow it. Every navigation
 /// passes through here, so these are the app's safety gates:
 ///
-/// - ON-1, ON-2: until onboarding is complete, only the next onboarding
-///   step is reachable. After "under 18", only the explanation.
+/// - ON-1, ON-2: until the welcome page is accepted, only it is reachable.
+///   After "under 18", only the explanation.
 /// - NF-7: after a red-flag "yes", only the professional-advice screen.
-/// - The programme screen needs a programme the rule engine generated.
+/// - The programme screen and the session summary need a programme the
+///   rule engine generated.
 /// - Coaching opens only for an exercise in that programme.
 ///
 /// The developer screens get no exemption.
@@ -36,9 +38,7 @@ String? redirectFor({
 
   final record = onboarding.record;
   if (onboarding.underAge) return only(Routes.underAge);
-  if (!record.disclaimerAccepted) return only(Routes.disclaimer);
-  if (!record.adultConfirmed) return only(Routes.age);
-  if (!record.privacyAcknowledged) return only(Routes.privacy);
+  if (!record.isComplete) return only(Routes.welcome);
 
   if (intake.advisedToSeeProfessional) return only(Routes.professionalAdvice);
 
@@ -48,7 +48,10 @@ String? redirectFor({
       location == '/') {
     return hasProgramme ? Routes.programme : Routes.intake;
   }
-  if (location == Routes.programme && !hasProgramme) return Routes.intake;
+  if ((location == Routes.programme || location == Routes.sessionFinished) &&
+      !hasProgramme) {
+    return Routes.intake;
+  }
   if (location == Routes.intake && hasProgramme) return Routes.programme;
   if (location.startsWith(Routes.coachPrefix)) {
     final programme = intake.programme;
@@ -61,10 +64,16 @@ String? redirectFor({
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  // Re-run the redirect whenever onboarding or the intake changes.
+  // Re-run the redirect whenever onboarding or the intake changes. Only the
+  // onboarding fields the redirect reads: storing the camera-privacy note
+  // during coaching (D28) must not refresh the router, which would drop
+  // the pending push of the coaching route, so Start would stop working.
   final refresh = ValueNotifier(0);
   ref
-    ..listen(onboardingControllerProvider, (_, _) => refresh.value++)
+    ..listen(
+      onboardingControllerProvider.select((s) => (s.isComplete, s.underAge)),
+      (_, _) => refresh.value++,
+    )
     ..listen(intakeControllerProvider, (_, _) => refresh.value++);
 
   final router = GoRouter(
@@ -77,23 +86,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
     routes: [
       GoRoute(
-        path: Routes.disclaimer,
+        path: Routes.welcome,
         pageBuilder: (_, state) =>
-            _onboardingPage(state, const DisclaimerScreen()),
-      ),
-      GoRoute(
-        path: Routes.age,
-        pageBuilder: (_, state) => _onboardingPage(state, const AgeScreen()),
+            _onboardingPage(state, const WelcomeScreen()),
       ),
       GoRoute(
         path: Routes.underAge,
         pageBuilder: (_, state) =>
             _onboardingPage(state, const UnderAgeScreen()),
-      ),
-      GoRoute(
-        path: Routes.privacy,
-        pageBuilder: (_, state) =>
-            _onboardingPage(state, const CameraPrivacyScreen()),
       ),
       GoRoute(path: Routes.intake, builder: (_, _) => const IntakeGateScreen()),
       GoRoute(
@@ -103,6 +103,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.programme,
         builder: (_, _) => const _ProgrammeRoute(),
+      ),
+      GoRoute(
+        path: Routes.sessionFinished,
+        builder: (_, state) => switch (state.extra) {
+          final SessionRecord session => SessionFinishedScreen(
+            session: session,
+            programme: ref.read(intakeControllerProvider).programme,
+          ),
+          // Opened without a session (not from Finish session).
+          _ => const _GoToProgramme(),
+        },
       ),
       GoRoute(path: Routes.history, builder: (_, _) => const HistoryScreen()),
       GoRoute(
@@ -167,6 +178,15 @@ class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
       programme: programme,
       showPlaceholderBanner: gate is ContentReady && gate.showPlaceholderBanner,
       completed: ref.watch(programmeRunProvider),
+      next: ref.watch(nextStepProvider),
+      sessionFinished:
+          ref.watch(currentSessionProvider.select((s) => s.finished)) != null,
+      onFinishSession: () {
+        final finished = ref.read(currentSessionProvider.notifier).finish();
+        if (finished != null) {
+          context.push<void>(Routes.sessionFinished, extra: finished);
+        }
+      },
       saveFailed:
           ref.watch(currentSessionProvider.select((s) => s.saveFailed)) ||
           ref.watch(storedAtStartProvider.select((s) => s.notSaved)),
@@ -174,6 +194,26 @@ class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
       onOpenHistory: () => context.push<void>(Routes.history),
     );
   }
+}
+
+class _GoToProgramme extends StatefulWidget {
+  const _GoToProgramme();
+
+  @override
+  State<_GoToProgramme> createState() => _GoToProgrammeState();
+}
+
+class _GoToProgrammeState extends State<_GoToProgramme> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.go(Routes.programme);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
 }
 
 /// Coaches one programme exercise with its prescribed reps or hold time,
@@ -191,6 +231,9 @@ class _CoachingRoute extends ConsumerStatefulWidget {
 class _CoachingRouteState extends ConsumerState<_CoachingRoute> {
   /// When the screen opened: the set's start time.
   late final DateTime _startedAt;
+
+  /// The set was saved when its coached side ended (D29).
+  var _recorded = false;
 
   @override
   void initState() {
@@ -212,16 +255,34 @@ class _CoachingRouteState extends ConsumerState<_CoachingRoute> {
       exerciseId: exercise.exerciseId,
       targetReps: exercise.reps,
       targetHoldSeconds: exercise.holdSeconds,
-      onFinished: (summary) {
-        // Saving finishes in the background; the programme shows the set
-        // at once.
+      perSide: exercise.perSide,
+      // D29: a per-side set is saved when its coached side ends, before the
+      // self-paced other side, and the other side joins it when reported.
+      onCoachedSideDone: (summary, side) {
+        _recorded = true;
         ref
             .read(currentSessionProvider.notifier)
             .record(
               summary,
               exerciseName: exercise.name,
               startedAt: _startedAt,
+              coachedSide: side,
             );
+      },
+      onOtherSide: (other) =>
+          ref.read(currentSessionProvider.notifier).recordOtherSide(other),
+      onFinished: (summary, _) {
+        // Saving finishes in the background; the programme shows the set
+        // at once.
+        if (!_recorded) {
+          ref
+              .read(currentSessionProvider.notifier)
+              .record(
+                summary,
+                exerciseName: exercise.name,
+                startedAt: _startedAt,
+              );
+        }
         if (context.canPop()) {
           context.pop();
         } else {

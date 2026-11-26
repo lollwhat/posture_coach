@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/features/intake/content_screens.dart';
@@ -24,8 +25,10 @@ bool _enabled(WidgetTester tester, String label) =>
 
 void main() {
   group('onboarding', () {
-    testWidgets('disclaimer, age and camera privacy lead to intake, and each '
-        'step is stored (ON-1, ON-2, ON-3)', (tester) async {
+    testWidgets('one welcome page with the disclaimer and age leads to '
+        'intake, and the acceptance is stored (ON-1, ON-2, D28)', (
+      tester,
+    ) async {
       final settings = InMemorySettingsRepository();
       final container = await pumpApp(
         tester,
@@ -33,27 +36,19 @@ void main() {
         settings: settings,
       );
 
-      expect(find.byType(DisclaimerScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
       expect(find.textContaining('does not diagnose, treat'), findsOneWidget);
-      await tapText(tester, 'I understand and accept');
-      expect(
-        await settings.loadOnboarding(),
-        const OnboardingRecord(disclaimerAccepted: true),
-      );
-
-      expect(find.byType(AgeScreen), findsOneWidget);
-      await tapText(tester, 'I am 18 or older');
-
-      expect(find.byType(CameraPrivacyScreen), findsOneWidget);
-      expect(
-        find.textContaining('never stored and never sent'),
-        findsOneWidget,
-      );
-      await tapText(tester, 'Continue');
+      expect(find.textContaining('18 or older'), findsWidgets);
+      // The camera explanation waits for the first exercise (ON-3, D28).
+      expect(find.textContaining('never stored'), findsNothing);
+      await tapText(tester, "I'm 18 or older and I accept");
 
       expect(locationOf(container), Routes.intake);
       expect(find.byType(IntakeScreen), findsOneWidget);
-      expect(await settings.loadOnboarding(), completedOnboarding);
+      expect(
+        await settings.loadOnboarding(),
+        const OnboardingRecord(disclaimerAccepted: true, adultConfirmed: true),
+      );
     });
 
     testWidgets('under 18 ends onboarding with an explanation and no way on '
@@ -61,10 +56,10 @@ void main() {
       final settings = InMemorySettingsRepository();
       final container = await pumpApp(
         tester,
-        onboarding: const OnboardingRecord(disclaimerAccepted: true),
+        onboarding: const OnboardingRecord(),
         settings: settings,
       );
-      await tapText(tester, 'I am under 18');
+      await tapText(tester, "I'm under 18");
 
       expect(find.byType(UnderAgeScreen), findsOneWidget);
       expect(find.textContaining('aged 18 or older'), findsOneWidget);
@@ -77,47 +72,50 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(UnderAgeScreen), findsOneWidget);
-      expect((await settings.loadOnboarding()).adultConfirmed, isFalse);
+      final stored = await settings.loadOnboarding();
+      expect(stored.adultConfirmed, isFalse);
+      expect(stored.disclaimerAccepted, isFalse);
     });
 
-    testWidgets('a tap on the age screen during its page transition does not '
-        'end onboarding (ON-2)', (tester) async {
-      // The accept button sits where "I am under 18" appears on the next
-      // screen, so a second tap during the transition must not count.
-      final settings = InMemorySettingsRepository();
-      final container = await pumpApp(
-        tester,
-        onboarding: const OnboardingRecord(),
-        settings: settings,
-      );
-      await tester.tap(find.text('I understand and accept'));
+    /// Onboarded and at the intake, then sent back to the welcome page the
+    /// way "Delete all my data" does it: the welcome page fades in under
+    /// the finger.
+    Future<(ProviderContainer, InMemorySettingsRepository)> backToWelcome(
+      WidgetTester tester,
+    ) async {
+      final settings = InMemorySettingsRepository(completedOnboarding);
+      final container = await pumpApp(tester, settings: settings);
+      expect(find.byType(IntakeScreen), findsOneWidget);
+      await settings.clear();
+      container.read(onboardingControllerProvider.notifier).reset();
       await tester.pump();
+      return (container, settings);
+    }
+
+    testWidgets('a tap on the welcome page during its page transition does '
+        'not end onboarding (ON-2)', (tester) async {
+      final (container, settings) = await backToWelcome(tester);
       // Still inside the transition: the 50 ms here must stay shorter than
       // onboardingTransition, or this test stops testing the transition.
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.byType(AgeScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
 
-      await tester.tap(find.text('I am under 18'), warnIfMissed: false);
+      await tester.tap(find.text("I'm under 18"), warnIfMissed: false);
       await tester.pumpAndSettle();
 
       expect(container.read(onboardingControllerProvider).underAge, isFalse);
       expect(find.byType(UnderAgeScreen), findsNothing);
-      expect(find.byType(AgeScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
       expect((await settings.loadOnboarding()).adultConfirmed, isFalse);
     });
 
-    testWidgets('a deliberate tap on "I am under 18" after the transition '
+    testWidgets('a deliberate tap on "I\'m under 18" after the transition '
         'ends onboarding (ON-2)', (tester) async {
-      final settings = InMemorySettingsRepository();
-      final container = await pumpApp(
-        tester,
-        onboarding: const OnboardingRecord(),
-        settings: settings,
-      );
-      await tapText(tester, 'I understand and accept');
-      expect(find.byType(AgeScreen), findsOneWidget);
+      final (container, settings) = await backToWelcome(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomeScreen), findsOneWidget);
 
-      await tapText(tester, 'I am under 18');
+      await tapText(tester, "I'm under 18");
 
       expect(container.read(onboardingControllerProvider).underAge, isTrue);
       expect(find.byType(UnderAgeScreen), findsOneWidget);
@@ -132,9 +130,7 @@ void main() {
         onboarding: const OnboardingRecord(),
         settings: settings,
       );
-      await tapText(tester, 'I understand and accept');
-      await tapText(tester, 'I am 18 or older');
-      await tapText(tester, 'Continue');
+      await tapText(tester, "I'm 18 or older and I accept");
 
       // A new app start reads the stored record.
       await tester.pumpWidget(const SizedBox());
@@ -146,17 +142,36 @@ void main() {
       expect(find.byType(IntakeScreen), findsOneWidget);
     });
 
-    testWidgets('a partly finished onboarding resumes at the next step', (
-      tester,
-    ) async {
+    testWidgets('a record stored before D28 with only the disclaimer '
+        'accepted opens the welcome page again', (tester) async {
       await pumpApp(
         tester,
-        onboarding: const OnboardingRecord(
-          disclaimerAccepted: true,
-          adultConfirmed: true,
-        ),
+        onboarding: const OnboardingRecord(disclaimerAccepted: true),
       );
-      expect(find.byType(CameraPrivacyScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+    });
+
+    test('the camera-privacy note is stored only after onboarding', () async {
+      final container = ProviderContainer(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(
+            InMemorySettingsRepository(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(onboardingControllerProvider.notifier);
+      await controller.acknowledgePrivacy();
+      expect(
+        container.read(onboardingControllerProvider).record,
+        const OnboardingRecord(),
+      );
+      await controller.acceptAsAdult();
+      await controller.acknowledgePrivacy();
+      expect(
+        container.read(onboardingControllerProvider).record,
+        completedOnboarding,
+      );
     });
   });
 

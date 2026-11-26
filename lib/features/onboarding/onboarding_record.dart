@@ -13,11 +13,14 @@ final class OnboardingRecord {
   /// Confirmed being 18 or older (ON-2).
   final bool adultConfirmed;
 
-  /// Has seen the camera-privacy explanation (ON-3).
+  /// Has seen the camera-privacy explanation (ON-3). Not part of
+  /// onboarding since D28: it is shown just before the first camera
+  /// permission request, when the user first starts an exercise.
   final bool privacyAcknowledged;
 
-  bool get isComplete =>
-      disclaimerAccepted && adultConfirmed && privacyAcknowledged;
+  /// Onboarding is done: the disclaimer accepted and 18 or older confirmed
+  /// (ON-1, ON-2, on one page since D28).
+  bool get isComplete => disclaimerAccepted && adultConfirmed;
 
   OnboardingRecord copyWith({
     bool? disclaimerAccepted,

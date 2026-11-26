@@ -10,7 +10,8 @@ import '../../features/history/user_data_store.dart';
 /// Holds session summaries only: no camera frames or landmarks (NF-4).
 /// Programmes and intakes are kept as JSON next to the columns history
 /// needs (the rule-table version, RE-5); sessions, sets, reps and form
-/// events are tables, one row per rep and per rule that fired (FC-7).
+/// events are tables, one row per rep and per rule that fired (FC-7). The
+/// self-reported side of a per-side set has its own table (D29).
 final class SqliteUserDataStore implements UserDataStore {
   SqliteUserDataStore._(this._db);
 
@@ -67,12 +68,37 @@ final class SqliteUserDataStore implements UserDataStore {
           ')',
       'CREATE INDEX sessions_by_start ON sessions (started_at_us, id)',
     ],
+    // 2: Finish session (D28). Null while the session is open.
+    ['ALTER TABLE sessions ADD COLUMN finished_at_us INTEGER'],
+    // 3: the uncoached side of a per-side set (D29), self-reported. Its own
+    // table, apart from the measured reps and form events, with nothing to
+    // hold a rep count, hold time or form event.
+    [
+      'CREATE TABLE self_reported_sides ( '
+          'exercise_result_id INTEGER PRIMARY KEY '
+          'REFERENCES exercise_results (id) ON DELETE CASCADE, '
+          "side TEXT NOT NULL CHECK (side IN ('left', 'right')), "
+          'done INTEGER NOT NULL CHECK (done IN (0, 1)) '
+          ')',
+    ],
+    // 4: the side the camera coached in a per-side set (D29), stored with
+    // the set when the coached side ends, before the other side is
+    // reported. Sets stored under 3 with an other side get the opposite.
+    [
+      'ALTER TABLE exercise_results ADD COLUMN coached_side TEXT '
+          "CHECK (coached_side IN ('left', 'right'))",
+      'UPDATE exercise_results SET coached_side = ( '
+          "SELECT CASE o.side WHEN 'left' THEN 'right' ELSE 'left' END "
+          'FROM self_reported_sides o WHERE o.exercise_result_id = '
+          'exercise_results.id)',
+    ],
   ];
 
   static int get schemaVersion => migrations.length;
 
   /// Every table, children first.
   static const tables = [
+    'self_reported_sides',
     'form_events',
     'reps',
     'exercise_results',
@@ -209,8 +235,16 @@ final class SqliteUserDataStore implements UserDataStore {
           'finished_at_us': set.finishedAt.microsecondsSinceEpoch,
           'is_hold': set.isHold ? 1 : 0,
           'held_us': set.held.inMicroseconds,
+          'coached_side': set.coachedSide?.name,
         });
         final batch = txn.batch();
+        if (set.selfReported case final other?) {
+          batch.insert('self_reported_sides', {
+            'exercise_result_id': resultId,
+            'side': other.side.name,
+            'done': other.done ? 1 : 0,
+          });
+        }
         for (final rep in set.reps) {
           batch.insert('reps', {
             'exercise_result_id': resultId,
@@ -237,10 +271,59 @@ final class SqliteUserDataStore implements UserDataStore {
   }
 
   @override
+  Future<void> addOtherSide(int sessionId, SelfReportedSide other) =>
+      _db.transaction((txn) async {
+        final last = await txn.query(
+          'exercise_results',
+          columns: ['id', 'coached_side'],
+          where: 'session_id = ?',
+          whereArgs: [sessionId],
+          orderBy: 'id DESC',
+          limit: 1,
+        );
+        if (last.isEmpty) {
+          throw ArgumentError.value(sessionId, 'sessionId', 'no set to add to');
+        }
+        final coached = last.single['coached_side'];
+        if (coached is! String || coached == other.side.name) {
+          throw ArgumentError.value(
+            other,
+            'other',
+            'the last set has no coached side, or it is this one',
+          );
+        }
+        try {
+          await txn.insert('self_reported_sides', {
+            'exercise_result_id': last.single['id'],
+            'side': other.side.name,
+            'done': other.done ? 1 : 0,
+          }, conflictAlgorithm: ConflictAlgorithm.abort);
+        } on DatabaseException catch (e) {
+          if (e.isUniqueConstraintError()) {
+            throw ArgumentError.value(other, 'other', 'already reported');
+          }
+          rethrow;
+        }
+      });
+
+  @override
   Future<void> markCompleted(int sessionId) async {
     final changed = await _db.update(
       'sessions',
       {'completed': 1},
+      where: 'id = ?',
+      whereArgs: [sessionId],
+    );
+    if (changed == 0) {
+      throw ArgumentError.value(sessionId, 'sessionId', 'unknown');
+    }
+  }
+
+  @override
+  Future<void> finishSession(int sessionId, DateTime at) async {
+    final changed = await _db.update(
+      'sessions',
+      {'finished_at_us': at.microsecondsSinceEpoch},
       where: 'id = ?',
       whereArgs: [sessionId],
     );
@@ -287,6 +370,20 @@ final class SqliteUserDataStore implements UserDataStore {
           ids,
         );
 
+        final otherSides = await txn.rawQuery(
+          'SELECT o.* FROM self_reported_sides o '
+          'JOIN exercise_results e ON e.id = o.exercise_result_id '
+          'WHERE e.session_id IN ($marks)',
+          ids,
+        );
+        final otherSideByResult = {
+          for (final o in otherSides)
+            o['exercise_result_id']! as int: SelfReportedSide(
+              side: Side.fromName(o['side']! as String),
+              done: o['done'] == 1,
+            ),
+        };
+
         final rulesByRep = <(int, int), List<String>>{};
         for (final f in events) {
           (rulesByRep[(
@@ -320,6 +417,11 @@ final class SqliteUserDataStore implements UserDataStore {
               isHold: e['is_hold'] == 1,
               held: Duration(microseconds: e['held_us']! as int),
               reps: repsByResult[id] ?? const [],
+              coachedSide: switch (e['coached_side']) {
+                final String name => Side.fromName(name),
+                _ => null,
+              },
+              selfReported: otherSideByResult[id],
             ),
           );
         }
@@ -330,6 +432,10 @@ final class SqliteUserDataStore implements UserDataStore {
               programmeId: s['programme_id']! as String,
               startedAt: _time(s['started_at_us']),
               completed: s['completed'] == 1,
+              finishedAt: switch (s['finished_at_us']) {
+                final int us => _time(us),
+                _ => null,
+              },
               sets: setsBySession[s['id']! as int] ?? const [],
             ),
         ];

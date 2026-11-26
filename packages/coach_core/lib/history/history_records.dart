@@ -1,6 +1,7 @@
 import '../coaching/coaching_session.dart';
 import '../coaching/json_read.dart';
 import '../coaching/live_coach.dart';
+import '../coaching/measurement.dart';
 import '../rules/intake.dart';
 import '../rules/programme.dart';
 
@@ -29,6 +30,44 @@ final class SavedProgramme {
   String get ruleTableVersion => programme.ruleTableVersion;
 }
 
+/// The side of a per-side exercise that the camera does not coach (D29):
+/// the user did it at their own pace and tapped Done, or tapped Skip.
+/// Self-reported: nothing about it was measured, so it has no reps, hold
+/// time or form events.
+final class SelfReportedSide {
+  const SelfReportedSide({required this.side, required this.done});
+
+  /// Reads what [toJson] wrote. Throws [FormatException] if malformed.
+  factory SelfReportedSide.fromJson(Map<String, Object?> json) {
+    const type = 'Self-reported side';
+    return SelfReportedSide(
+      side: Side.fromName(readString(json, 'side', type)),
+      done: switch (json['done']) {
+        final bool b => b,
+        _ => throw FormatException('$type: "done" must be true or false'),
+      },
+    );
+  }
+
+  /// The uncoached side.
+  final Side side;
+
+  /// The user tapped Done (true) or Skip (false).
+  final bool done;
+
+  Map<String, Object?> toJson() => {'side': side.name, 'done': done};
+
+  @override
+  bool operator ==(Object other) =>
+      other is SelfReportedSide && other.side == side && other.done == done;
+
+  @override
+  int get hashCode => Object.hash(side, done);
+
+  @override
+  String toString() => 'SelfReportedSide(${side.name}, done: $done)';
+}
+
 /// One coached set (spec section 8, ExerciseResult): when it was done, reps
 /// or hold time, and each rep's form flags with rule ids (FC-7, HE-1).
 ///
@@ -42,9 +81,20 @@ final class CompletedSet {
     required this.isHold,
     required List<RepResult> reps,
     required this.held,
+    this.coachedSide,
+    this.selfReported,
   }) : reps = List.unmodifiable(reps) {
     if (finishedAt.isBefore(startedAt)) {
       throw ArgumentError.value(finishedAt, 'finishedAt', 'before startedAt');
+    }
+    if (selfReported != null &&
+        coachedSide != null &&
+        selfReported!.side == coachedSide) {
+      throw ArgumentError.value(
+        selfReported,
+        'selfReported',
+        'must be the side that was not coached',
+      );
     }
     for (var i = 0; i < this.reps.length; i++) {
       if (this.reps[i].number != i + 1) {
@@ -53,12 +103,15 @@ final class CompletedSet {
     }
   }
 
-  /// [summary] as done between [startedAt] and [finishedAt].
+  /// [summary] as done between [startedAt] and [finishedAt]. For a
+  /// per-side exercise, [coachedSide] is the side the camera coached (D29).
   factory CompletedSet.of(
     ExerciseSummary summary, {
     required String exerciseName,
     required DateTime startedAt,
     required DateTime finishedAt,
+    Side? coachedSide,
+    SelfReportedSide? selfReported,
   }) => CompletedSet(
     exerciseId: summary.exerciseId,
     exerciseName: exerciseName,
@@ -67,6 +120,8 @@ final class CompletedSet {
     isHold: summary.isHold,
     reps: summary.reps,
     held: summary.held,
+    coachedSide: coachedSide,
+    selfReported: selfReported,
   );
 
   /// Reads what [toJson] wrote. Throws [FormatException] if malformed.
@@ -90,6 +145,20 @@ final class CompletedSet {
             flaggedRules: readStrings(r, 'flaggedRules', 'Rep'),
           ),
       ],
+      coachedSide: switch (json['coachedSide']) {
+        null => null,
+        final String name => Side.fromName(name),
+        _ => throw const FormatException(
+          '$type: "coachedSide" must be a side name',
+        ),
+      },
+      selfReported: switch (json['selfReported']) {
+        null => null,
+        final Map<String, Object?> m => SelfReportedSide.fromJson(m),
+        _ => throw const FormatException(
+          '$type: "selfReported" must be an object',
+        ),
+      },
     );
   }
 
@@ -107,12 +176,43 @@ final class CompletedSet {
 
   final bool isHold;
 
-  /// Every completed rep with the form rules that fired during it (FC-7).
-  /// Numbered from 1. Unmodifiable.
+  /// Every completed rep with the form rules that fired during it (FC-7),
+  /// as the camera measured them. For a per-side exercise, these are the
+  /// coached side's only. Numbered from 1. Unmodifiable.
   final List<RepResult> reps;
 
-  /// Time in position, for a hold.
+  /// Time in position, for a hold, as measured (coached side only).
   final Duration held;
+
+  /// For a per-side exercise, the side the camera coached (D29); null
+  /// otherwise. The reps, hold time and form events above are this side's.
+  final Side? coachedSide;
+
+  /// For a per-side exercise, the side the camera did not coach (D29),
+  /// once the user tapped Done or Skip; null before that and for other
+  /// exercises. Never measured: it adds no reps or form events above.
+  final SelfReportedSide? selfReported;
+
+  /// Counts as one of the exercise's prescribed sets: a per-side set only
+  /// once the other side is reported done (D29: Skip, or closing the app
+  /// before Done, keeps the coached side's work without crediting the set).
+  bool get countsAsFullSet => switch (selfReported) {
+    final other? => other.done,
+    null => coachedSide == null,
+  };
+
+  /// This set with the other side as the user reported it (D29).
+  CompletedSet withOtherSide(SelfReportedSide other) => CompletedSet(
+    exerciseId: exerciseId,
+    exerciseName: exerciseName,
+    startedAt: startedAt,
+    finishedAt: finishedAt,
+    isHold: isHold,
+    reps: reps,
+    held: held,
+    coachedSide: coachedSide,
+    selfReported: other,
+  );
 
   /// The set as the programme screen shows it.
   ExerciseSummary get summary => ExerciseSummary(
@@ -139,6 +239,8 @@ final class CompletedSet {
           'flaggedRules': r.flaggedRules,
         },
     ],
+    'coachedSide': coachedSide?.name,
+    'selfReported': selfReported?.toJson(),
   };
 }
 
@@ -151,6 +253,7 @@ final class SessionRecord {
     required this.startedAt,
     required this.completed,
     required List<CompletedSet> sets,
+    this.finishedAt,
   }) : sets = List.unmodifiable(sets);
 
   final int id;
@@ -159,6 +262,10 @@ final class SessionRecord {
 
   /// Every exercise of the programme had all its sets done.
   final bool completed;
+
+  /// When the user tapped Finish session (D28), or null while the session
+  /// is open. A finished session takes no more sets.
+  final DateTime? finishedAt;
 
   /// In the order they were done. Unmodifiable.
   final List<CompletedSet> sets;
@@ -179,14 +286,19 @@ final class SessionRecord {
     return out;
   }
 
-  SessionRecord copyWith({bool? completed, List<CompletedSet>? sets}) =>
-      SessionRecord(
-        id: id,
-        programmeId: programmeId,
-        startedAt: startedAt,
-        completed: completed ?? this.completed,
-        sets: sets ?? this.sets,
-      );
+  SessionRecord copyWith({
+    int? id,
+    bool? completed,
+    List<CompletedSet>? sets,
+    DateTime? finishedAt,
+  }) => SessionRecord(
+    id: id ?? this.id,
+    programmeId: programmeId,
+    startedAt: startedAt,
+    completed: completed ?? this.completed,
+    sets: sets ?? this.sets,
+    finishedAt: finishedAt ?? this.finishedAt,
+  );
 
   /// For comparison in tests and debugging.
   Map<String, Object?> toJson() => {
@@ -194,33 +306,110 @@ final class SessionRecord {
     'programmeId': programmeId,
     'startedAtUs': startedAt.microsecondsSinceEpoch,
     'completed': completed,
+    'finishedAtUs': finishedAt?.microsecondsSinceEpoch,
     'sets': [for (final s in sets) s.toJson()],
   };
 }
 
 /// Whether a set done at [at] for [programmeId] belongs to [current]: the
-/// same programme on the same calendar day (local time). Otherwise it
-/// starts a new session.
+/// same programme on the same calendar day (local time), and not yet
+/// finished (D28). Otherwise it starts a new session.
 bool continuesSession(
   SessionRecord? current, {
   required String programmeId,
   required DateTime at,
 }) {
   if (current == null || current.programmeId != programmeId) return false;
+  if (current.finishedAt != null) return false;
   final a = current.startedAt.toLocal();
   final b = at.toLocal();
   return a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
 /// Whether [sets] cover every exercise of [programme] with at least its
-/// prescribed number of sets. False for a programme with no exercises.
+/// prescribed number of sets that count in full. False for a programme with no exercises.
 bool coversProgramme(Programme programme, Iterable<CompletedSet> sets) {
   if (programme.exercises.isEmpty) return false;
+  final done = _fullSets(sets);
+  return programme.exercises.every((e) => (done[e.exerciseId] ?? 0) >= e.sets);
+}
+
+/// What the programme screen offers as its one main action (D28).
+sealed class NextStep {
+  const NextStep();
+}
+
+/// Coach set [setNumber] of [exercise]. [setNumber] is 1 for an exercise
+/// not started yet: after another exercise's sets, that is the next
+/// exercise.
+final class DoSet extends NextStep {
+  const DoSet(this.exercise, this.setNumber);
+
+  final ProgrammeExercise exercise;
+  final int setNumber;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DoSet &&
+      other.exercise == exercise &&
+      other.setNumber == setNumber;
+
+  @override
+  int get hashCode => Object.hash(exercise, setNumber);
+
+  @override
+  String toString() => 'DoSet(${exercise.exerciseId}, $setNumber)';
+}
+
+/// Every exercise has its prescribed sets: end the session.
+final class FinishSession extends NextStep {
+  const FinishSession();
+
+  @override
+  bool operator ==(Object other) => other is FinishSession;
+
+  @override
+  int get hashCode => 0;
+
+  @override
+  String toString() => 'FinishSession()';
+}
+
+/// The main action after [sets] (in the order done) of today's session on
+/// [programme] (D28): the next set of the exercise done last while it has
+/// sets left; then the first exercise, in programme order, with sets left;
+/// once every exercise has its sets, [FinishSession]. Null for a programme
+/// with no exercises.
+///
+/// Every set done counts here, in full or not: after a per-side set whose
+/// other side was skipped (D29), the main action moves on rather than
+/// offering that set again. Credit ([coversProgramme], the programme
+/// screen's "N of M sets done") still counts only full sets.
+NextStep? nextStep(Programme programme, Iterable<CompletedSet> sets) {
+  if (programme.exercises.isEmpty) return null;
   final done = <String, int>{};
   for (final s in sets) {
     done[s.exerciseId] = (done[s.exerciseId] ?? 0) + 1;
   }
-  return programme.exercises.every((e) => (done[e.exerciseId] ?? 0) >= e.sets);
+  int left(ProgrammeExercise e) => e.sets - (done[e.exerciseId] ?? 0);
+  final lastId = sets.isEmpty ? null : sets.last.exerciseId;
+  final last = programme.exercises
+      .where((e) => e.exerciseId == lastId)
+      .firstOrNull;
+  final next =
+      (last != null && left(last) > 0 ? last : null) ??
+      programme.exercises.where((e) => left(e) > 0).firstOrNull;
+  if (next == null) return const FinishSession();
+  return DoSet(next, (done[next.exerciseId] ?? 0) + 1);
+}
+
+/// Sets that count in full, by exercise id.
+Map<String, int> _fullSets(Iterable<CompletedSet> sets) {
+  final done = <String, int>{};
+  for (final s in sets) {
+    if (s.countsAsFullSet) done[s.exerciseId] = (done[s.exerciseId] ?? 0) + 1;
+  }
+  return done;
 }
 
 DateTime _readTime(Map<String, Object?> json, String key, String type) =>

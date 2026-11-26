@@ -6,9 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/features/coaching/coaching_controller.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/coaching/debug_thresholds.dart';
+import 'package:posture_coach/features/onboarding/onboarding_controller.dart';
+import 'package:posture_coach/features/onboarding/onboarding_record.dart';
+import 'package:posture_coach/features/onboarding/settings_repository.dart';
 
 import '../../support/coaching_fakes.dart';
 
@@ -40,6 +44,7 @@ void main() {
 
   late FakePoseSource source;
   late FakeSpeaker speaker;
+  late InMemorySettingsRepository settings;
 
   Future<void> pumpScreen(
     WidgetTester tester, {
@@ -50,8 +55,14 @@ void main() {
     Map<String, double> wallSlideThresholds = const {},
     ExerciseTable? table,
     bool denyAccess = false,
+    bool privacySeen = true,
+    bool perSide = false,
+    void Function(ExerciseSummary, Side)? onCoachedSideDone,
+    void Function(SelfReportedSide)? onOtherSide,
+    CoachingFinished? onFinished,
   }) async {
     source = FakePoseSource()..denyAccess = denyAccess;
+    settings = InMemorySettingsRepository();
     speaker = FakeSpeaker();
     // Asset futures cached by an earlier test never complete in this one.
     rootBundle.clear();
@@ -60,6 +71,14 @@ void main() {
         overrides: [
           poseSourceFactoryProvider.overrideWithValue(() => source),
           speakerFactoryProvider.overrideWithValue(() => speaker),
+          settingsRepositoryProvider.overrideWithValue(settings),
+          initialOnboardingProvider.overrideWithValue(
+            OnboardingRecord(
+              disclaimerAccepted: true,
+              adultConfirmed: true,
+              privacyAcknowledged: privacySeen,
+            ),
+          ),
           // Test-only thresholds, to exercise the cue path: every shipped
           // threshold is still null.
           if (table != null)
@@ -90,6 +109,10 @@ void main() {
             nearSide: nearSide,
             targetReps: targetReps,
             targetHoldSeconds: targetHoldSeconds,
+            perSide: perSide,
+            onCoachedSideDone: onCoachedSideDone,
+            onOtherSide: onOtherSide,
+            onFinished: onFinished,
           ),
         ),
       ),
@@ -102,6 +125,11 @@ void main() {
       await tester.pump();
       if (find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
     }
+  }
+
+  Future<void> tapDone(WidgetTester tester) async {
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
   }
 
   Future<void> play(WidgetTester tester, Iterable<PoseFrame> frames) async {
@@ -141,6 +169,61 @@ void main() {
     testWidgets('is not asked for on the setup step', (tester) async {
       await pumpScreen(tester);
       expect(source.starts, 0);
+    });
+
+    testWidgets('the camera-privacy explanation comes first, before camera '
+        'access is asked for, and is stored once seen (ON-3, D28)', (
+      tester,
+    ) async {
+      await pumpScreen(tester, privacySeen: false);
+      expect(find.text('Your camera stays private'), findsOneWidget);
+      expect(
+        find.textContaining('never stored and never sent'),
+        findsOneWidget,
+      );
+      expect(find.text("I'm set up"), findsNothing);
+      expect(source.starts, 0);
+
+      // Nothing but Continue gets past it.
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(CoachingScreen)),
+      );
+      await container
+          .read(
+            coachingControllerProvider((
+              exerciseId: 'wall_slide',
+              nearSide: null,
+              targetReps: null,
+              targetHoldSeconds: null,
+              perSide: false,
+            )).notifier,
+          )
+          .startLive();
+      await tester.pump();
+      expect(source.starts, 0);
+      expect(find.text('Your camera stays private'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('camera-privacy-continue')));
+      await tester.pump();
+      expect(find.text("I'm set up"), findsOneWidget);
+      expect(source.starts, 0);
+      expect((await settings.loadOnboarding()).privacyAcknowledged, isTrue);
+      expect(
+        container.read(onboardingControllerProvider).record.privacyAcknowledged,
+        isTrue,
+      );
+
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      expect(source.starts, 1);
+    });
+
+    testWidgets('once seen, the explanation is not shown again', (
+      tester,
+    ) async {
+      await pumpScreen(tester);
+      expect(find.text('Your camera stays private'), findsNothing);
+      expect(find.text("I'm set up"), findsOneWidget);
     });
 
     testWidgets('a denial shows how to turn it on, without crashing, and '
@@ -338,6 +421,180 @@ void main() {
     // The last rep is counted once, in "3. Done.", not also as "3".
     expect(speaker.said, containsAllInOrder(['1', '2', '3. Done.']));
     expect(speaker.said, isNot(contains('3')));
+  });
+
+  group('per-side exercise: the other side (D29)', () {
+    const prompt =
+        'Switch legs. Do the same number of reps at your own pace. This '
+        "side isn't tracked. Tap Done when you finish.";
+    final splitSquat = PoseFixture.decode(
+      File(
+        'packages/coach_core/test/fixtures/recorded/'
+        'split_squat_side_v2_front_developer_20261117T073602Z.json',
+      ).readAsStringSync(),
+    );
+    final splitSquatLive = [
+      for (var ms = 0; ms < leadIn.inMilliseconds; ms += 40)
+        at(splitSquat.frames.first, Duration(milliseconds: ms)),
+      for (final f in splitSquat.frames) at(f, f.timestamp + leadIn),
+    ];
+
+    /// What the screen reported, in order (D29).
+    late List<String> reported;
+
+    Future<List<(ExerciseSummary, SelfReportedSide?)>> coachLeftSide(
+      WidgetTester tester, {
+      int? targetReps,
+    }) async {
+      final finished = <(ExerciseSummary, SelfReportedSide?)>[];
+      reported = [];
+      await pumpScreen(
+        tester,
+        exerciseId: 'split_squat',
+        perSide: true,
+        targetReps: targetReps,
+        onCoachedSideDone: (summary, side) =>
+            reported.add('coached ${side.name}: ${summary.repCount} reps'),
+        onOtherSide: (other) => reported.add('other $other'),
+        onFinished: (summary, other) {
+          reported.add('finished');
+          finished.add((summary, other));
+        },
+      );
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      await play(tester, splitSquatLive);
+      await tester.pumpAndSettle();
+      if (targetReps == null) {
+        await tester.tap(find.text('Finish'));
+        await tester.pumpAndSettle();
+      }
+      return finished;
+    }
+
+    testWidgets('the coached left side ends in the other-side step, shown '
+        'and spoken, with the camera off', (tester) async {
+      await coachLeftSide(tester, targetReps: 2);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('other-side-prompt'))).data,
+        prompt,
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('coached-side-result'))).data,
+        'Left side done: 2 reps',
+      );
+      // Said after the count, in one utterance, so neither cuts the other.
+      expect(speaker.said.last, '2. Done. $prompt');
+      expect(source.running, isFalse);
+    });
+
+    testWidgets('the coached side is reported as soon as it ends, before '
+        'the prompt is answered; the other side when it is', (tester) async {
+      await coachLeftSide(tester, targetReps: 2);
+      expect(find.byKey(const Key('other-side-prompt')), findsOneWidget);
+      expect(reported, ['coached left: 2 reps']);
+      await tester.tap(find.byKey(const Key('other-side-done')));
+      await tester.pumpAndSettle();
+      expect(reported, [
+        'coached left: 2 reps',
+        'other SelfReportedSide(right, done: true)',
+      ]);
+      await tapDone(tester);
+      expect(reported.last, 'finished');
+      expect(reported, hasLength(3));
+    });
+
+    for (final skip in [true, false]) {
+      testWidgets('${skip ? 'Skip' : 'Back'} reports the other side as '
+          'skipped', (tester) async {
+        await coachLeftSide(tester);
+        if (skip) {
+          await tester.tap(find.byKey(const Key('other-side-skip')));
+        } else {
+          await tester.binding.handlePopRoute();
+        }
+        await tester.pumpAndSettle();
+        expect(reported, [
+          startsWith('coached left'),
+          'other SelfReportedSide(right, done: false)',
+        ]);
+      });
+    }
+
+    testWidgets('no timer: the step waits for Done', (tester) async {
+      await coachLeftSide(tester);
+      await tester.pump(const Duration(minutes: 10));
+      expect(find.byKey(const Key('other-side-prompt')), findsOneWidget);
+      expect(find.byKey(const Key('summary-count')), findsNothing);
+    });
+
+    testWidgets('Done credits the right side as self-reported; the measured '
+        'summary is the left side\'s alone', (tester) async {
+      final finished = await coachLeftSide(tester);
+      final left = tester
+          .widget<Text>(find.byKey(const Key('coached-side-result')))
+          .data;
+      await tester.tap(find.byKey(const Key('other-side-done')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('summary-other-side'))).data,
+        'Right side: done at your own pace, not tracked',
+      );
+      await tapDone(tester);
+      final (summary, other) = finished.single;
+      expect(other, const SelfReportedSide(side: Side.right, done: true));
+      expect(left, 'Left side done: ${summary.repCount} reps');
+    });
+
+    testWidgets('Skip keeps the left side without crediting the right', (
+      tester,
+    ) async {
+      final finished = await coachLeftSide(tester);
+      await tester.tap(find.byKey(const Key('other-side-skip')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('summary-other-side'))).data,
+        'Right side: skipped',
+      );
+      await tapDone(tester);
+      expect(
+        finished.single.$2,
+        const SelfReportedSide(side: Side.right, done: false),
+      );
+    });
+
+    testWidgets('Back on the other-side step counts as Skip', (tester) async {
+      await coachLeftSide(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('summary-other-side'))).data,
+        'Right side: skipped',
+      );
+    });
+
+    testWidgets('without a per-side dosage there is no other-side step', (
+      tester,
+    ) async {
+      final finished = <SelfReportedSide?>[];
+      reported = [];
+      await pumpScreen(
+        tester,
+        exerciseId: 'split_squat',
+        onCoachedSideDone: (_, _) => reported.add('coached'),
+        onOtherSide: (_) => reported.add('other'),
+        onFinished: (_, other) => finished.add(other),
+      );
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('other-side-prompt')), findsNothing);
+      expect(find.byKey(const Key('summary-other-side')), findsNothing);
+      await tapDone(tester);
+      expect(finished, [null]);
+      expect(reported, isEmpty);
+    });
   });
 
   testWidgets('a hold ends by itself at the target time', (tester) async {

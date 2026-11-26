@@ -1,12 +1,15 @@
 /// Route paths.
 abstract final class Routes {
-  static const disclaimer = '/onboarding/disclaimer';
-  static const age = '/onboarding/age';
+  /// Introduction, disclaimer and age on one page (ON-1, ON-2, D28).
+  static const welcome = '/onboarding/welcome';
   static const underAge = '/onboarding/under-age';
-  static const privacy = '/onboarding/privacy';
   static const intake = '/intake';
   static const professionalAdvice = '/professional-advice';
   static const programme = '/programme';
+
+  /// The short summary after Finish session (D28). Opened with the
+  /// finished session as its `extra`.
+  static const sessionFinished = '/session-finished';
 
   /// Session history and "Delete all my data" (HE-1, HE-3).
   static const history = '/history';

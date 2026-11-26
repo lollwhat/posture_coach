@@ -35,21 +35,23 @@ final class OnboardingController extends Notifier<OnboardingState> {
   OnboardingState build() =>
       OnboardingState(record: ref.watch(initialOnboardingProvider));
 
-  Future<void> acceptDisclaimer() =>
-      _update(state.record.copyWith(disclaimerAccepted: true));
-
-  /// Only after the disclaimer, so the steps cannot be recorded out of order.
-  Future<void> confirmAdult() async {
-    if (!state.record.disclaimerAccepted || state.underAge) return;
-    await _update(state.record.copyWith(adultConfirmed: true));
+  /// The welcome page's one tap (D28): accepts the disclaimer (ON-1) and
+  /// confirms 18 or older (ON-2) together.
+  Future<void> acceptAsAdult() async {
+    if (state.underAge) return;
+    await _update(
+      state.record.copyWith(disclaimerAccepted: true, adultConfirmed: true),
+    );
   }
 
   void declareUnderAge() {
     state = OnboardingState(record: state.record, underAge: true);
   }
 
+  /// The camera-privacy explanation was seen (ON-3). Shown once, before the
+  /// first camera permission request (D28); only after onboarding.
   Future<void> acknowledgePrivacy() async {
-    if (!state.record.adultConfirmed || state.underAge) return;
+    if (!state.isComplete) return;
     await _update(state.record.copyWith(privacyAcknowledged: true));
   }
 

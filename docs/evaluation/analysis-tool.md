@@ -2,13 +2,13 @@
 
 `packages/coach_core/tool/evaluate.dart` turns the takes from the iPhone session ([`iphone-session-27nov.md`](iphone-session-27nov.md)) into the numbers for the report. It is pure Dart, runs on the laptop, and prints Markdown tables. Run every command from `packages/coach_core`.
 
-## Before you look at any take: rules to agree
+## Before you look at any take: fixed rules
 
-**Status: proposed, waiting for the developer's agreement.** D26 fixes the tuning/held-out split but not how a threshold is chosen. Agree these rules (or change them) and record them as a decision before running `tune` on the new takes. After that, don't change them.
+**Status:** the threshold rule was agreed on 27 Nov as D33, before any new take was analysed. Don't change it after running `tune`.
 
 - **Split (D26).** A take's set comes from its notes: `tuning` or `held-out`. `tune` refuses held-out takes, and `evaluate` refuses tuning takes.
-- **Which reps count as negative (to agree).** A rep is *positive* if its script (or relabel) gives it the cue's fault. As built, every other rep counts as negative, whether it is ordinary or has the other fault. The alternative is to tune on target and ordinary reps only, which matches D26 (b) exactly. Either way, the output reports the other-fault reps separately.
-- **Choosing the threshold (to agree).** The tool tries every threshold that splits the tuning reps differently. It takes the one with the highest Youden's J (catch rate minus the share of negative reps flagged). On a tie it takes the one that flags fewer negative reps. If the best J is 0 or less, it prints a warning.
+- **Which reps count as negative (D33).** A rep is *positive* if its script (or relabel) gives it the cue's fault. Every other rep counts as negative, whether it is ordinary or has the other fault (the stricter option). The output still reports ordinary and other-fault reps separately.
+- **Choosing the threshold (D33).** The tool tries every threshold that splits the tuning reps differently. It takes the one with the highest Youden's J (catch rate minus the share of negative reps flagged). On a tie it takes the one that flags fewer negative reps. If the best J is 0 or less, it prints a warning.
 - **Miscounted takes.** If the app counted a different number of reps from the script, its reps can't be matched by position. That take is listed and left out, not guessed at, and the miscount is reported as a rep-counting result. A take with the right count but one rep missed and another double-counted would still be mismatched; check the rep statistics if a take looks odd.
 - **Frame rules** (wall slide `uneven_elbow_height`) also need a minimum hold time. It is a form-rule setting (FC-3), so it needs a source or a stated reason before tuning, like the threshold. Give it to `tune` with `--min-duration-ms`, or set `minDurationMs` in the exercise JSON.
 

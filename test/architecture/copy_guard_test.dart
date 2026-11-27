@@ -79,6 +79,19 @@ final _rules = [
     ),
     excused: false,
   ),
+  // D32: no evidence that a single exercise changes posture, so copy must
+  // not promise it. Neutral wording ("posture check", "head angle",
+  // "your posture over time") is not matched.
+  _Rule(
+    'posture-improvement claim',
+    _ci(
+      r'\b(improv\w*\s+(\w+\s+){0,2}posture|'
+      r'posture\s+(will\s+|can\s+)?improv\w*|'
+      r'better\s+posture|posture[\s-]+corrections?|'
+      r'for\s+(your\s+|an?\s+)?((anterior|posterior)\s+)?'
+      r'(round(ed)?\s+shoulders|pelvic\s+tilt))\b',
+    ),
+  ),
 ];
 
 final _negation = _ci(
@@ -185,6 +198,15 @@ void main() {
       'Do a small posterior pelvic tilt before you lift.',
       'Treat this as a warm-up.',
       'Because you said your shoulders feel stiff, we added a mobility set.',
+      // D32: neutral posture-check wording the planned feature needs.
+      'Posture check: stand side-on so the camera sees your head and shoulders.',
+      'Your head angle and shoulder position are compared with your earlier checks.',
+      'See how your posture over time compares with your earlier checks.',
+      'The posture check measures shoulder position, not a cause.',
+      // Negated or asked: a disclaimer or question is allowed.
+      'This exercise does not improve your posture.',
+      'Does this exercise improve your posture?',
+      'This split squat is not for pelvic tilt.',
     ]) {
       test('allows: $ok', () => expect(_violations(ok), isEmpty));
     }
@@ -203,6 +225,24 @@ void main() {
       'Based on your answers we diagnose a muscle imbalance.',
       'Ten minutes a day fixes your posture.',
       'Previous diagnosis of osteoporosis.',
+      'This exercise will improve your posture.',
+      'Improving your posture takes a few weeks.',
+      'Daily practice improves posture.',
+      'Use this for better posture.',
+      'This gives you a posture correction in ten minutes.',
+      'This exercise is for rounded shoulders.',
+      'Do this one for pelvic tilt.',
+      // Variants found in review: extra words, reversed order, nouns,
+      // hyphens, and adjectives before the purpose.
+      'Wall slides improve your overall posture.',
+      'This will improve your shoulder posture.',
+      'Your posture will improve.',
+      'Posture improvement in four weeks.',
+      'Helps with posture-correction.',
+      'Daily posture corrections.',
+      'This exercise is for anterior pelvic tilt.',
+      'This exercise is for round shoulders.',
+      'This exercise is for your rounded shoulders.',
     ]) {
       test('flags: $bad', () => expect(_violations(bad), isNotEmpty));
     }

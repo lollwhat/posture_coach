@@ -1,13 +1,18 @@
 /// How far a piece of programme or intake content has been sourced or
 /// reviewed (D5, D21).
 enum ContentStatus {
-  /// Stand-in content so the engine can be built and tested, including any
-  /// figure with no source yet. It must not reach users.
+  /// Stand-in content so the engine can be built and tested. It must not
+  /// reach users. Any clinical figure (red-flag question, dosage, form
+  /// threshold) with no published source is placeholder.
   placeholder,
 
   /// Drafted from the spec or literature, with the source named. With no
   /// physiotherapist available (D21), this is the highest status v1 content
-  /// reaches; the placeholder guard (D19) lets it through.
+  /// reaches; the placeholder guard (D19) lets it through. Labelled,
+  /// non-clinical engineering or UX estimates (for example the setup time
+  /// per exercise, or the session-time options) count as provisional when
+  /// their source note says they are the developer's estimate. Clinical
+  /// content still needs a published source to be provisional (D21).
   provisional,
 
   /// Confirmed by physiotherapist review. Not reachable in v1 (D21); kept

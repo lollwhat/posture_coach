@@ -54,6 +54,10 @@ void main() {
         expect(e.status, isNot(ContentStatus.placeholder), reason: e.id);
       }
       expect(table.timing.status, isNot(ContentStatus.placeholder));
+      // v1 ships no rules (D30), so the loop below checks nothing today.
+      // This line makes that explicit; adding a rule must update it and
+      // then the loop does real work.
+      expect(table.rules, isEmpty, reason: 'v1 ships no emphasis rule (D30)');
       for (final r in table.rules) {
         expect(r.status, isNot(ContentStatus.placeholder), reason: r.id);
       }

@@ -432,7 +432,6 @@ void main() {
         questionnairePath: jsonEncode(testQuestionnaireJson()),
         rulesPath: jsonEncode(testRulesJson(status: 'placeholder')),
       }),
-      'shipped assets': testAssetReader(),
     };
 
     for (final MapEntry(key: what, value: assets)
@@ -463,6 +462,16 @@ void main() {
         expect(find.textContaining('PLACEHOLDER CONTENT'), findsOneWidget);
       });
     }
+
+    testWidgets('release build: the shipped content runs intake with no '
+        'banner, so a normal or profile build is not blocked (D19)', (
+      tester,
+    ) async {
+      await pumpApp(tester, assets: testAssetReader());
+      expect(find.text('Content not ready'), findsNothing);
+      expect(find.byType(IntakeScreen), findsOneWidget);
+      expect(find.byType(PlaceholderContentBanner), findsNothing);
+    });
 
     testWidgets('debug build: the banner stays on the programme', (
       tester,

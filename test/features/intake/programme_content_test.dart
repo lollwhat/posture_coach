@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/features/intake/programme_content.dart';
 
@@ -27,10 +29,26 @@ void main() {
     }
   });
 
-  test('the gate refuses placeholder content unless allowed (D19)', () async {
-    // TODO(content): the shipped assets are placeholders today. When real
-    // content lands, point this at a placeholder test file instead.
+  test('the shipped content passes the release gate with no banner (D19): '
+      'a normal or profile build can run intake', () async {
     final engine = await loadProgrammeEngine(testAssetReader());
+    expect(engine.usesPlaceholderContent, isFalse);
+    final gate = ContentGate.forEngine(engine, allowPlaceholder: false);
+    expect(gate, isA<ContentReady>());
+    expect((gate as ContentReady).showPlaceholderBanner, isFalse);
+  });
+
+  test('the gate refuses placeholder content unless allowed (D19)', () async {
+    // The gate is tested on a placeholder fixture, not the shipped files,
+    // which are provisional (see the release-gate test above).
+    final engine = await loadProgrammeEngine(
+      testAssetReader({
+        questionnairePath: jsonEncode(
+          testQuestionnaireJson(status: 'placeholder'),
+        ),
+        rulesPath: jsonEncode(testRulesJson(status: 'placeholder')),
+      }),
+    );
     expect(engine.usesPlaceholderContent, isTrue);
     expect(
       ContentGate.forEngine(engine, allowPlaceholder: false),

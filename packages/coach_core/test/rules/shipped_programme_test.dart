@@ -35,14 +35,32 @@ void main() {
       );
 
   group('shipped content status', () {
-    test('is marked placeholder, and the engine says so', () {
-      // TODO(content): pending a published source (D21). When real content
-      // lands, this test changes to expect false.
-      expect(questionnaire.status, ContentStatus.placeholder);
-      expect(table.status, ContentStatus.placeholder);
-      expect(questionnaire.isPlaceholder, isTrue);
-      expect(table.isPlaceholder, isTrue);
-      expect(engine.usesPlaceholderContent, isTrue);
+    test('is provisional, not placeholder, so a release build can run it '
+        '(D19, D21)', () {
+      // Shipped content must never be placeholder: the release gate (D19)
+      // would then stop intake. Reviewed is not reachable in v1 (D21).
+      expect(questionnaire.status, ContentStatus.provisional);
+      expect(table.status, ContentStatus.provisional);
+      expect(questionnaire.isPlaceholder, isFalse);
+      expect(table.isPlaceholder, isFalse);
+      expect(engine.usesPlaceholderContent, isFalse);
+    });
+
+    test('no entry of the shipped files is placeholder', () {
+      for (final q in questionnaire.questions) {
+        expect(q.status, isNot(ContentStatus.placeholder), reason: q.id);
+      }
+      for (final e in table.exercises.values) {
+        expect(e.status, isNot(ContentStatus.placeholder), reason: e.id);
+      }
+      expect(table.timing.status, isNot(ContentStatus.placeholder));
+      // v1 ships no rules (D30), so the loop below checks nothing today.
+      // This line makes that explicit; adding a rule must update it and
+      // then the loop does real work.
+      expect(table.rules, isEmpty, reason: 'v1 ships no emphasis rule (D30)');
+      for (final r in table.rules) {
+        expect(r.status, isNot(ContentStatus.placeholder), reason: r.id);
+      }
     });
 
     test('the two red-flag questions are the developer-chosen C3 and C4, '
@@ -97,16 +115,62 @@ void main() {
       },
     );
 
-    test('nothing is marked reviewed, and every entry carries its TODO', () {
+    test('nothing is marked reviewed, and every entry names its source', () {
       for (final e in table.exercises.values) {
         expect(e.status, isNot(ContentStatus.reviewed), reason: e.id);
-        expect(e.source, contains('TODO(content)'), reason: e.id);
+        expect(e.status, ContentStatus.provisional, reason: e.id);
+        expect(e.source, isNot(contains('TODO(content)')), reason: e.id);
+        expect(e.source.trim(), isNotEmpty, reason: e.id);
       }
       for (final r in table.rules) {
         expect(r.status, isNot(ContentStatus.reviewed), reason: r.id);
-        expect(r.source, contains('TODO(content)'), reason: r.id);
+        expect(r.source, isNot(contains('TODO(content)')), reason: r.id);
       }
-      expect(table.timing.source, contains('TODO(content)'));
+      expect(table.timing.status, isNot(ContentStatus.reviewed));
+      expect(table.timing.source, isNot(contains('TODO(content)')));
+      expect(table.timing.source, contains('Developer estimate'));
+    });
+
+    test('the dosage of each exercise cites the dosage research and D30 '
+        '(dosage-research.md, RE-6)', () {
+      for (final id in ['wall_slide', 'split_squat']) {
+        final source = table.exercises[id]!.source;
+        expect(source, contains('dosage-research'), reason: id);
+        expect(source, contains('ACSM 2009'), reason: id);
+        expect(source, contains('Garber et al. 2011'), reason: id);
+        expect(source, contains('D30'), reason: id);
+      }
+    });
+
+    test('ships only wall slide and split squat (D22, D26): the four dropped '
+        'exercises are gone from the catalogue and base programmes', () {
+      const dropped = {
+        'push_up_plus',
+        'scapular_retraction',
+        'glute_bridge',
+        'hip_flexor_stretch',
+      };
+      expect(table.exercises.keys, {'wall_slide', 'split_squat'});
+      for (final base in table.basePrograms.values) {
+        for (final entry in base) {
+          expect(dropped, isNot(contains(entry.exerciseId)));
+        }
+      }
+    });
+
+    test('wall slide and split squat are strengthening, one set of 10 to '
+        'start (D30, RE-6)', () {
+      final wall = table.exercises['wall_slide']!.dosage;
+      final squat = table.exercises['split_squat']!.dosage;
+      expect(table.exercises['wall_slide']!.block, ExerciseBlock.strengthening);
+      expect(
+        table.exercises['split_squat']!.block,
+        ExerciseBlock.strengthening,
+      );
+      expect([wall.sets, wall.minSets, wall.reps], [1, 1, 10]);
+      expect([squat.sets, squat.minSets, squat.reps], [1, 1, 10]);
+      expect(squat.perSide, isTrue);
+      expect(wall.perSide, isFalse);
     });
 
     test('regions are shoulders and hips (D2)', () {
@@ -308,12 +372,12 @@ void main() {
         expect(m.estimatedSeconds, greaterThan(programmes[i].estimatedSeconds));
         expect(m.exercises.every((e) => e.sets == 2), isTrue);
       }
-      // Both outcomes happen, so neither branch is untested. The null
-      // branch comes from the full catalogue (this engine has no coachable
-      // restriction); with only wall slide and split squat every programme
-      // fits at 2 sets (coachable_exercises_test).
+      // With only wall slide and split squat at their shipped dose, every
+      // programme fits at 2 sets (about 6 minutes at the longest), so the
+      // null branch is not reached here. It is covered on a synthetic table
+      // in set_progression_test (withSetsPerExercise returns null when the
+      // programme would not fit).
       expect(most.whereType<Programme>(), isNotEmpty);
-      expect(most.where((m) => m == null), isNotEmpty);
     });
 
     test('only selected regions and general exercises appear', () {

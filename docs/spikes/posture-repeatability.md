@@ -2,7 +2,7 @@
 
 Gate for D31 (`docs/requirements.md` section 0). Question: is the side-view posture measurement repeatable enough that a change between two weekly checks could be real, rather than noise?
 
-Status: run once, 26 Nov 2026 (one session, one person). Result: **partial on a single capture; pass, narrowly, if a weekly check averages 3 captures**, which needs a second-day session to confirm. Code: PR #21, diagnostics PR #22.
+Status: run once, 26 Nov 2026 (one session, one person). Result: **partial on a single capture; pass, narrowly, if a weekly check averages 3 captures**, which needs a second-day session to confirm. Code: PR #21; diagnostics PR #22; 3-capture check PR #23. Multi-day run: 27–29 Nov.
 
 ## What is measured
 

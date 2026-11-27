@@ -1,6 +1,6 @@
 # Requirements Specification — Posture Exercise Coaching App
 
-Oct 6, 2026 · @Lee · updated Nov 16, 2026
+Oct 6, 2026 · @Lee · updated Nov 27, 2026
 
 ## 0. Status and pending decisions
 
@@ -201,7 +201,7 @@ Red-flag questions and their wording are drafted by the developer from published
 | HE-2 | Show instructions and a "why this exercise" note for every exercise | M | Each exercise in content has both fields filled |
 | HE-3 | Let the user delete all their data | M | After deletion, history and intake are empty |
 | HE-4 | Export a session or weekly summary as a shareable file | C | File opens on another device and lists sessions and flagged errors |
-| HE-5 | Periodic tracking snapshot (e.g. overhead reach angle) with a trend view | C | Two snapshots show a trend line; wording makes no diagnostic claim |
+| HE-5 | Posture check (D31, reinstated; was cut by D23): a side-view check of head and shoulder position, averaged over 3 captures, compared only with the user's own earlier checks; a trend view only if the multi-day repeatability run passes, otherwise a snapshot | C | Two checks show a trend line (or, if the run fails, the latest snapshot); wording makes no diagnostic claim and names no cause |
 
 ## 6. Non-functional requirements
 
@@ -340,6 +340,7 @@ These objectives replace the IR's non-measurable ones. Each maps to requirements
 | O3 | The app judges rep form consistently with a human rater | The developer performs scripted good and faulty reps; the app and the developer's labels are compared per rep. If possible a second person labels video of the developer independently | Per cue: share of labelled deviations caught and rate of cues on ordinary reps, on held-out recordings (D26); Cohen's kappa per exercise; moderate agreement or better (κ ≥ 0.41). Limitation: no physiotherapist (D21) |
 | O4 | Users can complete the app's main tasks | UAT: 3 participants follow a task list (onboarding and intake, programme, one coached exercise, history); each task is recorded as completed or not | Task completion per scenario (NF-8). SUS deferred (D21) |
 | O5 | The rule engine is correct and safe | Unit tests over every rule-table entry and every red-flag path | 100% pass (RE-1, NF-7) |
+| O6 | The posture check is repeatable enough to track change (D31, HE-5) | Developer only: repeated captures in one session (phone left in place, phone re-placed), then one 3-capture check a day on at least 3 days | MDC95 of the averaged check ≤ 3.38° passes (trend shown); ≤ 5.9° is partial (snapshot only); above fails. Fixed before data; `docs/spikes/posture-repeatability.md` |
 
 O3 follows the design of a published validation of a commercial motion coach, where physiotherapists and the system rated the same exercises. If no physiotherapist is available, O3 becomes agreement with the developer's own labels and is reported as a limitation.
 
@@ -360,6 +361,8 @@ Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 
 | 4 (7–13 Dec) | Bug fixes only | Analyse results; write the report | Report draft |
 | 5 (14–18 Dec) | None | Finish the report; presentation | Submitted |
 
+Amended 26–27 Nov (D31): week 2 adds the posture check spike (done: #21–#23) and a multi-day 3-capture run (27–29 Nov, O6); the wall slide cue comes first, with split squat takes recorded in the same session and its cue tuned after. Week 3 adds the user-facing posture check (HE-5: snapshot, plus a trend only if O6 passes) and includes it in the UAT task list.
+
 ### 11.2 Key risks
 
 | Risk | Effect | Mitigation |
@@ -378,7 +381,10 @@ Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 
 - [ ] Confirm the local emergency step for urgent red-flag advice (Malaysia, D27)
 - [ ] Set form-rule thresholds after the Increment 1 baseline
 - [x] Decide wall slide camera view: front view (spike, 26 Oct)
-- [ ] Update IR problem statements and objectives to match this spec
+- [ ] Update IR problem statements and objectives to match this spec (and D31: the posture check stands in for the IR's movement screening objective)
+- [ ] Tell the supervisor about D31 and the spike result
+- [ ] Multi-day posture run, one 3-capture check a day, 27–29 Nov (O6)
+- [ ] Record wall slide takes (tuning and held-out) and split squat takes in one session; set the wall slide cue first (D26, D31)
 - [ ] Recruit 3 UAT participants for the week of 30 Nov; check with the supervisor whether a second rater labelling video of the developer (O3) needs any approval
 - [ ] Replace the placeholder programme content in `assets/programme/` (red-flag questions, hips emphasis question, dosage, base programmes, rules, reason wording) with sourced content (D21); the list is in PR #6
 - [x] Build the placeholder guard with the intake screens (D19, PR #7)

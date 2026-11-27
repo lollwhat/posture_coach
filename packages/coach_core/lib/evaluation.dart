@@ -1,0 +1,8 @@
+/// Offline evaluation of recorded takes (O1, O2, O3; D26). Used by
+/// `tool/evaluate.dart`, never by the app.
+library;
+
+export 'evaluation/angle_accuracy.dart';
+export 'evaluation/cue_evaluation.dart';
+export 'evaluation/frame_rate.dart';
+export 'evaluation/statistics.dart';

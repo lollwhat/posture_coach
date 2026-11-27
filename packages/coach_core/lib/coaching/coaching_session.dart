@@ -105,6 +105,7 @@ final class CoachingSession {
     return FrameResult(
       timestamp: raw.timestamp,
       plausible: plausible,
+      smoothed: smoothed,
       driver: value,
       phase: phase,
       repCount: repCount,
@@ -185,6 +186,7 @@ final class FrameResult {
   const FrameResult({
     required this.timestamp,
     required this.plausible,
+    this.smoothed,
     required this.driver,
     required this.phase,
     required this.repCount,
@@ -197,6 +199,10 @@ final class FrameResult {
   /// `false` for a frame with no pose, or a side-view frame that failed the
   /// plausibility check.
   final bool plausible;
+
+  /// The smoothed frame the driver and form rules read, or `null` if this
+  /// frame was not measurable. Exposed for offline evaluation tools.
+  final PoseFrame? smoothed;
 
   /// The smoothed driver value, or `null` if not measurable this frame.
   final double? driver;

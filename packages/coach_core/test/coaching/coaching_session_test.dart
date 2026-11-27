@@ -53,6 +53,29 @@ void main() {
     );
   });
 
+  test('a frame result carries the smoothed frame only when measurable', () {
+    final session = CoachingSession(
+      exercise: table.exercises['split_squat']!,
+      nearSide: Side.right,
+    );
+    final ok = session.addFrame(sideFrame(0, 170));
+    expect(ok.plausible, isTrue);
+    expect(ok.smoothed, isNotNull);
+    expect(ok.smoothed!.timestamp, Duration.zero);
+    final swapped = session.addFrame(sideFrame(40, 170, swapped: true));
+    expect(swapped.plausible, isFalse);
+    expect(swapped.smoothed, isNull);
+    final empty = session.addFrame(
+      PoseFrame(
+        timestamp: const Duration(milliseconds: 80),
+        imageWidth: 480,
+        imageHeight: 640,
+        landmarks: const {},
+      ),
+    );
+    expect(empty.smoothed, isNull);
+  });
+
   test('the smoother must use the session likelihood cutoff', () {
     expect(
       () => CoachingSession(

@@ -47,7 +47,7 @@ The wording is non-diagnostic throughout. The sources below were written for tra
 | Minimum dose (`minSets`) | **1 set** | Single-set training is enough for novices [1, 2] |
 | Per side | **No** (bilateral) | Exercise set-up; the sources prescribe it as one bilateral movement [9, 10] |
 
-**Disagreement and gaps.** No full-text randomised trial gives a wall-slide-only dose. The doses that exist come from trial registrations (protocols, not results). NCT07841652 uses 3 × 12–15 [9]. NCT06534736 gives "3 sets of 5–10 repetitions" with a 10 s hold and 20 s rest, across a whole group of scapular exercises [10]. A home circuit trial in another population (Cavaggioni et al. 2021) used wall slides as timed 30 s work periods, 3 rounds, 3 per week [11], so it is time-based, not rep-based. The recommendation uses rep counts because the app counts reps. The spec lists the wall slide as "strengthening / mobility" and the rule table puts it in `mobility`. The sources above use it as a scapular *strengthening/stabilisation* exercise. This matters for D17 trimming (mobility is trimmed before strengthening), so it is open question Q2.
+**Disagreement and gaps.** No full-text randomised trial gives a wall-slide-only dose. The doses that exist come from trial registrations (protocols, not results). NCT07841652 uses 3 × 12–15 [9]. NCT06534736 gives "3 sets of 5–10 repetitions" with a 10 s hold and 20 s rest, across a whole group of scapular exercises [10]. A home circuit trial in another population (Cavaggioni et al. 2021) used wall slides as timed 30 s work periods, 3 rounds, 3 per week [11], so it is time-based, not rep-based. The recommendation uses rep counts because the app counts reps. The spec lists the wall slide as "strengthening / mobility" and the rule table at the time of this research put it in `mobility`. The sources above use it as a scapular *strengthening/stabilisation* exercise. This mattered for D17 trimming (mobility is trimmed before strengthening); it is open question Q2, resolved in the content release (rule table 0.4.0, `strengthening`).
 
 ### 3.2 Split squat (hips, Must)
 
@@ -172,7 +172,7 @@ The model has no time for switching sides on per-side exercises. For the split s
 ## Open questions for the developer
 
 - **Q1. Split squat per side.** Option A (coach the left leg, then an uncoached right side, `perSide: true`) or option B (add right-side coaching data)? A left-only dose matches no source.
-- **Q2. Wall slide block.** The sources use it as strengthening, but the rule table says `mobility`. Under D17 a mobility exercise is trimmed earlier. Since it is the first shoulders base exercise, it is never removed, but its sets are trimmed as mobility.
+- **Q2. Wall slide block. Resolved in the content release (rule table 0.4.0):** the wall slide is now `strengthening`, matching the sources. The earlier `mobility` block is gone, so D17 no longer trims it as mobility.
 - **Q3. Side-switch time.** The timing model has no time for switching sides. Measure it, or fold it into the setup estimate.
 - **Q4. Weekly frequency and progression.** Every source gives sessions per week and a progression, but the rule table has no fields for either. Show them as instruction text ("2–3 times a week"), or leave them out of v1 and report the gap.
 - **Q5. Garber 2011 wording.** Check the original Table 3 before quoting it in the report (section 7).

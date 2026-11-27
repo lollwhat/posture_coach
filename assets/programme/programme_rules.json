@@ -1,53 +1,27 @@
 {
-  "ruleTableVersion": "0.3.0",
-  "status": "placeholder",
-  "notes": "TODO(content): pending a published source (D21). PLACEHOLDER rule table for building and testing the rule engine; not for users. Exercises are the provisional list in spec 7.1; rules are the illustrative ones in spec 7.2. Every set, rep and hold figure is a stand-in, not a prescription. The 7.2 rule 'has 10 minutes or less: use the shortest programme variant' is not a rule entry: the engine trims every programme to the stated session time (RE-4). D28 removed the desk-break rule and catalogue entry and the rules for questions that cannot change wall slide or split squat sets. D30 (0.3.0): every exercise starts at 1 set (ACSM: a single set is enough for novices); the user's feel rating offers a second set (RE-6). Wall slide and split squat reps are 10, from docs/content/dosage-research.md. D30 also removed the overhead-stiffness rule: under 'every exercise starts at 1 set' its added wall slide set had no place, so its question changes nothing (D28).",
+  "ruleTableVersion": "0.4.0",
+  "status": "provisional",
+  "notes": "Provisional (D19, D21): no physiotherapist has reviewed this file, so it is not 'reviewed'. Each dosage rests on the published sources in docs/content/dosage-research.md: ACSM 2009 (ref 1, single-set training is enough for novices; 10 to 15 reps with under 1 minute rest for endurance sets) and Garber et al. 2011 (ref 2, single-set training is enough for novices), plus the per-leg split squat handout (ref 12, 8 to 12 reps on each leg). Each exercise starts at 1 set (D30, RE-6); the user's feel rating offers a second set. Wall slide and split squat are the only v1 exercises (D22, D26); push-up plus, W-pull, glute bridge and hip flexor stretch were removed from the catalogue and base programmes in 0.4.0. Rep counts are not adapted to any measured baseline yet. The timing values are developer estimates for session length (RE-4), not measured times; replace them with times measured in UAT. The 7.2 rule 'has 10 minutes or less: use the shortest programme variant' is not a rule entry: the engine trims every programme to the stated session time (RE-4). D28 removed the desk-break rule and the rules for questions that cannot change wall slide or split squat sets. D30 removed the overhead-stiffness rule (its question changed nothing once every exercise starts at 1 set). No emphasis rule ships in this version.",
   "timing": {
     "secondsPerRep": 4,
     "restSecondsBetweenSets": 30,
     "setupSecondsPerExercise": 30,
-    "status": "placeholder",
-    "source": "TODO(content): developer's rough engineering estimate, used only to estimate session length (RE-4). Replace with times measured in Increment 3 sessions."
+    "status": "provisional",
+    "source": "Developer estimate, not a published figure (RE-4). Rep time: ACSM 2009 (docs/content/dosage-research.md ref 1) gives a slow to moderate tempo of 1 to 2 s up and 1 to 2 s down, so 2 to 4 s per rep; 4 s is the upper end. Rest: 30 s, within ACSM's under-1-minute guidance for endurance sets (ref 1). Setup: 30 s per exercise is the developer's estimate of camera placement and framing; it has no source. To be replaced with times measured in UAT (dosage-research section 5, Q3)."
   },
   "exercises": [
-    {
-      "id": "push_up_plus",
-      "name": "Incline or wall push-up plus",
-      "region": "shoulders",
-      "block": "strengthening",
-      "dosage": {
-        "sets": 1,
-        "minSets": 1,
-        "reps": 8
-      },
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1; dosage is a stand-in."
-    },
-    {
-      "id": "scapular_retraction",
-      "name": "Standing scapular retraction (W-pull)",
-      "region": "shoulders",
-      "block": "strengthening",
-      "dosage": {
-        "sets": 1,
-        "minSets": 1,
-        "reps": 8
-      },
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1; dosage is a stand-in."
-    },
     {
       "id": "wall_slide",
       "name": "Wall slide",
       "region": "shoulders",
-      "block": "mobility",
+      "block": "strengthening",
       "dosage": {
         "sets": 1,
         "minSets": 1,
         "reps": 10
       },
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1, which lists it as strengthening / mobility; block and dosage are stand-ins."
+      "status": "provisional",
+      "source": "Dosage: 1 set of 10 reps, both arms together, 30 s rest (D30 sets the start at 1 set). Rep range from ACSM 2009 (dosage-research ref 1: 8 to 12 for novices, 10 to 15 for endurance) and rest under 1 minute from the same source. Single-set start from ACSM 2009 and Garber et al. 2011 (refs 1, 2; dosage-research section 3.1). Block: strengthening, as the sources use the wall slide for scapular strengthening (dosage-research Q2). No trial gives a wall-slide-only dose (section 3.1). No physiotherapist review (D21)."
     },
     {
       "id": "split_squat",
@@ -60,35 +34,8 @@
         "reps": 10,
         "perSide": true
       },
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1; dosage is a stand-in."
-    },
-    {
-      "id": "glute_bridge",
-      "name": "Glute bridge",
-      "region": "hips",
-      "block": "strengthening",
-      "dosage": {
-        "sets": 1,
-        "minSets": 1,
-        "reps": 8
-      },
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1; dosage is a stand-in."
-    },
-    {
-      "id": "hip_flexor_stretch",
-      "name": "Half-kneeling hip flexor stretch",
-      "region": "hips",
-      "block": "stretching",
-      "dosage": {
-        "sets": 1,
-        "minSets": 1,
-        "holdSeconds": 20,
-        "perSide": true
-      },
-      "status": "placeholder",
-      "source": "TODO(content): pending a published source (D21). Exercise from spec 7.1; dosage is a stand-in."
+      "status": "provisional",
+      "source": "Dosage: 1 set of 10 reps on each leg, 30 s rest (D30 sets the start at 1 set). Per-leg rep range from the NHS trust handout (dosage-research ref 12: 8 to 12 reps on each leg) and ACSM 2009 (ref 1: 8 to 12 reps for novices, 10 to 15 with under 1 minute rest for endurance). Single-set start from ACSM 2009 and Garber et al. 2011 (refs 1, 2; dosage-research section 3.2). Block: strengthening. D29: the left leg is coached; the right leg is self-paced and recorded as self-reported. No randomised trial gives this dose (section 3.2). No physiotherapist review (D21)."
     }
   ],
   "basePrograms": {
@@ -96,27 +43,11 @@
       {
         "exercise": "wall_slide",
         "reason": "Because you said your shoulders and upper back are a concern."
-      },
-      {
-        "exercise": "push_up_plus",
-        "reason": "Because you said your shoulders and upper back are a concern."
-      },
-      {
-        "exercise": "scapular_retraction",
-        "reason": "Because you said your shoulders and upper back are a concern."
       }
     ],
     "hips": [
       {
         "exercise": "split_squat",
-        "reason": "Because you said your hips are a concern."
-      },
-      {
-        "exercise": "glute_bridge",
-        "reason": "Because you said your hips are a concern."
-      },
-      {
-        "exercise": "hip_flexor_stretch",
         "reason": "Because you said your hips are a concern."
       }
     ]

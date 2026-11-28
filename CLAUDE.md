@@ -6,7 +6,7 @@ Guidance for Claude Code working in this repository. Read this before making cha
 
 Final Year Project (APU, solo developer: Lee). A Flutter app that coaches corrective exercises for people who already notice a minor postural concern (v1 regions: shoulders/upper back and hips). Flow: onboarding → intake questionnaire with red-flag routing → rule-based programme with visible reasons → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → session history on the device. A side-view **posture check** (D31) measures head and shoulder position against the user's own earlier checks; it never names a condition or cause.
 
-The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the ordered list of remaining stages, with UAT last and no dated targets (D35; no feature freeze, D25), and section 0 lists the decisions (D1–D35). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
+The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the ordered list of remaining stages, with UAT last and no dated targets (D35; no feature freeze, D25), and section 0 lists the decisions (D1–D36). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
 
 ## Hard rules
 
@@ -102,4 +102,4 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 
 ## Test devices
 
-- Physical iPhone (primary). Android support is required (NF-12); the developer has an Android phone; the smoke test is stage 4 of the plan (D35).
+- Physical iPhone (primary). Android support is required (NF-12); the developer has an Android phone, but Android work is deferred (D36): iOS first, keep shared code free of iOS-only APIs.

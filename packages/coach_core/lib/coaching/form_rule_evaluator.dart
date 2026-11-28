@@ -4,7 +4,33 @@ import 'form_rule.dart';
 import 'measurement.dart';
 import 'movement.dart';
 
-/// A corrective cue to show and speak (FC-4).
+/// What a [Cue] is saying (D34).
+enum CueKind {
+  /// The first correction for a fault: attention word, problem, fix.
+  correction,
+
+  /// The same fault again on the very next rep: the shorter form.
+  repeat,
+
+  /// The rep after a correction no longer has the fault.
+  confirm,
+}
+
+/// When cues are given.
+enum CueMode {
+  /// Rep exercises (D34): decided once per rep, when it completes. A faulty
+  /// rep gets its correction straight away; the same fault on the next rep
+  /// gets the repeat form, up to [FormRuleEvaluator.maxConsecutive] reps in
+  /// a row, after which that rule stays quiet for the rest of the set; the
+  /// rep after a correction gets the confirmation if the fault is gone.
+  perRep,
+
+  /// Hold exercises: a frame rule cues as soon as it fires, spaced by its
+  /// cool-down and the cue gap (FC-5).
+  timed,
+}
+
+/// A cue to show and speak (FC-4, D34).
 final class Cue {
   const Cue({
     required this.ruleId,
@@ -12,10 +38,12 @@ final class Cue {
     required this.text,
     required this.highlight,
     required this.at,
+    this.kind = CueKind.correction,
   });
 
   final String ruleId;
   final String cueId;
+  final CueKind kind;
 
   /// The words to show and speak, from the exercise data.
   final String text;
@@ -41,7 +69,11 @@ final class FormUpdate {
 }
 
 /// Evaluates an exercise's form rules frame by frame (FC-2, FC-3, FC-5,
-/// FC-7).
+/// FC-7) and decides the cues ([mode]).
+///
+/// Flagging, which is what history and evaluation read, is the same in
+/// both modes. The rest of this comment describes [CueMode.timed]; for
+/// [CueMode.perRep] see that value.
 ///
 /// - Only enabled rules run ([FormRule.enabled]); the others are ignored.
 /// - A frame rule reads frames in its active phases and **fires** once its
@@ -68,11 +100,25 @@ final class FormRuleEvaluator {
     required Map<String, String> cueTexts,
     required this.context,
     this.cueGap = Duration.zero,
+    this.mode = CueMode.timed,
+    this.maxConsecutive = 3,
   }) : rules = List.unmodifiable(rules.where((r) => r.enabled)),
        cueTexts = Map.unmodifiable(cueTexts) {
+    if (maxConsecutive < 1) {
+      throw ArgumentError.value(
+        maxConsecutive,
+        'maxConsecutive',
+        'must be >= 1',
+      );
+    }
     for (final r in this.rules) {
-      if (!this.cueTexts.containsKey(r.cueId)) {
-        throw ArgumentError('Rule ${r.id}: no text for cue "${r.cueId}"');
+      for (final cue in r.cueIds) {
+        if (!this.cueTexts.containsKey(cue)) {
+          throw ArgumentError('Rule ${r.id}: no text for cue "$cue"');
+        }
+      }
+      if (mode == CueMode.timed && r.coolDown == null) {
+        throw ArgumentError('Rule ${r.id}: timed cues need a cool-down');
       }
     }
   }
@@ -82,16 +128,33 @@ final class FormRuleEvaluator {
   final Map<String, String> cueTexts;
   final MeasureContext context;
 
-  /// Minimum time between any two cues, so cues never overlap. Set it to
-  /// about the spoken length of a cue. Zero leaves spacing to the speech
-  /// layer.
+  /// [CueMode.timed] only: minimum time between any two cues, so cues
+  /// never overlap. Set it to about the spoken length of a cue. Zero leaves
+  /// spacing to the speech layer.
   final Duration cueGap;
+
+  final CueMode mode;
+
+  /// [CueMode.perRep] only: how many reps in a row one rule may be
+  /// corrected before it stays quiet for the rest of the set. A design
+  /// choice, not a clinical figure (D34; `docs/content/cue-wording-research.md`
+  /// rule 8), provisional until user testing.
+  final int maxConsecutive;
 
   final Map<String, Duration> _violatingSince = {};
   final Map<String, Duration> _lastCued = {};
   final Map<String, double> _extreme = {};
   final Set<String> _firedThisRep = {};
+
+  /// Rules that measured at least one active frame in the rep in progress.
+  final Set<String> _measuredThisRep = {};
   Duration? _lastCue;
+
+  // CueMode.perRep: the rule corrected on the previous rep, how many reps
+  // in a row it has been corrected, and rules quiet for the rest of the set.
+  FormRule? _corrected;
+  int _streak = 0;
+  final Set<String> _quiet = {};
 
   /// Evaluates one frame. [frame] is the smoothed frame, or `null` if the
   /// frame is not measurable (no pose or implausible). [phase] is the phase
@@ -106,6 +169,7 @@ final class FormRuleEvaluator {
     for (final r in rules) {
       final active = frame != null && r.activePhases.contains(phase);
       final value = active ? r.measurement.measure(frame, context) : null;
+      if (value != null) _measuredThisRep.add(r.id);
       switch (r.evaluation) {
         case RuleEvaluation.frame:
           if (value == null || !r.comparison.test(value, r.threshold!)) {
@@ -135,16 +199,69 @@ final class FormRuleEvaluator {
       }
     }
     List<String>? flags;
+    Cue? cue;
     if (repCompleted) {
       flags = [
         for (final r in rules)
           if (_firedThisRep.contains(r.id)) r.id,
       ];
+      if (mode == CueMode.perRep) {
+        cue = _repCue(flags.toSet(), _measuredThisRep, at);
+      }
       _firedThisRep.clear();
+      _measuredThisRep.clear();
       _extreme.clear();
     }
-    return FormUpdate(cue: _pickCue(due, at), repFlags: flags);
+    if (mode == CueMode.timed) cue = _pickCue(due, at);
+    return FormUpdate(cue: cue, repFlags: flags);
   }
+
+  /// The D34 cue for a rep that just completed with [flagged] rules, of
+  /// which [measured] could measure at least one frame.
+  Cue? _repCue(Set<String> flagged, Set<String> measured, Duration at) {
+    final previous = _corrected;
+    final candidates = rules.where((r) => flagged.contains(r.id)).toList()
+      ..sort((a, b) => a.priority.compareTo(b.priority));
+    for (final r in candidates) {
+      if (_quiet.contains(r.id)) continue;
+      final streak = identical(r, previous) ? _streak + 1 : 1;
+      if (streak > maxConsecutive) {
+        _quiet.add(r.id);
+        continue;
+      }
+      _corrected = r;
+      _streak = streak;
+      final repeat = streak > 1;
+      return _cue(
+        r,
+        repeat ? (r.repeatCueId ?? r.cueId) : r.cueId,
+        repeat ? CueKind.repeat : CueKind.correction,
+        at,
+      );
+    }
+    _corrected = null;
+    _streak = 0;
+    // Confirm only a fix the rule actually saw (an unmeasurable rep is not
+    // a fixed one), and never on a rep with any fault, even a quiet one.
+    if (previous != null &&
+        flagged.isEmpty &&
+        measured.contains(previous.id) &&
+        previous.confirmCueId != null) {
+      return _cue(previous, previous.confirmCueId!, CueKind.confirm, at);
+    }
+    return null;
+  }
+
+  Cue _cue(FormRule r, String cueId, CueKind kind, Duration at) => Cue(
+    ruleId: r.id,
+    cueId: cueId,
+    kind: kind,
+    text: cueTexts[cueId]!,
+    highlight: kind == CueKind.confirm
+        ? const {}
+        : {for (final h in r.highlight) ...h.joints(context)},
+    at: at,
+  );
 
   Cue? _pickCue(List<FormRule> due, Duration at) {
     if (_lastCue case final last? when at - last < cueGap) return null;
@@ -167,20 +284,30 @@ final class FormRuleEvaluator {
   }
 
   /// Forgets the rep in progress (running violations, extremes and flags)
-  /// for a break in the frame stream (PP-5). Cool-downs are kept, so a
-  /// pause never brings a cue back sooner.
+  /// for a break in the frame stream (PP-5). Cool-downs and rules quiet for
+  /// the set are kept, so a pause never brings a cue back sooner; the next
+  /// rep is not treated as following a correction.
   void breakContinuity() {
     _violatingSince.clear();
     _extreme.clear();
     _firedThisRep.clear();
+    _measuredThisRep.clear();
+    _corrected = null;
+    _streak = 0;
   }
 
-  /// Forgets all timing and per-rep state, e.g. when a new set starts.
+  /// Forgets all timing and per-rep state, including rules quiet for the
+  /// set. (The app builds a new session per set, so this is for callers
+  /// that reuse one evaluator.)
   void reset() {
     _violatingSince.clear();
     _lastCued.clear();
     _extreme.clear();
     _firedThisRep.clear();
+    _measuredThisRep.clear();
     _lastCue = null;
+    _corrected = null;
+    _streak = 0;
+    _quiet.clear();
   }
 }

@@ -316,8 +316,27 @@ void main() {
   });
 
   group('FormRule validation', () {
-    test('an enabled rule needs a cool-down; a frame rule a duration', () {
-      expect(() => rule(coolMs: null), throwsFormatException);
+    test('an enabled frame rule needs a duration; timed cues a cool-down', () {
+      // D34: rep exercises pace cues by rep, so the rule itself no longer
+      // needs a cool-down; timed (hold) cueing still does.
+      expect(() => rule(coolMs: null), returnsNormally);
+      expect(
+        () => FormRuleEvaluator(
+          rules: [rule(coolMs: null)],
+          cueTexts: const {'c': 'Cue C.'},
+          context: front,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => FormRuleEvaluator(
+          rules: [rule(coolMs: null)],
+          cueTexts: const {'c': 'Cue C.'},
+          context: front,
+          mode: CueMode.perRep,
+        ),
+        returnsNormally,
+      );
       expect(() => rule(minMs: null), throwsFormatException);
       expect(
         () => rule(evaluation: 'repMinimum', minMs: null),
@@ -404,6 +423,319 @@ void main() {
         ),
         throwsFormatException,
       );
+    });
+  });
+
+  group('D34: per-rep corrections and confirmation', () {
+    // Rule "r" fires when the wrist is above 0.5 at the bottom (synthetic).
+    FormRuleEvaluator perRep({int max = 3, bool confirm = true}) =>
+        FormRuleEvaluator(
+          rules: [
+            FormRule.fromJson({
+              ...ruleJson(minMs: 0, coolMs: null),
+              'repeatCue': 'c2',
+              'confirmCue': ?(confirm ? 'ok' : null),
+            }),
+          ],
+          cueTexts: const {'c': 'Wait, C.', 'c2': 'Wait. C.', 'ok': 'OK.'},
+          context: front,
+          mode: CueMode.perRep,
+          maxConsecutive: max,
+        );
+
+    var t = 0;
+
+    /// One rep: two bottom frames at [wrist], then the completing frame.
+    /// Returns every cue given during the rep, as (kind, text).
+    List<(CueKind, String)> doRep(FormRuleEvaluator e, double wrist) {
+      final out = <(CueKind, String)>[];
+      for (final (phase, done) in [
+        (MovementPhase.bottom, false),
+        (MovementPhase.bottom, false),
+        (MovementPhase.top, true),
+      ]) {
+        t += 40;
+        final u = e.update(
+          at: Duration(milliseconds: t),
+          frame: pose(t, wrist),
+          phase: phase,
+          repCompleted: done,
+        );
+        if (u.cue case final c?) out.add((c.kind, c.text));
+      }
+      return out;
+    }
+
+    const bad = 0.9, good = 0.0;
+
+    test('nothing is said mid-rep; the correction comes at rep end', () {
+      final e = perRep();
+      expect(doRep(e, bad), [(CueKind.correction, 'Wait, C.')]);
+    });
+
+    test('a fixed rep is confirmed once, then quiet', () {
+      final e = perRep();
+      doRep(e, bad);
+      expect(doRep(e, good), [(CueKind.confirm, 'OK.')]);
+      expect(doRep(e, good), isEmpty);
+    });
+
+    test('the same fault next rep gets the short repeat form', () {
+      final e = perRep();
+      doRep(e, bad);
+      expect(doRep(e, bad), [(CueKind.repeat, 'Wait. C.')]);
+    });
+
+    test('after maxConsecutive corrections in a row the rule goes quiet '
+        'for the set, flags still recorded', () {
+      final e = perRep(max: 3);
+      final kinds = [for (var i = 0; i < 5; i++) doRep(e, bad)];
+      expect(kinds.map((k) => k.length), [1, 1, 1, 0, 0]);
+      // Quiet stays even after a good rep and a new fault.
+      expect(doRep(e, good), isEmpty);
+      expect(doRep(e, bad), isEmpty);
+      t += 40;
+      e.update(
+        at: Duration(milliseconds: t),
+        frame: pose(t, bad),
+        phase: MovementPhase.bottom,
+      );
+      t += 40;
+      final u = e.update(
+        at: Duration(milliseconds: t),
+        frame: pose(t, bad),
+        phase: MovementPhase.top,
+        repCompleted: true,
+      );
+      expect(u.cue, isNull);
+      expect(u.repFlags, ['r']);
+    });
+
+    test('a fault that comes back after a good rep starts over in full', () {
+      final e = perRep();
+      doRep(e, bad);
+      doRep(e, bad);
+      doRep(e, good);
+      expect(doRep(e, bad), [(CueKind.correction, 'Wait, C.')]);
+      expect(doRep(e, bad), [(CueKind.repeat, 'Wait. C.')]);
+    });
+
+    test('no confirmation text: nothing is said after the fix', () {
+      final e = perRep(confirm: false);
+      doRep(e, bad);
+      expect(doRep(e, good), isEmpty);
+    });
+
+    test('a pause forgets the previous rep: no confirmation or repeat', () {
+      final e = perRep();
+      doRep(e, bad);
+      e.breakContinuity();
+      expect(doRep(e, good), isEmpty);
+      doRep(e, bad);
+      e.breakContinuity();
+      expect(doRep(e, bad), [(CueKind.correction, 'Wait, C.')]);
+    });
+
+    test('reset starts a new set: quiet rules speak again', () {
+      final e = perRep(max: 1);
+      doRep(e, bad);
+      expect(doRep(e, bad), isEmpty);
+      e.reset();
+      expect(doRep(e, bad), [(CueKind.correction, 'Wait, C.')]);
+    });
+
+    test('with two faults, the higher priority one is spoken; a quiet one '
+        'gives way to the next', () {
+      final e = FormRuleEvaluator(
+        rules: [
+          FormRule.fromJson({
+            ...ruleJson(id: 'low', priority: 2, minMs: 0, coolMs: null),
+            'cue': 'd',
+          }),
+          FormRule.fromJson(ruleJson(id: 'high', minMs: 0, coolMs: null)),
+        ],
+        cueTexts: const {'c': 'High.', 'd': 'Low.'},
+        context: front,
+        mode: CueMode.perRep,
+        maxConsecutive: 1,
+      );
+      expect(doRep(e, bad), [(CueKind.correction, 'High.')]);
+      // "high" is now quiet for the set; "low" is spoken instead.
+      expect(doRep(e, bad), [(CueKind.correction, 'Low.')]);
+    });
+
+    test('a confirmation highlights nothing; a correction its joints', () {
+      final e = perRep();
+      Cue? last;
+      for (final w in [bad, good]) {
+        for (final (phase, done) in [
+          (MovementPhase.bottom, false),
+          (MovementPhase.top, true),
+        ]) {
+          t += 40;
+          final u = e.update(
+            at: Duration(milliseconds: t),
+            frame: pose(t, w),
+            phase: phase,
+            repCompleted: done,
+          );
+          if (u.cue case final c?) {
+            if (c.kind == CueKind.correction) {
+              expect(c.highlight, {Joint.leftWrist});
+            }
+            last = c;
+          }
+        }
+      }
+      expect(last!.kind, CueKind.confirm);
+      expect(last.highlight, isEmpty);
+    });
+
+    test('no confirmation when the fix rep could not be measured', () {
+      final e = perRep();
+      doRep(e, bad);
+      // A rep with no measurable frame (e.g. the wrist out of view).
+      for (final (phase, done) in [
+        (MovementPhase.bottom, false),
+        (MovementPhase.top, true),
+      ]) {
+        t += 40;
+        final u = e.update(
+          at: Duration(milliseconds: t),
+          frame: null,
+          phase: phase,
+          repCompleted: done,
+        );
+        expect(u.cue, isNull);
+      }
+      // And it no longer counts as following a correction.
+      expect(doRep(e, bad), [(CueKind.correction, 'Wait, C.')]);
+    });
+
+    test('no confirmation on a rep where a quiet rule is still flagged', () {
+      // "high" goes quiet after one correction; "low" has a confirmation.
+      final e = FormRuleEvaluator(
+        rules: [
+          FormRule.fromJson({...ruleJson(id: 'high', minMs: 0, coolMs: null)}),
+          FormRule.fromJson({
+            ...ruleJson(
+              id: 'low',
+              priority: 2,
+              minMs: 0,
+              coolMs: null,
+              threshold: 0.8,
+            ),
+            'cue': 'd',
+            'confirmCue': 'ok',
+          }),
+        ],
+        cueTexts: const {'c': 'High.', 'd': 'Low.', 'ok': 'OK.'},
+        context: front,
+        mode: CueMode.perRep,
+        maxConsecutive: 1,
+      );
+      expect(doRep(e, 0.9), [(CueKind.correction, 'High.')]);
+      // Both fire; "high" is quiet now, so "low" is corrected.
+      expect(doRep(e, 0.9), [(CueKind.correction, 'Low.')]);
+      // "low" fixed (0.6 < 0.8) but quiet "high" still flagged (0.6 > 0.5).
+      expect(doRep(e, 0.6), isEmpty);
+    });
+
+    test('a correction for another fault wins over the confirmation, which '
+        'is not given later', () {
+      final e = FormRuleEvaluator(
+        rules: [
+          FormRule.fromJson({
+            ...ruleJson(id: 'a', minMs: 0, coolMs: null, threshold: 0.8),
+            'confirmCue': 'ok',
+          }),
+          FormRule.fromJson({
+            ...ruleJson(
+              id: 'b',
+              priority: 2,
+              minMs: 0,
+              coolMs: null,
+              comparison: 'lessThan',
+              threshold: 0.2,
+            ),
+            'cue': 'd',
+            'confirmCue': 'ok',
+          }),
+        ],
+        cueTexts: const {'c': 'A.', 'd': 'B.', 'ok': 'OK.'},
+        context: front,
+        mode: CueMode.perRep,
+      );
+      expect(doRep(e, 0.9), [(CueKind.correction, 'A.')]);
+      // "a" fixed, but "b" now fires: B's correction, no confirmation of A.
+      expect(doRep(e, 0.1), [(CueKind.correction, 'B.')]);
+      // B fixed: B is confirmed, never A.
+      expect(doRep(e, 0.5), [(CueKind.confirm, 'OK.')]);
+    });
+
+    test('alternating faults get a full correction every rep and never go '
+        'quiet (design, D34)', () {
+      final e = FormRuleEvaluator(
+        rules: [
+          FormRule.fromJson(
+            ruleJson(id: 'a', minMs: 0, coolMs: null, threshold: 0.8),
+          ),
+          FormRule.fromJson({
+            ...ruleJson(
+              id: 'b',
+              priority: 2,
+              minMs: 0,
+              coolMs: null,
+              comparison: 'lessThan',
+              threshold: 0.2,
+            ),
+            'cue': 'd',
+          }),
+        ],
+        cueTexts: const {'c': 'A.', 'd': 'B.'},
+        context: front,
+        mode: CueMode.perRep,
+        maxConsecutive: 1,
+      );
+      for (var i = 0; i < 3; i++) {
+        expect(doRep(e, 0.9), [(CueKind.correction, 'A.')]);
+        expect(doRep(e, 0.1), [(CueKind.correction, 'B.')]);
+      }
+    });
+
+    test('per-rep cues ignore the cue gap and cool-downs', () {
+      final e = FormRuleEvaluator(
+        rules: [
+          FormRule.fromJson({
+            ...ruleJson(minMs: 0, coolMs: 100000),
+            'repeatCue': 'c2',
+          }),
+        ],
+        cueTexts: const {'c': 'Wait, C.', 'c2': 'Wait. C.'},
+        context: front,
+        mode: CueMode.perRep,
+        cueGap: const Duration(seconds: 100),
+      );
+      expect(doRep(e, bad), hasLength(1));
+      expect(doRep(e, bad), hasLength(1));
+    });
+
+    test('cue texts for repeat and confirm must exist', () {
+      expect(
+        () => FormRuleEvaluator(
+          rules: [
+            FormRule.fromJson({...ruleJson(minMs: 0), 'confirmCue': 'x'}),
+          ],
+          cueTexts: const {'c': 'C.'},
+          context: front,
+          mode: CueMode.perRep,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('maxConsecutive must be at least 1', () {
+      expect(() => perRep(max: 0), throwsArgumentError);
     });
   });
 

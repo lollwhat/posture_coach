@@ -164,6 +164,95 @@ void main() {
       );
     });
 
+    // D34. Rule thresholds and timings below are SYNTHETIC test values.
+    Map<String, Object?> withRule(
+      Map<String, Object?> base, {
+      String? repeatCue,
+      String? confirmCue,
+      int? coolDownMs,
+      Map<String, String> cues = const {'c': 'C.'},
+    }) => {
+      ...base,
+      'rules': [
+        {
+          'id': 'r',
+          'evaluation': 'frame',
+          'activePhases': ['bottom'],
+          'measurement': {
+            'type': 'jointAngle',
+            'points': ['hip', 'knee', 'ankle'],
+            'side': 'left',
+          },
+          'comparison': 'greaterThan',
+          'threshold': 1,
+          'minDurationMs': 0,
+          'coolDownMs': coolDownMs,
+          'priority': 1,
+          'cue': 'c',
+          'repeatCue': ?repeatCue,
+          'confirmCue': ?confirmCue,
+          'highlight': <Object?>[],
+          'status': 'provisional',
+          'source': 'synthetic, test only',
+        },
+      ],
+      'cues': cues,
+    };
+
+    test('repeat and confirmation cues need their text (D34)', () {
+      expect(
+        () => ExerciseDefinition.fromJson(
+          withRule(exerciseJson(), repeatCue: 'c2'),
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => ExerciseDefinition.fromJson(
+          withRule(exerciseJson(), confirmCue: 'ok'),
+        ),
+        throwsFormatException,
+      );
+      final e = ExerciseDefinition.fromJson(
+        withRule(
+          exerciseJson(),
+          repeatCue: 'c2',
+          confirmCue: 'ok',
+          cues: const {'c': 'C.', 'c2': 'C again.', 'ok': 'OK.'},
+        ),
+      );
+      expect(e.rules.single.cueIds, {'c', 'c2', 'ok'});
+    });
+
+    test('an enabled rule needs a cool-down in a hold, not in reps (D34)', () {
+      Map<String, Object?> hold() => {
+        ...exerciseJson(),
+        'movement': {
+          'type': 'hold',
+          'driver': {
+            'type': 'jointAngle',
+            'points': ['hip', 'knee', 'ankle'],
+            'side': 'left',
+          },
+          'inPositionWhen': 'lessThan',
+          'level': 120,
+          'status': 'provisional',
+          'source': 'test',
+        },
+      };
+      expect(
+        () => ExerciseDefinition.fromJson(withRule(hold())),
+        throwsFormatException,
+      );
+      expect(
+        () => ExerciseDefinition.fromJson(withRule(hold(), coolDownMs: 1000)),
+        returnsNormally,
+      );
+      expect(
+        () => ExerciseDefinition.fromJson(withRule(exerciseJson())),
+        returnsNormally,
+      );
+    });
+
     test('id must be snake_case', () {
       expect(
         () => ExerciseDefinition.fromJson(exerciseJson(id: 'Wall Slide')),

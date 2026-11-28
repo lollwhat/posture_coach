@@ -228,7 +228,6 @@ class CoachingController extends Notifier<CoachingState> {
   LiveCoach? _coach;
 
   Duration? _cueUntil;
-  Duration? _lastCueAt;
   Duration? _problemSince;
   FramingProblem _problemSpokenFor = FramingProblem.none;
   Duration? _lastPromptAt;
@@ -451,14 +450,27 @@ class CoachingController extends Notifier<CoachingState> {
       highlight.value = const {};
     }
     final cue = update.result?.cue;
+    final rep = update.result?.completedRep;
+    // Ends by itself at the prescribed reps or hold time.
+    final reachedTarget = switch (coach.exercise.movement) {
+      HoldDefinition() => switch (args.targetHoldSeconds) {
+        final t? => coach.session.held.inSeconds >= t,
+        null => false,
+      },
+      _ => switch (args.targetReps) {
+        final t? => coach.session.repCount >= t,
+        null => false,
+      },
+    };
     if (cue != null) {
-      // FC-4: show, highlight and speak. FC-5 spacing and priority were
-      // already applied by the rule evaluator; say() also stops any speech
-      // still playing, so two cues never overlap.
+      // FC-4: show, highlight and speak. Which cue, and when, was decided by
+      // the rule evaluator (D34 for reps, FC-5 for holds). say() stops any
+      // speech still playing, so two cues never overlap. On the last rep
+      // the cue is spoken with "N. Done." instead (below), so that does
+      // not cut it off.
       _cueUntil = at + CoachingUi.cueShownFor;
-      _lastCueAt = at;
       highlight.value = cue.highlight;
-      unawaited(_speaker.say(cue.text));
+      if (!reachedTarget) unawaited(_speaker.say(cue.text));
     }
 
     switch (update.event) {
@@ -474,26 +486,11 @@ class CoachingController extends Notifier<CoachingState> {
         _promptIfStuck(update.stage, problem, at);
     }
 
-    final rep = update.result?.completedRep;
-    // Ends by itself at the prescribed reps or hold time.
-    final reachedTarget = switch (coach.exercise.movement) {
-      HoldDefinition() => switch (args.targetHoldSeconds) {
-        final t? => coach.session.held.inSeconds >= t,
-        null => false,
-      },
-      _ => switch (args.targetReps) {
-        final t? => coach.session.repCount >= t,
-        null => false,
-      },
-    };
     if (rep != null && cue == null && !reachedTarget) {
-      // Count aloud (NF-9), unless a cue is probably still being spoken.
-      // The last rep is counted in "N. Done." instead, so it is not said
-      // twice.
-      final last = _lastCueAt;
-      if (last == null || at - last >= coach.settings.cueGap) {
-        unawaited(_speaker.say('${rep.number}'));
-      }
+      // Count aloud (NF-9), but never over a correction still being spoken
+      // (D34). The last rep is counted in "N. Done." instead, so it is not
+      // said twice.
+      unawaited(_speaker.say('${rep.number}', interrupt: false));
     }
 
     state = state.copyWith(
@@ -507,7 +504,14 @@ class CoachingController extends Notifier<CoachingState> {
     );
 
     if (reachedTarget) {
-      unawaited(finish(lead: rep != null ? '${rep.number}. Done.' : 'Done.'));
+      unawaited(
+        finish(
+          lead: [
+            ?cue?.text,
+            rep != null ? '${rep.number}. Done.' : 'Done.',
+          ].join(' '),
+        ),
+      );
     }
   }
 

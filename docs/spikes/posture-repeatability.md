@@ -111,3 +111,4 @@ One check a day, set up fresh each day: put the phone on the shelf once, then ta
 | Day | Date | Head angle per capture (°) | Day mean (°) | Shoulder ahead of hip, day mean | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 28 Nov 2026 | 73.2, 70.9, 67.8 | 70.6 | −0.014 | Within-day SD 2.7°; capture 3 had 7 of 90 frames fail the depth check |
+| 2 | 29 Nov 2026 | 74.7, 75.6, 75.3 | 75.2 | −0.055 | Within-day SD 0.4°; 75 frames per capture (about 25 fps) against 90 on day 1 |

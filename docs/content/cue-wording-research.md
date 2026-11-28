@@ -43,7 +43,7 @@ No study was found that tests a spoken attention word ("Wait", "Hold on", "Pause
 - No study was found on whether a repeated spoken exercise correction should use the same or different words.
 - **Consistency.** Google's guidance says repeated signals should be consistent so users link them to their meaning [15].
 - **Tapering.** The same guide recommends making repeated prompts shorter, since users have already heard the long form [15]. Amazon's Alexa guide says to use the fewest simple statements that communicate clearly [18].
-- **Assessment.** Keep the same key words (so the user recognises the cue) but drop the problem statement on a repeat: the user already knows the problem. Repeating the same correction many times in a row risks becoming nagging, which Kluger and DeNisi's finding on self-directed attention [8] warns against. A limit on repeats is a **design choice**; no source gives a number.
+- **Assessment.** Keep the same key words (so the user recognises the cue) but drop the problem statement on a repeat: the user already knows the problem. Repeating the same correction many times in a row risks becoming nagging, which Kluger and DeNisi's finding on self-directed attention [8] warns against. A limit on repeats is a **design choice**; no source gives a number. D34 first used a limit of three; D38 (29 Nov) removed it (rule 8).
 
 ### 2.5 Length, pacing, plain language and tone
 
@@ -62,7 +62,7 @@ No study was found that tests a spoken attention word ("Wait", "Hold on", "Pause
 5. **Plain everyday words.** No anatomical or technical terms (no "scapula", "flexion", "range of motion"). Short words a beginner already uses [15, 18].
 6. **Keep "if it's comfortable" on any cue that asks for more range or depth,** on every repeat. Never on cues that only ask for evenness.
 7. **Repeat form: same key words, no problem statement.** First correction: "Wait, [problem]. [Fix]." Same fault on the next rep: "Wait. [Fix]." [15].
-8. **Repeat limit (design choice, no source).** After the same correction has been spoken on three consecutive reps, stop speaking it for the rest of the set and let the set end normally. The number is a placeholder to tune in evaluation, not a threshold from literature.
+8. **No repeat limit (design choice, D38, 29 Nov).** Correct every rep that still has the fault: the full form the first time, the repeat form (rule 7) on each further rep in a row. This replaces the first recommendation here, to go quiet after three corrections in a row: on the iPhone the developer read the silence that followed as the half reps being accepted. Sets are short (1–2 sets of 10), so the extra speech is small. The trade-off: feedback on every attempt may build reliance on it (the guidance hypothesis; compare [11]), which this design accepts for a short-session prototype.
 9. **Confirm once, about the task.** When a fault is fixed, say "That's it." once. Do not confirm again on later good reps; the rep count is enough [10, 11, 14]. No superlatives ("Perfect!", "Amazing!") and no praise of the person [17].
 10. **Length budget.** Correction ≤ 12 words (about 5.5 s), repeat ≤ 7 words (about 3.5 s), confirmation ≤ 3 words (about 1 s). Measure on the device and cut words if the real time is longer.
 11. **No diagnosis, cause or posture-outcome wording** (NF-6, D32). The cue talks about this rep only. Never "improve your posture", "fix your shoulders", or any reason the fault happens.
@@ -117,7 +117,7 @@ Copy check: none of these sentences names a cause, condition or cure, claims a p
 - **Lengths are estimates.** No source gives a words-per-minute figure for the iOS default voice [20]. The real spoken length depends on the voice, the rate and punctuation. Time each sentence on the iPhone and update the table.
 - **The 2.5 s goal and the D34 sentence form conflict** (section 2.5). The design depends on the user pausing.
 - **Mueller and Dweck [17] studied children and ability praise.** Its use here is by analogy.
-- **The repeat limit (rule 8) and fault priority (rule 3) are design choices** with no published source.
+- **Having no repeat limit (rule 8) and the fault priority (rule 3) are design choices.** No source says when to stop repeating a spoken correction, and correcting every faulty rep goes against the findings on less frequent feedback (section 2.3) and may sound like nagging (section 2.4).
 - **No physiotherapist review and no user testing** (D21).
 
 ## 6. References

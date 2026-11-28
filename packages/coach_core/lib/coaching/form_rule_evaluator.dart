@@ -9,7 +9,7 @@ enum CueKind {
   /// The first correction for a fault: attention word, problem, fix.
   correction,
 
-  /// The same fault again on the very next rep: the shorter form.
+  /// The same fault again on the very next rep: the shorter form (D38).
   repeat,
 
   /// The rep after a correction no longer has the fault.
@@ -18,11 +18,10 @@ enum CueKind {
 
 /// When cues are given.
 enum CueMode {
-  /// Rep exercises (D34): decided once per rep, when it completes. A faulty
-  /// rep gets its correction straight away; the same fault on the next rep
-  /// gets the repeat form, up to [FormRuleEvaluator.maxConsecutive] reps in
-  /// a row, after which that rule stays quiet for the rest of the set; the
-  /// rep after a correction gets the confirmation if the fault is gone.
+  /// Rep exercises (D34, D38): decided once per rep, when it completes.
+  /// Every faulty rep is corrected straight away; the same fault on the next
+  /// rep gets the repeat form, for as long as it goes on; the rep after a
+  /// correction gets the confirmation if the fault is gone.
   perRep,
 
   /// Hold exercises: a frame rule cues as soon as it fires, spaced by its
@@ -103,16 +102,8 @@ final class FormRuleEvaluator {
     required this.context,
     this.cueGap = Duration.zero,
     this.mode = CueMode.timed,
-    this.maxConsecutive = 3,
   }) : rules = List.unmodifiable(rules.where((r) => r.enabled)),
        cueTexts = Map.unmodifiable(cueTexts) {
-    if (maxConsecutive < 1) {
-      throw ArgumentError.value(
-        maxConsecutive,
-        'maxConsecutive',
-        'must be >= 1',
-      );
-    }
     for (final r in this.rules) {
       for (final cue in r.cueIds) {
         if (!this.cueTexts.containsKey(cue)) {
@@ -137,12 +128,6 @@ final class FormRuleEvaluator {
 
   final CueMode mode;
 
-  /// [CueMode.perRep] only: how many reps in a row one rule may be
-  /// corrected before it stays quiet for the rest of the set. A design
-  /// choice, not a clinical figure (D34; `docs/content/cue-wording-research.md`
-  /// rule 8), provisional until user testing.
-  final int maxConsecutive;
-
   final Map<String, Duration> _violatingSince = {};
   final Map<String, Duration> _lastCued = {};
   final Map<String, double> _extreme = {};
@@ -152,11 +137,8 @@ final class FormRuleEvaluator {
   final Set<String> _measuredThisRep = {};
   Duration? _lastCue;
 
-  // CueMode.perRep: the rule corrected on the previous rep, how many reps
-  // in a row it has been corrected, and rules quiet for the rest of the set.
+  // CueMode.perRep: the rule corrected on the previous rep.
   FormRule? _corrected;
-  int _streak = 0;
-  final Set<String> _quiet = {};
 
   /// Evaluates one frame. [frame] is the smoothed frame, or `null` if the
   /// frame is not measurable (no pose or implausible). [phase] is the phase
@@ -218,35 +200,28 @@ final class FormRuleEvaluator {
     return FormUpdate(cue: cue, repFlags: flags);
   }
 
-  /// The D34 cue for a rep that just completed with [flagged] rules, of
-  /// which [measured] could measure at least one frame.
+  /// The cue (D34, D38) for a rep that just completed with [flagged] rules,
+  /// of which [measured] could measure at least one frame.
   Cue? _repCue(Set<String> flagged, Set<String> measured, Duration at) {
     final previous = _corrected;
-    final candidates = rules.where((r) => flagged.contains(r.id)).toList()
-      ..sort((a, b) => a.priority.compareTo(b.priority));
-    for (final r in candidates) {
-      if (_quiet.contains(r.id)) continue;
-      final streak = identical(r, previous) ? _streak + 1 : 1;
-      if (streak > maxConsecutive) {
-        _quiet.add(r.id);
-        continue;
-      }
-      _corrected = r;
-      _streak = streak;
-      final repeat = streak > 1;
+    FormRule? worst;
+    for (final r in rules) {
+      if (!flagged.contains(r.id)) continue;
+      if (worst == null || r.priority < worst.priority) worst = r;
+    }
+    _corrected = worst;
+    if (worst != null) {
+      final repeat = identical(worst, previous);
       return _cue(
-        r,
-        repeat ? (r.repeatCueId ?? r.cueId) : r.cueId,
+        worst,
+        repeat ? (worst.repeatCueId ?? worst.cueId) : worst.cueId,
         repeat ? CueKind.repeat : CueKind.correction,
         at,
       );
     }
-    _corrected = null;
-    _streak = 0;
-    // Confirm only a fix the rule actually saw (an unmeasurable rep is not
-    // a fixed one), and never on a rep with any fault, even a quiet one.
+    // No fault on this rep. Confirm only a fix the rule actually saw: an
+    // unmeasurable rep is not a fixed one.
     if (previous != null &&
-        flagged.isEmpty &&
         measured.contains(previous.id) &&
         previous.confirmCueId != null) {
       return _cue(previous, previous.confirmCueId!, CueKind.confirm, at);
@@ -286,21 +261,19 @@ final class FormRuleEvaluator {
   }
 
   /// Forgets the rep in progress (running violations, extremes and flags)
-  /// for a break in the frame stream (PP-5). Cool-downs and rules quiet for
-  /// the set are kept, so a pause never brings a cue back sooner; the next
-  /// rep is not treated as following a correction.
+  /// for a break in the frame stream (PP-5). Cool-downs are kept, so a pause
+  /// never brings a timed cue back sooner; the next rep is not treated as
+  /// following a correction.
   void breakContinuity() {
     _violatingSince.clear();
     _extreme.clear();
     _firedThisRep.clear();
     _measuredThisRep.clear();
     _corrected = null;
-    _streak = 0;
   }
 
-  /// Forgets all timing and per-rep state, including rules quiet for the
-  /// set. (The app builds a new session per set, so this is for callers
-  /// that reuse one evaluator.)
+  /// Forgets all timing and per-rep state. (The app builds a new session per
+  /// set, so this is for callers that reuse one evaluator.)
   void reset() {
     _violatingSince.clear();
     _lastCued.clear();
@@ -309,7 +282,5 @@ final class FormRuleEvaluator {
     _measuredThisRep.clear();
     _lastCue = null;
     _corrected = null;
-    _streak = 0;
-    _quiet.clear();
   }
 }

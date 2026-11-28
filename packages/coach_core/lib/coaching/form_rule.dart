@@ -156,8 +156,8 @@ final class FormRule {
   /// time the fault is seen (D34).
   final String cueId;
 
-  /// The shorter correction for the same fault on the next rep (D34);
-  /// [cueId] is repeated when absent.
+  /// The shorter correction for the same fault on each further rep in a row
+  /// (D34, D38); [cueId] is repeated when absent.
   final String? repeatCueId;
 
   /// Spoken once on the rep after a correction if the fault is gone (D34);

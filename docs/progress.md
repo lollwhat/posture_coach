@@ -13,7 +13,7 @@ Stages are in `requirements.md` 11.1 (D35): an ordered list with no dated target
 | Stage | Status | Exit criterion | Delivered by |
 | --- | --- | --- | --- |
 | 1. Core app and flow | ✅ | Full flow runs on the iPhone | PRs #1–#25; smoke check (Part A, 19 checks) passed on the iPhone 28 Nov |
-| 2. Cues and measurement | 🟡 | Both cues merged with held-out results; O1, O2 and O6 measured | Wall slide cue (#30; checked on the iPhone 28 Nov). In progress: split squat cue. Not done: O1 knee-angle check, O2 cue latency, O6 multi-day run |
+| 2. Cues and measurement | 🟡 | Both cues merged with held-out results; O1, O2 and O6 measured | Wall slide cue (#30; checked on the iPhone 28 Nov). In progress: split squat cue. Not done: O1 knee-angle check, O2 cue latency, O6 multi-day run (not started; needs 3 different days) |
 | 3. Remaining features | ⬜ | Agreed feature list merged and checked on the iPhone | |
 | 4. Device checks | ⬜ | iPhone and Android pass the smoke checklist | |
 | 5. UAT (O4), last | ⬜ | Task completion recorded for 3 participants | |
@@ -85,7 +85,7 @@ Stages are in `requirements.md` 11.1 (D35): an ordered list with no dated target
 | HE-2 | M | 🟡 | #6, #8 | | Setup text and reasons exist; instructions content not written |
 | HE-3 | M | 🟡 | #15 | contract (fake and SQLite: no rows and no stored text left in the file), widget (confirm, cancel, failed delete, restart after delete) | "Delete all my data" on the history screen; clears database and all settings, back to the disclaimer. iPhone check (restart restores the programme and history; delete-all empties everything) not run yet: no data cable, and the school Wi-Fi blocks wireless debugging |
 | HE-4 | C | ✂️ | | | Cut (D23) |
-| HE-5 | C | 🟡 | #21, #22, #23 | unit, widget, device (repeatability spike, 26 Nov) | Reinstated by D31 as the posture check (was cut, D23). Spike: one capture partial (pooled MDC95 5.5°), three averaged 3.2° against the 3.38° pass mark; multi-day run 27–29 Nov decides whether a trend is shown. Not built for users yet |
+| HE-5 | C | 🟡 | #21, #22, #23 | unit, widget, device (repeatability spike, 26 Nov) | Reinstated by D31 as the posture check (was cut, D23). Spike: one capture partial (pooled MDC95 5.5°), three averaged 3.2° against the 3.38° pass mark; multi-day run (one 3-capture check on each of at least 3 different days, condition B first) decides whether a trend is shown; not started as of 28 Nov (only the 26 Nov session exists). Not built for users yet |
 
 ### Non-functional (NF)
 

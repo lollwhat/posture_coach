@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/accessible_layout.dart';
 import '../../app/dev_tools.dart';
 
 /// Strip shown above intake and the programme when a debug build runs on
@@ -55,20 +56,19 @@ class ContentStopScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(actions: const [DevToolsButton()]),
       body: SafeArea(
-        child: Padding(
+        // A list: it scrolls at large text sizes, and a screen reader reads
+        // its items one at a time, in order.
+        child: ListView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: text.headlineMedium),
+          children: [
+            ScreenHeading(title, style: text.headlineMedium),
+            const SizedBox(height: 16),
+            Text(message, style: text.bodyLarge),
+            if (kDebugMode && detail != null) ...[
               const SizedBox(height: 16),
-              Text(message, style: text.bodyLarge),
-              if (kDebugMode && detail != null) ...[
-                const SizedBox(height: 16),
-                Text(detail!, style: text.bodySmall),
-              ],
+              Text(detail!, style: text.bodySmall),
             ],
-          ),
+          ],
         ),
       ),
     );

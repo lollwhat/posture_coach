@@ -2,6 +2,7 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/accessible_layout.dart';
 import '../../app/dev_tools.dart';
 import 'content_screens.dart';
 import 'intake_controller.dart';
@@ -30,7 +31,11 @@ class IntakeGateScreen extends ConsumerWidget {
       AsyncError(:final error) => ContentStopScreen.loadFailed(
         detail: '$error',
       ),
-      _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      _ => const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+        ),
+      ),
     };
   }
 }
@@ -85,6 +90,17 @@ class IntakeScreen extends ConsumerWidget {
       ),
     };
 
+    final banner = showPlaceholderBanner
+        ? const PlaceholderContentBanner()
+        : null;
+    final button = nextLabel == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.all(16),
+            child: FilledButton(onPressed: onNext, child: Text(nextLabel)),
+          );
+    final scrollActions = actionsScrollWithContent(context);
+
     return PopScope(
       canPop: onFirstPage,
       onPopInvokedWithResult: (didPop, _) {
@@ -93,7 +109,7 @@ class IntakeScreen extends ConsumerWidget {
       child: Scaffold(
         appBar: AppBar(
           leading: onFirstPage ? null : BackButton(onPressed: controller.back),
-          title: Text(
+          title: AppBarTitle(
             'Step ${state.step.index + 1} of ${IntakeStep.values.length}',
           ),
           actions: const [DevToolsButton()],
@@ -102,34 +118,75 @@ class IntakeScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (showPlaceholderBanner) const PlaceholderContentBanner(),
+              if (!scrollActions) ?banner,
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
+                child: _PageList(
+                  // A step, or one red-flag question within it.
+                  page: (state.step, state.redFlagAnswers.length),
                   children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.headlineSmall,
+                    if (scrollActions) ?banner,
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ScreenHeading(
+                            title,
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          const SizedBox(height: 8),
+                          body,
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 8),
-                    body,
+                    if (scrollActions) ?button,
                   ],
                 ),
               ),
-              if (nextLabel != null)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: FilledButton(
-                    onPressed: onNext,
-                    child: Text(nextLabel),
-                  ),
-                ),
+              if (!scrollActions) ?button,
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// A scrolling list that goes back to its top when [page] changes. The list
+/// itself stays, so a screen reader sees the red-flag question change in
+/// place and announces it.
+class _PageList extends StatefulWidget {
+  const _PageList({required this.page, required this.children});
+
+  final Object page;
+  final List<Widget> children;
+
+  @override
+  State<_PageList> createState() => _PageListState();
+}
+
+class _PageListState extends State<_PageList> {
+  final _controller = ScrollController();
+
+  @override
+  void didUpdateWidget(_PageList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page == widget.page) return;
+    // Scrolling while building is not allowed.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasClients) _controller.jumpTo(0);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ListView(controller: _controller, children: widget.children);
 }
 
 class _RegionsPage extends StatelessWidget {
@@ -148,7 +205,13 @@ class _RegionsPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(most == 1 ? 'Choose one area.' : 'Choose 1 or $most areas.'),
+        Semantics(
+          // Its own node: otherwise it is read before the page's title.
+          container: true,
+          child: Text(
+            most == 1 ? 'Choose one area.' : 'Choose 1 or $most areas.',
+          ),
+        ),
         const SizedBox(height: 8),
         for (final region in questionnaire.regions)
           CheckboxListTile(
@@ -184,12 +247,27 @@ class _RedFlagPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Question $number of $total'),
-        _ChoiceQuestion(
+        // Read as one: how far along, then the question. A live region, so a
+        // screen reader is told when it changes: answering moves on at once.
+        MergeSemantics(
+          child: Semantics(
+            header: true,
+            liveRegion: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Question $number of $total'),
+                const SizedBox(height: 16),
+                _QuestionText(q.text),
+              ],
+            ),
+          ),
+        ),
+        _ChoiceOptions(
           // A new question gets a fresh widget, so no tap carries over.
           key: ValueKey('red_flag_${q.id}'),
           questionId: q.id,
-          text: q.text,
+          question: q.text,
           // Yes and no are fixed in code, as in the rule engine.
           options: const [('yes', 'Yes'), ('no', 'No')],
           selected: null,
@@ -211,31 +289,45 @@ class _QuestionsPage extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      for (final q in questionnaire.questionsFor(state.regions))
-        _ChoiceQuestion(
+      for (final q in questionnaire.questionsFor(state.regions)) ...[
+        const SizedBox(height: 16),
+        Semantics(container: true, header: true, child: _QuestionText(q.text)),
+        _ChoiceOptions(
           questionId: q.id,
-          text: q.text,
+          question: q.text,
           options: [for (final o in q.options) (o.id, o.label)],
           selected: state.answers[q.id],
           onSelected: (id) => controller.answer(q.id, id),
         ),
+      ],
     ],
   );
 }
 
-/// One single-choice question.
-class _ChoiceQuestion extends StatelessWidget {
-  const _ChoiceQuestion({
+class _QuestionText extends StatelessWidget {
+  const _QuestionText(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: Theme.of(context).textTheme.titleMedium);
+}
+
+/// The answers to one single-choice question. A screen reader reads each with
+/// its question, so that "Yes" or "No" is never heard on its own.
+class _ChoiceOptions extends StatelessWidget {
+  const _ChoiceOptions({
     super.key,
     required this.questionId,
-    required this.text,
+    required this.question,
     required this.options,
     required this.selected,
     required this.onSelected,
   });
 
   final String questionId;
-  final String text;
+  final String question;
 
   /// (option id, label) in display order.
   final List<(String, String)> options;
@@ -244,27 +336,23 @@ class _ChoiceQuestion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: Theme.of(context).textTheme.titleMedium),
-          for (final (id, label) in options)
-            ListTile(
-              key: ValueKey('${questionId}_$id'),
-              contentPadding: EdgeInsets.zero,
-              selected: selected == id,
-              leading: Icon(
-                selected == id
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-              ),
-              title: Text(label),
-              onTap: () => onSelected(id),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (id, label) in options)
+          ListTile(
+            key: ValueKey('${questionId}_$id'),
+            contentPadding: EdgeInsets.zero,
+            selected: selected == id,
+            leading: Icon(
+              selected == id
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
             ),
-        ],
-      ),
+            title: Text(label, semanticsLabel: '$label. Answer to: $question'),
+            onTap: () => onSelected(id),
+          ),
+      ],
     );
   }
 }

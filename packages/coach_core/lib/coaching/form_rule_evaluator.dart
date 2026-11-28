@@ -89,7 +89,9 @@ final class FormUpdate {
 ///   the rep is still flagged.
 /// - A rule that fires during a rep flags that rep (FC-7). A rep's window
 ///   runs from the previous rep's completion to its own, so firings at the
-///   top between reps go to the next rep.
+///   top between reps go to the next rep, and so do the frames of a cycle
+///   the rep counter did not count (a descent that turned back, or one that
+///   moved less than `RepCycle.minExcursion`).
 /// - Of the firing rules whose cool-down has passed, only the highest
 ///   priority one gives a cue, and no cue is given within [cueGap] of the
 ///   previous one (FC-5). A rule that keeps firing is cued again after its

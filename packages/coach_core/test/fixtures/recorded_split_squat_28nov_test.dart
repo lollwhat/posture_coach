@@ -20,12 +20,15 @@ import '../coaching/shipped_exercises.dart';
 /// the smoother that moves them fails here.
 ///
 /// Take 6 (held out, mild) is a known miscount, kept as found: the app counts
-/// 12. Between good reps 1 and 2 the knee rose only to 122 degrees, below
-/// the top level, so those two reps count as one; after the first trunk-lean
-/// rep, small wobbles at 122 to 143 degrees count as reps 6 and 7; and one
-/// 41 degree frame among implausible ones, while walking to the phone, counts
-/// as rep 12. The trace shows 10 clear reps; one more shallow scripted rep
-/// may be hidden in the wobbles.
+/// 9 (12 with the rep levels alone, before the 29 Nov minimum excursion).
+/// Between good reps 1 and 2 the knee rose only to 122 degrees, below the
+/// top level, so those two reps count as one. After the first trunk-lean
+/// rep, small wobbles at 122 to 143 degrees no longer count (they moved
+/// 13.2 and 9.7 degrees down, under the 30 degree minimum), but nor does one
+/// real dip at 10.47 s (29.1 degrees down). One 41 degree frame among
+/// implausible ones, while walking to the phone, counts as rep 9. The trace
+/// shows 10 clear reps; one more shallow scripted rep may be hidden in the
+/// wobbles.
 const _takes = {
   '20261128T093940Z': (
     take: 1,
@@ -66,13 +69,13 @@ const _takes = {
     take: 6,
     set: TakeSet.heldOut,
     handReps: 10,
-    appReps: 12,
-    flagged: [6, 7, 8, 9, 10, 11],
+    appReps: 9,
+    flagged: [6, 7, 8],
   ),
 };
 
-/// Take 6's rep 12 is the walk to the phone, not a scripted rep.
-const _tailReps = {'20261128T095253Z': 12};
+/// Take 6's rep 9 is the walk to the phone, not a scripted rep.
+const _tailReps = {'20261128T095253Z': 9};
 
 void main() {
   late ExerciseDefinition splitSquat;

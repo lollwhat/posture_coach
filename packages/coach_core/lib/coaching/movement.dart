@@ -105,6 +105,7 @@ sealed class MovementDefinition {
         ),
         topLevel: readDouble(json, 'topLevel', 'movement'),
         bottomLevel: readDouble(json, 'bottomLevel', 'movement'),
+        minExcursion: readOptionalDouble(json, 'minExcursion', 'movement'),
         status: status,
         source: source,
       ),
@@ -138,9 +139,13 @@ final class RepCycle extends MovementDefinition {
     required this.direction,
     required this.topLevel,
     required this.bottomLevel,
+    this.minExcursion,
     required super.status,
     required super.source,
   }) {
+    if (minExcursion case final e? when !(e > 0 && e.isFinite)) {
+      throw FormatException('reps: minExcursion must be positive, was $e');
+    }
     final gapOk = direction == Direction.decreasing
         ? topLevel > bottomLevel
         : topLevel < bottomLevel;
@@ -161,6 +166,20 @@ final class RepCycle extends MovementDefinition {
   /// At or past this level (towards the far end) the person is at the
   /// bottom.
   final double bottomLevel;
+
+  /// The smallest movement a rep may have, each way, in driver units, or
+  /// `null` for no minimum (D12). Down: from the peak of the top phase the
+  /// rep left (its furthest-towards-start value) to the rep's deepest
+  /// value. Up: from that deepest value back towards the start.
+  ///
+  /// A rep that moved too little down is not counted when it gets back to
+  /// the top. One that moved enough down is counted on the first frame at
+  /// the top that has also come back up by this much, which can be a few
+  /// frames after reaching the top level; if the driver leaves the top
+  /// again first, it is not counted. Either way the counter is at the top.
+  /// So jitter across both levels, and a lowering into a held position,
+  /// are not reps. Rep detection only, never a form threshold.
+  final double? minExcursion;
 }
 
 /// A hold exercise: a timer runs while the driver is in position.
@@ -188,8 +207,9 @@ final class HoldDefinition extends MovementDefinition {
 /// so starting mid-movement never counts a partial rep. Jitter around one
 /// level only moves between neighbouring phases (top ↔ descending, bottom ↔
 /// ascending); a rep needs the driver to cross both levels. A descent that
-/// returns to the top without reaching the bottom is not a rep. `null`
-/// (not measurable) leaves the phase unchanged.
+/// returns to the top without reaching the bottom is not a rep, and nor is
+/// one that moves less than [RepCycle.minExcursion] either way. `null` (not
+/// measurable) leaves the phase unchanged.
 final class RepCounter {
   RepCounter(this.definition);
 
@@ -200,6 +220,12 @@ final class RepCounter {
 
   int get count => _count;
   int _count = 0;
+
+  /// In progress units (growing from top to bottom): the furthest-towards-
+  /// start value of the current top phase, the furthest-towards-end value
+  /// since leaving it, and the deepest value of a rep that is back at the
+  /// top but has not yet come back up by [RepCycle.minExcursion].
+  double? _topPeak, _deepest, _pending;
 
   /// Advances with the next driver value. Returns `true` when this value
   /// completes a rep.
@@ -212,11 +238,25 @@ final class RepCounter {
         top = sign * d.topLevel,
         bottom = sign * d.bottomLevel;
     final atTop = p <= top, atBottom = p >= bottom;
+    if (!atTop && _deepest != null && p > _deepest!) _deepest = p;
     switch (_phase) {
       case MovementPhase.waiting:
-        if (atTop) _phase = MovementPhase.top;
+        if (atTop) {
+          _phase = MovementPhase.top;
+          _topPeak = p;
+        }
       case MovementPhase.top:
-        if (!atTop) {
+        if (atTop) {
+          if (p < _topPeak!) _topPeak = p;
+          if (_pending case final deepest?
+              when deepest - p >= definition.minExcursion!) {
+            _pending = null;
+            _count++;
+            return true;
+          }
+        } else {
+          _pending = null;
+          _deepest = p;
           _phase = atBottom ? MovementPhase.bottom : MovementPhase.descending;
         }
       case MovementPhase.descending:
@@ -224,12 +264,13 @@ final class RepCounter {
           _phase = MovementPhase.bottom;
         } else if (atTop) {
           _phase = MovementPhase.top;
+          _topPeak = p;
         }
       case MovementPhase.bottom:
-        if (atTop) return _complete();
+        if (atTop) return _complete(p);
         if (!atBottom) _phase = MovementPhase.ascending;
       case MovementPhase.ascending:
-        if (atTop) return _complete();
+        if (atTop) return _complete(p);
         if (atBottom) _phase = MovementPhase.bottom;
       case MovementPhase.holding:
         throw StateError('RepCounter is never holding');
@@ -237,8 +278,19 @@ final class RepCounter {
     return false;
   }
 
-  bool _complete() {
+  /// The driver is back at the top ([p]) after reaching the bottom.
+  bool _complete(double p) {
     _phase = MovementPhase.top;
+    final peak = _topPeak!, deepest = _deepest!;
+    _topPeak = p;
+    _deepest = null;
+    if (definition.minExcursion case final e?) {
+      if (deepest - peak < e) return false; // too little down
+      if (deepest - p < e) {
+        _pending = deepest; // not yet back up enough
+        return false;
+      }
+    }
     _count++;
     return true;
   }
@@ -246,10 +298,13 @@ final class RepCounter {
   /// Forgets the rep in progress but keeps the count, for a break in the
   /// frame stream (PP-5): the next rep must start from the top again, so a
   /// movement the counter did not see is never completed as a rep.
-  void breakContinuity() => _phase = MovementPhase.waiting;
+  void breakContinuity() {
+    _phase = MovementPhase.waiting;
+    _topPeak = _deepest = _pending = null;
+  }
 
   void reset() {
-    _phase = MovementPhase.waiting;
+    breakContinuity();
     _count = 0;
   }
 }

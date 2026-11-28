@@ -6,6 +6,8 @@ The second D26 result: how well the split squat's one cue (`partial_depth`, "Low
 
 **Finding: rep counting failed on the mild take.** Take 6 has four counting errors: two reps merged into one, and three extra reps (see Rep counting). The rep levels also had a margin of only 0.7° on held-out take 4. The perfect cue agreement on takes 2 and 4 depends on the count being right, and that is not yet robust.
 
+**Update, 29 Nov: phantom reps and a minimum excursion.** On the iPhone, standing still with slightly bent knees counted phantom reps with these levels. The fix adds a minimum knee bend each way (30°) to rep counting. Re-run once with it, takes 2 and 4 still count 11 and 11 and keep the same cue result; take 6 now counts 9 (see [Phantom reps and the minimum excursion](#phantom-reps-and-the-minimum-excursion-29-nov)). The sections below are the 28 Nov result as it was run.
+
 ## Method
 
 ### Recordings
@@ -79,6 +81,38 @@ Degrees, near-side knee interior angle (smoothed, as the app sees it). On held-o
 
 The 17 Nov and 26 Oct takes also miscount with the new levels (10, 12 and 10 of 11). On 17 Nov the developer stood at 127.5° to 132° between reps, around the new top level of 129. A user who doesn't straighten up as fully between reps as the developer did on 28 Nov could have reps merged or missed. The top level needs checking on the iPhone and in UAT.
 
+### Phantom reps and the minimum excursion (29 Nov)
+
+**Finding.** In the O2 run on the iPhone ([`o2-timing.md`](o2-timing.md)), standing still in the split stance with slightly bent knees counted reps 0.08–0.58 s apart; one set counted all 10 in under 3 s. None of the tuning takes covered this: in every one the developer stood up to 133.7° or more between reps. The developer then recorded two still takes (28 Nov 16:53:50Z, almost straight, knee median about 149°; 16:55:55Z, a quarter-depth hold, median about 128°, between the two levels). With the levels alone the hold counts **7 reps**. The first is lowering into the hold (161.6° to 106.3°) and rising only part way; the rest are jitter around the hold.
+
+**First attempt, not shipped: a minimum rep duration.** In tuning takes 1, 3 and 5 the quickest rep took 374 ms from leaving the top level to being back at it, and the iPhone phantoms were up to 582 ms apart, so a duration alone could not separate them. The 287 ms value tried was chosen **after the held-out rep durations had been printed**, so it was not blind to them; it was dropped.
+
+**Fix: a minimum excursion each way** (`minExcursion` in the movement data, D12). A rep counts only if the knee bends at least the minimum from the highest angle of the top phase before it to its lowest angle (down), and straightens at least the minimum from there before leaving the top again (up). A rep that has gone down far enough is counted on the first frame at the top that has also come back up far enough. Set from tuning takes 1, 3, 5 and the two still takes only, with `tool/rep_trace.dart` (it lists every cycle through both levels and how far it moved each way):
+
+| Cycles through both levels (levels alone) | Smallest real rep, down / up | Largest phantom, smaller leg |
+| --- | --- | --- |
+| Tuning takes 1, 3, 5 (33 reps) | 36.1° (take 1, rep 11, down) / 36.2° (take 5, rep 9, up) | – |
+| Still, near straight | – | none (0 cycles) |
+| Still, quarter-depth hold (7 cycles) | – | 23.1° (lowering into the hold: 28.6° down, 23.1° up); the other six 11.0° or less |
+
+**30°** is the midpoint, rounded: 6.1° below the smallest real rep and 6.9° above the largest phantom. Requiring the up leg as well as the down leg widened the gap: with the down leg alone the largest phantom was 28.6°. With it, tuning takes count 11, 11 and 11 with the same partial-depth flags, and both still takes count 0 (`recorded_still_test.dart`; the hold counts 7 with the shipped levels alone, shown failing). The duration minimum adds nothing on these takes, so it was not kept.
+
+**Cost: later counts.** A rep is now counted when the knee is back up by 30° from its lowest, not when it crosses the top level. On the tuning takes this is the same frame for 21 of 33 reps and 40–169 ms later for the other 12 (mostly the partial-depth reps, which bottom out nearest the top level). The NF-2 speech delay is measured from the frame that completes the rep, so it does not show this; the iPhone check should listen for it.
+
+**Known limitation: form data of a rejected cycle carries over.** A cycle that does not count (too little movement either way) is not a rep for the form rules either, so its frames stay in the window of the next counted rep, as a descent that turns back before the bottom always has. Lowering into a hold at about 106° and then doing a real shallow rep to 115° would give that rep a minimum of 106°, so `partial_depth` would not flag it; a `trunk_lean` firing during a rejected cycle would flag the next real rep. On the recorded takes this changes no flag. Clearing the form state on a rejected cycle is a follow-up.
+
+**Held-out re-run, once, after the value was fixed** (split_squat.json sha256 `88f88ccf04732ca3…`, 2026-11-28T17:00:37Z; the only change since is the wording of one figure in `source`, 11.8 to 11.0, after review):
+
+| Take | Before (levels alone) | With the minimum excursion | Partial-depth cue |
+| --- | --- | --- | --- |
+| 2 | 11 / 11 | 11 / 11 | unchanged: flags reps 9, 10, 11 |
+| 4 | 11 / 11 | 11 / 11 | unchanged: flags reps 9, 10, 11 |
+| 6 | 12 / 11 | **9 / 11** | flags reps 6, 7, 8 |
+
+Takes 2 and 4, and so the O3 kappa of 1.00 on them, are unchanged. On take 4, partial-depth rep 10 moved only 32.0° down and 31.6° up, **1.6° above the minimum**: like its 0.7° bottom-level margin, it nearly went uncounted. On take 6 the two wobble reps (13.2° and 9.7° down) no longer count, but neither does one real dip at 10.47 s (29.1° down and 44.7° up; the take can't be matched to the script, so which scripted rep it was is not known), and the walk to the phone (rep 12 before) still counts. Take 6 still can't be scored. These are reported, not tuned away: the held-out takes were not used to choose 30°.
+
+Older takes with 30°: 17 Nov take 2 now counts 11 of 11 (the bounce after rep 1, 9.1° down, no longer counts); 17 Nov take 1 and the 26 Oct front take still count 10; the retired 26 Oct rear take counts 8 (was 9). Wall slide: no phantom reps were seen in the O2 run (reps at least 0.97 s apart), and between reps the arms stayed at or below 0.90 shoulder widths against a top level of 1.05, so no minimum was added (shortest tuning rep 561 ms, take 1 rep 4).
+
 ### Partial-depth cue (O3, D26)
 
 Per-rep statistic: the rep's lowest knee angle (degrees). Cued above 110.
@@ -126,6 +160,7 @@ The overall mean was 24.0 fps, and the lowest second was 23, which meets NF-1's 
 - **One person, one session.** All 66 reps are the developer, recorded within 20 minutes in one room. Nothing here says how the cue works for other bodies, other cameras or other days.
 - **Developer labels (D21).** The labels are the script's, performed by the developer, who also tuned the rule. No physiotherapist or second rater was involved. "Partial depth" means "the developer stopped short on purpose", not a clinical judgement. No published numeric definition exists to check it against.
 - **Small n, and only obvious faults scored.** There are 6 positive held-out reps, all obvious. The mild take could not be scored, so nothing is known about mild faults.
+- **Minimum excursion from one person.** The 30° minimum comes from the developer's tuning takes and one still session. A user who bends less than 30° and comes back up less than 30° (a shallow rep from a bent stance) is not counted, and a held-out partial rep cleared it by only 1.6°. It needs checking on the iPhone and in UAT.
 - **Fragile rep counting.** The top level (129°) is 4.7° below the lowest standing value on the tuning takes. Users who stay a little bent between reps (as on 17 Nov, and between take 6's first two reps) will have reps merged. The bottom level was 0.7° from missing a held-out partial-depth rep. The cue can only be checked on reps that are counted.
 - **Small threshold margins on tuning data.** The threshold sits under 1° from a trunk-lean rep and a partial-depth rep on the tuning takes. The held-out margins were 1.3° and 3.2°.
 - **Scripted faults in blocks.** The faults came in fixed blocks, always in the same order, and trunk-lean reps were also shallower. In real use, faults would be mixed.

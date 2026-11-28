@@ -177,26 +177,24 @@ void main() {
           name == 'wall_slide_front_v1_front_developer_20261026T094037Z.json';
       // The 28 Nov 2026 split squat levels (top 129, bottom 125) come from
       // takes where the developer stood at 133.7 degrees or more between
-      // reps, so partial-depth reps (to 118.9) still count. On the 17 Nov
-      // takes the developer stood at about 127.5 to 132 degrees between reps,
-      // around the new top level, so reps merge or a bounce counts; the
-      // 26 Oct take (back knee nearest the camera, retired setup, D15) counts
-      // 10 too (docs/evaluation/o3-split-squat.md, Rep counting).
-      // 17 Nov take 2 is in both maps: its 11-rep test is skipped here and
-      // its actual count of 12 is asserted below.
+      // reps, so partial-depth reps (to 118.9) still count. On 17 Nov take 1
+      // the developer stood at about 127.5 to 132 degrees between reps,
+      // around the new top level, so reps merge; the 26 Oct take (back knee
+      // nearest the camera, retired setup, D15) counts 10 too
+      // (docs/evaluation/o3-split-squat.md, Rep counting). 17 Nov take 2
+      // counted 12 with the levels alone (a bounce after rep 1, 9.1 degrees
+      // down); with the 29 Nov minimum excursion of 30 degrees it counts 11.
       const oldSplitSquatCounts = {
         'split_squat_side_v1_front_developer_20261026T094146Z.json': 10,
         'split_squat_side_v2_front_developer_20261117T073602Z.json': 10,
-        'split_squat_side_v2_front_developer_20261117T075158Z.json': 12,
       };
-      // Known over-counts, kept as found, not tuned away: asserted at their
-      // actual count so any change is noticed. 17 Nov take 2: a bounce after
-      // rep 1 (to 130.6, then 121.0) counts as a rep. 28 Nov take 6 (held
-      // out, mild): two reps merged, two wobbles and one walk-to-phone frame
-      // counted. See docs/evaluation/o3-split-squat.md, Rep counting.
-      const knownOverCounts = {
-        'split_squat_side_v2_front_developer_20261117T075158Z.json': 12,
-        'split_squat_side_v2_front_developer_20261128T095253Z.json': 12,
+      // Known miscounts, kept as found, not tuned away: asserted at their
+      // actual count so any change is noticed. 28 Nov take 6 (held out,
+      // mild): two reps merged, one real dip under the minimum excursion and
+      // one walk-to-phone frame counted. See docs/evaluation/o3-split-squat.md,
+      // Rep counting and Phantom reps.
+      const knownMiscounts = {
+        'split_squat_side_v2_front_developer_20261128T095253Z.json': 9,
       };
       final oldSplitSquatCount = oldSplitSquatCounts[name];
 
@@ -216,25 +214,26 @@ void main() {
         // pose in 46 frames and fails the depth plausibility check (or
         // misses a shoulder or hip) in 28 more, and its landmarks drift while
         // standing (docs/spikes/increment-1-pose-spike.md, fixture
-        // follow-up), so reps are missed: 9 of 11 are counted with the
-        // 17 Nov 2026 levels (8 of 11 with the earlier 118/108). The rear
-        // camera is not used in v1 (D14).
+        // follow-up), so reps are missed: 8 of 11 are counted with the
+        // 28 Nov 2026 levels and minimum excursion (9 of 11 with the 17 Nov
+        // levels, 8 of 11 with the earlier 118/108). The rear camera is not
+        // used in v1 (D14).
         skip: isRearSplitSquat
-            ? 'rear take: pose lost or implausible at top (counts 9 of 11)'
+            ? 'rear take: pose lost or implausible at top (counts 8 of 11)'
             : isOldStartWallSlide
             ? 'other start position (hands at shoulder height): counts 0 of '
                   '11 with the 28 Nov levels'
             : oldSplitSquatCount != null
             ? 'stood about 127.5 to 132 degrees between reps, around the '
                   '28 Nov top level of 129: counts $oldSplitSquatCount of 11'
-            : knownOverCounts.containsKey(name)
-            ? 'held-out take 6 counts ${knownOverCounts[name]} of 11 '
+            : knownMiscounts.containsKey(name)
+            ? 'held-out take 6 counts ${knownMiscounts[name]} of 11 '
                   '(asserted below, docs/evaluation/o3-split-squat.md)'
             : false,
       );
 
-      if (knownOverCounts[name] case final actual?) {
-        test('$name counts $actual reps, a known over-count '
+      if (knownMiscounts[name] case final actual?) {
+        test('$name counts $actual reps, a known miscount '
             '(docs/evaluation/o3-split-squat.md)', () {
           expect(count(), actual);
         });

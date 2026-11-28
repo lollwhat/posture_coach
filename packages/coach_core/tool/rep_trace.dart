@@ -22,12 +22,21 @@ void main(List<String> args) {
     exitCode = 64;
     return;
   }
-  final exercise = ExerciseDefinition.fromJson(
-    jsonDecode(File(positional[0]).readAsStringSync()) as Map<String, Object?>,
-  );
+  final json =
+      jsonDecode(File(positional[0]).readAsStringSync())
+          as Map<String, Object?>;
+  final exercise = ExerciseDefinition.fromJson(json);
+  // The same exercise with the levels only, no minimum excursion, to list
+  // every cycle through both levels and how far it moved each way.
+  final levelsOnly = ExerciseDefinition.fromJson({
+    ...json,
+    'movement': {...(json['movement']! as Map<String, Object?>)}
+      ..remove('minExcursion'),
+  });
   final fixture = PoseFixture.decode(File(positional[1]).readAsStringSync());
   final nearSide = positional.length > 2 ? Side.fromName(positional[2]) : null;
   final session = CoachingSession(exercise: exercise, nearSide: nearSide);
+  final cycles = CoachingSession(exercise: levelsOnly, nearSide: nearSide);
   final printFrames = args.contains('--frames');
 
   final cycle = exercise.movement as RepCycle;
@@ -35,11 +44,64 @@ void main(List<String> args) {
   // Deepest value (furthest towards bottom) during each rep, and the value
   // closest to the top between reps.
   double? deepest, shallowest;
+  // Each cycle through both levels, as RepCycle.minExcursion measures it:
+  // down from the peak of the top phase it left to its deepest value, up
+  // from there to the peak of the top phase that follows.
+  final legs = <({String at, double down, double deepest, double? up})>[];
+  double? topPeak, leftPeak, cycleDeepest, upPeak;
+  var previous = MovementPhase.waiting;
   var implausible = 0, unmeasurable = 0;
   final lines = <String>[];
   String f(double? v) => v?.toStringAsFixed(2) ?? '-';
   for (final frame in fixture.frames) {
     final r = session.addFrame(frame);
+    final c = cycles.addFrame(frame);
+    if (c.driver case final v?) {
+      final towardsStart = sign * v < sign * (topPeak ?? v);
+      if (c.phase == MovementPhase.top) {
+        if (c.completedRep != null) {
+          if (legs.isNotEmpty && legs.last.up == null) {
+            legs.last = (
+              at: legs.last.at,
+              down: legs.last.down,
+              deepest: legs.last.deepest,
+              up: (upPeak! - legs.last.deepest).abs(),
+            );
+          }
+          legs.add((
+            at: (c.timestamp.inMilliseconds / 1000).toStringAsFixed(2),
+            down: (leftPeak! - cycleDeepest!).abs(),
+            deepest: cycleDeepest,
+            up: null,
+          ));
+          topPeak = upPeak = v;
+        } else if (previous != MovementPhase.top) {
+          topPeak = v;
+        } else if (towardsStart) {
+          topPeak = v;
+        }
+        if (legs.isNotEmpty && legs.last.up == null) {
+          if (sign * v < sign * upPeak!) upPeak = v;
+        }
+      } else {
+        if (previous == MovementPhase.top) {
+          leftPeak = topPeak;
+          cycleDeepest = v;
+          if (legs.isNotEmpty && legs.last.up == null) {
+            legs.last = (
+              at: legs.last.at,
+              down: legs.last.down,
+              deepest: legs.last.deepest,
+              up: (upPeak! - legs.last.deepest).abs(),
+            );
+          }
+        } else if (previous != MovementPhase.waiting &&
+            sign * v > sign * cycleDeepest!) {
+          cycleDeepest = v;
+        }
+      }
+      previous = c.phase;
+    }
     if (!r.plausible) implausible++;
     if (r.driver == null) unmeasurable++;
     final v = r.driver;
@@ -68,6 +130,14 @@ void main(List<String> args) {
       shallowest = null;
     }
   }
+  if (legs.isNotEmpty && legs.last.up == null) {
+    legs.last = (
+      at: legs.last.at,
+      down: legs.last.down,
+      deepest: legs.last.deepest,
+      up: (upPeak! - legs.last.deepest).abs(),
+    );
+  }
   stdout
     ..writeln('${exercise.id} on ${File(positional[1]).uri.pathSegments.last}')
     ..writeln(
@@ -79,6 +149,17 @@ void main(List<String> args) {
       '$implausible, driver not measurable: $unmeasurable',
     )
     ..writeln(lines.join('\n'))
+    ..writeln(
+      'cycles through both levels (levels only, no minimum excursion), '
+      'moved down / up:',
+    )
+    ..writeln(
+      [
+        for (final (i, l) in legs.indexed)
+          '  ${i + 1} at ${l.at} s: ${f(l.down)} / '
+              '${l.up == null ? f(null) : f(l.up)}',
+      ].join('\n'),
+    )
     ..writeln(
       'reps: ${session.repCount} (script expects '
       '${fixture.labels.script.expectedRepCount})',

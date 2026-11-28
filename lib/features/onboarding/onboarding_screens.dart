@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/accessible_layout.dart';
 import 'onboarding_controller.dart';
 
 /// The whole of onboarding on one page (D28): a short introduction, the
@@ -81,6 +82,10 @@ class _OnboardingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final scrollActions = actionsScrollWithContent(context);
+    final buttons = [
+      for (final action in actions) ...[const SizedBox(height: 12), action],
+    ];
     return Scaffold(
       body: _SettledPointers(
         child: SafeArea(
@@ -93,18 +98,16 @@ class _OnboardingPage extends StatelessWidget {
                   child: ListView(
                     children: [
                       const SizedBox(height: 24),
-                      Text(title, style: text.headlineMedium),
+                      ScreenHeading(title, style: text.headlineMedium),
                       for (final p in paragraphs) ...[
                         const SizedBox(height: 16),
                         Text(p, style: text.bodyLarge),
                       ],
+                      if (scrollActions) ...buttons,
                     ],
                   ),
                 ),
-                for (final action in actions) ...[
-                  const SizedBox(height: 12),
-                  action,
-                ],
+                if (!scrollActions) ...buttons,
               ],
             ),
           ),

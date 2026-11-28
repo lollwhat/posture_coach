@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/coaching/coaching_providers.dart';
 import '../features/coaching/pose_spike/pose_spike_screen.dart';
 import '../features/posture_spike/posture_spike_screen.dart';
 import '../features/recording/recording_screen.dart';
+import '../features/recording/timing_log_file.dart';
 import 'build_flags.dart';
 import 'routes.dart';
 
@@ -14,6 +16,12 @@ import 'routes.dart';
 final devToolsEnabledProvider = Provider<bool>(
   (ref) => kDebugMode || kRecordingMode,
 );
+
+/// The O2 timing log sink (NF-1, NF-2) for `lib/main.dart`: a file writer
+/// in recording builds, `null` otherwise. [kTimingLogEnabled] is
+/// a compile-time constant, so a normal build compiles the writer out and
+/// has no timing log path (NF-4).
+TimingLogSink? devTimingLogSink() => kTimingLogEnabled ? TimingLogFile() : null;
 
 /// App-bar button that opens the developer screens. Renders nothing in a
 /// normal release build.

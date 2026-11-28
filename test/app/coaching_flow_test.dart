@@ -316,6 +316,34 @@ void main() {
     );
   });
 
+  testWidgets('Android Back on the summary step keeps a wall slide set, as the '
+      'split squat keeps its coached side (known issue from #17)', (
+    tester,
+  ) async {
+    final container = await openProgramme(tester);
+    await start(tester);
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    for (final f in liveTake) {
+      source.emit(f.timestamp, f);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('summary-count')), findsOneWidget);
+
+    // System Back (Android back button) instead of Done. On iOS the edge
+    // swipe is off on this step (PopScope canPop: false).
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(locationOf(container), Routes.programme);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('done_wall_slide'))).data,
+      'Set 1 of 2 done: 8 reps, 2 with a form cue',
+    );
+    final sessions = await container.read(userDataStoreProvider).sessions();
+    expect(sessions.single.sets.single.reps, hasLength(8));
+  });
+
   testWidgets('a quick double tap on Start opens coaching once', (
     tester,
   ) async {

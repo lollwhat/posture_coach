@@ -658,7 +658,8 @@ String otherSideText(SelfReportedSide other) =>
     '${other.done ? 'done at your own pace, not tracked' : 'skipped'}';
 
 /// FC-7: reps (or hold time) and the reps each rule flagged, and the
-/// self-reported other side of a per-side exercise (D29).
+/// self-reported other side of a per-side exercise (D29). Back does what
+/// Done does: the set is kept (developer's decision, 28 Nov).
 class _SummaryStep extends StatelessWidget {
   const _SummaryStep({
     required this.exercise,
@@ -676,78 +677,90 @@ class _SummaryStep extends StatelessWidget {
     final summary = state.summary!;
     final byRule = summary.flaggedRepsByRule;
     final rulesById = {for (final r in exercise.rules) r.id: r};
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(exercise.name),
-        automaticallyImplyLeading: false,
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (kDebugThresholdsEnabled)
-                const _Banner(
-                  color: Colors.purple,
-                  text: 'DEBUG THRESHOLDS: made-up test values',
-                ),
-              Text(
-                summary.isHold
-                    ? 'Held for ${_clock(summary.held.inSeconds)}'
-                    : '${summary.repCount} reps',
-                key: const Key('summary-count'),
-                style: theme.textTheme.displaySmall,
-              ),
-              if (state.otherSide case final other?) ...[
+    // System Back (Android) counts as Done, so the set is kept for every
+    // exercise, as a per-side set already is from the moment its coached
+    // side ends (D29). On iOS, canPop: false turns the edge swipe off here,
+    // as on the other-side step, so Done is the way out.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onDone();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(exercise.name),
+          automaticallyImplyLeading: false,
+        ),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (kDebugThresholdsEnabled)
+                  const _Banner(
+                    color: Colors.purple,
+                    text: 'DEBUG THRESHOLDS: made-up test values',
+                  ),
                 Text(
-                  '${_cap(other.side.other.name)} side, tracked',
-                  style: theme.textTheme.bodyMedium,
+                  summary.isHold
+                      ? 'Held for ${_clock(summary.held.inSeconds)}'
+                      : '${summary.repCount} reps',
+                  key: const Key('summary-count'),
+                  style: theme.textTheme.displaySmall,
                 ),
+                if (state.otherSide case final other?) ...[
+                  Text(
+                    '${_cap(other.side.other.name)} side, tracked',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    otherSideText(other),
+                    key: const Key('summary-other-side'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
                 const SizedBox(height: 8),
-                Text(
-                  otherSideText(other),
-                  key: const Key('summary-other-side'),
-                  style: theme.textTheme.titleMedium,
-                ),
-              ],
-              const SizedBox(height: 8),
-              if (!summary.isHold)
-                Text(
-                  summary.flaggedRepCount == 0
-                      ? 'No form cues were given.'
-                      : '${summary.flaggedRepCount} of ${summary.repCount} '
-                            'reps had a form cue:',
-                  style: theme.textTheme.titleMedium,
-                ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final MapEntry(key: id, value: n) in byRule.entries)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(exercise.cues[rulesById[id]?.cueId] ?? id),
-                        trailing: Text(
-                          '$n ${n == 1 ? 'rep' : 'reps'}',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                    if (!kReleaseMode && state.performance != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: SelectableText(
-                          state.performance!,
-                          style: const TextStyle(
-                            fontFamily: 'Courier',
-                            fontSize: 11,
+                if (!summary.isHold)
+                  Text(
+                    summary.flaggedRepCount == 0
+                        ? 'No form cues were given.'
+                        : '${summary.flaggedRepCount} of ${summary.repCount} '
+                              'reps had a form cue:',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final MapEntry(key: id, value: n) in byRule.entries)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            exercise.cues[rulesById[id]?.cueId] ?? id,
+                          ),
+                          trailing: Text(
+                            '$n ${n == 1 ? 'rep' : 'reps'}',
+                            style: theme.textTheme.titleMedium,
                           ),
                         ),
-                      ),
-                  ],
+                      if (!kReleaseMode && state.performance != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: SelectableText(
+                            state.performance!,
+                            style: const TextStyle(
+                              fontFamily: 'Courier',
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              FilledButton(onPressed: onDone, child: const Text('Done')),
-            ],
+                FilledButton(onPressed: onDone, child: const Text('Done')),
+              ],
+            ),
           ),
         ),
       ),

@@ -50,3 +50,14 @@ final poseSourceFactoryProvider = Provider<PoseSource Function()>(
 final speakerFactoryProvider = Provider<Speaker Function()>(
   (ref) => TtsSpeaker.new,
 );
+
+/// Saves an O2 timing log (JSON text) on the device. Implemented only in
+/// recording builds; see `devTimingLogSink` in `lib/app/dev_tools.dart`.
+abstract interface class TimingLogSink {
+  Future<void> save(String fileName, String json);
+}
+
+/// Where coaching runs save their O2 timing logs, or `null` for no timing
+/// log. `null` unless `lib/main.dart` overrides it, which it does only in
+/// recording builds (`kTimingLogEnabled`).
+final timingLogSinkProvider = Provider<TimingLogSink?>((ref) => null);

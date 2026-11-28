@@ -358,8 +358,8 @@ void main() {
     expect(find.text('Paused'), findsNothing);
   });
 
-  testWidgets('a fired rule shows and speaks its cue at rep ends, at most '
-      '3 reps in a row, and flags every rep (FC-4, FC-7, D34)', (tester) async {
+  testWidgets('a fired rule shows and speaks its cue at the end of every '
+      'faulty rep, and flags it (FC-4, FC-7, D34, D38)', (tester) async {
     // A range no rep reaches, so the per-rep range rule fires on every rep.
     await pumpScreen(tester, wallSlideThresholds: {'partial_range': 100});
     await tester.tap(find.text("I'm set up"));
@@ -377,13 +377,40 @@ void main() {
 
     await play(tester, liveTake.skip(firstRepEnd));
     final expected = wallSlide.labels.script.expectedRepCount;
-    // D34: the same fault is spoken on 3 reps in a row (this rule has no
-    // shorter repeat text, so the same words), then it stays quiet for the
-    // set; every rep is still flagged. Counts never cut a cue off.
-    expect(speaker.said.where((s) => s == cue).length, 3);
+    // D38: every faulty rep is corrected, so each rep speaks one cue in
+    // place of its count (this rule has no shorter repeat text, so the same
+    // words). On reps 7 to 9 the shipped uneven-elbow rule also fires and,
+    // having the higher priority, is the one spoken.
+    expect(
+      speaker.said
+          .where(
+            (s) => !{
+              'Get into position. I will start when I can see you.',
+              'Start',
+              for (var i = 1; i <= expected; i++) '$i',
+            }.contains(s),
+          )
+          .toList(),
+      [
+        for (var i = 1; i <= 6; i++) cue,
+        'Wait, one elbow is lower. Keep them level.',
+        'Wait. Keep your elbows level.',
+        'Wait. Keep your elbows level.',
+        for (var i = 10; i <= expected; i++) cue,
+      ],
+    );
     expect(speaker.saidWithoutInterrupting, isNot(contains(cue)));
-    expect(speaker.saidWithoutInterrupting, contains('${expected - 1}'));
-    // Long after the last spoken cue, it has left the screen.
+    for (var i = 1; i <= expected; i++) {
+      expect(speaker.said, isNot(contains('$i')));
+    }
+    // The last rep's cue is still showing when the take ends; a few seconds
+    // later it has left the screen.
+    expect(find.text(cue), findsOneWidget);
+    final last = liveTake.last;
+    await play(tester, [
+      for (var ms = 40; ms <= 6000; ms += 40)
+        at(last, last.timestamp + Duration(milliseconds: ms)),
+    ]);
     expect(find.text(cue), findsNothing);
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();

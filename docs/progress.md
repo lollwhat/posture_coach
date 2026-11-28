@@ -2,7 +2,7 @@
 
 One page for where the project stands. The plan itself is in [`requirements.md`](requirements.md) section 11.1 (D20), and decisions are in its section 0. Update this file whenever a PR merges or a week ends.
 
-Last updated: 28 Nov 2026 (wall slide takes of 28 Nov: rep levels, uneven-elbow cue and first O3 result). Deadline: 18 Dec 2026. No feature freeze (D25).
+Last updated: 28 Nov 2026 (per-rep spoken feedback, D34, #28). Deadline: 18 Dec 2026. No feature freeze (D25).
 
 Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cut (decision in brackets)
 
@@ -69,8 +69,8 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | FC-1 | M | ✅ | #2, #8 | device | Portrait only (D23) |
 | FC-2 | M | 🟡 | #5 | unit (synthetic thresholds), fixture (wall slide uneven elbows, 28 Nov takes) | Wall slide `uneven_elbow_height` has a threshold (0.19, developer baseline 28 Nov); split squat `partial_depth` and wall slide `partial_range` still empty |
 | FC-3 | M | 🟡 | #5 | unit | Same as FC-2 |
-| FC-4 | M | 🟡 | #8 | device (debug-only thresholds), widget (shipped uneven-elbow cue on a recorded take) | Cue path works; wall slide uneven elbows has a real threshold since 28 Nov, not yet heard on the iPhone; split squat still needs one |
-| FC-5 | M | 🟡 | #5, #8 | unit, device (debug) | Wall slide uneven-elbow cool-down 4000 ms (about 3 reps); not heard on the iPhone yet |
+| FC-4 | M | 🟡 | #8, #28 | device (debug-only thresholds), widget (shipped uneven-elbow cue on a recorded take; last-rep cue without "Wait"), fixture (correction, repeats, confirmation on a recorded wall slide) | Cue path works; since #28 rep exercises cue per rep (D34): correction with "Wait", shorter repeat, "That's it." after a fix, quiet after 3 reps in a row; on the last rep the cue goes before "N. Done." without "Wait"; wall slide uneven elbows has a real threshold since 28 Nov, not yet heard on the iPhone; split squat still needs one |
+| FC-5 | M | 🟡 | #5, #8, #28 | unit, device (debug), widget (counts never cut off a cue) | Amended by D34: rep exercises no longer use the cool-down; holds still do. Wording from `docs/content/cue-wording-research.md` (#27). Not checked on the iPhone: whether speech fits between reps, the TTS speaking state, and whether users pause at "Wait" |
 | FC-6 | M | 🟡 | #5, #8, #9, #13, #17 | fixture (11/11 on 3 split squat takes; wall slide 11/11 on all six 28 Nov takes, held-out 33/33, with levels 1.05/1.35 from tuning takes only), device (2/2 and 8/8), property (rep counter vs reference model, hysteresis, null frames), widget (split squat left side to its target on a recorded take, then the right-side step) | Reps done; hold timer built but no hold exercise in data yet; rear-camera take skipped (D14). Split squat: left side counted, right side self-paced and self-reported with Done or Skip, no timer (D29); after Skip the main action moves on to the next set, exercise or Finish session; not checked on the iPhone yet |
 | FC-7 | M | ✅ | #5, #9, #15, #17 | unit, device (in memory), contract (fake and SQLite), widget | Each rep stored with the rule ids that fired, in rule order; shown in history. A split squat set is stored, with its coached side, as soon as the left side ends; Done then adds the right side as self-reported in its own table, with no reps or form events. Skip stores nothing for the right side (D29). Form cues on such a set are labelled with the tracked side. Stored flags not yet checked on the iPhone (needs thresholds and the device check) |
 | FC-8 | S | ⬜ | | | Cut first if time runs short (D23) |
@@ -97,7 +97,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | NF-6 | 🟡 | #11, #18, D32 guard | guard (copy guard on assets and app strings) | Shipped content is provisional and re-checked against the copy guard (content release). The guard blocks posture-improvement claims (D32) and allows neutral posture-check wording; the two sourced red-flag questions, the rule-table reasons and the new about screen pass |
 | NF-7 | ✅ | #6, #7, #9, #12, #16 | unit, property tests, widget (router, every level) | Planted-bug check (#12): property tests caught 8/8 planted gate bugs, the earlier tests 3/8. With levels (D27): 8/8 planted level and loading bugs caught (6 by the property tests, 2 loading bugs by unit tests); 3/3 planted screen-flow bugs caught by widget tests. Every "yes", at every level, still blocks the programme |
 | NF-8 | ⬜ | | | UAT with 3 participants, week 3 (D21) |
-| NF-9 | 🟡 | #8, #9 | device | Prompts and counts spoken; form cues wait for thresholds |
+| NF-9 | 🟡 | #8, #9, #28 | device, widget | Prompts and counts spoken; wall slide form cues per rep (D34); split squat cue waits for its threshold |
 | NF-10 | ✅ | #3, #10, #11 | CI on every push, pre-commit hook | |
 | NF-11 | ✅ | #5, #6 | unit | Same evidence as RE-3 |
 | NF-12 | 🟡 | #2 | unit (Android path) | Not run on an Android phone; smoke test week 3 |

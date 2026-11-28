@@ -399,6 +399,40 @@ void main() {
     expect(speaker.said.where((s) => s == cue).length, 2);
   });
 
+  testWidgets('a correction on the last rep drops "Wait": the set is over '
+      '(D34)', (tester) async {
+    // Any difference counts as uneven (test-only threshold), so every rep
+    // is corrected and rep 3 gets the repeat form.
+    await pumpScreen(
+      tester,
+      targetReps: 3,
+      wallSlideThresholds: {'uneven_elbow_height': 0},
+    );
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await play(tester, liveTake);
+    await tester.pumpAndSettle();
+    // Earlier reps keep it.
+    expect(
+      speaker.said,
+      contains('Wait, one elbow is lower. Keep them level.'),
+    );
+    expect(speaker.said.last, 'Keep your elbows level. 3. Done.');
+  });
+
+  test('withoutAttentionWord', () {
+    expect(
+      withoutAttentionWord('Wait, one elbow is lower. Keep them level.'),
+      'One elbow is lower. Keep them level.',
+    );
+    expect(
+      withoutAttentionWord('Wait. Keep your elbows level.'),
+      'Keep your elbows level.',
+    );
+    expect(withoutAttentionWord("That's it."), "That's it.");
+    expect(withoutAttentionWord('Waiting is fine.'), 'Waiting is fine.');
+  });
+
   testWidgets('backgrounding stops the camera and pauses; returning '
       'restarts it and keeps the reps (NF-13)', (tester) async {
     await pumpScreen(tester);

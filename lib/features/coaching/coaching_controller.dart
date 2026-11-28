@@ -507,7 +507,7 @@ class CoachingController extends Notifier<CoachingState> {
       unawaited(
         finish(
           lead: [
-            ?cue?.text,
+            if (cue != null) withoutAttentionWord(cue.text),
             rep != null ? '${rep.number}. Done.' : 'Done.',
           ].join(' '),
         ),
@@ -571,6 +571,15 @@ class CoachingController extends Notifier<CoachingState> {
 
 /// The words shown and spoken for the other side of a per-side exercise
 /// (D29). No timer: the user decides when it is done.
+/// [text] without a leading "Wait" (D34). On the last rep the set is
+/// over, so there is no next rep to pause for; the problem and fix are
+/// still said, before "N. Done.". Text without the word is unchanged.
+String withoutAttentionWord(String text) {
+  final rest = text.replaceFirst(RegExp(r'^Wait[,.]\s*'), '');
+  if (rest == text || rest.isEmpty) return text;
+  return rest[0].toUpperCase() + rest.substring(1);
+}
+
 String otherSidePrompt({bool isHold = false}) => isHold
     ? 'Switch sides. Hold for the same time at your own pace. This side '
           "isn't tracked. Tap Done when you finish."

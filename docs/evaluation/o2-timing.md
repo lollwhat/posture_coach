@@ -86,4 +86,57 @@ The rule below is a proposal for the developer to confirm before the run, and to
 
 ## Results
 
-*Not run yet. To be filled in from the developer's iPhone run: date, device and iOS version, battery and charging state, the tool's output, and notes.*
+Run on 29 Nov 2026 (00:29–00:34 local), iPhone 16 Plus, iOS 27.2.1, profile recording build from `main` at c92f90b. Developer only. Battery level and charging state were not noted. 8 logs: 4 wall slide and 4 split squat sets (1 set each per programme session). **Set 7 (the 2-minute long set) was not run**, so frame rate over a long, warm session is still unmeasured.
+
+**Against the targets (provisional):**
+- **Cue delay (NF-2, ≤ 500 ms): met by a wide margin.** Median 18 ms, max 20 ms from the frame reaching the app to speech starting (n = 32 cues). This excludes the camera's own sensor-to-app delay and any delay after the speech engine's start callback.
+- **Frame rate (NF-1, ≥ 20 fps): met on short sets.** Full coaching windows: wall slide about 30 fps, split squat 24 fps (min 24.0). Only 4 full 10-second windows exist, because the sets were short.
+- **Camera start:** about 330–390 ms to the first frame, 425–565 ms to the first pose.
+- One count was never spoken (dropped because a cue was still playing, by design, D34).
+
+**Finding: phantom split squat reps.** In two of the four split squat sets, reps were counted while the developer stood still with slightly bent knees. The speech log shows reps 0.08–0.5 s apart, far faster than a real rep (about 1.1–2.2 s in the other sets): set 3 (`…163216Z`) counted most of its 10 reps this way, and set 4 (`…163334Z`) counted all 10 in under 3 s. Likely cause: the split squat rep levels from PR #31 (top 129°, bottom 125°) are only 4° apart, so ordinary jitter around a slightly bent standing knee (about 127°) crosses both levels. The timing log holds no landmarks, so the angles are not confirmed from this run. See `docs/progress.md` known issues.
+
+### Tool output
+
+Logs: 8. Build modes: profile. Devices: iPhone17,4 (iPhone 16 Plus), iOS 27.2.1.
+
+#### Speech delay (NF-2, target ≤ 500 ms, provisional)
+
+| Speech | Measured from | n | Median ms | P90 ms | Max ms | Never started | Negative (left out) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| cue | frame received | 32 | 18 | 20 | 20 | 0 | 0 |
+| cue | rep decided | 32 | 1 | 1 | 1 | 0 | 0 |
+| count | frame received | 47 | 17 | 19 | 20 | 1 | 0 |
+| count | rep decided | 47 | 1 | 1 | 2 | 1 | 0 |
+
+#### Camera start
+
+| Log | Trigger | To first frame ms | To first pose ms |
+| --- | --- | --- | --- |
+| timing_split_squat_20261128T162945Z.json | setup | 346 | 447 |
+| timing_split_squat_20261128T163117Z.json | setup | 342 | 436 |
+| timing_split_squat_20261128T163216Z.json | setup | 345 | 425 |
+| timing_split_squat_20261128T163334Z.json | setup | 345 | 483 |
+| timing_wall_slide_20261128T162859Z.json | setup | 391 | 563 |
+| timing_wall_slide_20261128T163036Z.json | setup | 331 | 429 |
+| timing_wall_slide_20261128T163151Z.json | setup | 342 | 443 |
+| timing_wall_slide_20261128T163308Z.json | setup | 338 | 476 |
+
+#### Frame rate per 10 s (NF-1, target ≥ 20 fps, provisional)
+
+Processed frames per second in each 10-second window; min and median use full coaching windows only (all 10 seconds after the framing check, not the last partial second). Dropped = frames dropped by the busy flag.
+
+| Log | Length s | Windows (fps) | Min fps | Median fps | Dropped |
+| --- | --- | --- | --- | --- | --- |
+| timing_split_squat_20261128T162945Z.json | 25 | 23.8*, 24.0, 19.6* | 24.0 | 24.0 | 2 |
+| timing_split_squat_20261128T163117Z.json | 23 | 23.8*, 24.0, 22.3* | 24.0 | 24.0 | 2 |
+| timing_split_squat_20261128T163216Z.json | 38 | 23.8*, 24.0*, 24.0*, 22.3* | - | - | 2 |
+| timing_split_squat_20261128T163334Z.json | 9 | 23.4* | - | - | 2 |
+| timing_wall_slide_20261128T162859Z.json | 24 | 26.6*, 29.9, 26.0* | 29.9 | 29.9 | 4 |
+| timing_wall_slide_20261128T163036Z.json | 30 | 28.5*, 29.8, 28.2* | 29.8 | 29.8 | 3 |
+| timing_wall_slide_20261128T163151Z.json | 19 | 27.1*, 25.7* | - | - | 3 |
+| timing_wall_slide_20261128T163308Z.json | 15 | 28.8*, 25.2* | - | - | 2 |
+
+\* not a full coaching window (partial, or partly before the framing check passed), not used for min or median.
+
+All logs: 4 full coaching windows, min 24.0 fps, median 26.9 fps.

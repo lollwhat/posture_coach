@@ -210,11 +210,12 @@ void main() {
   });
 }
 
-/// D34 on a real take: the shipped wall slide data with a TEST-ONLY
-/// threshold (0.2 shoulder widths, held 300 ms; synthetic, not a form
-/// threshold, chosen between the clean reps (about 0.07) and the deliberate
-/// uneven reps (0.34 and up) of this one take). The script is 5 good reps,
-/// 3 with one elbow lower, then 3 at half range with level elbows.
+/// D34 on a real take: the shipped wall slide data, unchanged, on 28 Nov
+/// 2026 take 1 (tuning). The script is 5 good reps, 3 with one elbow lower,
+/// then 3 at half range with level elbows; the shipped uneven-elbow rule
+/// flags reps 7, 8 and 9 (recorded_wall_slide_28nov_test.dart). The 26 Oct
+/// take this test used before was recorded in another start position and
+/// counts 0 reps with the 28 Nov levels.
 void d34OnRecordedTake() {
   test('D34 on the recorded wall slide: correction, repeats, confirmation '
       'at rep ends only', () {
@@ -223,14 +224,11 @@ void d34OnRecordedTake() {
             as Map<String, Object?>;
     final rule = (json['rules']! as List).cast<Map<String, Object?>>().first;
     expect(rule['id'], 'uneven_elbow_height');
-    rule
-      ..['threshold'] = 0.2
-      ..['minDurationMs'] = 300;
     final exercise = ExerciseDefinition.fromJson(json);
     final fixture = PoseFixture.decode(
       File(
         'test/fixtures/recorded/'
-        'wall_slide_front_v1_front_developer_20261026T094037Z.json',
+        'wall_slide_front_v1_front_developer_20261128T085543Z.json',
       ).readAsStringSync(),
     );
     final session = CoachingSession(exercise: exercise);
@@ -248,11 +246,14 @@ void d34OnRecordedTake() {
       }
     }
     expect(session.repCount, 11);
+    // Scripted uneven rep 6 is not flagged on this take, and rep 9 (the
+    // first half-range rep) is, "from the change between segments"
+    // (docs/evaluation/o3-wall-slide.md).
     expect(spoken, [
-      (6, CueKind.correction, 'Wait, one elbow is lower. Keep them level.'),
-      (7, CueKind.repeat, 'Wait. Keep your elbows level.'),
+      (7, CueKind.correction, 'Wait, one elbow is lower. Keep them level.'),
       (8, CueKind.repeat, 'Wait. Keep your elbows level.'),
-      (9, CueKind.confirm, "That's it."),
+      (9, CueKind.repeat, 'Wait. Keep your elbows level.'),
+      (10, CueKind.confirm, "That's it."),
     ]);
   });
 }

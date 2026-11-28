@@ -302,15 +302,25 @@ void main() {
       '$expected',
     );
     // Since 28 Nov 2026 the shipped uneven-elbow rule has a threshold; on
-    // take 1 it flags reps 7 to 9, so its cue is the only thing spoken
-    // besides prompts and counts.
+    // take 1 it flags reps 7 to 9. Per D34 that is a correction on rep 7,
+    // the shorter repeat on reps 8 and 9, and "That's it." on rep 10; these
+    // are the only things spoken besides prompts and counts.
     expect(
-      speaker.said.toSet().difference({
-        'Get into position. I will start when I can see you.',
-        'Start',
-        for (var i = 1; i <= expected; i++) '$i',
-      }),
-      {'Keep both elbows at the same height.'},
+      speaker.said
+          .where(
+            (s) => !{
+              'Get into position. I will start when I can see you.',
+              'Start',
+              for (var i = 1; i <= expected; i++) '$i',
+            }.contains(s),
+          )
+          .toList(),
+      [
+        'Wait, one elbow is lower. Keep them level.',
+        'Wait. Keep your elbows level.',
+        'Wait. Keep your elbows level.',
+        "That's it.",
+      ],
     );
 
     await tester.tap(find.text('Finish'));

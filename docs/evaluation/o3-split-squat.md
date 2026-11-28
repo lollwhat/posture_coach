@@ -1,0 +1,133 @@
+# O3: split squat partial-depth cue, held-out result (28 Nov 2026)
+
+The second D26 result: how well the split squat's one cue (`partial_depth`, "Lower a little further, if it feels comfortable.") agrees with the developer's own labels on held-out recordings. Rep counting (FC-6) and frame rate (O2, NF-1) on the same takes are reported too. The wall slide result is in [`o3-wall-slide.md`](o3-wall-slide.md).
+
+**Headline (held-out takes 2, 4 and 6):** on the two obvious takes (2 and 4, 22 reps) the app counted 11 of 11 reps each. The cue fired on all 6 partial-depth reps, on none of the 10 good reps and on none of the 6 trunk-lean reps. Cohen's kappa was 1.00. The mild take (6) **could not be scored**: the app counted 12 reps against the script's 11, so its reps cannot be matched to the script by position (the rule fixed in advance, D33). This is one person in one session, scored against the developer's own labels (D21).
+
+**Finding: rep counting failed on the mild take.** Take 6 has four counting errors: two reps merged into one, and three extra reps (see Rep counting). The rep levels also had a margin of only 0.7° on held-out take 4. The perfect cue agreement on takes 2 and 4 depends on the count being right, and that is not yet robust.
+
+## Method
+
+### Recordings
+
+- Six takes of script `split_squat_side_v2`, recorded 28 Nov 2026 from 09:39 to 09:58 UTC in the app's recording mode (D10, section 8.1). iPhone 16 Plus, iOS 27.2.1, front camera, 480×640, side view. Subject: the developer only, left side to the camera, left foot forward (the near knee is the front knee, D15), hands on hips.
+- Each take has 11 reps: 5 good, then 3 with the trunk tipped forward (`trunkLean`), then 3 lowered only part way (`partialDepth`). On the mild takes (5 and 6) the faults were smaller.
+- Labels come from the script, by position: rep *n* of the app's count is script rep *n*. This only works when the app counts exactly 11 reps. No rep was relabelled or excluded.
+- Fixtures: `packages/coach_core/test/fixtures/recorded/split_squat_side_v2_front_developer_20261128T*.json`. The take number, set and fault size were written into each header's notes after recording, from the developer's take log. No frame was changed and no take was trimmed.
+
+| Take | Set | Faults |
+| --- | --- | --- |
+| 1 (093940Z) | tuning | obvious |
+| 2 (094034Z) | held-out | obvious |
+| 3 (094115Z) | tuning | obvious |
+| 4 (095555Z) | held-out | obvious (re-recorded) |
+| 5 (095831Z) | tuning | mild (re-recorded) |
+| 6 (095253Z) | held-out | mild |
+
+Take 1 starts with about 23 s of standing before rep 1. Every take ends with the developer walking to the phone.
+
+### Rejected takes (not committed)
+
+Two earlier batches from 28 Nov were rejected before any analysis and are not in the repository:
+
+- **Fault not performed.** In the first batch, the half-depth reps reached about 90° at the knee, about as deep as the good reps, so there was no partial depth to detect. These takes were re-recorded.
+- **Phone upside down.** Three takes were recorded with the phone upside down (camera at the bottom). ML Kit returned inverted landmarks (head below the hips), and the rep counter counted 18 and 25 "reps" of 11. The framing check (PP-2) does not catch this. It is in `docs/progress.md`, known issues; the setup text and UAT script say "camera at the top" for now.
+
+### Split, fixed before the data
+
+As for the wall slide, the split was fixed before recording ([`iphone-session-27nov.md`](iphone-session-27nov.md)): odd takes (1, 3, 5) are tuning, even takes (2, 4, 6) are held out. The threshold rule (D33) was agreed on 27 Nov: the highest Youden's J wins, and every rep without the target fault counts as negative, so trunk-lean reps count against the cue. `tool/evaluate.dart` reads each take's set from its notes and refuses the wrong set for `tune` and `evaluate`.
+
+### Tuning, on takes 1, 3 and 5 only
+
+Rep levels and the rule were set from the tuning takes before any held-out figure was produced. The `source` fields in `assets/exercises/split_squat.json` say the same. The settings were recorded with a hash of the exercise file before the held-out run.
+
+1. **Rep levels (FC-6).** The driver is the near-side (front) knee's interior hip–knee–ankle angle. The old levels (top 122, bottom 115) came from the 17 Nov takes. They counted only 9 to 11 of 11 reps here, because many partial-depth reps never went below 115°, so a rep-minimum cue could never fire on them. On the tuning takes, between reps the knee stayed at or above 133.7°, and the shallowest rep (a partial-depth rep) bottomed out at 118.9° (app trace, `tool/rep_trace.dart`). The new levels are **top 129, bottom 125**, which leave margins of 4.7° at the top and 6.1° at the bottom. One bounce after a rep on take 5 dipped to 131.7° between reps; it stays above the top level, so it never starts a rep. All 33 tuning reps count.
+2. **Implausible frames (D13).** 8% to 19% of each take's frames fail the side-view plausibility check. Every one of them is before the first rep (turning into position) or after the last (walking to the phone). No rep window on any take has an implausible frame, so every rep's minimum was measured. The exception is take 6's spurious rep 12, which comes from the walk to the phone. The guess that the legs overlapping at the bottom would cause rejections was not borne out.
+3. **Threshold.** The rule's per-rep statistic is the rep's lowest near-side knee angle; it fires when that is greater than the threshold. `tool/evaluate.dart tune` chose 110.02 (J 1.00). It was written as **110**, which splits the tuning reps the same way. Good reps bottomed out at 75.0° to 92.2°, trunk-lean reps at 87.3° to 109.2°, and partial-depth reps at 110.9° to 118.9°. The margin is under 1° on each side: a trunk-lean rep at 109.2° (take 1) and a partial-depth rep at 110.9° (take 3).
+4. **Cool-down: 4000 ms.** This is about 3.7 of the shortest rep periods on the tuning takes (1.08 s), the same choice as for the wall slide; an enabled rule needs one. Since D34 (merged the same day), rep exercises are cued per rep (a correction, a shorter repeat, then quiet after 3 in a row), and timed cool-downs apply to holds only (FC-5). A rep rule is checked once per rep, so there is no minimum hold time. Neither affects which reps are flagged, so no figure here changes.
+
+Tuning figures (optimistic by construction, not a result): catch 9/9, cues on good reps 0/15, cues on trunk-lean reps 0/9.
+
+### Against the literature (D21)
+
+With the front thigh parallel to the floor, peak front-knee flexion in a split squat was 95° to 104° in 20 men (3D motion capture). That is about **76° to 85° interior** hip–knee–ankle angle (Song et al., 2023, [L1] in [`../content/external-reference-data.md`](../content/external-reference-data.md)). The developer's good reps (75° to 92° on tuning takes, 81° to 87° on held-out takes) are in or near that range. The threshold of 110° is 25° to 34° shallower than that range, so the cue does not flag reps the literature counts as full depth. **No published numeric definition of "partial depth" was found**: studies define full depth by instruction ("thigh parallel", "front knee at a right angle"). So the threshold itself rests on the developer's data, and the literature is a range check only. It also differs in method: 3D mocap flexion compared with a 2D side-view projection.
+
+### Evaluation, on takes 2, 4 and 6, once
+
+`dart run tool/evaluate.dart evaluate --exercise ../../assets/exercises/split_squat.json --rule partial_depth <takes 2, 4, 6>` was run once, with the threshold read from the shipped JSON. Nothing in the rule or the levels was changed afterwards. A rep counts as "cued" if the rule flagged it when it completed (FC-7).
+
+## Results
+
+### Rep counting (FC-6)
+
+| Take | Set | Counted / scripted | Lowest value between reps | Shallowest rep bottom |
+| --- | --- | --- | --- | --- |
+| 1 | tuning | 11 / 11 | 133.7 | 118.9 |
+| 2 | held-out | 11 / 11 | 147.0 | 116.3 |
+| 3 | tuning | 11 / 11 | 148.3 | 112.5 |
+| 4 | held-out | 11 / 11 | 140.4 | **124.3** |
+| 5 | tuning | 11 / 11 | 144.0 | 118.0 |
+| 6 | held-out | **12 / 11** | 122 (not counted) | – |
+
+Degrees, near-side knee interior angle (smoothed, as the app sees it). On held-out take 4, partial-depth rep 10 bottomed out at 124.3°, only 0.7° below the bottom level: it nearly went uncounted.
+
+**Take 6 (held out, mild) counts 12.** The hand count from the trace is 10 clear reps; one more shallow scripted rep may be hidden in the wobbles described below. The take log does not say.
+
+- **Missed:** between good reps 1 and 2 the knee rose only to 122°, below the top level, so the app counted them as one rep.
+- **Extra (2):** after the first trunk-lean rep, the knee wobbled between 122° and 143° for about 1.5 s. The app counted two short reps there (bottoms 123.0° and 124.3°). Both were flagged as partial depth.
+- **Extra (1):** while the developer walked to the phone, one frame among implausible ones gave a knee angle of 41°, and the next measurable frame was 146°. That counted as rep 12.
+
+The 17 Nov and 26 Oct takes also miscount with the new levels (10, 12 and 10 of 11). On 17 Nov the developer stood at 127.5° to 132° between reps, around the new top level of 129. A user who doesn't straighten up as fully between reps as the developer did on 28 Nov could have reps merged or missed. The top level needs checking on the iPhone and in UAT.
+
+### Partial-depth cue (O3, D26)
+
+Per-rep statistic: the rep's lowest knee angle (degrees). Cued above 110.
+
+| Take | Good reps 1–5 | Trunk-lean reps 6–8 | Partial-depth reps 9–11 |
+| --- | --- | --- | --- |
+| 2 (obvious) | 81.4, 84.5, 85.4, 86.7, 84.1 | 108.7, 98.1, 98.1 | **116.3, 114.6, 115.7** |
+| 4 (obvious) | 82.5, 82.0, 81.4, 85.3, 85.4 | 86.5, 91.2, 90.1 | **113.2, 124.3, 118.1** |
+
+Bold means cued.
+
+| Measure (held-out) | Scored takes (2, 4) | Obvious (2, 4) | Mild (6) |
+| --- | --- | --- | --- |
+| Partial-depth reps caught (D26 a) | 6/6 (100%, 95% CI 61%–100%) | 6/6 (100%, 61%–100%) | not scored (count 12/11) |
+| Cues on good reps (D26 b) | 0/10 (0%, 0%–28%) | 0/10 (0%, 0%–28%) | not scored |
+| Cues on trunk-lean reps | 0/6 (0%, 0%–39%) | 0/6 (0%, 0%–39%) | not scored |
+| Cues on all reps without the fault (D33) | 0/16 (0%, 0%–19%) | 0/16 (0%, 0%–19%) | not scored |
+| Cohen's kappa, all reps | 1.00 (n = 22) | 1.00 (n = 22) | not scored |
+
+Proportion intervals are Wilson 95%. With perfect agreement the large-sample kappa interval has width 0 and means nothing. With 6 positive reps, the lower limit of the catch rate is 61%.
+
+**Reading.** On the obvious takes the cue matched the labels on every rep. The margins were wider than on the tuning takes: the deepest held-out partial-depth rep was 113.2° (3.2° above the threshold), and the shallowest trunk-lean rep was 108.7° (1.3° below it).
+
+**Trunk lean sometimes came with less depth.** On held-out take 2, trunk-lean reps bottomed out at 98° to 109°, against 81° to 87° for its good reps; on take 4 they were 86° to 91°, as deep as good reps. On the tuning takes they ranged from 87.3° to 109.2°. The shallow ones sit just below the threshold. A user who leans and also stops short would be cued to lower further, which is arguably right, but the margin is small. `trunk_lean` itself stays disabled: it cannot be measured from the side view (D26).
+
+**Mild take, descriptive only (not a result).** Take 6 can't be matched to the script. The app did not flag its 5 good-rep dips (79° to 88°) or the next dip (97°, probably the first trunk-lean rep). It flagged the last four dips (112° to 120°, which probably include the three scripted partial-depth reps) and the two wobble reps. Without a reliable count, catch and false-cue rates for mild faults are not reported.
+
+### Frame rate (O2, NF-1)
+
+From fixture timestamps (processed frames), `tool/evaluate.dart fps test/fixtures/recorded/split_squat_side_v2_front_developer_20261128T*.json`:
+
+| Take | Duration (s) | Frames | Mean fps | Lowest second | Longest gap (ms) | With pose | Implausible (D13) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 45.0 | 1080 | 24.0 | 23 | 46 | 100% | 9% |
+| 2 | 25.3 | 608 | 24.0 | 24 | 49 | 97% | 11% |
+| 3 | 22.3 | 535 | 24.0 | 23 | 48 | 95% | 15% |
+| 4 | 22.8 | 548 | 24.0 | 24 | 48 | 100% | 8% |
+| 5 | 23.1 | 555 | 24.0 | 24 | 48 | 94% | 19% |
+| 6 | 19.5 | 469 | 24.0 | 24 | 46 | 95% | 19% |
+
+The overall mean was 24.0 fps, and the lowest second was 23, which meets NF-1's provisional ≥ 20 fps. The implausible column covers frames with no pose too, and none of them falls inside a scripted rep. These are recording-mode sessions, not coaching sessions. Frames dropped while the detector was busy are not in the files, and cue latency (NF-2) cannot be measured from fixtures.
+
+## Limitations
+
+- **One person, one session.** All 66 reps are the developer, recorded within 20 minutes in one room. Nothing here says how the cue works for other bodies, other cameras or other days.
+- **Developer labels (D21).** The labels are the script's, performed by the developer, who also tuned the rule. No physiotherapist or second rater was involved. "Partial depth" means "the developer stopped short on purpose", not a clinical judgement. No published numeric definition exists to check it against.
+- **Small n, and only obvious faults scored.** There are 6 positive held-out reps, all obvious. The mild take could not be scored, so nothing is known about mild faults.
+- **Fragile rep counting.** The top level (129°) is 4.7° below the lowest standing value on the tuning takes. Users who stay a little bent between reps (as on 17 Nov, and between take 6's first two reps) will have reps merged. The bottom level was 0.7° from missing a held-out partial-depth rep. The cue can only be checked on reps that are counted.
+- **Small threshold margins on tuning data.** The threshold sits under 1° from a trunk-lean rep and a partial-depth rep on the tuning takes. The held-out margins were 1.3° and 3.2°.
+- **Scripted faults in blocks.** The faults came in fixed blocks, always in the same order, and trunk-lean reps were also shallower. In real use, faults would be mixed.
+- **Rejected takes.** Two batches were rejected before analysis: the fault was not performed, or the phone was upside down. Both are described under Rejected takes. Neither was scored.
+- **Not checked on the device.** All figures come from recorded landmarks run through `coach_core` on the laptop. The new levels and the cue have not been tried live on the iPhone.

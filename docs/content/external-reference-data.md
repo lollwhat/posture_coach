@@ -4,6 +4,8 @@
 
 The app's rep levels and its two target cues are set from the developer's own recordings. These are wall slide uneven elbow height (`uneven_elbow_height`) and split squat partial depth (`partial_depth`) (D26). This note looks for outside data so those numbers do not rest on one body. It covers public motion datasets, published angle values, the ethics fit and a recommendation. It changes no asset or code. **No dataset file was downloaded.** Only dataset pages, papers and licences were read. Section 6 lists what each download would involve so the developer can approve it.
 
+> **Update, 28 Nov 2026:** the split squat values below are those at the time of writing. The shipped levels are now top 129 / bottom 125, and `partial_depth` has a threshold of 110° (developer baseline, 28 Nov tuning takes), checked against [L1]. See `docs/evaluation/o3-split-squat.md`.
+
 ## Summary
 
 - **Best dataset: REHAB24-6** (Černek et al., 2024) [D1]. It has 10 adults and a **lunge with the front knee at a right angle** plus an **"Arm VW" move** (arms straight up to elbows down, hands up). That move is close to the wall slide arc without the wall. Every rep is labelled correct or incorrect, with mistakes scripted on a physiotherapist's suggestion. It has RGB video from front, profile and half-profile, plus mocap 3D joints and their 2D projection into each camera. Licence CC BY-NC 4.0, direct download of 5.7 GB, no request form. **Catch:** the page does not list which mistakes were made, so shallow-depth and uneven-elbow reps would have to be found and relabelled by the developer.

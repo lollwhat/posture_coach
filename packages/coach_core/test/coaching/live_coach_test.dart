@@ -349,20 +349,25 @@ void main() {
       }
     });
 
-    test('the second take, with its own still start, runs live as '
+    // The two counting runs use 28 Nov 2026 take 1 (tuning; about 23 s
+    // standing before rep 1). The 17 Nov takes no longer count 11 with the
+    // 28 Nov levels (docs/evaluation/o3-split-squat.md); the other 28 Nov
+    // takes end with a pause when the developer walks to the phone.
+    final countTake = PoseFixture.decode(
+      File(
+        'test/fixtures/recorded/'
+        'split_squat_side_v2_front_developer_20261128T093940Z.json',
+      ).readAsStringSync(),
+    );
+
+    test('a take with its own still start runs live as '
         'recorded: starts once, never pauses, counts every rep', () {
-      final second = PoseFixture.decode(
-        File(
-          'test/fixtures/recorded/'
-          'split_squat_side_v2_front_developer_20261117T075158Z.json',
-        ).readAsStringSync(),
-      );
       final c = LiveCoach(exercise: splitSquat, nearSide: Side.left);
       final events = [
-        for (final f in second.frames) ?c.addFrame(f.timestamp, f).event,
+        for (final f in countTake.frames) ?c.addFrame(f.timestamp, f).event,
       ];
       expect(events, [CoachEvent.started]);
-      expect(c.session.repCount, second.labels.script.expectedRepCount);
+      expect(c.session.repCount, countTake.labels.script.expectedRepCount);
     });
 
     test('run live: starts once, never pauses, and counts every rep after '
@@ -374,17 +379,17 @@ void main() {
         if (e != null) events.add(e);
       }
 
-      // The take starts moving within a second of "Go", before a live run
-      // would have started, so stand still on its first frame first.
+      // An extra still lead-in on the first frame, as for a take that
+      // starts moving within a second of "Go" (the 17 Nov takes did).
       const leadIn = Duration(milliseconds: 1500);
       for (var ms = 0; ms < leadIn.inMilliseconds; ms += 40) {
-        add(Duration(milliseconds: ms), take.frames.first);
+        add(Duration(milliseconds: ms), countTake.frames.first);
       }
-      for (final f in take.frames) {
+      for (final f in countTake.frames) {
         add(f.timestamp + leadIn, f);
       }
       expect(events, [CoachEvent.started]);
-      expect(c.session.repCount, take.labels.script.expectedRepCount);
+      expect(c.session.repCount, countTake.labels.script.expectedRepCount);
     });
 
     test('with the wrong side given, it never starts', () {

@@ -25,10 +25,10 @@
       "side": "near"
     },
     "direction": "decreasing",
-    "topLevel": 122,
-    "bottomLevel": 115,
+    "topLevel": 129,
+    "bottomLevel": 125,
     "status": "provisional",
-    "source": "Increment 1 baseline fixtures, developer only: two front-camera takes of split_squat_side_v2 (17 Nov 2026, left side to the camera, left foot forward, D15). Between reps the knee stayed at or above 127.5 degrees, and the shallowest scripted rep reached 111.7 degrees on the first take and 101.7 on the second, so the smallest margins are about 5 degrees at the top and 3 at the bottom, both on the first take. The 26 Oct front-camera take (back leg nearest the camera) also counts 11 of 11 with these levels. Rep detection only, not a form threshold."
+    "source": "Developer baseline, 28 Nov 2026: tuning takes 1, 3 and 5 of split_squat_side_v2 (iPhone 16 Plus, front camera, left side to the camera, left foot forward, D15, D26); held-out takes 2, 4 and 6 were not used. The levels must let partial-depth reps count as reps, so the partial_depth rule can be checked on them. Between reps the knee stayed at or above 133.7 degrees, and the shallowest rep (a partial-depth rep, take 1) bottomed out at 118.9 degrees. Top 129 and bottom 125 leave margins of 4.7 degrees at the top and 6.1 at the bottom. One bounce after a rep (take 5) dipped to 131.7 degrees; it stays above the top level, so it never starts a rep. All 33 tuning reps count with these levels. The 17 Nov and 26 Oct takes, from which the earlier levels came, are not used for tuning; with these levels they count 10, 12 and 10 of 11, because on 17 Nov the developer stood at only about 127.5 to 132 degrees between reps (docs/evaluation/o3-split-squat.md). Rep detection only, not a form threshold."
   },
   "rules": [
     {
@@ -49,9 +49,9 @@
         "side": "near"
       },
       "comparison": "greaterThan",
-      "threshold": null,
+      "threshold": 110,
       "minDurationMs": null,
-      "coolDownMs": null,
+      "coolDownMs": 4000,
       "priority": 1,
       "cue": "lower_further",
       "repeatCue": "lower_further_again",
@@ -63,7 +63,7 @@
         }
       ],
       "status": "provisional",
-      "source": "TODO(threshold): source needed. Set from the developer's baseline (O1) and cited literature (D21); disabled until then. Increment 1 fixtures (26 Oct 2026) show partial depth is visible in side view; those angles are not a threshold."
+      "source": "Developer baseline, 28 Nov 2026: tuning takes 1, 3 and 5 of split_squat_side_v2 (left side to the camera, left foot forward); held-out takes 2, 4 and 6 were not used. The rep statistic is the lowest near-side knee angle in the rep. Partial-depth reps bottomed out at 110.9 to 118.9 degrees, good reps at 75.0 to 92.2 and trunk-lean reps at 87.3 to 109.2. tool/evaluate.dart tune chose 110.02 (Youden's J 1.00, every rep without the fault counted as negative, D33); written as 110, which splits the tuning reps the same way. The margin is under 1 degree on each side: a trunk-lean rep at 109.2 (take 1) and a partial-depth rep at 110.9 (take 3). Literature (D21): with the front thigh parallel to the floor, peak front-knee flexion was 95 to 104 degrees, about 76 to 85 degrees interior hip-knee-ankle angle (3D motion capture, 20 men, Song et al. 2023 [L1], docs/content/external-reference-data.md). The developer's good reps (75 to 92) are in or near that range, and 110 is 25 to 34 degrees shallower than it, so the rule does not flag reps the literature counts as full depth. No published numeric definition of partial depth was found, so the threshold itself rests on the developer's data. Cool-down 4000 ms (about 3.7 of the shortest rep periods on the tuning takes, 1.08 s), set as for the wall slide because an enabled rule needs one; since D34 a rep exercise is cued per rep and timed cool-downs apply to holds only (FC-5), so it changes no figure here."
     },
     {
       "id": "trunk_lean",

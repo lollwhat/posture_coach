@@ -81,7 +81,8 @@ void main() {
   group('observeTake on a recorded split squat take', () {
     final file = File(
       'test/fixtures/recorded/'
-      'split_squat_side_v2_front_developer_20261117T073602Z.json',
+      // 28 Nov 2026 take 1 (tuning), counted 11 of 11 with the shipped levels.
+      'split_squat_side_v2_front_developer_20261128T093940Z.json',
     );
     late PoseFixture fixture;
     late ExerciseDefinition exercise;

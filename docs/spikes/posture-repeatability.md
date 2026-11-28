@@ -103,3 +103,11 @@ Shoulder ahead of hip: SD 0.020 (A) and 0.013 (B) torso lengths, MDC95 0.055 and
 
 **Decision (D31)**
 The posture check goes ahead as a **3-capture check**: three side-view captures, stepping out of the picture between them, averaged (about a minute). It goes ahead on condition that a second-day session confirms it: 3 captures on each of at least 3 different days, with condition B run first, so the pooled MDC95 of the averaged check stays ≤ 3.38°. If it does not, the check ships as a snapshot only (partial), with no claim of change over time.
+
+## Multi-day run (O6)
+
+One check a day, set up fresh each day: put the phone on the shelf once, then take 3 captures without moving it, left side near, and average them. Re-placing the phone happens between days, which is what a real weekly check faces, so within a day the phone stays in place. The day's value is the mean of its 3 captures. After at least 3 days: SD of the daily means, MDC95 = 1.96 × √2 × SD, against the decision rule above (pass ≤ 3.38°, so a daily-mean SD of about 1.22° or less; partial ≤ 5.9°).
+
+| Day | Date | Head angle per capture (°) | Day mean (°) | Shoulder ahead of hip, day mean | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 28 Nov 2026 | 73.2, 70.9, 67.8 | 70.6 | −0.014 | Within-day SD 2.7°; capture 3 had 7 of 90 frames fail the depth check |

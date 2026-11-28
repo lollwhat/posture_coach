@@ -13,8 +13,9 @@ void main() {
   // Guard: in a normal build, no rule without a sourced threshold can fire.
   // A rule with `threshold: null` stays disabled, and a rule whose source
   // still says `TODO(threshold)` must not have a threshold. Since 28 Nov
-  // 2026 the one enabled rule is wall_slide.uneven_elbow_height, because its
-  // source names the developer baseline and its date (D21, D26).
+  // 2026 the enabled rules are wall_slide.uneven_elbow_height and
+  // split_squat.partial_depth, because their sources name the developer
+  // baseline and its date (D21, D26).
   test('a normal build has no debug thresholds, and no rule without a '
       'sourced threshold can fire', () async {
     expect(kDebugThresholds, isEmpty);
@@ -43,7 +44,10 @@ void main() {
         }
       }
     }
-    expect(enabled, ['wall_slide.uneven_elbow_height']);
+    expect(enabled, [
+      'wall_slide.uneven_elbow_height',
+      'split_squat.partial_depth',
+    ]);
   });
 
   test('parses exercise.rule=value pairs', () {

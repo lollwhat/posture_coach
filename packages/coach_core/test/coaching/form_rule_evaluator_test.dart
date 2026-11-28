@@ -412,8 +412,9 @@ void main() {
     setUpAll(() async => table = await loadShipped());
 
     // Guard: no rule without a sourced threshold can fire. Since 28 Nov 2026
-    // the one enabled rule is wall_slide/uneven_elbow_height, because its
-    // source names the developer baseline and its date (D21, D26).
+    // the enabled rules are wall_slide/uneven_elbow_height and
+    // split_squat/partial_depth, because their sources name the developer
+    // baseline and its date (D21, D26).
     final sourced = RegExp(
       r'baseline.*(\b\d{1,2} [A-Z][a-z]{2} 20\d\d\b|\b20\d\d-\d\d-\d\d\b)',
     );
@@ -442,7 +443,10 @@ void main() {
           }
         }
       }
-      expect(enabled, ['wall_slide/uneven_elbow_height']);
+      expect(enabled, [
+        'wall_slide/uneven_elbow_height',
+        'split_squat/partial_depth',
+      ]);
     });
 
     test('provisional rules without a threshold say its source is still '
@@ -466,9 +470,11 @@ void main() {
       expect(lean.status, ThresholdStatus.notMeasurableInView);
     });
 
-    // Smoke test: on every recorded fixture, the only cue or flag is the one
-    // enabled rule (wall slide uneven elbows). Which wall slide reps it flags
-    // is checked in test/fixtures/recorded_wall_slide_28nov_test.dart.
+    // Smoke test: on every recorded fixture, the only cue or flag is the
+    // exercise's one enabled rule (wall slide uneven elbows, split squat
+    // partial depth). Which reps they flag is checked in
+    // test/fixtures/recorded_wall_slide_28nov_test.dart and
+    // recorded_split_squat_28nov_test.dart.
     test('smoke: only the sourced rule cues or flags on recorded fixtures', () {
       for (final file in Directory(
         'test/fixtures/recorded',
@@ -481,7 +487,7 @@ void main() {
         );
         final allowed = f.header.exercise == 'wall_slide'
             ? {'uneven_elbow_height'}
-            : <String>{};
+            : {'partial_depth'};
         for (final frame in f.frames) {
           final cue = s.addFrame(frame).cue;
           if (cue != null) expect(allowed, contains(cue.ruleId));
@@ -493,51 +499,26 @@ void main() {
     });
   });
 
-  // End to end on a real take, with a test-only depth threshold placed
-  // between the scripted full-depth and half-depth reps of this one
-  // recording. It shows the session flags the right reps; it is not a
-  // candidate threshold (one person, one distance, one take).
+  // End to end on a real take with the shipped split squat data: the
+  // partial_depth rule (threshold 110, developer baseline 28 Nov 2026) on
+  // tuning take 3 flags exactly the scripted partial-depth reps. It shows
+  // the session flags the right reps; the held-out result is in
+  // docs/evaluation/o3-split-squat.md.
   test(
-    'FC-7 end to end: test-only depth rule flags the half-depth reps',
+    'FC-7 end to end: shipped depth rule flags the partial-depth reps',
     () async {
       final f = PoseFixture.decode(
         File(
           'test/fixtures/recorded/'
-          'split_squat_side_v1_front_developer_20261026T094146Z.json',
+          'split_squat_side_v2_front_developer_20261128T094115Z.json',
         ).readAsStringSync(),
       );
       final table = await loadShipped();
-      final real = table.exercises['split_squat']!;
-      final shipped = ExerciseDefinition(
-        id: real.id,
-        cameraView: real.cameraView,
-        movement: real.movement,
-        rules: [
-          FormRule.fromJson({
-            'id': 'partial_depth',
-            'evaluation': 'repMinimum',
-            'activePhases': ['descending', 'bottom', 'ascending'],
-            'measurement': {
-              'type': 'jointAngle',
-              'points': ['hip', 'knee', 'ankle'],
-              'side': 'near',
-            },
-            'comparison': 'greaterThan',
-            'threshold': 96, // synthetic, test only
-            'minDurationMs': null,
-            'coolDownMs': 0, // synthetic, test only
-            'priority': 1,
-            'cue': 'lower_further',
-            'highlight': [
-              {'point': 'knee', 'side': 'near'},
-            ],
-            'status': 'provisional',
-            'source': 'synthetic, test only',
-          }),
-        ],
-        cues: real.cues,
-      );
-      final s = CoachingSession(exercise: shipped, nearSide: Side.right);
+      final shipped = table.exercises['split_squat']!;
+      expect(shipped.rules.where((r) => r.enabled).map((r) => r.id), [
+        'partial_depth',
+      ]);
+      final s = CoachingSession(exercise: shipped, nearSide: Side.left);
       f.frames.forEach(s.addFrame);
       final faults = f.labels.script.repFaults;
       expect(s.repCount, faults.length);

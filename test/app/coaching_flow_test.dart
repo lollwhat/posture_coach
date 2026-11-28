@@ -106,9 +106,11 @@ void main() {
       source.emit(f.timestamp, f);
     }
     await tester.pumpAndSettle();
-    // Ended by itself at the prescribed 8 reps.
+    // Ended by itself at the prescribed 8 reps. Rep 8 of take 1 is flagged
+    // (uneven elbows), so per D34 its cue is spoken with "8. Done." and
+    // without "Wait"; rep 7 got the full correction.
     expect(find.text('8 reps'), findsOneWidget);
-    expect(speaker.said.last, '8. Done.');
+    expect(speaker.said.last, 'Keep your elbows level. 8. Done.');
 
     await tapText(tester, 'Done');
     expect(locationOf(container), Routes.programme);

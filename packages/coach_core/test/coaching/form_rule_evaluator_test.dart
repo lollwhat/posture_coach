@@ -411,24 +411,49 @@ void main() {
     late ExerciseTable table;
     setUpAll(() async => table = await loadShipped());
 
-    test('every form threshold is null, so every rule is disabled', () {
+    // Guard: no rule without a sourced threshold can fire. Since 28 Nov 2026
+    // the one enabled rule is wall_slide/uneven_elbow_height, because its
+    // source names the developer baseline and its date (D21, D26).
+    final sourced = RegExp(
+      r'baseline.*(\b\d{1,2} [A-Z][a-z]{2} 20\d\d\b|\b20\d\d-\d\d-\d\d\b)',
+    );
+
+    test('only rules with a sourced threshold are enabled', () {
+      final enabled = <String>[];
       for (final e in table.exercises.values) {
         expect(e.rules, isNotEmpty, reason: e.id);
         for (final r in e.rules) {
-          expect(r.threshold, isNull, reason: '${e.id}/${r.id}');
-          expect(r.enabled, isFalse, reason: '${e.id}/${r.id}');
-          expect(r.minDuration, isNull, reason: '${e.id}/${r.id}');
-          expect(r.coolDown, isNull, reason: '${e.id}/${r.id}');
-          expect(r.source, isNotEmpty, reason: '${e.id}/${r.id}');
+          final id = '${e.id}/${r.id}';
+          expect(r.source, isNotEmpty, reason: id);
+          if (r.threshold == null) {
+            expect(r.enabled, isFalse, reason: id);
+            expect(r.minDuration, isNull, reason: id);
+            expect(r.coolDown, isNull, reason: id);
+          }
+          if (r.enabled) {
+            expect(r.source, matches(sourced), reason: '$id: unsourced');
+            expect(
+              r.source,
+              isNot(contains('TODO(threshold)')),
+              reason: '$id: unsourced',
+            );
+            expect(r.coolDown, isNotNull, reason: id);
+            enabled.add(id);
+          }
         }
       }
+      expect(enabled, ['wall_slide/uneven_elbow_height']);
     });
 
-    test('provisional rules say their threshold source is still needed', () {
+    test('provisional rules without a threshold say its source is still '
+        'needed; rules with one do not', () {
       for (final e in table.exercises.values) {
         for (final r in e.rules) {
-          if (r.status == ThresholdStatus.provisional) {
+          if (r.status != ThresholdStatus.provisional) continue;
+          if (r.threshold == null) {
             expect(r.source, startsWith('TODO(threshold)'), reason: r.id);
+          } else {
+            expect(r.source, isNot(contains('TODO(threshold)')), reason: r.id);
           }
         }
       }
@@ -441,9 +466,10 @@ void main() {
       expect(lean.status, ThresholdStatus.notMeasurableInView);
     });
 
-    // Smoke test: holds trivially while every shipped rule is disabled; it
-    // will start to mean something once thresholds are set.
-    test('smoke: no cue or flag on any recorded fixture', () {
+    // Smoke test: on every recorded fixture, the only cue or flag is the one
+    // enabled rule (wall slide uneven elbows). Which wall slide reps it flags
+    // is checked in test/fixtures/recorded_wall_slide_28nov_test.dart.
+    test('smoke: only the sourced rule cues or flags on recorded fixtures', () {
       for (final file in Directory(
         'test/fixtures/recorded',
       ).listSync().whereType<File>()) {
@@ -453,10 +479,16 @@ void main() {
           // See coaching_session_test.dart for why the right side.
           nearSide: Side.right,
         );
+        final allowed = f.header.exercise == 'wall_slide'
+            ? {'uneven_elbow_height'}
+            : <String>{};
         for (final frame in f.frames) {
-          expect(s.addFrame(frame).cue, isNull);
+          final cue = s.addFrame(frame).cue;
+          if (cue != null) expect(allowed, contains(cue.ruleId));
         }
-        expect(s.reps.where((r) => r.flagged), isEmpty);
+        for (final r in s.reps) {
+          expect(allowed, containsAll(r.flaggedRules));
+        }
       }
     });
   });

@@ -164,6 +164,14 @@ void main() {
       final isRearSplitSquat =
           script.id == 'split_squat_side_v1' &&
           fixture.header.camera == FixtureCamera.rear;
+      // The 26 Oct 2026 wall slide take started with the hands at shoulder
+      // height (driver about 0 to 0.5 shoulder widths), not the script's
+      // start position (upper arms at shoulder height, forearms up the wall,
+      // driver about 0.6 to 1.7). The 28 Nov 2026 levels (top 1.05, bottom
+      // 1.35) come from takes in the script's position and count none of its
+      // reps; it is kept as a record of the other start, not forced to 11.
+      final isOldStartWallSlide =
+          name == 'wall_slide_front_v1_front_developer_20261026T094037Z.json';
 
       int count() {
         final s = CoachingSession(
@@ -186,6 +194,9 @@ void main() {
         // camera is not used in v1 (D14).
         skip: isRearSplitSquat
             ? 'rear take: pose lost or implausible at top (counts 9 of 11)'
+            : isOldStartWallSlide
+            ? 'other start position (hands at shoulder height): counts 0 of '
+                  '11 with the 28 Nov levels'
             : false,
       );
 

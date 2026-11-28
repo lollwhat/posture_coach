@@ -28,15 +28,21 @@ double? angle(PoseFrame f, Joint a, Joint b, Joint c) {
       math.pi;
 }
 
-/// Mean squared change between consecutive measurable values: the
-/// frame-to-frame variance that smoothing should reduce.
-double meanSquaredStep(List<double?> values) {
+/// Mean squared second difference between consecutive measurable values
+/// (v[i] - 2 v[i-1] + v[i-2]): frame-to-frame jitter that smoothing should
+/// reduce. Steady motion (a ramp) has none, so fast real movement, such as a
+/// full wall slide, does not count as jitter. Replaced the mean squared step
+/// on 28 Nov 2026: on the 28 Nov wall slide takes the shoulder-angle step
+/// fell only to 0.72-0.84 of raw because most of the step was real arm
+/// movement (developer agreed).
+double meanSquaredJitter(List<double?> values) {
   var sum = 0.0;
   var n = 0;
-  for (var i = 1; i < values.length; i++) {
-    final a = values[i - 1], b = values[i];
-    if (a == null || b == null) continue;
-    sum += (b - a) * (b - a);
+  for (var i = 2; i < values.length; i++) {
+    final a = values[i - 2], b = values[i - 1], c = values[i];
+    if (a == null || b == null || c == null) continue;
+    final d = c - 2 * b + a;
+    sum += d * d;
     n++;
   }
   return sum / n;
@@ -182,7 +188,8 @@ void main() {
   });
 
   // PP-3 acceptance: reduced frame-to-frame angle variance on recorded
-  // fixtures.
+  // fixtures, measured as jitter (mean squared second difference), on every
+  // recorded fixture.
   group('PP-3 on recorded fixtures', () {
     const triples = [
       (Joint.leftHip, Joint.leftKnee, Joint.leftAnkle),
@@ -204,10 +211,10 @@ void main() {
         final smoother = LandmarkSmoother();
         final smoothed = [for (final f in fixture.frames) smoother.smooth(f)];
         for (final (a, b, c) in triples) {
-          final raw = meanSquaredStep([
+          final raw = meanSquaredJitter([
             for (final f in fixture.frames) angle(f, a, b, c),
           ]);
-          final out = meanSquaredStep([
+          final out = meanSquaredJitter([
             for (final f in smoothed) angle(f, a, b, c),
           ]);
           expect(

@@ -1,0 +1,16 @@
+{
+  "version": "posture-check-1",
+  "notes": "HE-5, D31. Setup from the repeatability spike (docs/spikes/posture-repeatability.md): phone upright with the camera at the top, chest height, about 2.5 m; side-on; same clothing; step out between captures. trend.enabled stays false until the O6 multi-day run passes. TODO(threshold): trend.noiseDegrees is the O6 MDC95 of the 3-capture check; source needed (not measured yet).",
+  "setupSteps": [
+    "Put the phone upright, with the camera at the top, on a shelf or a stack of books at about chest height.",
+    "Stand about 2.5 m from the phone, so the camera can see you from head to hips.",
+    "Stand side-on with your {side} side towards the phone, relaxed, the way you normally stand. Look straight ahead.",
+    "Wear the same clothing as last time if you can. A hood or a loose collar can move the shoulder point.",
+    "The check takes 3 captures of 3 seconds each. Between captures, step out of the picture, then come back and stand the same way."
+  ],
+  "explanation": "Head angle is the angle of the line from your shoulder to your ear above the horizontal: 90° means your ear is directly above your shoulder. Shoulder position is how far your shoulder sits in front of your hip, in torso lengths. Both are camera estimates, and they are compared only with your own earlier checks.",
+  "trend": {
+    "enabled": false,
+    "noiseDegrees": null
+  }
+}

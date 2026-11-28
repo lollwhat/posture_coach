@@ -399,6 +399,13 @@ void main() {
 /// The in-memory store, but [startSession] waits for [hold] when set.
 final class _SlowStart implements UserDataStore {
   final _inner = InMemoryUserDataStore();
+
+  @override
+  Future<void> savePostureCheck(SavedPostureCheck check) =>
+      _inner.savePostureCheck(check);
+
+  @override
+  Future<List<SavedPostureCheck>> postureChecks() => _inner.postureChecks();
   Completer<void>? hold;
 
   @override

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'camera_privacy_note.dart';
 import 'coaching_controller.dart';
 import 'debug_thresholds.dart';
 import 'pose_spike/skeleton_painter.dart';
@@ -297,49 +298,14 @@ class _CameraPrivacyStep extends StatelessWidget {
   final VoidCallback onContinue;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(exercise.name)),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Your camera stays private',
-                style: theme.textTheme.headlineSmall,
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final p in const [
-                      'During an exercise the app uses the front camera to '
-                          'follow how you move.',
-                      'Camera frames are processed on this phone. They are '
-                          'never stored and never sent anywhere.',
-                      'Your phone will ask you to allow camera access when '
-                          'the exercise starts.',
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(p, style: theme.textTheme.bodyLarge),
-                      ),
-                  ],
-                ),
-              ),
-              FilledButton(
-                key: const Key('camera-privacy-continue'),
-                onPressed: onContinue,
-                child: const Text('Continue'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CameraPrivacyNote(
+    title: exercise.name,
+    purpose:
+        'During an exercise the app uses the front camera to follow how '
+        'you move.',
+    startsWhen: 'the exercise starts',
+    onContinue: onContinue,
+  );
 }
 
 /// ON-4: camera access is off. Says how to turn it on; never crashes, and

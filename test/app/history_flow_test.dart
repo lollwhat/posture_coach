@@ -773,6 +773,13 @@ void main() {
 /// Like the in-memory store, but [addSet] fails while [failAddSet].
 final class _FlakyAddSet implements UserDataStore {
   final _inner = InMemoryUserDataStore();
+
+  @override
+  Future<void> savePostureCheck(SavedPostureCheck check) =>
+      _inner.savePostureCheck(check);
+
+  @override
+  Future<List<SavedPostureCheck>> postureChecks() => _inner.postureChecks();
   var failAddSet = false;
 
   @override
@@ -834,6 +841,13 @@ final class _FailingSessions implements UserDataStore {
 
   final bool failDelete;
   final _inner = InMemoryUserDataStore();
+
+  @override
+  Future<void> savePostureCheck(SavedPostureCheck check) =>
+      _inner.savePostureCheck(check);
+
+  @override
+  Future<List<SavedPostureCheck>> postureChecks() => _inner.postureChecks();
 
   @override
   Future<int> startSession({

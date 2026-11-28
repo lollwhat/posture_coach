@@ -6,6 +6,10 @@ import 'package:go_router/go_router.dart';
 import '../../app/routes.dart';
 import '../intake/intake_controller.dart';
 import '../onboarding/onboarding_controller.dart';
+import '../posture_check/posture_check_controller.dart'
+    show postureChecksProvider;
+import '../posture_check/posture_check_screen.dart'
+    show headAngleText, shoulderPositionText;
 import '../programme/programme_screen.dart' show completedSetText;
 import '../programme/set_progression.dart' show feelRatingText;
 import 'history_providers.dart';
@@ -23,6 +27,7 @@ final deleteAllDataProvider = Provider<Future<void> Function()>(
     ref.read(storedAtStartProvider.notifier).clear();
     ref.invalidate(intakeControllerProvider);
     ref.invalidate(historyProvider);
+    ref.invalidate(postureChecksProvider);
     // Last: the router then leaves this screen for the disclaimer.
     ref.read(onboardingControllerProvider.notifier).reset();
   },
@@ -37,6 +42,7 @@ class HistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(historyProvider);
+    final checks = ref.watch(postureChecksProvider).value ?? const [];
     return Scaffold(
       appBar: AppBar(title: const Text('History')),
       body: SafeArea(
@@ -56,6 +62,16 @@ class HistoryScreen extends ConsumerWidget {
               AsyncError() => [const Text("Your history couldn't be read.")],
               _ => [const Center(child: CircularProgressIndicator())],
             },
+            if (checks.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Posture checks',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              for (final (i, c) in checks.reversed.indexed)
+                _PostureCheckTile(check: c, index: i),
+            ],
             const SizedBox(height: 32),
             OutlinedButton.icon(
               key: const ValueKey('delete_all'),
@@ -81,9 +97,9 @@ class HistoryScreen extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: const Text('Delete all your data?'),
         content: const Text(
-          'This removes your answers, your programme, your session history '
-          'and your onboarding choices from this phone. It cannot be '
-          'undone.',
+          'This removes your answers, your programme, your session history, '
+          'your posture checks and your onboarding choices from this phone. '
+          'It cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -151,6 +167,34 @@ class _SessionCard extends StatelessWidget {
                 ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One posture check in history (HE-1, HE-5): values only, no label.
+class _PostureCheckTile extends StatelessWidget {
+  const _PostureCheckTile({required this.check, required this.index});
+
+  final SavedPostureCheck check;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final head = check[PostureMeasure.headAngle];
+    final shoulder = check[PostureMeasure.shoulderAheadOfHip];
+    return Card(
+      key: ValueKey('posture_check_$index'),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        title: Text(dateText(check.checkedAt)),
+        subtitle: Text(
+          [
+            if (head != null) headAngleText(head),
+            if (shoulder != null) 'shoulder ${shoulderPositionText(shoulder)}',
+            '${check.nearSide.name} side, ${check.captures} captures',
+          ].join(' · '),
         ),
       ),
     );

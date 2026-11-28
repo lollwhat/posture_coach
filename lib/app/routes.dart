@@ -14,6 +14,9 @@ abstract final class Routes {
   /// Session history and "Delete all my data" (HE-1, HE-3).
   static const history = '/history';
 
+  /// The posture check (HE-5, D31): side view, 3 captures averaged.
+  static const postureCheck = '/posture-check';
+
   /// About and credits, including the Open Government Licence statement.
   static const about = '/about';
 

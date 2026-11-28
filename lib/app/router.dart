@@ -13,6 +13,7 @@ import '../features/intake/professional_advice_screen.dart';
 import '../features/intake/programme_content.dart';
 import '../features/onboarding/onboarding_controller.dart';
 import '../features/onboarding/onboarding_screens.dart';
+import '../features/posture_check/posture_check_screen.dart';
 import '../features/programme/programme_run.dart';
 import '../features/programme/programme_screen.dart';
 import '../features/programme/session_finished_screen.dart';
@@ -26,8 +27,8 @@ import 'routes.dart';
 /// - ON-1, ON-2: until the welcome page is accepted, only it is reachable.
 ///   After "under 18", only the explanation.
 /// - NF-7: after a red-flag "yes", only the professional-advice screen.
-/// - The programme screen and the session summary need a programme the
-///   rule engine generated.
+/// - The programme screen, the session summary and the posture check need
+///   a programme the rule engine generated.
 /// - Coaching opens only for an exercise in that programme.
 ///
 /// The developer screens get no exemption.
@@ -50,7 +51,9 @@ String? redirectFor({
       location == '/') {
     return hasProgramme ? Routes.programme : Routes.intake;
   }
-  if ((location == Routes.programme || location == Routes.sessionFinished) &&
+  if ((location == Routes.programme ||
+          location == Routes.sessionFinished ||
+          location == Routes.postureCheck) &&
       !hasProgramme) {
     return Routes.intake;
   }
@@ -119,6 +122,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: Routes.history, builder: (_, _) => const HistoryScreen()),
       GoRoute(path: Routes.about, builder: (_, _) => const AboutScreen()),
+      GoRoute(
+        path: Routes.postureCheck,
+        builder: (context, _) => PostureCheckScreen(
+          onDone: () =>
+              context.canPop() ? context.pop() : context.go(Routes.programme),
+        ),
+      ),
       GoRoute(
         path: Routes.coachPattern,
         builder: (_, state) =>
@@ -195,6 +205,7 @@ class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
           ref.watch(storedAtStartProvider.select((s) => s.notSaved)),
       onStartExercise: _start,
       onOpenHistory: () => context.push<void>(Routes.history),
+      onOpenPostureCheck: () => context.push<void>(Routes.postureCheck),
       offeredSets: ref.watch(setOfferProvider)?.sets,
       onAnswerOffer: (accepted) {
         final offer = ref.read(setOfferProvider);

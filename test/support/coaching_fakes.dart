@@ -64,8 +64,15 @@ class FakePoseSource implements PoseSource {
 class FakeSpeaker implements Speaker {
   final said = <String>[];
 
+  /// Texts said with `interrupt: false` (may be dropped by a real speaker
+  /// while something else plays).
+  final saidWithoutInterrupting = <String>[];
+
   @override
-  Future<void> say(String text) async => said.add(text);
+  Future<void> say(String text, {bool interrupt = true}) async {
+    said.add(text);
+    if (!interrupt) saidWithoutInterrupting.add(text);
+  }
 
   @override
   Future<void> dispose() async {}

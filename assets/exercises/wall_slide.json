@@ -53,6 +53,8 @@
       "coolDownMs": 4000,
       "priority": 1,
       "cue": "keep_elbows_level",
+      "repeatCue": "keep_elbows_level_again",
+      "confirmCue": "thats_it",
       "highlight": [
         {
           "point": "elbow",
@@ -103,7 +105,9 @@
     }
   ],
   "cues": {
-    "keep_elbows_level": "Keep both elbows at the same height.",
+    "keep_elbows_level": "Wait, one elbow is lower. Keep them level.",
+    "keep_elbows_level_again": "Wait. Keep your elbows level.",
+    "thats_it": "That's it.",
     "slide_higher": "Slide your arms a little higher, if it feels comfortable."
   }
 }

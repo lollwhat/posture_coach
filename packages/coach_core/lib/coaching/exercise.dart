@@ -44,9 +44,17 @@ final class ExerciseDefinition {
       if (!ids.add(r.id)) {
         throw FormatException('Exercise $id: rule "${r.id}" repeats');
       }
-      if (!this.cues.containsKey(r.cueId)) {
+      for (final cue in r.cueIds) {
+        if (!this.cues.containsKey(cue)) {
+          throw FormatException(
+            'Exercise $id: rule "${r.id}" has no text for cue "$cue"',
+          );
+        }
+      }
+      if (movement is HoldDefinition && r.enabled && r.coolDown == null) {
         throw FormatException(
-          'Exercise $id: rule "${r.id}" has no text for cue "${r.cueId}"',
+          'Exercise $id: rule "${r.id}" needs a cool-down: hold cues are '
+          'timed (FC-5, D34)',
         );
       }
       if (front && r.usesNearOrFar) {

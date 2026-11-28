@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -43,6 +44,8 @@ PoseFrame sideFrame(int ms, double kneeDeg, {bool swapped = false}) {
 }
 
 void main() {
+  d34OnRecordedTake();
+
   late ExerciseTable table;
   setUpAll(() async => table = await loadShipped());
 
@@ -241,5 +244,53 @@ void main() {
         });
       }
     }
+  });
+}
+
+/// D34 on a real take: the shipped wall slide data, unchanged, on 28 Nov
+/// 2026 take 1 (tuning). The script is 5 good reps, 3 with one elbow lower,
+/// then 3 at half range with level elbows; the shipped uneven-elbow rule
+/// flags reps 7, 8 and 9 (recorded_wall_slide_28nov_test.dart). The 26 Oct
+/// take this test used before was recorded in another start position and
+/// counts 0 reps with the 28 Nov levels.
+void d34OnRecordedTake() {
+  test('D34 on the recorded wall slide: correction, repeats, confirmation '
+      'at rep ends only', () {
+    final json =
+        jsonDecode(File('$assetDir/wall_slide.json').readAsStringSync())
+            as Map<String, Object?>;
+    final rule = (json['rules']! as List).cast<Map<String, Object?>>().first;
+    expect(rule['id'], 'uneven_elbow_height');
+    final exercise = ExerciseDefinition.fromJson(json);
+    final fixture = PoseFixture.decode(
+      File(
+        'test/fixtures/recorded/'
+        'wall_slide_front_v1_front_developer_20261128T085543Z.json',
+      ).readAsStringSync(),
+    );
+    final session = CoachingSession(exercise: exercise);
+    final spoken = <(int, CueKind, String)>[];
+    for (final f in fixture.frames) {
+      final r = session.addFrame(f);
+      if (r.cue case final c?) {
+        // Only ever on the frame that completes a rep.
+        expect(
+          r.completedRep,
+          isNotNull,
+          reason: 'cue mid-rep at ${f.timestamp}',
+        );
+        spoken.add((r.repCount, c.kind, c.text));
+      }
+    }
+    expect(session.repCount, 11);
+    // Scripted uneven rep 6 is not flagged on this take, and rep 9 (the
+    // first half-range rep) is, "from the change between segments"
+    // (docs/evaluation/o3-wall-slide.md).
+    expect(spoken, [
+      (7, CueKind.correction, 'Wait, one elbow is lower. Keep them level.'),
+      (8, CueKind.repeat, 'Wait. Keep your elbows level.'),
+      (9, CueKind.repeat, 'Wait. Keep your elbows level.'),
+      (10, CueKind.confirm, "That's it."),
+    ]);
   });
 }

@@ -10,7 +10,7 @@ The developer asked: *do wall slides and split squats actually improve someone's
 - **Exercise has not been shown to change standing pelvic tilt.** Stretching had no pooled effect on posture. Strengthening showed no effect in the lumbopelvic region (2 studies) [14]. A review of treatments for excessive anterior tilt rated the evidence very low [15]. Most pain-free adults stand with some anterior tilt [17].
 - **Wall slide:** it works the serratus anterior, one of the scapular muscles in the rounded-shoulder programmes [20, 21]. No trial has tested it alone against forward shoulder posture. **Keep it.**
 - **Split squat:** a general lower-limb and gluteal strengthening exercise. No study has measured pelvic tilt after split squat or lunge training. **Keep it, but the report and any future "why this exercise" note should not describe it as a pelvic-tilt exercise** (the app does not today). No alternative has better evidence for tilt, and none can be coached in time.
-- **Recommendation for v1: no swap and no addition.** A swap before UAT (week of 30 Nov) is not feasible because device testing is blocked. It would also not buy better evidence. The honest change is in wording: the report and the app should say what the exercises train, not that they change posture.
+- **Recommendation for v1: no swap and no addition.** A swap was not feasible when this was written (26 Nov), because device testing was blocked. It would also not buy better evidence. The honest change is in wording: the report and the app should say what the exercises train, not that they change posture.
 
 ## 1. Method
 
@@ -135,7 +135,7 @@ Scores: **(a) evidence for the concern**: none / very low / low / moderate. **(b
 | Shoulders and upper back | **Keep the wall slide. No swap, no addition** | It trains a muscle used in the programmes that changed shoulder angles. No candidate has better direct evidence. The one with a slightly better rationale (a band-resisted variant) needs equipment |
 | Hips | **Keep the split squat. No swap, no addition.** Reword its purpose as general hip and leg strengthening | No exercise has shown a change in standing pelvic tilt, so a swap would not buy evidence. Some anterior tilt is normal [17] and its link to pain is weak [13] |
 
-**Cost of a swap today.** Today is 26 Nov. UAT with 3 participants is the week of 30 Nov, and submission is 18 Dec. Thresholds and the O1 baseline are not measured yet, and device testing is blocked until the developer has a data cable. A new exercise needs, at minimum:
+**Cost of a swap today.** Today is 26 Nov. UAT with 3 participants was then planned for the week of 30 Nov (since 28 Nov it runs last, D35), and submission is 18 Dec. Thresholds and the O1 baseline are not measured yet, and device testing is blocked until the developer has a data cable. A new exercise needs, at minimum:
 
 - recording scripts and new fixtures on the device;
 - a rep definition with hysteresis levels from those fixtures;

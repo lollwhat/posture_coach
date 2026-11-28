@@ -6,7 +6,7 @@ Guidance for Claude Code working in this repository. Read this before making cha
 
 Final Year Project (APU, solo developer: Lee). A Flutter app that coaches corrective exercises for people who already notice a minor postural concern (v1 regions: shoulders/upper back and hips). Flow: onboarding → intake questionnaire with red-flag routing → rule-based programme with visible reasons → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → session history on the device. A side-view **posture check** (D31) measures head and shoulder position against the user's own earlier checks; it never names a condition or cause.
 
-The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the week-by-week plan to submission (re-planned 16 Nov, D20; no feature freeze, D25), and section 0 lists the decisions (D1–D33). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
+The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the ordered list of remaining stages, with UAT last and no dated targets (D35; no feature freeze, D25), and section 0 lists the decisions (D1–D35). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
 
 ## Hard rules
 
@@ -98,8 +98,8 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 - Front vs rear camera: decided, front camera only for coaching in v1 (D14)
 - Local storage package: decided, SQLite via `sqflite`, settings in `shared_preferences` (D24). The coaching path must reach storage only through a repository interface (the NF-4 guard enforces this)
 - Final exercise list: decided, wall slide and split squat only (D26); split squat coaches the left leg, then a self-paced right side the user confirms with Done or Skip, recorded as self-reported (D29). Thresholds come from the developer's baseline and literature; no physiotherapist is available (D21)
-- Posture check: direction decided (D31), shoulders first. One capture is partial; 3 captures averaged met the pass mark in one session. A multi-day run (27–29 Nov) decides whether it shows a trend or only a snapshot; results in `docs/spikes/posture-repeatability.md`
+- Posture check: direction decided (D31), shoulders first. One capture is partial; 3 captures averaged met the pass mark in one session. A multi-day run (at least 3 days) decides whether it shows a trend or only a snapshot; results in `docs/spikes/posture-repeatability.md`
 
 ## Test devices
 
-- Physical iPhone (primary). Android support is required (NF-12); the developer has an Android phone, and the smoke test is planned for the week of 30 Nov.
+- Physical iPhone (primary). Android support is required (NF-12); the developer has an Android phone; the smoke test is stage 4 of the plan (D35).

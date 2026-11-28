@@ -302,15 +302,25 @@ void main() {
       '$expected',
     );
     // Since 28 Nov 2026 the shipped uneven-elbow rule has a threshold; on
-    // take 1 it flags reps 7 to 9, so its cue is the only thing spoken
-    // besides prompts and counts.
+    // take 1 it flags reps 7 to 9. Per D34 that is a correction on rep 7,
+    // the shorter repeat on reps 8 and 9, and "That's it." on rep 10; these
+    // are the only things spoken besides prompts and counts.
     expect(
-      speaker.said.toSet().difference({
-        'Get into position. I will start when I can see you.',
-        'Start',
-        for (var i = 1; i <= expected; i++) '$i',
-      }),
-      {'Keep both elbows at the same height.'},
+      speaker.said
+          .where(
+            (s) => !{
+              'Get into position. I will start when I can see you.',
+              'Start',
+              for (var i = 1; i <= expected; i++) '$i',
+            }.contains(s),
+          )
+          .toList(),
+      [
+        'Wait, one elbow is lower. Keep them level.',
+        'Wait. Keep your elbows level.',
+        'Wait. Keep your elbows level.',
+        "That's it.",
+      ],
     );
 
     await tester.tap(find.text('Finish'));
@@ -348,8 +358,8 @@ void main() {
     expect(find.text('Paused'), findsNothing);
   });
 
-  testWidgets('a fired rule shows and speaks its cue, one at a time, and '
-      'flags the rep in the summary (FC-4, FC-5, FC-7)', (tester) async {
+  testWidgets('a fired rule shows and speaks its cue at rep ends, at most '
+      '3 reps in a row, and flags every rep (FC-4, FC-7, D34)', (tester) async {
     // A range no rep reaches, so the per-rep range rule fires on every rep.
     await pumpScreen(tester, wallSlideThresholds: {'partial_range': 100});
     await tester.tap(find.text("I'm set up"));
@@ -365,19 +375,16 @@ void main() {
     expect(speaker.said.last, cue);
     expect(find.text(cue), findsOneWidget);
 
-    // The cue leaves the screen again before the next rep ends.
-    final later = liveTake.indexWhere(
-      (f) => f.timestamp >= leadIn + const Duration(milliseconds: 5400),
-    );
-    await play(tester, liveTake.skip(firstRepEnd).take(later - firstRepEnd));
-    expect(find.text(cue), findsNothing);
-
-    await play(tester, liveTake.skip(later));
+    await play(tester, liveTake.skip(firstRepEnd));
     final expected = wallSlide.labels.script.expectedRepCount;
-    // Debug timing gives the rule a 5 s cool-down and reps take about 2 s,
-    // so the cue is spoken for some reps only; every rep is still flagged.
-    final spoken = speaker.said.where((s) => s == cue).length;
-    expect(spoken, inInclusiveRange(2, expected - 1));
+    // D34: the same fault is spoken on 3 reps in a row (this rule has no
+    // shorter repeat text, so the same words), then it stays quiet for the
+    // set; every rep is still flagged. Counts never cut a cue off.
+    expect(speaker.said.where((s) => s == cue).length, 3);
+    expect(speaker.saidWithoutInterrupting, isNot(contains(cue)));
+    expect(speaker.saidWithoutInterrupting, contains('${expected - 1}'));
+    // Long after the last spoken cue, it has left the screen.
+    expect(find.text(cue), findsNothing);
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
     expect(
@@ -386,6 +393,56 @@ void main() {
     );
     expect(find.text(cue), findsOneWidget);
     expect(find.text('$expected reps'), findsNWidgets(2));
+  });
+
+  testWidgets('a cue on the last rep is spoken with "N. Done." so it is not '
+      'cut off (D34)', (tester) async {
+    await pumpScreen(
+      tester,
+      targetReps: 3,
+      wallSlideThresholds: {'partial_range': 100},
+    );
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await play(tester, liveTake);
+    await tester.pumpAndSettle();
+    const cue = 'Slide your arms a little higher, if it feels comfortable.';
+    expect(speaker.said.last, '$cue 3. Done.');
+    expect(speaker.said.where((s) => s == cue).length, 2);
+  });
+
+  testWidgets('a correction on the last rep drops "Wait": the set is over '
+      '(D34)', (tester) async {
+    // Any difference counts as uneven (test-only threshold), so every rep
+    // is corrected and rep 3 gets the repeat form.
+    await pumpScreen(
+      tester,
+      targetReps: 3,
+      wallSlideThresholds: {'uneven_elbow_height': 0},
+    );
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await play(tester, liveTake);
+    await tester.pumpAndSettle();
+    // Earlier reps keep it.
+    expect(
+      speaker.said,
+      contains('Wait, one elbow is lower. Keep them level.'),
+    );
+    expect(speaker.said.last, 'Keep your elbows level. 3. Done.');
+  });
+
+  test('withoutAttentionWord', () {
+    expect(
+      withoutAttentionWord('Wait, one elbow is lower. Keep them level.'),
+      'One elbow is lower. Keep them level.',
+    );
+    expect(
+      withoutAttentionWord('Wait. Keep your elbows level.'),
+      'Keep your elbows level.',
+    );
+    expect(withoutAttentionWord("That's it."), "That's it.");
+    expect(withoutAttentionWord('Waiting is fine.'), 'Waiting is fine.');
   });
 
   testWidgets('backgrounding stops the camera and pauses; returning '

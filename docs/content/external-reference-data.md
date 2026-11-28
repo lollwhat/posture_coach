@@ -11,7 +11,7 @@ The app's rep levels and its two target cues are set from the developer's own re
 - **Key literature value (split squat depth):** with the front thigh parallel to the floor, peak front-knee flexion was **95 to 104°** in 20 men (3D mocap) [L1]. That is roughly an **interior hip–knee–ankle angle of 76 to 85°**, against the app's rep `bottomLevel` of 115°. The literature reviewed gives no numeric definition of "partial depth". Studies define full depth by instruction ("thigh parallel", "front knee at a right angle") [L1, D1].
 - **Wall slide:** healthy subjects in a wall slide study were analysed at 90°, 120° and 140° of humeral elevation (abstract only) [L3]. In healthy adults, both arms reached the same mean maximum elevation (143.1° vs 143.0°) [L4]. Scapular upward rotation differed by about 4° between dominant and non-dominant sides in one fluoroscopy study [L5]. **No source was found** that gives a normal left-right difference in elbow height, in pixels or body widths, during a bilateral arm raise. The uneven-elbow threshold cannot be cross-checked against a published number. The dataset route is the only external check.
 - **Ethics:** using a public dataset whose subjects consented to its release, under its licence, is likely acceptable, but it is not covered by an ethics approval for surveys alone. **Confirm with the supervisor before downloading.** Do not scrape YouTube or similar sites.
-- **Fit before 18 Dec:** the literature cross-check fits now (about 1 hour). The REHAB24-6 check is about 12 to 16 hours and fits only after UAT (week of 7 Dec), and only if the developer's own O3 takes are done first. Otherwise, report it as future work.
+- **Fit before 18 Dec:** the literature cross-check fits now (about 1 hour). The REHAB24-6 check is about 12 to 16 hours, so it comes only after the developer's own O3 work, and only if the developer's own O3 takes are done first. Otherwise, report it as future work.
 
 ## 1. What the app measures (what any external data must match)
 
@@ -138,7 +138,7 @@ Not used: a "60° of knee flexion" criterion for single-leg squats appeared only
    - When the developer's `partial_depth` threshold is set, state where it falls against that range.
    - For the elbow cue, state plainly that no published normal range exists in the app's units, and cite [L4] for equal mean arm elevation.
    - This needs no download and no ethics question.
-2. **After UAT, if the supervisor agrees (about 12 to 16 hours, fits in the week of 7 Dec only if O3 on the developer's own takes is finished):** use **REHAB24-6** as extra held-out data for both cues and for rep counting. Thresholds stay tuned on the developer's tuning takes only (D26); REHAB24-6 is never used for tuning.
+2. **After UAT, if the supervisor agrees (about 12 to 16 hours, only once O3 on the developer's own takes is finished):** use **REHAB24-6** as extra held-out data for both cues and for rep counting. Thresholds stay tuned on the developer's tuning takes only (D26); REHAB24-6 is never used for tuning.
 3. **Only if REHAB24-6 has too few uneven-elbow reps:** ask the ExeCheck authors about a licence and use its "arms lifted unequally" shoulder flexion and abduction reps (about 4 to 6 extra hours, after the reply).
 4. **Do not use** UI-PRMD (no video, one-arm raises, no depth fault), Fit3D or Penn Action (no fault labels), or Fitness-AQA (social-media clips, no lunge). EC3D's "not low enough" lunge label is tempting, but 4 subjects and no licence make it a weak, unclear-terms source. Mention it in the report as related work only.
 
@@ -159,7 +159,7 @@ Not used: a "60° of knee flexion" criterion for single-leg squats appeared only
 - The scripted mistakes may include few shallow lunges or uneven-elbow VW reps. Check after download, before labelling.
 - REHAB24-6 subjects wear mocap suits with markers, which may affect MediaPipe slightly.
 - The lunge's profile camera may not be exactly side-on.
-- If any step slips into the week of 14 Dec, drop it and report the dataset as future work. The literature cross-check alone already answers "not only the developer's body" for depth, though not for the elbow cue.
+- If time before submission runs short, drop it and report the dataset as future work. The literature cross-check alone already answers "not only the developer's body" for depth, though not for the elbow cue.
 
 **Honest bottom line:** no external source gives a ready-made threshold for either cue in the app's 2D units.
 - **Depth:** the literature gives a defensible range check.

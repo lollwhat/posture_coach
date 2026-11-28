@@ -64,7 +64,7 @@ The wording is non-diagnostic throughout. The sources below were written for tra
 
 **Per-side and the open v1 decision.** Every source that gives a split-stance dose gives it per leg. v1 coaching only supports the left leg leading (D15 near side), so the app has two options:
 - **Option A (recommended for honesty).** Keep `perSide: true`. Coach the left leg, then ask the user to repeat on the right without coaching ("not coached on this side"). The dose stays as published, and the session-time estimate stays correct.
-- **Option B.** Add right-side setup data (near side = right, right foot forward) so both sides are coached. This needs new fixtures and a plausibility check on the right side, and costs time before 27 Nov.
+- **Option B.** Add right-side setup data (near side = right, right foot forward) so both sides are coached. This needs new fixtures and a plausibility check on the right side, and costs recording and tuning time.
 
 Prescribing the left leg only (with `perSide: false`) would not match any published dose and would train one side only. It is not recommended. This is open question Q1.
 

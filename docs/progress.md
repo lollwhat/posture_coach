@@ -2,20 +2,22 @@
 
 One page for where the project stands. The plan itself is in [`requirements.md`](requirements.md) section 11.1 (D20), and decisions are in its section 0. Update this file whenever a PR merges or a week ends.
 
-Last updated: 28 Nov 2026 (per-rep spoken feedback, D34, #28). Deadline: 18 Dec 2026. No feature freeze (D25).
+Last updated: 28 Nov 2026 (plan changed to ordered stages, D35). Deadline: submission about 18 Dec 2026. No feature freeze (D25).
 
 Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cut (decision in brackets)
 
-## 1. Week status
+## 1. Stage status
 
-| Week | Status | Exit criterion | Delivered by |
+Stages are in `requirements.md` 11.1 (D35): an ordered list with no dated targets, and UAT last. The only fixed date is submission (about 18 Dec 2026).
+
+| Stage | Status | Exit criterion | Delivered by |
 | --- | --- | --- | --- |
-| Before re-plan (26 Oct–16 Nov) | ✅ | Pose pipeline core and rule engine | PRs #1–#6 |
-| 1 (16–22 Nov) | ✅ build · ⬜ content | Coaching runs end to end on the iPhone for wall slide and split squat | PRs #7–#9; guards and tests PRs #10–#12. Not done: red-flag questions and dosage drafted from published sources |
-| 2 (23–29 Nov) | 🟡 | O1 and O2 measured; one cue per exercise working on fixtures (D26) | Flow, right side and 1-set start merged (#17, #19); sourced red-flag questions (#18); posture check spike run (#21–#23, D31). Not done: O1, O2, thresholds and cues |
-| 3 (30 Nov–6 Dec) | ⬜ | Evaluation data collected (UAT with 3 participants, O3 labels); Android smoke test | |
-| 4 (7–13 Dec) | ⬜ | Report draft | |
-| 5 (14–18 Dec) | ⬜ | Submitted | |
+| 1. Core app and flow | ✅ | Full flow runs on the iPhone | PRs #1–#25; smoke check (Part A, 19 checks) passed on the iPhone 28 Nov |
+| 2. Cues and measurement | 🟡 | Both cues merged with held-out results; O1, O2 and O6 measured | Wall slide cue (#30; checked on the iPhone 28 Nov). In progress: split squat cue. Not done: O1 knee-angle check, O2 cue latency, O6 multi-day run |
+| 3. Remaining features | ⬜ | Agreed feature list merged and checked on the iPhone | |
+| 4. Device checks | ⬜ | iPhone and Android pass the smoke checklist | |
+| 5. UAT (O4), last | ⬜ | Task completion recorded for 3 participants | |
+| 6. Analysis and report | ⬜ | Submitted | |
 
 ## 2. Requirements tracking
 
@@ -145,7 +147,7 @@ In priority order. Device-only behaviour stays a manual check.
 | Step | When | Covers |
 | --- | --- | --- |
 | ✅ Property tests for coaching maths: angles in [0, 180] or `null` (never NaN), a mirrored buffer converts to the same frame as an un-mirrored one, EMA gives the same result for one long gap or several short ones (constant target), rep state machine needs both thresholds and ignores jitter (hysteresis). 16 planted bugs: new tests caught 16/16, the existing suites 15/16 (missed: no clamp before `acos`, so a straight limb could read NaN) | Done 20 Nov (#13) | PP-3, PP-4, FC-6 (adds evidence; the fixture criteria for PP-3 and FC-6 still stand) |
-| Fixture regression: replay recorded fixtures through `CoachingSession` and assert hand-counted reps, holds and form-rule triggers | As fixtures are recorded (week 2) | FC-2–FC-6, O1, O3 |
+| Fixture regression: replay recorded fixtures through `CoachingSession` and assert hand-counted reps, holds and form-rule triggers | As fixtures are recorded (stage 2) | FC-2–FC-6, O1, O3 |
 | ✅ Storage contract tests: one suite (19 tests) on the in-memory fake and the SQLite store (sqflite_common_ffi), plus SQLite-only checks; round-trip of every entity, history order, rep-level flags, rule-table version, delete leaving no rows and no stored text in the file, settings cleared. Planted bugs: store 30/30, app wiring 16/16, review fixes 5/5, every test failing on at least one | Done 20 Nov (#15) | HE-1, HE-3, NF-5, FC-7, RE-5 |
 | Written device smoke checklist (camera, overlay alignment, voice cues, live reps, red flag to advice, delete data), run on the iPhone and Android with date and result recorded here | Week 3 | NF-1, NF-9, NF-12, NF-13 |
 
@@ -175,3 +177,4 @@ In priority order. Device-only behaviour stays a manual check.
 - **27 Nov (content release):** Shipped content set to provisional so a normal or profile build passes the placeholder gate (D19; the gate is unchanged). Dosage from docs/content/dosage-research.md: wall slide and split squat, 1 set of 10 (D30), 30 s rest, minSets 1; wall slide is strengthening (Q2). Push-up plus, W-pull, glute bridge and hip flexor stretch removed from the catalogue and base programmes (D22, D26). Timing values are developer estimates (RE-4), to be replaced in UAT. Rule table 0.4.0, questionnaire 0.6.0. Still not reviewed by a physiotherapist (D21). Verified: dart test, flutter analyze, flutter test; device: not run.
 - **28 Nov:** Six wall slide takes (iPhone 16 Plus, front camera) committed as fixtures, notes added from the developer's confirmation and walk-to-phone tails trimmed. Setup text now matches the script's start (upper arms at shoulder height, forearms up the wall; PP-1). Rep levels re-derived from tuning takes 1, 3, 5 (top 1.05, bottom 1.35): every take counts 11/11; the 26 Oct take (other start position) counts 0. `uneven_elbow_height` set from tuning takes only (0.19, held 200 ms, cool-down 4000 ms, active at the top too). First O3 result on held-out takes 2, 4, 6: caught 8/9, 0/15 on good reps, 5/9 on half-range reps, κ 0.60 (0.31–0.89). `partial_range` stays disabled: the half-range reps reached nearly full height. Frame rate 24.9 fps (O2). Device: not run.
 - **28 Nov:** iPhone check of the wall slide cue (#30, profile build): normal reps counted correctly from the forearms-up start, and "keep your elbows level" fired on deliberately uneven reps. Half-height reps tried once: not counted as reps and no false "keep your elbows level" cue (held-out data had 5/9 false cues on them, so one try does not rule it out); a user doing only half reps hears nothing (no half-range cue, D26).
+- **28 Nov:** Plan changed to ordered stages with no dated targets; UAT moves to the end, once the product is finished (D35).

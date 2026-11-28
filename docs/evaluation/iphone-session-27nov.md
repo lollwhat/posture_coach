@@ -1,6 +1,6 @@
 # iPhone session plan, 27–28 Nov 2026
 
-One sitting, about 2.5 hours, split into four parts. Part A finds bugs before UAT (week of 30 Nov). Parts B and C produce the data for the research question (D26): the recordings that set and test the first form cues (O3), and the angle accuracy check (O1). Part D is the daily posture capture (O6).
+One sitting, about 2.5 hours, split into four parts. Part A finds bugs before UAT. Parts B and C produce the data for the research question (D26): the recordings that set and test the first form cues (O3), and the angle accuracy check (O1). Part D is the daily posture capture (O6).
 
 Do the parts in order. If time runs short, finish A and B today and do C tomorrow.
 

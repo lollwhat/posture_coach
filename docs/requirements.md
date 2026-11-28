@@ -46,6 +46,7 @@ v0.3 (16 Nov 2026): re-plan after a two-week gap (D20–D23). The supervisor app
 | D32 | Keep the wall slide and split squat for v1; no swap or addition. The split squat is described as general hip and leg strengthening, never as a pelvic-tilt exercise; region labels stay "Shoulders and upper back" and "Hips". The copy guard is extended to block posture-improvement claims ("improve your posture", "better posture" and similar) while allowing neutral wording such as "posture check" and "head angle" | Agreed 27 Nov | Evidence review `docs/content/exercise-evidence.md` (PR #20): no single exercise has been shown to change posture; no alternative has better evidence for pelvic tilt; a swap would need new recordings and thresholds and would not improve the evidence |
 | D33 | How a form-cue threshold is chosen from the tuning takes (D26): every rep without the cue's target fault counts as negative, including reps with a different deliberate fault; the threshold with the highest Youden's J (catch rate minus share of negative reps flagged) is chosen, ties going to fewer flagged negatives. Held-out figures still report ordinary reps (D26 b) and other-fault reps separately | Agreed 27 Nov (developer's choice: the stricter option) | Fewer needless cues; a cue that fires on another fault is still a cue the user did not need. Fixed before any tuning take is analysed. Tool: `docs/evaluation/analysis-tool.md` |
 | D34 | Per-rep spoken feedback for rep exercises: form cues are decided once per rep, when it completes, never mid-rep. A faulty rep gets a full correction straight away (attention word "Wait", the problem, the fix); the same fault on the next rep gets a shorter repeat form; after 3 corrections of one fault in a row it stays quiet for the rest of the set (flags still recorded); the rep after a correction gets "That's it." once if the fault is gone, only if the rule could measure that rep and no fault at all was flagged on it. Faults that alternate (A, B, A, B) get a full correction each rep and never go quiet. Only the highest-priority fault is spoken. A cue replaces the rep count on that rep, rep counts never cut off a cue, and a cue on the last rep is spoken with "N. Done." and without "Wait", since there is no next rep to pause for (developer's choice, 28 Nov). Timed cool-downs (FC-5) now apply to hold exercises only. Wording from `docs/content/cue-wording-research.md` | Agreed 27 Nov (developer's design; repeat limit of 3 from the research, a design choice to check in UAT) | The user hears every correction before the next rep and learns whether the fix worked; feedback after good attempts supports learning (Chiviacowsky and Wulf, 2007). Not checked on the iPhone yet: whether users pause at "Wait" and whether speech fits between reps |
+| D35 | No dated plan: the remaining work is an ordered list of stages (11.1), not weekly deadlines. UAT (O4) runs last, once the product is finished, so participants test the finished app. The only fixed date is the university's submission deadline (about 18 Dec 2026) | Agreed 28 Nov (developer's decision) | Dated weekly targets kept slipping and forced UAT onto an unfinished app; replaces the week table of D20 and the 30 Nov priority in D25 |
 
 ## 1. Introduction
 
@@ -349,22 +350,18 @@ O3 follows the design of a published validation of a commercial motion coach, wh
 
 ## 11. Increments, risks and open items
 
-### 11.1 Requirements by increment
+### 11.1 Remaining work, in order (D35)
 
-Current status per week and per requirement: [`progress.md`](progress.md).
+Current status per stage and per requirement: [`progress.md`](progress.md). The dated week plan of 16 Nov (D20) was replaced on 28 Nov by this ordered list; what landed when is in the progress log. Each stage starts when the one before it meets its exit criterion, except where noted. The only fixed date is the submission deadline (about 18 Dec 2026).
 
-Plan as of 16 Nov 2026 (D20), replacing the 26 Oct plan. Done so far: Increment 1 steps 1 to 3b (PRs #1–#5) and the Increment 2 rule engine (PR #6); Week 1 build (PRs #7–#9: onboarding, intake and programme screens with the placeholder guard, live coaching screen, split squat re-record, programme connected to coaching and verified on the iPhone); architecture guard tests and pre-commit hook (PR #10).
-
-| Week | Build | Evaluation and report | Exit criterion |
-| --- | --- | --- | --- |
-| 1 (16–22 Nov) | Re-record split squat (D15); live coaching screen (FC-1, FC-4, FC-5, PP-1, PP-2, PP-5); onboarding and intake screens with the placeholder guard (ON-1–4, IQ-1–4, D19) | Draft red-flag questions and dosage from published sources | Coaching runs end to end on the iPhone for wall slide and split squat |
-| 1–2 (20–27 Nov) | Red-flag action levels and sourced questions (D27); shorter flow and clear finish (D28); split squat right side (D29); start at 1 set with a "How did that feel?" step (D30) | Developer chooses red-flag questions and levels from `docs/content/red-flag-research.md` | Red-flag content and flow changes merged before UAT |
-| 2 (23–29 Nov) | O1 angle baseline and O2 with coaching running; thresholds set and one dependable cue per exercise (D26); history and delete-data (HE-1, HE-3) | Start the design chapters | O1 and O2 measured; one cue per exercise working on fixtures |
-| 3 (30 Nov–6 Dec) | Android smoke test (NF-12); bug fixes; remaining features if needed (D25) | UAT with 3 participants (O4); record and label the developer's reps (O3) | Evaluation data collected |
-| 4 (7–13 Dec) | Bug fixes only | Analyse results; write the report | Report draft |
-| 5 (14–18 Dec) | None | Finish the report; presentation | Submitted |
-
-Amended 26–27 Nov (D31): week 2 adds the posture check spike (done: #21–#23) and a multi-day 3-capture run (27–29 Nov, O6); the wall slide cue comes first, with split squat takes recorded in the same session and its cue tuned after. Week 3 adds the user-facing posture check (HE-5: snapshot, plus a trend only if O6 passes) and includes it in the UAT task list.
+| Stage | Work | Exit criterion |
+| --- | --- | --- |
+| 1. Core app and flow | Pose pipeline, rule engine, onboarding, intake with red flags, programme, live coaching, history and delete-data, D27–D30 flow changes, sourced content (PRs #1–#25) | Done: full flow runs on the iPhone |
+| 2. Cues and measurement | One dependable cue per exercise (D26): wall slide uneven elbows, split squat partial depth, each tuned and held-out tested (O3, D33); O1 knee-angle check; O2 frame rate and cue latency; O6 multi-day posture run | Both cues merged with held-out results; O1, O2 and O6 measured |
+| 3. Remaining features | Posture check screen (HE-5: snapshot, plus a trend only if O6 passes, D31); polish found in device checks (for example cue text in history, Back keeping a set); known issues the developer chooses to fix | Feature list agreed by the developer is merged and checked on the iPhone |
+| 4. Device checks | Written smoke checklist on the iPhone and the Android phone (NF-1, NF-9, NF-12, NF-13) | Both phones pass, or failures are fixed or recorded |
+| 5. UAT (O4), last | 3 participants on the finished app, following the task list (including the posture check); fictional red-flag scenario | Task completion recorded per participant |
+| 6. Analysis and report | Analyse O1–O6; write and submit the report; presentation | Submitted |
 
 ### 11.2 Key risks
 
@@ -380,16 +377,16 @@ Amended 26–27 Nov (D31): week 2 adds the posture check spike (done: #21–#23)
 
 - [x] Supervisor approval of the pivot (D1)
 - [x] Choose the local storage package: `sqflite` (D24)
-- [ ] Choose red-flag questions and their action levels (D27) and the dosage for wall slide and split squat from `docs/content/` research (drafted 20 Nov); set form thresholds from the baseline
+- [ ] Choose red-flag questions and their action levels (D27) and the dosage for wall slide and split squat from `docs/content/` research; set form thresholds from the baseline
 - [ ] Confirm the local emergency step for urgent red-flag advice (Malaysia, D27)
 - [ ] Set form-rule thresholds after the Increment 1 baseline
 - [x] Decide wall slide camera view: front view (spike, 26 Oct)
 - [ ] Update IR problem statements and objectives to match this spec (and D31: the posture check stands in for the IR's movement screening objective)
 - [ ] Tell the supervisor about D31 and the spike result
-- [ ] Multi-day posture run, one 3-capture check a day, 27–29 Nov (O6)
+- [ ] Multi-day posture run, one 3-capture check a day on at least 3 days (O6)
 - [ ] Record wall slide takes (tuning and held-out) and split squat takes in one session; set the wall slide cue first (D26, D31)
-- [ ] Recruit 3 UAT participants for the week of 30 Nov; check with the supervisor whether a second rater labelling video of the developer (O3) needs any approval
+- [ ] Recruit 3 UAT participants for stage 5 (D35); check with the supervisor whether a second rater labelling video of the developer (O3) needs any approval
 - [ ] Replace the placeholder programme content in `assets/programme/` (red-flag questions, hips emphasis question, dosage, base programmes, rules, reason wording) with sourced content (D21); the list is in PR #6
 - [x] Build the placeholder guard with the intake screens (D19, PR #7)
-- [x] Re-plan the remaining weeks and set the v1 exercise list (D20, D22)
+- [x] Re-plan the remaining work and set the v1 exercise list (D20, D22; ordered stages, D35)
 - [x] Set up CI to run `coach_core` tests on every push (NF-10, PR #3); architecture guards and pre-commit hook added (PR #10)

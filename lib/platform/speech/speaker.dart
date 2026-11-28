@@ -10,9 +10,17 @@ abstract interface class Speaker {
   Future<void> dispose();
 }
 
+/// A [Speaker] that reports when the engine actually starts speaking, for
+/// the O2 speech-delay log (NF-2).
+abstract interface class SpeechStartReporter {
+  /// Called with the text of an utterance when the engine starts playing
+  /// it; `null` stops reporting.
+  set onSpeechStart(void Function(String text)? callback);
+}
+
 /// [Speaker] backed by the platform's text-to-speech engine. On iOS this is
 /// `AVSpeechSynthesizer`, which runs on the device.
-class TtsSpeaker implements Speaker {
+class TtsSpeaker implements Speaker, SpeechStartReporter {
   TtsSpeaker() {
     // Play through the silent switch, and mix with other audio.
     _ready = _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [
@@ -22,12 +30,25 @@ class TtsSpeaker implements Speaker {
     // only from our own stop() in say(), and a late cancel callback for the
     // utterance being replaced must not mark the new one as finished.
     _tts
+      ..setStartHandler(() {
+        if (_currentText case final text?) _onSpeechStart?.call(text);
+      })
       ..setCompletionHandler(() => _speakingSince = null)
       ..setErrorHandler((_) => _speakingSince = null);
   }
 
   final _tts = FlutterTts();
   late final Future<void> _ready;
+
+  void Function(String text)? _onSpeechStart;
+
+  /// The text last passed to the engine: the one a start report is for,
+  /// since say() stops the previous utterance first.
+  String? _currentText;
+
+  @override
+  set onSpeechStart(void Function(String text)? callback) =>
+      _onSpeechStart = callback;
 
   /// When the current utterance started, or `null` when nothing is
   /// playing. Set before speak() so a call made straight after also sees it.
@@ -50,6 +71,7 @@ class TtsSpeaker implements Speaker {
     if (!interrupt && _speaking) return;
     await _tts.stop();
     final started = _speakingSince = DateTime.now();
+    _currentText = text;
     try {
       // 1 means the engine accepted the utterance (Android); iOS returns 1
       // too. Anything else means nothing will play.

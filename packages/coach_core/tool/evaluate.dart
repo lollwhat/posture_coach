@@ -31,6 +31,12 @@
 //   dart run tool/evaluate.dart fps <fixtures...>
 //     Frame rate per take and overall (O2).
 //
+//   dart run tool/evaluate.dart timing <timing logs...>
+//     Summarises O2 timing logs saved by a debug or recording build
+//     (Documents/timing/timing_*.json): speech delay median, P90 and max,
+//     camera start times, and fps per 10 s with min and median (NF-1,
+//     NF-2). See docs/evaluation/o2-timing.md.
+//
 // A take's set comes from its notes ("tuning" or "held-out", D26). With
 // --any-take, takes with neither word are accepted for a dry run and the
 // output says it is not a D26 result; a take in the wrong set is still
@@ -62,6 +68,8 @@ void main(List<String> args) {
         _angles(o);
       case 'fps':
         _fps(o);
+      case 'timing':
+        _timing(o);
       default:
         _usage();
     }
@@ -74,7 +82,7 @@ void main(List<String> args) {
 void _usage() {
   stderr.writeln(
     'Usage: dart run tool/evaluate.dart '
-    '<tune|evaluate|holds|angles|fps> [options] <fixtures...>\n'
+    '<tune|evaluate|holds|angles|fps|timing> [options] <files...>\n'
     'See the comment at the top of tool/evaluate.dart.',
   );
   exitCode = 64;
@@ -570,4 +578,23 @@ void _fps(Options o) {
       'cue latency (NF-2) cannot be measured from fixtures.',
     );
   stdout.write(out);
+}
+
+void _timing(Options o) {
+  final logs = <TimingLog>[];
+  for (final file in o.fixtureFiles()) {
+    try {
+      logs.add(
+        TimingLog.fromJson(
+          jsonDecode(file.readAsStringSync()) as Map<String, Object?>,
+          source: _name(file),
+        ),
+      );
+    } on FormatException catch (e) {
+      throw UsageError('${file.path}: ${e.message}');
+    } on TypeError {
+      throw UsageError('${file.path}: not a valid timing log');
+    }
+  }
+  stdout.write(TimingSummary(logs).toMarkdown());
 }

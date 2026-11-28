@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/foundation.dart';
@@ -238,6 +239,22 @@ class CoachingController extends Notifier<CoachingState> {
   int _windowCount = 0;
   Duration? _windowStart;
 
+  // O2 timing log (NF-1, NF-2): recording builds only, where
+  // [timingLogSinkProvider] is set. All times on [_timingClock].
+  TimingLogSink? _timingSink;
+  TimingRecorder? _timing;
+  final _timingClock = Stopwatch();
+
+  /// The frame being handled: when the app received its pose, and when
+  /// the camera delivered it (received time minus the pipeline's own
+  /// capture-to-result time).
+  Duration _frameReceivedAt = Duration.zero;
+  Duration _frameCapturedAt = Duration.zero;
+
+  /// What the end-of-set speech in [finish] is for, when the last rep
+  /// reached the target.
+  ({SpeechKind kind, int? rep})? _finishSpeech;
+
   bool get previewMirrored => _source.facing == CameraFacing.front;
 
   Widget buildPreview({Widget? overlay}) =>
@@ -247,8 +264,10 @@ class CoachingController extends Notifier<CoachingState> {
   CoachingState build() {
     _source = ref.read(poseSourceFactoryProvider)();
     _speaker = ref.read(speakerFactoryProvider)();
+    _startTimingLog();
     _sub = _source.events.listen(_onEvent);
     ref.onDispose(() {
+      _saveTimingLog();
       unawaited(_sub?.cancel());
       unawaited(_source.dispose());
       unawaited(_speaker.dispose());
@@ -266,6 +285,56 @@ class CoachingController extends Notifier<CoachingState> {
       step: privacySeen ? CoachingStep.setup : CoachingStep.cameraPrivacy,
     );
   }
+
+  void _startTimingLog() {
+    final sink = _timingSink = ref.read(timingLogSinkProvider);
+    if (sink == null) return;
+    _timingClock.start();
+    final timing = _timing = TimingRecorder(
+      exerciseId: args.exerciseId,
+      startedAt: DateTime.now(),
+      buildMode: kReleaseMode
+          ? 'release'
+          : kProfileMode
+          ? 'profile'
+          : 'debug',
+    );
+    if (_speaker case final SpeechStartReporter reporter) {
+      reporter.onSpeechStart = (text) =>
+          timing.speechStarted(text, _timingClock.elapsed);
+    }
+  }
+
+  /// Saves the timing log when the screen closes, so speech that starts
+  /// after the set ended ("8. Done.") is in it. Aggregates only (NF-4).
+  void _saveTimingLog() {
+    final timing = _timing, sink = _timingSink;
+    if (_speaker case final SpeechStartReporter reporter) {
+      reporter.onSpeechStart = null;
+    }
+    if (timing == null || sink == null || timing.isEmpty) return;
+    unawaited(
+      sink
+          .save(timing.fileName, jsonEncode(timing.toJson()))
+          .catchError((Object e) => debugPrint('Timing log not saved: $e')),
+    );
+  }
+
+  void _timeSpeech(
+    SpeechKind kind,
+    String text, {
+    int? rep,
+    bool last = false,
+  }) => _timing?.speechRequested(
+    SpeechTiming(
+      kind: kind,
+      text: text,
+      rep: rep,
+      lastRep: last,
+      capturedAt: _frameCapturedAt,
+      decidedAt: _frameReceivedAt,
+    ),
+  );
 
   /// Leaves the camera-privacy step for the setup step, and stores that the
   /// user has seen it so it is not shown again.
@@ -302,6 +371,7 @@ class CoachingController extends Notifier<CoachingState> {
   Future<void> startLive() async {
     final exercise = state.exercise;
     if (exercise == null || state.step != CoachingStep.setup) return;
+    _timing?.cameraStartRequested(_timingClock.elapsed, trigger: 'setup');
     _coach = LiveCoach(exercise: exercise, nearSide: state.nearSide);
     state = state.copyWith(step: CoachingStep.live);
     await _startCameraAndGreet();
@@ -311,6 +381,7 @@ class CoachingController extends Notifier<CoachingState> {
   /// person has turned it on in Settings.
   Future<void> retryCamera() async {
     if (state.step != CoachingStep.live || !state.cameraDenied) return;
+    _timing?.cameraStartRequested(_timingClock.elapsed, trigger: 'retry');
     await _startCameraAndGreet();
   }
 
@@ -366,6 +437,7 @@ class CoachingController extends Notifier<CoachingState> {
   Future<void> onResumed() async {
     if (state.step != CoachingStep.live) return;
     latestFrame.value = null;
+    _timing?.cameraStartRequested(_timingClock.elapsed, trigger: 'resume');
     if (state.cameraDenied) {
       await _startCameraAndGreet();
     } else {
@@ -400,7 +472,14 @@ class CoachingController extends Notifier<CoachingState> {
       if (otherSide)
         otherSidePrompt(isHold: coach.exercise.movement is HoldDefinition),
     ];
-    if (spoken.isNotEmpty) unawaited(_speaker.say(spoken.join(' ')));
+    if (spoken.isNotEmpty) {
+      final text = spoken.join(' ');
+      if (_finishSpeech case (:final kind, :final rep)) {
+        _timeSpeech(kind, text, rep: rep, last: true);
+      }
+      unawaited(_speaker.say(text));
+    }
+    _finishSpeech = null;
     await _source.stop();
   }
 
@@ -420,14 +499,28 @@ class CoachingController extends Notifier<CoachingState> {
     final coach = _coach;
     if (coach == null || state.step != CoachingStep.live) return;
     final coaching = coach.stage == CoachStage.coaching;
+    final timing = _timing;
+    final now = timing == null ? Duration.zero : _timingClock.elapsed;
     switch (event) {
       case FrameDelivered(:final at):
         if (coaching) _stats.recordDelivered(at);
+        timing?.frameDelivered(now);
       case FrameDropped():
         if (coaching) _stats.recordDropped();
+        timing?.frameDropped(now);
       case FrameProcessed(:final at, :final latency, :final frame):
         if (coaching) {
           _stats.recordProcessed(at: at, latency: latency, frame: frame);
+        }
+        if (timing != null) {
+          timing.frameProcessed(
+            now,
+            hasPose: frame != null,
+            detectorLatency: latency,
+            coaching: coaching,
+          );
+          _frameReceivedAt = now;
+          _frameCapturedAt = now - (at - event.capturedAt);
         }
         final watch = Stopwatch()..start();
         _onFrame(coach, event.capturedAt, frame);
@@ -470,7 +563,10 @@ class CoachingController extends Notifier<CoachingState> {
       // not cut it off.
       _cueUntil = at + CoachingUi.cueShownFor;
       highlight.value = cue.highlight;
-      if (!reachedTarget) unawaited(_speaker.say(cue.text));
+      if (!reachedTarget) {
+        _timeSpeech(SpeechKind.cue, cue.text, rep: rep?.number);
+        unawaited(_speaker.say(cue.text));
+      }
     }
 
     switch (update.event) {
@@ -490,6 +586,7 @@ class CoachingController extends Notifier<CoachingState> {
       // Count aloud (NF-9), but never over a correction still being spoken
       // (D34). The last rep is counted in "N. Done." instead, so it is not
       // said twice.
+      _timeSpeech(SpeechKind.count, '${rep.number}', rep: rep.number);
       unawaited(_speaker.say('${rep.number}', interrupt: false));
     }
 
@@ -504,6 +601,13 @@ class CoachingController extends Notifier<CoachingState> {
     );
 
     if (reachedTarget) {
+      // Timed only when a rep or cue decided it (a hold's "Done." is not).
+      if (cue != null || rep != null) {
+        _finishSpeech = (
+          kind: cue != null ? SpeechKind.cue : SpeechKind.count,
+          rep: rep?.number,
+        );
+      }
       unawaited(
         finish(
           lead: [

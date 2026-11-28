@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
+import 'app/dev_tools.dart';
+import 'features/coaching/coaching_providers.dart';
 import 'features/history/history_providers.dart';
 import 'features/history/user_data_store.dart';
 import 'features/onboarding/onboarding_controller.dart';
@@ -61,6 +63,8 @@ Future<void> main() async {
         initialOnboardingProvider.overrideWithValue(onboarding),
         userDataStoreProvider.overrideWithValue(store),
         initialStoredDataProvider.overrideWithValue(stored),
+        // O2 timing log: `null` (none) unless a recording build (D10).
+        timingLogSinkProvider.overrideWithValue(devTimingLogSink()),
       ],
       child: const PostureCoachApp(),
     ),

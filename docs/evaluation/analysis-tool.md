@@ -75,6 +75,8 @@ dart run tool/evaluate.dart fps test/fixtures/recorded/
 
 For each take it gives the mean fps, the lowest whole second, the longest gap between frames, and the share of frames with a pose. Frames dropped while the detector was busy are not in the files. Cue latency (NF-2) can't be measured from fixtures.
 
+For dropped frames, long sets, camera start and cue latency, use the timing logs from a recording build instead: `dart run tool/evaluate.dart timing <logs...>`. The protocol is in [`o2-timing.md`](o2-timing.md).
+
 ## How the tool is checked
 
 - `test/evaluation/rule_statistic_equivalence_test.dart` runs the app's own `CoachingSession` with each candidate threshold written into the exercise data, on every committed recording. It checks that the tool's per-rep prediction matches the app's flags. It covers both comparison directions, per-rep and frame rules, and minimum durations of 0 to 800 ms.

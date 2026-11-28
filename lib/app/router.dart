@@ -296,6 +296,7 @@ class _CoachingRouteState extends ConsumerState<_CoachingRoute> {
         // Saving finishes in the background; the programme shows the set
         // at once.
         if (!_recorded) {
+          _recorded = true;
           ref
               .read(currentSessionProvider.notifier)
               .record(

@@ -6,3 +6,4 @@ export 'evaluation/angle_accuracy.dart';
 export 'evaluation/cue_evaluation.dart';
 export 'evaluation/frame_rate.dart';
 export 'evaluation/statistics.dart';
+export 'evaluation/timing_summary.dart';

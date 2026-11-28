@@ -54,6 +54,8 @@
       "coolDownMs": null,
       "priority": 1,
       "cue": "lower_further",
+      "repeatCue": "lower_further_again",
+      "confirmCue": "thats_it",
       "highlight": [
         {
           "point": "knee",
@@ -100,7 +102,9 @@
     }
   ],
   "cues": {
-    "lower_further": "Lower a little further, if it feels comfortable.",
+    "lower_further": "Wait, that one was shallow. Lower your back knee, if it's comfortable.",
+    "lower_further_again": "Wait. Back knee lower, if it's comfortable.",
+    "thats_it": "That's it.",
     "keep_chest_tall": "Keep your chest tall."
   }
 }

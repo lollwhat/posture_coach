@@ -58,6 +58,8 @@ final class FormRule {
     required this.coolDown,
     required this.priority,
     required this.cueId,
+    this.repeatCueId,
+    this.confirmCueId,
     required List<HighlightPoint> highlight,
     required this.status,
     required this.source,
@@ -70,9 +72,6 @@ final class FormRule {
       throw FormatException('Rule $id: threshold must be finite');
     }
     if (enabled) {
-      if (coolDown == null) {
-        throw FormatException('Rule $id: an enabled rule needs a cool-down');
-      }
       if (evaluation == RuleEvaluation.frame && minDuration == null) {
         throw FormatException(
           'Rule $id: an enabled frame rule needs a minimum duration',
@@ -111,6 +110,8 @@ final class FormRule {
         _ => throw FormatException('$t: "priority" must be an int'),
       },
       cueId: readString(json, 'cue', t),
+      repeatCueId: _optionalString(json, 'repeatCue', t),
+      confirmCueId: _optionalString(json, 'confirmCue', t),
       highlight: [
         for (final h in readList(json, 'highlight', t))
           switch (h) {
@@ -143,14 +144,28 @@ final class FormRule {
   /// How long a frame rule's condition must hold before it fires (FC-3).
   final Duration? minDuration;
 
-  /// Minimum time between two cues from this rule (FC-5).
+  /// Minimum time between two cues from this rule (FC-5). Used only where
+  /// cues are timed ([CueMode.timed], hold exercises), which require it; rep
+  /// exercises pace cues by rep instead (D34).
   final Duration? coolDown;
 
   /// Lower is more important; only the most important due cue is given.
   final int priority;
 
-  /// Key into the exercise's cue texts.
+  /// Key into the exercise's cue texts: the correction, spoken the first
+  /// time the fault is seen (D34).
   final String cueId;
+
+  /// The shorter correction for the same fault on the next rep (D34);
+  /// [cueId] is repeated when absent.
+  final String? repeatCueId;
+
+  /// Spoken once on the rep after a correction if the fault is gone (D34);
+  /// nothing is said when absent.
+  final String? confirmCueId;
+
+  /// Every cue key this rule uses.
+  Set<String> get cueIds => {cueId, ?repeatCueId, ?confirmCueId};
 
   /// Joints to highlight when the rule fires (FC-4).
   final List<HighlightPoint> highlight;
@@ -170,6 +185,13 @@ final class FormRule {
         (h) => h.side == SideSelector.near || h.side == SideSelector.far,
       );
 }
+
+String? _optionalString(Map<String, Object?> json, String key, String t) =>
+    switch (json[key]) {
+      null => null,
+      final String s => s,
+      _ => throw FormatException('$t: "$key" must be a string'),
+    };
 
 String _string(Object? v, String type) => switch (v) {
   final String s => s,

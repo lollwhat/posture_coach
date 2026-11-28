@@ -85,8 +85,9 @@ final class LiveCoachSettings {
   /// them as "not measurable".
   final Duration pauseAfter;
 
-  /// Minimum time between two spoken cues (FC-5), about the spoken length
-  /// of a cue, so cues never overlap.
+  /// Hold exercises only: minimum time between two spoken cues (FC-5),
+  /// about the spoken length of a cue, so cues never overlap. Rep exercises
+  /// give at most one cue per rep instead (D34).
   final Duration cueGap;
 }
 

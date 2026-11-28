@@ -8,7 +8,9 @@ import 'plausibility.dart';
 
 /// Runs one exercise over a stream of raw pose frames: plausibility check
 /// (side views), EMA smoothing, driver measurement, rep counting or hold
-/// timing, and form rules with cues and per-rep flags.
+/// timing, and form rules with cues and per-rep flags. Rep exercises cue
+/// once per rep, at its end ([CueMode.perRep], D34); holds cue as rules fire
+/// ([CueMode.timed]).
 ///
 /// Frames go in raw, in capture order, straight from the adapter. A side-view
 /// frame that fails the plausibility check (its depth order disagrees with
@@ -39,6 +41,10 @@ final class CoachingSession {
         cueTexts: exercise.cues,
         context: context,
         cueGap: cueGap,
+        mode: switch (exercise.movement) {
+          RepCycle() => CueMode.perRep,
+          HoldDefinition() => CueMode.timed,
+        },
       ),
       _reps = switch (exercise.movement) {
         final RepCycle c => RepCounter(c),

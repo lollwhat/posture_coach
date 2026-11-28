@@ -6,12 +6,12 @@
     "steps": [
       "Prop the phone upright, about 2 metres away, so the picture shows you from above your raised hands down to your knees.",
       "Stand with your back against a wall, facing the phone.",
-      "Start with your elbows bent and your hands at about shoulder height, forearms against the wall."
+      "Start with your upper arms out to the sides at shoulder height, elbows bent and forearms flat against the wall."
     ]
   },
   "movement": {
     "type": "reps",
-    "notes": "Driver: how far the wrists are above the shoulders (mean of both sides), in shoulder widths. Top is the start position (arms low); bottom is the far end of the slide (arms raised).",
+    "notes": "Driver: how far the wrists are above the shoulders (mean of both sides), in shoulder widths. Top is the start position (upper arms at shoulder height, forearms up the wall); bottom is the far end of the slide (arms raised).",
     "driver": {
       "type": "verticalOffset",
       "points": [
@@ -21,16 +21,17 @@
       "side": "mean"
     },
     "direction": "increasing",
-    "topLevel": 0.2,
-    "bottomLevel": 0.3,
+    "topLevel": 1.05,
+    "bottomLevel": 1.35,
     "status": "provisional",
-    "source": "Increment 1 baseline fixtures, 26 Oct 2026, developer only (wall_slide_front_v1, front camera). Rep detection only, not a form threshold."
+    "source": "Developer baseline, 28 Nov 2026, tuning takes 1, 3 and 5 only (wall_slide_front_v1, front camera, script start position; D26). Between reps the driver stayed at or below 0.90 and the lowest scripted rep peaked at 1.52 shoulder widths, so the margins are 0.15 at the top and 0.17 at the bottom. Held-out takes 2, 4 and 6 were not used. The 26 Oct take started with the hands at shoulder height (driver about 0 to 0.5) and is not counted with these levels. Rep detection only, not a form threshold."
   },
   "rules": [
     {
       "id": "uneven_elbow_height",
       "evaluation": "frame",
       "activePhases": [
+        "top",
         "descending",
         "bottom",
         "ascending"
@@ -47,9 +48,9 @@
         }
       },
       "comparison": "greaterThan",
-      "threshold": null,
-      "minDurationMs": null,
-      "coolDownMs": null,
+      "threshold": 0.19,
+      "minDurationMs": 200,
+      "coolDownMs": 4000,
       "priority": 1,
       "cue": "keep_elbows_level",
       "highlight": [
@@ -63,7 +64,7 @@
         }
       ],
       "status": "provisional",
-      "source": "TODO(threshold): source needed. Set from the developer's baseline (O1) and cited literature (D21); disabled until then. Increment 1 fixtures (26 Oct 2026) show the fault is visible in front view; those pixel figures are not a threshold."
+      "source": "Developer baseline, 28 Nov 2026, tuning takes 1, 3 and 5 only (wall_slide_front_v1, front camera; D21, D26). Absolute left-right difference in shoulder-to-elbow height, in shoulder widths, held for 200 ms, in every phase but waiting. The top phase is included because the uneven reps differed mainly in the lower part of the slide: with the arms above the 28 Nov top level only, good and uneven reps overlapped (best Youden J 0.11). With top included, the 15 good reps peaked at 0.09 to 0.18 (the developer's natural asymmetry) and 8 of the 9 uneven reps at 0.20 to 0.60, so 0.19 leaves a margin of about 0.01 to 0.02 on each side. The first half-range rep after the uneven reps also exceeded it on all three takes (0.28 to 0.59), from the change between segments. minDurationMs 200 is 5 frames at 25 fps, to ignore single-frame spikes (FC-3), and was fixed against the shortest phase above the top level (0.56 s), so it is shorter still than the whole active window now that top is included; coolDownMs 4000 is about three and a half of the shortest rep periods (1.12 s), so the cue is not repeated every rep (FC-5). Both were fixed before the threshold was tuned. Held-out takes 2, 4 and 6 were not used (docs/evaluation/o3-wall-slide.md). Not a clinical threshold."
     },
     {
       "id": "partial_range",
@@ -98,7 +99,7 @@
         }
       ],
       "status": "provisional",
-      "source": "TODO(threshold): source needed. Set from the developer's baseline (O1) and cited literature (D21); disabled until then."
+      "source": "TODO(threshold): source needed. Set from the developer's baseline (O1) and cited literature (D21); disabled until then. Finding, 28 Nov 2026 tuning takes 1, 3 and 5: the scripted half-range reps still reached nearly full height (rep maximum 1.68 to 1.82 shoulder widths, against 1.52 to 1.86 on good reps), and the shortened range showed at the start of the slide instead (lowest point 0.65 to 0.90, against 0.02 to 0.70). A rep maximum cannot separate them, so this rule stays disabled."
     }
   ],
   "cues": {

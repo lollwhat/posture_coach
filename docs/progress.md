@@ -2,7 +2,7 @@
 
 One page for where the project stands. The plan itself is in [`requirements.md`](requirements.md) section 11.1 (D20), and decisions are in its section 0. Update this file whenever a PR merges or a week ends.
 
-Last updated: 27 Nov 2026 (after PR #23; posture check direction D31 and its repeatability spike). Deadline: 18 Dec 2026. No feature freeze (D25).
+Last updated: 28 Nov 2026 (wall slide takes of 28 Nov: rep levels, uneven-elbow cue and first O3 result). Deadline: 18 Dec 2026. No feature freeze (D25).
 
 Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cut (decision in brackets)
 
@@ -57,7 +57,7 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | --- | --- | --- | --- | --- | --- |
 | PP-1 | M | ✅ | #8 | device | Setup text is data; must say "phone upright" and leading foot (D15) |
 | PP-2 | M | ✅ | #8 | unit, device | Framing gate (1 s, provisional) |
-| PP-3 | M | ✅ | #5, #13 | unit, fixture, property | Property: time-based EMA (same position for one long gap or split frames, constant target), no overshoot, unmeasurable frames leave no trace |
+| PP-3 | M | ✅ | #5, #13 | unit, fixture, property | Fixture criterion since 28 Nov: angle jitter (mean squared second difference) below 0.6 × raw on every recorded fixture; the step metric failed on full-range wall slides (real motion). Looser than before: a smoother with τ = 40 ms passes, 20 ms fails (shipped 80 ms). Property: time-based EMA (same position for one long gap or split frames, constant target), no overshoot, unmeasurable frames leave no trace |
 | PP-4 | M | ✅ | #5, #13 | unit (hand-calculated vectors), property | Property: angles null or in [0, 180] (never NaN), match an atan2 reference, invariant under move/scale/rotate/mirror; a mirrored buffer converts to the same frame as an un-mirrored one |
 | PP-5 | M | ✅ | #8 | unit, device | 2 s timeout, provisional |
 | PP-6 | S | ⬜ | | | Cut first if time runs short (D23) |
@@ -67,11 +67,11 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | ID | Pri | Status | PR | Verified | Notes |
 | --- | --- | --- | --- | --- | --- |
 | FC-1 | M | ✅ | #2, #8 | device | Portrait only (D23) |
-| FC-2 | M | 🟡 | #5 | unit (synthetic thresholds) | Evaluator built; **every shipped threshold is empty**, so no rule fires until week 2 |
+| FC-2 | M | 🟡 | #5 | unit (synthetic thresholds), fixture (wall slide uneven elbows, 28 Nov takes) | Wall slide `uneven_elbow_height` has a threshold (0.19, developer baseline 28 Nov); split squat `partial_depth` and wall slide `partial_range` still empty |
 | FC-3 | M | 🟡 | #5 | unit | Same as FC-2 |
-| FC-4 | M | 🟡 | #8 | device (debug-only thresholds) | Cue path works; needs real thresholds |
-| FC-5 | M | 🟡 | #5, #8 | unit, device (debug) | Same as FC-4 |
-| FC-6 | M | 🟡 | #5, #8, #9, #13, #17 | fixture (11/11 on 3 takes), device (2/2 and 8/8), property (rep counter vs reference model, hysteresis, null frames), widget (split squat left side to its target on a recorded take, then the right-side step) | Reps done; hold timer built but no hold exercise in data yet; rear-camera take skipped (D14). Split squat: left side counted, right side self-paced and self-reported with Done or Skip, no timer (D29); after Skip the main action moves on to the next set, exercise or Finish session; not checked on the iPhone yet |
+| FC-4 | M | 🟡 | #8 | device (debug-only thresholds), widget (shipped uneven-elbow cue on a recorded take) | Cue path works; wall slide uneven elbows has a real threshold since 28 Nov, not yet heard on the iPhone; split squat still needs one |
+| FC-5 | M | 🟡 | #5, #8 | unit, device (debug) | Wall slide uneven-elbow cool-down 4000 ms (about 3 reps); not heard on the iPhone yet |
+| FC-6 | M | 🟡 | #5, #8, #9, #13, #17 | fixture (11/11 on 3 split squat takes; wall slide 11/11 on all six 28 Nov takes, held-out 33/33, with levels 1.05/1.35 from tuning takes only), device (2/2 and 8/8), property (rep counter vs reference model, hysteresis, null frames), widget (split squat left side to its target on a recorded take, then the right-side step) | Reps done; hold timer built but no hold exercise in data yet; rear-camera take skipped (D14). Split squat: left side counted, right side self-paced and self-reported with Done or Skip, no timer (D29); after Skip the main action moves on to the next set, exercise or Finish session; not checked on the iPhone yet |
 | FC-7 | M | ✅ | #5, #9, #15, #17 | unit, device (in memory), contract (fake and SQLite), widget | Each rep stored with the rule ids that fired, in rule order; shown in history. A split squat set is stored, with its coached side, as soon as the left side ends; Done then adds the right side as self-reported in its own table, with no reps or form events. Skip stores nothing for the right side (D29). Form cues on such a set are labelled with the tracked side. Stored flags not yet checked on the iPhone (needs thresholds and the device check) |
 | FC-8 | S | ⬜ | | | Cut first if time runs short (D23) |
 
@@ -108,8 +108,8 @@ Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cu
 | Obj | Status | Notes |
 | --- | --- | --- |
 | O1 angle accuracy | ⬜ | Week 2 |
-| O2 real time | 🟡 | fps checked on short runs; cue latency not measured |
-| O3 form agreement | ⬜ | Week 3: developer's own reps vs developer's labels (D21); research question reframed to match (D26) |
+| O2 real time | 🟡 | 28 Nov wall slide takes (recording mode): 24.9 fps mean, lowest second 24 (docs/evaluation/o3-wall-slide.md); cue latency not measured |
+| O3 form agreement | 🟡 | Wall slide uneven elbows, held-out takes 2, 4, 6: caught 8/9, cues on good reps 0/15, on half-range reps 5/9, κ 0.60 (95% CI 0.31–0.89), developer only (D21; docs/evaluation/o3-wall-slide.md). Split squat partial depth not done |
 | O4 usability | ⬜ | Week 3: UAT with 3 participants; SUS deferred (D21) |
 | O5 rule engine safe | ✅ | PRs #6, #12: every red-flag path and rule entry tested; property tests caught 8/8 planted gate bugs (earlier tests 3/8) |
 
@@ -172,3 +172,4 @@ In priority order. Device-only behaviour stays a manual check.
 - **27 Nov:** Multi-day posture run starts: one 3-capture check a day, 27 to 29 Nov.
 - **27 Nov (later):** Copy guard blocks posture-improvement claims (D32): "improve(s/d) your posture", "better posture", "posture correction", and "for rounded shoulders" or "for pelvic tilt" as a purpose. Negated and question forms stay allowed; "posture check", "head angle" and "your posture over time" have allow-tests. Shown failing on planted copy in an asset and in a Dart string; real tree passes.
 - **27 Nov (content release):** Shipped content set to provisional so a normal or profile build passes the placeholder gate (D19; the gate is unchanged). Dosage from docs/content/dosage-research.md: wall slide and split squat, 1 set of 10 (D30), 30 s rest, minSets 1; wall slide is strengthening (Q2). Push-up plus, W-pull, glute bridge and hip flexor stretch removed from the catalogue and base programmes (D22, D26). Timing values are developer estimates (RE-4), to be replaced in UAT. Rule table 0.4.0, questionnaire 0.6.0. Still not reviewed by a physiotherapist (D21). Verified: dart test, flutter analyze, flutter test; device: not run.
+- **28 Nov:** Six wall slide takes (iPhone 16 Plus, front camera) committed as fixtures, notes added from the developer's confirmation and walk-to-phone tails trimmed. Setup text now matches the script's start (upper arms at shoulder height, forearms up the wall; PP-1). Rep levels re-derived from tuning takes 1, 3, 5 (top 1.05, bottom 1.35): every take counts 11/11; the 26 Oct take (other start position) counts 0. `uneven_elbow_height` set from tuning takes only (0.19, held 200 ms, cool-down 4000 ms, active at the top too). First O3 result on held-out takes 2, 4, 6: caught 8/9, 0/15 on good reps, 5/9 on half-range reps, κ 0.60 (0.31–0.89). `partial_range` stays disabled: the half-range reps reached nearly full height. Frame rate 24.9 fps (O2). Device: not run.

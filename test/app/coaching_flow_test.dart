@@ -23,7 +23,7 @@ void main() {
   final wallSlide = PoseFixture.decode(
     File(
       'packages/coach_core/test/fixtures/recorded/'
-      'wall_slide_front_v1_front_developer_20261026T094037Z.json',
+      'wall_slide_front_v1_front_developer_20261128T085543Z.json',
     ).readAsStringSync(),
   );
   PoseFrame at(PoseFrame f, Duration t) => PoseFrame(
@@ -116,7 +116,9 @@ void main() {
     // One Start coaches one set of the two prescribed.
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('done_wall_slide'))).data,
-      'Set 1 of 2 done: 8 reps',
+      // Take 1 (28 Nov 2026): reps 7 and 8 have uneven elbows, and the
+      // shipped uneven-elbow cue flags them (recorded_wall_slide_28nov_test).
+      'Set 1 of 2 done: 8 reps, 2 with a form cue',
     );
     expect(find.text('Start set 2'), findsOneWidget);
     expect(

@@ -46,7 +46,17 @@ void main() {
     test('rep levels are provisional and say where they came from', () {
       for (final e in table.exercises.values) {
         expect(e.movement.status, ThresholdStatus.provisional, reason: e.id);
-        expect(e.movement.source, contains('Increment 1 baseline'));
+        // Names a baseline and the date it was measured, e.g. "Increment 1
+        // baseline fixtures, ... 17 Nov 2026" or "Developer baseline,
+        // 28 Nov 2026".
+        expect(e.movement.source, contains('baseline'), reason: e.id);
+        expect(
+          e.movement.source,
+          matches(
+            RegExp(r'\b\d{1,2} [A-Z][a-z]{2} 20\d\d\b|\b20\d\d-\d\d-\d\d\b'),
+          ),
+          reason: e.id,
+        );
       }
     });
   });

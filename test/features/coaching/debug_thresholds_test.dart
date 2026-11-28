@@ -10,19 +10,40 @@ import 'package:posture_coach/features/coaching/debug_thresholds.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('a normal build has no debug thresholds, so no shipped rule can '
-      'fire', () async {
+  // Guard: in a normal build, no rule without a sourced threshold can fire.
+  // A rule with `threshold: null` stays disabled, and a rule whose source
+  // still says `TODO(threshold)` must not have a threshold. Since 28 Nov
+  // 2026 the one enabled rule is wall_slide.uneven_elbow_height, because its
+  // source names the developer baseline and its date (D21, D26).
+  test('a normal build has no debug thresholds, and no rule without a '
+      'sourced threshold can fire', () async {
     expect(kDebugThresholds, isEmpty);
     expect(kDebugThresholdsEnabled, isFalse);
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final table = await container.read(exerciseTableProvider.future);
     expect(table.exercises.keys, containsAll(['wall_slide', 'split_squat']));
+    final sourced = RegExp(
+      r'baseline.*(\b\d{1,2} [A-Z][a-z]{2} 20\d\d\b|\b20\d\d-\d\d-\d\d\b)',
+    );
+    final enabled = <String>[];
     for (final e in table.exercises.values) {
       for (final r in e.rules) {
-        expect(r.enabled, isFalse, reason: '${e.id}.${r.id}');
+        final id = '${e.id}.${r.id}';
+        if (r.threshold == null) {
+          expect(r.enabled, isFalse, reason: id);
+        }
+        if (r.source.contains('TODO(threshold)')) {
+          expect(r.threshold, isNull, reason: '$id has a TODO source');
+          expect(r.enabled, isFalse, reason: id);
+        }
+        if (r.enabled) {
+          expect(r.source, matches(sourced), reason: '$id: unsourced');
+          enabled.add(id);
+        }
       }
     }
+    expect(enabled, ['wall_slide.uneven_elbow_height']);
   });
 
   test('parses exercise.rule=value pairs', () {
@@ -54,7 +75,16 @@ void main() {
       expect(rule.enabled, isTrue);
       expect(rule.threshold, 1.2);
       expect(rule.source, startsWith('DEBUG OVERRIDE'));
-      expect(e.rules.where((r) => r.enabled), [rule]);
+      // Only the named rule changes: the shipped uneven-elbow rule stays as
+      // it was (enabled since 28 Nov 2026), nothing else is enabled.
+      final shippedEnabled = ExerciseDefinition.fromJson(
+        shipped,
+      ).rules.where((r) => r.enabled).map((r) => r.id);
+      expect(e.rules.where((r) => r.enabled).map((r) => r.id).toSet(), {
+        ...shippedEnabled,
+        'partial_range',
+      });
+      expect(shippedEnabled, ['uneven_elbow_height']);
     });
 
     test('does not change the shipped data it was given', () {

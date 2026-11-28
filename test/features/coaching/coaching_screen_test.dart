@@ -20,7 +20,7 @@ void main() {
   final wallSlide = PoseFixture.decode(
     File(
       'packages/coach_core/test/fixtures/recorded/'
-      'wall_slide_front_v1_front_developer_20261026T094037Z.json',
+      'wall_slide_front_v1_front_developer_20261128T085543Z.json',
     ).readAsStringSync(),
   );
 
@@ -301,22 +301,24 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('count'))).data,
       '$expected',
     );
-    // No shipped rule has a threshold, so nothing but prompts and counts
-    // is spoken.
+    // Since 28 Nov 2026 the shipped uneven-elbow rule has a threshold; on
+    // take 1 it flags reps 7 to 9, so its cue is the only thing spoken
+    // besides prompts and counts.
     expect(
       speaker.said.toSet().difference({
         'Get into position. I will start when I can see you.',
         'Start',
         for (var i = 1; i <= expected; i++) '$i',
       }),
-      isEmpty,
+      {'Keep both elbows at the same height.'},
     );
 
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
     expect(source.running, isFalse);
     expect(find.text('$expected reps'), findsOneWidget);
-    expect(find.text('No form cues were given.'), findsOneWidget);
+    // Reps 7, 8 and 9 of take 1 are flagged (recorded_wall_slide_28nov_test).
+    expect(find.text('3 of $expected reps had a form cue:'), findsOneWidget);
   });
 
   testWidgets('pauses when the person leaves the frame and resumes when '

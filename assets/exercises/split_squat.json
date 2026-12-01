@@ -102,6 +102,10 @@
       "source": "Increment 1 fixtures (26 Oct 2026, developer only): deliberate trunk-lean reps showed 8 to 21 degrees of trunk tilt, the same range as good reps, so lean is not distinguishable in a 2D side view. Disabled; give it as an instruction instead."
     }
   ],
+  "historyLabels": {
+    "partial_depth": "Shallow rep",
+    "trunk_lean": "Trunk leaning"
+  },
   "cues": {
     "lower_further": "Wait, that one was shallow. Lower your back knee, if it's comfortable.",
     "lower_further_again": "Wait. Back knee lower, if it's comfortable.",

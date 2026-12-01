@@ -104,6 +104,10 @@
       "source": "TODO(threshold): source needed. Set from the developer's baseline (O1) and cited literature (D21); disabled until then. Finding, 28 Nov 2026 tuning takes 1, 3 and 5: the scripted half-range reps still reached nearly full height (rep maximum 1.68 to 1.82 shoulder widths, against 1.52 to 1.86 on good reps), and the shortened range showed at the start of the slide instead (lowest point 0.65 to 0.90, against 0.02 to 0.70). A rep maximum cannot separate them, so this rule stays disabled."
     }
   ],
+  "historyLabels": {
+    "uneven_elbow_height": "Elbows uneven",
+    "partial_range": "Short range"
+  },
   "cues": {
     "keep_elbows_level": "Wait, one elbow is lower. Keep them level.",
     "keep_elbows_level_again": "Wait. Keep your elbows level.",

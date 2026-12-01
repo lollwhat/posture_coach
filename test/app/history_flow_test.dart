@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
+import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/history_screen.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
@@ -25,6 +27,16 @@ void main() {
   late DateTime now;
   late UserDataStore store;
   late SettingsRepository settings;
+  // The shipped rule labels (HE-1). Read here, not through rootBundle, so
+  // pumpAndSettle does not wait on an asset load.
+  late ExerciseTable shipped;
+
+  setUpAll(() async {
+    shipped = await ExerciseTable.load(
+      File('assets/exercises/rule_table.json').readAsStringSync(),
+      (file) async => File('assets/exercises/$file').readAsString(),
+    );
+  });
 
   setUp(() {
     now = DateTime(2026, 11, 20, 9);
@@ -45,7 +57,10 @@ void main() {
         programme: await store.latestProgramme(),
         latestSession: await store.latestSession(),
       ),
-      overrides: [clockProvider.overrideWithValue(() => now)],
+      overrides: [
+        clockProvider.overrideWithValue(() => now),
+        exerciseTableProvider.overrideWith((ref) async => shipped),
+      ],
     );
   }
 
@@ -655,8 +670,33 @@ void main() {
         find.text('Test wall slide: 2 reps, 1 with a form cue'),
         findsOneWidget,
       );
-      expect(find.text('Form cues: rep 2 (trunk_lean)'), findsOneWidget);
+      expect(find.text('Form cues: rep 2 (Form cue)'), findsOneWidget);
       expect(find.text('Test wall slide: 2 reps'), findsOneWidget);
+    });
+
+    testWidgets('a flagged rep shows its label from the exercise data, and '
+        '"Form cue" for a rule with none, never the id (HE-1, RE-3)', (
+      tester,
+    ) async {
+      final container = await launch(tester);
+      await answerIntake(tester);
+      await recordSet(
+        tester,
+        container,
+        wallSlide(
+          flags: [
+            ['uneven_elbow_height'],
+            ['no_such_rule'],
+          ],
+        ),
+      );
+      await tapKey(tester, 'open_history');
+      expect(
+        find.text('Form cues: rep 1 (Elbows uneven), rep 2 (Form cue)'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('no_such_rule'), findsNothing);
+      expect(find.textContaining('uneven_elbow_height'), findsNothing);
     });
 
     testWidgets('a per-side set shows the tracked side and the self-reported '
@@ -699,7 +739,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Form cues, left side: rep 1 (knee_forward)'),
+        find.text('Form cues, left side: rep 1 (Form cue)'),
         findsNWidgets(2),
       );
     });
@@ -744,6 +784,42 @@ void main() {
       // A restart finds nothing either.
       final restarted = await launch(tester);
       expect(locationOf(restarted), Routes.welcome);
+    });
+
+    testWidgets('before a programme exists, the intake app bar deletes '
+        'everything the same way and returns to the disclaimer (HE-3)', (
+      tester,
+    ) async {
+      await store.savePostureCheck(
+        SavedPostureCheck(
+          checkedAt: now,
+          nearSide: Side.left,
+          captures: 3,
+          values: {
+            PostureMeasure.headAngle: 40,
+            PostureMeasure.shoulderAheadOfHip: 0.08,
+          },
+        ),
+      );
+      final container = await launch(tester);
+      await tapKey(tester, 'region_shoulders');
+      expect(container.read(intakeControllerProvider).programme, isNull);
+
+      await tapKey(tester, 'delete_all_intake');
+      expect(find.text('Delete all your data?'), findsOneWidget);
+      await tapKey(tester, 'confirm_delete_all');
+
+      expect(await store.postureChecks(), isEmpty);
+      expect(await store.sessions(), isEmpty);
+      expect(await store.latestProgramme(), isNull);
+      expect(await settings.loadOnboarding(), const OnboardingRecord());
+      expect(locationOf(container), Routes.welcome);
+      expect(container.read(intakeControllerProvider).regions, isEmpty);
+
+      // A restart finds nothing either.
+      final restarted = await launch(tester);
+      expect(locationOf(restarted), Routes.welcome);
+      expect(await store.postureChecks(), isEmpty);
     });
 
     testWidgets('a failed delete keeps everything and says so', (tester) async {

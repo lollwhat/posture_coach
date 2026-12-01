@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/accessible_layout.dart';
 import '../../app/dev_tools.dart';
+import '../history/delete_all_data.dart';
 import 'content_screens.dart';
 import 'intake_controller.dart';
 import 'programme_content.dart';
@@ -112,7 +113,17 @@ class IntakeScreen extends ConsumerWidget {
           title: AppBarTitle(
             'Step ${state.step.index + 1} of ${IntakeStep.values.length}',
           ),
-          actions: const [DevToolsButton()],
+          actions: [
+            const DevToolsButton(),
+            // Delete all data is also reachable here, so it works before a
+            // programme exists (HE-3); same confirm and delete as History.
+            IconButton(
+              key: const ValueKey('delete_all_intake'),
+              tooltip: 'Delete all my data',
+              icon: const Icon(Icons.delete_forever),
+              onPressed: () => confirmAndDeleteAllData(context, ref),
+            ),
+          ],
         ),
         body: SafeArea(
           child: Column(

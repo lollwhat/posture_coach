@@ -112,3 +112,6 @@ One check a day, set up fresh each day: put the phone on the shelf once, then ta
 | --- | --- | --- | --- | --- | --- |
 | 1 | 28 Nov 2026 | 73.2, 70.9, 67.8 | 70.6 | −0.014 | Within-day SD 2.7°; capture 3 had 7 of 90 frames fail the depth check |
 | 2 | 29 Nov 2026 | 74.7, 75.6, 75.3 | 75.2 | −0.055 | Within-day SD 0.4°; 75 frames per capture (about 25 fps) against 90 on day 1 |
+| 3 | 2 Dec 2026 | 72.5, 72.9, 74.2 | 73.2 | −0.079 | Within-day SD 0.9°; 90 frames per capture |
+
+**Result after 3 days (2 Dec 2026):** day means 70.6°, 75.2° and 73.2°; SD of the daily means 2.31°, so **MDC95 = 6.4°**. Against the rule fixed on 26 Nov: above the pass mark (3.38°) and above the partial mark (5.9°), so **fail**. Within a day the check is steady (within-day SD 0.4–0.9° on days 2 and 3); the noise is between days. Shoulder ahead of hip: day means −0.014, −0.055, −0.079 torso lengths, SD 0.033, MDC95 0.091 (no published reference, reported only). Caveat: an SD from 3 days is itself very uncertain.

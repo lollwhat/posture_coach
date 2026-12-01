@@ -16,12 +16,21 @@ final class ExerciseDefinition {
     SetupGuide? setup,
     List<FormRule> rules = const [],
     Map<String, String> cues = const {},
+    Map<String, String> historyLabels = const {},
   }) : name = name ?? id,
        setup = setup ?? SetupGuide(),
        rules = List.unmodifiable(rules),
-       cues = Map.unmodifiable(cues) {
+       cues = Map.unmodifiable(cues),
+       historyLabels = Map.unmodifiable(historyLabels) {
     if (!_idPattern.hasMatch(id)) {
       throw FormatException('Exercise: "id" must be snake_case', id);
+    }
+    for (final ruleId in this.historyLabels.keys) {
+      if (!this.rules.any((r) => r.id == ruleId)) {
+        throw FormatException(
+          'Exercise $id: history label for unknown rule "$ruleId"',
+        );
+      }
     }
     final front = cameraView == CameraView.front;
     if (front && this.setup.usesNearOrFar) {
@@ -83,6 +92,21 @@ final class ExerciseDefinition {
       },
       _ => throw const FormatException('Exercise: "cues" must be a map'),
     };
+    final historyLabels = switch (json['historyLabels']) {
+      null => const <String, String>{},
+      final Map<String, Object?> m => {
+        for (final MapEntry(:key, :value) in m.entries)
+          key: switch (value) {
+            final String s when s.isNotEmpty => s,
+            _ => throw FormatException(
+              'Exercise: history label "$key" must be text',
+            ),
+          },
+      },
+      _ => throw const FormatException(
+        'Exercise: "historyLabels" must be a map',
+      ),
+    };
     return ExerciseDefinition(
       id: readString(json, 'id', 'Exercise'),
       cameraView: CameraView.fromName(
@@ -110,6 +134,7 @@ final class ExerciseDefinition {
             },
       ],
       cues: cues,
+      historyLabels: historyLabels,
     );
   }
 
@@ -132,6 +157,10 @@ final class ExerciseDefinition {
 
   /// Cue texts by cue id.
   final Map<String, String> cues;
+
+  /// Short labels for the history list, by rule id (HE-1). A rule without
+  /// one shows [fallbackHistoryLabel] in history.
+  final Map<String, String> historyLabels;
 
   /// Whether a session needs a near side from setup.
   bool get needsNearSide => cameraView == CameraView.side;
@@ -307,4 +336,12 @@ final class ExerciseTable {
 
   /// By exercise id. Unmodifiable.
   final Map<String, ExerciseDefinition> exercises;
+
+  /// The history label for [ruleId] of [exerciseId] (HE-1). An unknown
+  /// exercise or rule gives [fallbackHistoryLabel], never the id itself.
+  String historyLabelFor(String exerciseId, String ruleId) =>
+      exercises[exerciseId]?.historyLabels[ruleId] ?? fallbackHistoryLabel;
 }
+
+/// What history shows for a flagged rep with no label in the exercise data.
+const fallbackHistoryLabel = 'Form cue';

@@ -4,34 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
-import '../intake/intake_controller.dart';
-import '../onboarding/onboarding_controller.dart';
+import '../coaching/coaching_providers.dart' show exerciseTableProvider;
 import '../posture_check/posture_check_controller.dart'
     show postureChecksProvider;
 import '../posture_check/posture_check_screen.dart'
     show headAngleText, shoulderPositionText;
 import '../programme/programme_screen.dart' show completedSetText;
 import '../programme/set_progression.dart' show feelRatingText;
+import 'delete_all_data.dart';
 import 'history_providers.dart';
-import 'user_data_store.dart';
-
-/// Deletes everything stored about the user and returns the app to the
-/// start of onboarding (HE-3, NF-5). Throws if the store fails; nothing in
-/// memory is reset then.
-final deleteAllDataProvider = Provider<Future<void> Function()>(
-  (ref) => () async {
-    await deleteAllUserData(
-      ref.read(userDataStoreProvider),
-      ref.read(settingsRepositoryProvider),
-    );
-    ref.read(storedAtStartProvider.notifier).clear();
-    ref.invalidate(intakeControllerProvider);
-    ref.invalidate(historyProvider);
-    ref.invalidate(postureChecksProvider);
-    // Last: the router then leaves this screen for the disclaimer.
-    ref.read(onboardingControllerProvider.notifier).reset();
-  },
-);
 
 /// Past sessions, newest first, each with its sets, reps or hold time and
 /// the reps that got a form cue (HE-1, FC-7). Also where the user deletes
@@ -43,6 +24,7 @@ class HistoryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(historyProvider);
     final checks = ref.watch(postureChecksProvider).value ?? const [];
+    final table = ref.watch(exerciseTableProvider).value;
     return Scaffold(
       appBar: AppBar(title: const Text('History')),
       body: SafeArea(
@@ -57,7 +39,7 @@ class HistoryScreen extends ConsumerWidget {
                 ),
               ],
               AsyncData(:final value) => [
-                for (final s in value) _SessionCard(session: s),
+                for (final s in value) _SessionCard(session: s, table: table),
               ],
               AsyncError() => [const Text("Your history couldn't be read.")],
               _ => [const Center(child: CircularProgressIndicator())],
@@ -77,7 +59,7 @@ class HistoryScreen extends ConsumerWidget {
               key: const ValueKey('delete_all'),
               icon: const Icon(Icons.delete_forever),
               label: const Text('Delete all my data'),
-              onPressed: () => _confirmDelete(context, ref),
+              onPressed: () => confirmAndDeleteAllData(context, ref),
             ),
             const SizedBox(height: 8),
             TextButton(
@@ -90,49 +72,15 @@ class HistoryScreen extends ConsumerWidget {
       ),
     );
   }
-
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete all your data?'),
-        content: const Text(
-          'This removes your answers, your programme, your session history, '
-          'your posture checks and your onboarding choices from this phone. '
-          'It cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const ValueKey('confirm_delete_all'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    try {
-      await ref.read(deleteAllDataProvider)();
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Your data couldn't be deleted. Please try again."),
-          ),
-        );
-      }
-    }
-  }
 }
 
 class _SessionCard extends StatelessWidget {
-  const _SessionCard({required this.session});
+  const _SessionCard({required this.session, this.table});
 
   final SessionRecord session;
+
+  /// The exercise data that gives the rule labels; null while it loads.
+  final ExerciseTable? table;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +108,7 @@ class _SessionCard extends StatelessWidget {
             const SizedBox(height: 8),
             for (final set in session.sets) ...[
               Text('${set.exerciseName}: ${completedSetText(set)}'),
-              if (flaggedRepsText(set) case final flags?)
+              if (flaggedRepsText(set, table) case final flags?)
                 Padding(
                   padding: const EdgeInsets.only(left: 16, bottom: 4),
                   child: Text(flags, style: text.bodySmall),
@@ -232,13 +180,19 @@ String durationText(Duration d) {
   return '$m ${m == 1 ? 'minute' : 'minutes'}';
 }
 
-/// "Form cues: rep 2 (trunk_lean), rep 4 (elbow_drop, trunk_lean)", or
-/// null when no rep was flagged (FC-7). For a per-side exercise the cues
-/// are the tracked side's, and say so: "Form cues, left side: …" (D29).
-String? flaggedRepsText(CompletedSet set) {
+/// "Form cues: rep 2 (Trunk leaning), rep 4 (Elbows uneven, Shallow rep)",
+/// or null when no rep was flagged (FC-7). Rules show their history label
+/// from the exercise data (HE-1); a rule without one shows "Form cue", and
+/// so does every rule while [table] is still loading. For a per-side
+/// exercise the cues are the tracked side's, and say so: "Form cues, left
+/// side: …" (D29).
+String? flaggedRepsText(CompletedSet set, ExerciseTable? table) {
+  String label(String ruleId) =>
+      table?.historyLabelFor(set.exerciseId, ruleId) ?? fallbackHistoryLabel;
   final flagged = [
     for (final r in set.reps)
-      if (r.flagged) 'rep ${r.number} (${r.flaggedRules.join(', ')})',
+      if (r.flagged)
+        'rep ${r.number} (${r.flaggedRules.map(label).join(', ')})',
   ];
   if (flagged.isEmpty) return null;
   final side = (set.coachedSide ?? set.selfReported?.side.other)?.name;

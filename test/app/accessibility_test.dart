@@ -392,6 +392,7 @@ void main() {
       expect(readingOrder(tester), [
         'Back',
         'Step 2 of 3',
+        'Delete all my data',
         'A few safety questions',
         'Question 1 of 3\nTest safety question 1',
         'Yes. Answer to: Test safety question 1',
@@ -408,6 +409,7 @@ void main() {
       final expected = <String, List<Object>>{
         'intake: regions': [
           'Step 1 of 3',
+          'Delete all my data',
           'What would you like to work on?',
           'Choose 1 or 2 areas.',
           'Shoulders and upper back',

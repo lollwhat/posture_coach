@@ -67,22 +67,12 @@ abstract interface class SessionRepository {
   Future<SessionRecord?> latestSession();
 }
 
-/// Posture checks (HE-5, D31): the averaged values only, never images or
-/// landmarks (NF-4).
-abstract interface class PostureCheckRepository {
-  /// Stores [check] after the others.
-  Future<void> savePostureCheck(SavedPostureCheck check);
-
-  /// Every stored check, oldest first (by time, then by save order).
-  Future<List<SavedPostureCheck>> postureChecks();
-}
-
 /// Everything the app stores about the user apart from settings, in one
 /// place, so it can all be deleted at once (HE-3, NF-5).
 abstract interface class UserDataStore
-    implements ProgrammeRepository, SessionRepository, PostureCheckRepository {
-  /// Deletes every programme, intake, set level, session (with its feel
-  /// rating) and posture check, leaving nothing to read back.
+    implements ProgrammeRepository, SessionRepository {
+  /// Deletes every programme, intake, set level and session (with its
+  /// feel rating), leaving nothing to read back.
   Future<void> deleteAll();
 }
 
@@ -103,29 +93,6 @@ final class InMemoryUserDataStore implements UserDataStore {
   final _setLevels = <String, ({int sets, int? answeredAfter})>{};
   final _sessions = <int, _StoredSession>{};
   var _nextSessionId = 1;
-  final _postureChecks = <String>[];
-
-  @override
-  Future<void> savePostureCheck(SavedPostureCheck check) async {
-    _postureChecks.add(jsonEncode(check.toJson()));
-  }
-
-  @override
-  Future<List<SavedPostureCheck>> postureChecks() async {
-    final all =
-        [
-          for (final (i, s) in _postureChecks.indexed)
-            (
-              i,
-              SavedPostureCheck.fromJson(jsonDecode(s) as Map<String, Object?>),
-            ),
-        ]..sort(
-          (a, b) => a.$2.checkedAt != b.$2.checkedAt
-              ? a.$2.checkedAt.compareTo(b.$2.checkedAt)
-              : a.$1.compareTo(b.$1),
-        );
-    return [for (final (_, c) in all) c];
-  }
 
   @override
   Future<void> saveProgramme(SavedProgramme programme) async {
@@ -257,7 +224,6 @@ final class InMemoryUserDataStore implements UserDataStore {
     _programmes.clear();
     _setLevels.clear();
     _sessions.clear();
-    _postureChecks.clear();
   }
 }
 
@@ -322,8 +288,8 @@ final class _StoredSession {
 }
 
 /// Deletes everything the app stored about the user (HE-3, NF-5):
-/// programmes, intakes, set levels, sessions with their feel ratings
-/// (D30) and posture checks (HE-5) in [store], and every setting,
+/// programmes, intakes, set levels and sessions with their feel ratings
+/// (D30) in [store], and every setting,
 /// including onboarding acceptance, in [settings].
 ///
 /// Developer fixture recordings (build-flag recording mode only) are not

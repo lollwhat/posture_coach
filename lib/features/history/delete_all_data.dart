@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../intake/intake_controller.dart';
 import '../onboarding/onboarding_controller.dart';
-import '../posture_check/posture_check_controller.dart'
-    show postureChecksProvider;
 import 'history_providers.dart';
 import 'user_data_store.dart';
 
@@ -20,7 +18,6 @@ final deleteAllDataProvider = Provider<Future<void> Function()>(
     ref.read(storedAtStartProvider.notifier).clear();
     ref.invalidate(intakeControllerProvider);
     ref.invalidate(historyProvider);
-    ref.invalidate(postureChecksProvider);
     // Last: the router then leaves the current screen for the disclaimer.
     ref.read(onboardingControllerProvider.notifier).reset();
   },

@@ -1,7 +1,8 @@
 import '../pose/joint.dart';
 import '../pose/pose_frame.dart';
 
-// Phone orientation rule for the posture check (HE-5, D31).
+// Phone orientation rule (D43): first written for the posture check (HE-5,
+// D31, removed by D39/D43), now used by coaching framing (LiveCoach).
 //
 // An upside-down phone (camera at the bottom) gives inverted landmarks: the
 // head appears below the hips (docs/progress.md known issues, 28 Nov). This

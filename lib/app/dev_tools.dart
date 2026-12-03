@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import '../features/coaching/coaching_providers.dart';
 import '../features/coaching/pose_spike/pose_spike_screen.dart';
-import '../features/posture_spike/posture_spike_screen.dart';
 import '../features/recording/recording_screen.dart';
 import '../features/recording/timing_log_file.dart';
 import 'build_flags.dart';
@@ -39,8 +38,8 @@ class DevToolsButton extends ConsumerWidget {
   }
 }
 
-/// Developer screens: the Increment 1 pose spike, the posture check
-/// repeatability spike (D31) and, in recording builds, fixture recording.
+/// Developer screens: the Increment 1 pose spike and, in recording builds,
+/// fixture recording.
 class DevHomeScreen extends StatelessWidget {
   const DevHomeScreen({super.key});
 
@@ -60,14 +59,6 @@ class DevHomeScreen extends StatelessWidget {
                 ),
               ),
               child: const Text('Pose spike'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PostureSpikeScreen(),
-                ),
-              ),
-              child: const Text('Posture check spike'),
             ),
             // Compile-time constant: absent from normal builds (D10, NF-4).
             if (kRecordingMode)

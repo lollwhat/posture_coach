@@ -269,6 +269,36 @@ void main() {
       }
     });
 
+    testWidgets('the posture check is gone: no route, no programme '
+        'button, no developer entry (D39, D43)', (tester) async {
+      final container = await pumpApp(tester, devTools: true);
+      await tapKey(tester, 'region_shoulders');
+      await tapText(tester, 'Continue');
+      await answerRedFlagsNo(tester);
+      await tapKey(tester, 'time_long');
+      await tapKey(tester, 'shoulders_more_no');
+      await tapText(tester, 'View my programme');
+      expect(find.byType(ProgrammeScreen), findsOneWidget);
+
+      expect(
+        allRoutePaths(container).where((p) => p.contains('posture')),
+        isEmpty,
+      );
+      expect(find.byKey(const ValueKey('open_posture_check')), findsNothing);
+      expect(find.textContaining('Posture check'), findsNothing);
+
+      // The old path opens no posture screen.
+      routerOf(container).go('/posture-check');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Posture check'), findsNothing);
+
+      // Developer tools still open, without the posture spike.
+      routerOf(container).go(Routes.dev);
+      await tester.pumpAndSettle();
+      expect(find.text('Pose spike'), findsOneWidget);
+      expect(find.textContaining('Posture check'), findsNothing);
+    });
+
     for (final (index, MapEntry(key: id, value: level))
         in testRedFlagLevels.entries.indexed) {
       testWidgets('after a $level red-flag yes no route leads to a programme '

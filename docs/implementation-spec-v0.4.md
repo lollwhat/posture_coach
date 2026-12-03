@@ -131,6 +131,20 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Done when.** `dart test` passes. The app will not compile against the old types until M6 and M8; if this PR cannot compile the app, put M3 and the provider changes of M6 in one PR and say so, or keep the old types until M8 removes their last use. Ask the developer which.
 
+**Decided (developer, 4 Dec; #41).**
+- M3 landed alone and the old types stay until M8. `SessionRecord`, `SavedProgramme`, `NextStep`, `DoSet`, `FinishSession`, `continuesSession` and `coversProgramme` are still in `history_records.dart`. The session-keyed rule is renamed `sessionSetsToOffer` / `sessionAnswerOffer`; the app's old programme flow is its only user. M8 deletes all of them when it removes the programme flow. The rule engine does not use any of them.
+- An entry must be stored before its offer is used. `setsToOffer` gives no offer for an entry with id 0, and `answerOffer` throws on `entryId <= 0`.
+- The offer comes from the exercise's latest **finished** entry. A run abandoned after it does not hide the offer it earned. `setsToOffer` still returns null for an unfinished entry, as a safeguard.
+- Choices made while building (not in the spec):
+  - An entry rejects sets of another exercise and an empty `exerciseId`.
+  - `setsToOffer` takes `exerciseId` and gives no offer for another exercise's entry.
+  - The other-side helper is `ExerciseEntry.otherSides`, an `OtherSide` value per set: `notPerSide`, `done`, `skipped` or `notReported`.
+  - A rating is allowed on an unfinished entry, so M9 can store it before the user leaves the final summary.
+- Limits left for later modules:
+  - `ExerciseEntry.copyWith` cannot set `finishedAt` or `feelRating` back to null.
+  - `ExerciseEntry` has `toJson` (for tests) but no `fromJson`. M6 stores it in tables.
+  - `CompletedSet` still allows `selfReported` without `coachedSide`; this predates M3. `otherSides` then shows the set as done or skipped, not as not per-side.
+
 ---
 
 ## M4 Good-rep target and overlay geometry
@@ -193,6 +207,14 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 **Tests.** Contract suite on both stores (entries, sets, other side Done and Skip, ratings, set levels per exercise, delete all); upgrade from the current schema version leaves an empty, working new schema; settings round-trip for the privacy flag.
 
 **From M1.** The posture tables (`posture_checks`, `posture_values`) still exist and are in `SqliteUserDataStore.tables`; nothing reads or writes them since #39. The drop migration must remove them, and the upgrade test should check they are gone (no test covers clearing them now).
+
+**From M3 (#41).**
+- **Latest entry:** "Latest entry for an exercise" must be the latest **finished** entry, since that is what `setsToOffer` expects (developer's decision). An abandoned run must not hide an earned offer. A query that returns the newest entry of any state breaks this, so the contract tests should cover it.
+- **Entry with no sets yet:** `ExerciseEntry` needs 1 to 2 sets. M9 starts the entry when coaching starts, before any set exists, so a started run cannot be returned as an `ExerciseEntry` until its first set is added. Ask the developer how to handle a started entry with no sets. Options:
+  - Store the entry row only when the first set ends.
+  - Keep a zero-set row internal to the repository and leave it out of lists.
+  - Relax the 1-set minimum in `coach_core`, which changes M3's rule.
+- **Offer answers:** `answerOffer` needs a stored entry id. `SetLevel.offerAnsweredAfter` now holds an entry id per exercise, not a session id.
 
 **Done when.** `flutter test test/platform` and `test/architecture` pass. Widget flow tests may still fail until M8; say which in the PR, or land M6 together with M8 if the developer prefers (ask).
 
@@ -266,6 +288,11 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 3. **Set summary** after each set: reps or hold time; the **rep row** (D44): one marker per rep, in order, showing whether that rep had a form cue (colour is not the only difference: also a symbol or label, for colour-blind users), then a total line such as "8 of 10 reps without a form cue" and the cued reps with their `historyLabels` (e.g. "6, 7: Elbows uneven"). Wording is "without a form cue", never good or bad (copy guard, no grading). It uses the rep count and each rep's flagged rules; no new per-rep value. Hold exercises show hold time only. **Known limitation:** the wall slide cannot detect half reps (`partial_range` is disabled), so a half rep shows as having no form cue; say so in the PR and the report. Then the cue list as now. After the **last** set only: "How did that feel?" (Too easy, About right, Too hard) and the pain note (stop and see a professional if an exercise caused pain; existing wording, D30).
 4. **Saving:** the entry starts when coaching starts, each set is added when it ends (a per-side set when its coached side ends, the other side when reported, as D29 does now), the entry is finished when the user leaves the final summary, and the rating is stored when given. Saving failures show a message and never lose the on-screen result, as now.
 5. After the final summary, return to the exercise screen (or home: **ask the developer**).
+
+**From M3 (#41).**
+- **Offer timing:** the set offer (D30) may only use a stored, finished, rated entry: `setsToOffer` ignores id 0 and unfinished entries, and `answerOffer` throws on id 0. So the offer belongs to the **next** run of the exercise (exercise screen or run start), not the final summary of the run being rated.
+- **Rating:** the rating may be stored before the entry is finished.
+- **Starting the entry:** see M6 "From M3" on starting an entry before its first set exists.
 
 **Do not.** Change the coaching engine, cues, rep counting, voice timing or D38 behaviour.
 
@@ -350,7 +377,8 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 ## Left open on purpose (ask, do not decide)
 
 - "Not sure where to start?" (D43(c)): on hold; no module.
-- M3: whether old programme types stay until M8 or M3 lands with M6's provider changes.
+- ~~M3: whether old programme types stay until M8 or M3 lands with M6's provider changes.~~ Decided: they stay until M8 (M3, #41).
+- M6: how to store a started entry before its first set (see M6 "From M3").
 - M6: whether M6 lands alone with failing flow tests or together with M8.
 - M7: where the home catalogue lives; whether to remove the red-flag questions from `intake_questions.json` now.
 - M9: rest screen "Start now" button; camera on or off during rest; where the user lands after the final summary.

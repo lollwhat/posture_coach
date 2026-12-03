@@ -245,8 +245,138 @@ final class CompletedSet {
   };
 }
 
+/// What the user reported for the uncoached side of a per-side set (D29).
+enum OtherSide {
+  /// Not a per-side set.
+  notPerSide,
+
+  /// The user tapped Done: the set counts in full.
+  done,
+
+  /// The user tapped Skip.
+  skipped,
+
+  /// Neither, yet: the app closed or the user left before answering.
+  notReported,
+}
+
+/// One exercise as the user did it from its exercise screen: one History
+/// entry with 1 to [SetProgression.maxSets] sets (D40, D43(e)). Replaces
+/// the programme session ([SessionRecord]) once the old flow is removed
+/// (M8).
+///
+/// Holds no landmarks or frames (NF-4).
+final class ExerciseEntry {
+  /// Throws [ArgumentError] if [id] is negative, [sets] has fewer than 1 or
+  /// more than [SetProgression.maxSets] sets or a set of another exercise,
+  /// or [finishedAt] is before [startedAt].
+  ExerciseEntry({
+    this.id = 0,
+    required this.exerciseId,
+    required this.exerciseName,
+    required this.startedAt,
+    required List<CompletedSet> sets,
+    this.finishedAt,
+    this.feelRating,
+  }) : sets = List.unmodifiable(sets) {
+    if (id < 0) throw ArgumentError.value(id, 'id', 'must not be negative');
+    if (exerciseId.isEmpty) {
+      throw ArgumentError.value(exerciseId, 'exerciseId', 'must not be empty');
+    }
+    if (this.sets.isEmpty || this.sets.length > SetProgression.maxSets) {
+      throw ArgumentError.value(
+        sets.length,
+        'sets',
+        'must have 1 to ${SetProgression.maxSets} sets',
+      );
+    }
+    for (final s in this.sets) {
+      if (s.exerciseId != exerciseId) {
+        throw ArgumentError.value(
+          s.exerciseId,
+          'sets',
+          'a set of another exercise in an entry for $exerciseId',
+        );
+      }
+    }
+    if (finishedAt case final f? when f.isBefore(startedAt)) {
+      throw ArgumentError.value(finishedAt, 'finishedAt', 'before startedAt');
+    }
+  }
+
+  /// The storage id, or 0 until stored.
+  final int id;
+
+  final String exerciseId;
+
+  /// The name shown when the exercise was done, kept so history reads the
+  /// same after the content changes.
+  final String exerciseName;
+
+  /// When the first set started.
+  final DateTime startedAt;
+
+  /// When the run ended, or null while it is still going.
+  final DateTime? finishedAt;
+
+  /// The sets in the order done. Unmodifiable.
+  final List<CompletedSet> sets;
+
+  /// The user's answer to "How did that feel?" (D30), or null if they did
+  /// not answer.
+  final FeelRating? feelRating;
+
+  bool get isFinished => finishedAt != null;
+
+  /// Reps across all sets, as the camera counted them (coached side only
+  /// for a per-side exercise).
+  int get totalReps => sets.fold(0, (n, s) => n + s.reps.length);
+
+  /// Reps across all sets with no form rule flagged.
+  int get cleanReps =>
+      sets.fold(0, (n, s) => n + s.reps.where((r) => !r.flagged).length);
+
+  /// What the user reported for the uncoached side of each set, in set
+  /// order (D29).
+  List<OtherSide> get otherSides => [
+    for (final s in sets)
+      switch ((s.coachedSide, s.selfReported)) {
+        (null, null) => OtherSide.notPerSide,
+        (_, null) => OtherSide.notReported,
+        (_, final r?) => r.done ? OtherSide.done : OtherSide.skipped,
+      },
+  ];
+
+  ExerciseEntry copyWith({
+    int? id,
+    List<CompletedSet>? sets,
+    DateTime? finishedAt,
+    FeelRating? feelRating,
+  }) => ExerciseEntry(
+    id: id ?? this.id,
+    exerciseId: exerciseId,
+    exerciseName: exerciseName,
+    startedAt: startedAt,
+    sets: sets ?? this.sets,
+    finishedAt: finishedAt ?? this.finishedAt,
+    feelRating: feelRating ?? this.feelRating,
+  );
+
+  /// For comparison in tests and debugging.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'exerciseId': exerciseId,
+    'exerciseName': exerciseName,
+    'startedAtUs': startedAt.microsecondsSinceEpoch,
+    'finishedAtUs': finishedAt?.microsecondsSinceEpoch,
+    'feelRating': feelRating?.name,
+    'sets': [for (final s in sets) s.toJson()],
+  };
+}
+
 /// One workout (spec section 8, Session): the sets done for one programme,
-/// in the order they were done.
+/// in the order they were done. Old flow: removed in M8, replaced by
+/// [ExerciseEntry] (D40).
 final class SessionRecord {
   SessionRecord({
     required this.id,

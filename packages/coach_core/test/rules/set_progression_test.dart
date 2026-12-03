@@ -20,7 +20,12 @@ SessionRecord _session({
 );
 
 int? _offer(SetLevel level, SessionRecord? last, {bool Function(int)? fits}) =>
-    setsToOffer(programmeId: 'p1', level: level, lastSession: last, fits: fits);
+    sessionSetsToOffer(
+      programmeId: 'p1',
+      level: level,
+      lastSession: last,
+      fits: fits,
+    );
 
 void main() {
   group('SetLevel', () {
@@ -48,34 +53,37 @@ void main() {
     });
   });
 
-  group('setsToOffer, every rating x current sets (RE-6)', () {
-    final ratings = <FeelRating?>[...FeelRating.values, null];
-    const expected = {
-      // (rating, current sets) -> offered sets
-      (FeelRating.tooEasy, 1): 2,
-      (FeelRating.aboutRight, 1): 2,
-      (FeelRating.tooHard, 1): null,
-      (null, 1): null,
-      // At the v1 cap nothing more is offered.
-      (FeelRating.tooEasy, 2): null,
-      (FeelRating.aboutRight, 2): null,
-      (FeelRating.tooHard, 2): null,
-      (null, 2): null,
-    };
-    for (final rating in ratings) {
-      for (final sets in [1, 2]) {
-        test('${rating?.name ?? 'no rating'} at $sets set(s) offers '
-            '${expected[(rating, sets)] ?? 'nothing'}', () {
-          expect(
-            _offer(SetLevel(sets: sets), _session(rating: rating)),
-            expected[(rating, sets)],
-          );
-        });
+  group(
+    'sessionSetsToOffer (old flow), every rating x current sets (RE-6)',
+    () {
+      final ratings = <FeelRating?>[...FeelRating.values, null];
+      const expected = {
+        // (rating, current sets) -> offered sets
+        (FeelRating.tooEasy, 1): 2,
+        (FeelRating.aboutRight, 1): 2,
+        (FeelRating.tooHard, 1): null,
+        (null, 1): null,
+        // At the v1 cap nothing more is offered.
+        (FeelRating.tooEasy, 2): null,
+        (FeelRating.aboutRight, 2): null,
+        (FeelRating.tooHard, 2): null,
+        (null, 2): null,
+      };
+      for (final rating in ratings) {
+        for (final sets in [1, 2]) {
+          test('${rating?.name ?? 'no rating'} at $sets set(s) offers '
+              '${expected[(rating, sets)] ?? 'nothing'}', () {
+            expect(
+              _offer(SetLevel(sets: sets), _session(rating: rating)),
+              expected[(rating, sets)],
+            );
+          });
+        }
       }
-    }
-  });
+    },
+  );
 
-  group('setsToOffer, when no offer is made', () {
+  group('sessionSetsToOffer (old flow), when no offer is made', () {
     final level = SetLevel();
 
     test('no session yet', () {
@@ -131,16 +139,21 @@ void main() {
     });
   });
 
-  group('answerOffer', () {
+  group('sessionAnswerOffer (old flow)', () {
     test('accept raises to the offered sets and records the session', () {
       expect(
-        answerOffer(SetLevel(), sessionId: 7, offered: 2, accepted: true),
+        sessionAnswerOffer(
+          SetLevel(),
+          sessionId: 7,
+          offered: 2,
+          accepted: true,
+        ),
         SetLevel(sets: 2, offerAnsweredAfter: 7),
       );
     });
 
     test('decline keeps 1 set and records the session', () {
-      final after = answerOffer(
+      final after = sessionAnswerOffer(
         SetLevel(),
         sessionId: 7,
         offered: 2,
@@ -153,7 +166,7 @@ void main() {
 
     test('an offer above the cap or not one more is rejected', () {
       expect(
-        () => answerOffer(
+        () => sessionAnswerOffer(
           SetLevel(sets: 2),
           sessionId: 7,
           offered: 3,
@@ -162,7 +175,12 @@ void main() {
         throwsArgumentError,
       );
       expect(
-        () => answerOffer(SetLevel(), sessionId: 7, offered: 1, accepted: true),
+        () => sessionAnswerOffer(
+          SetLevel(),
+          sessionId: 7,
+          offered: 1,
+          accepted: true,
+        ),
         throwsArgumentError,
       );
     });
@@ -175,7 +193,7 @@ void main() {
           _session(id: id, rating: FeelRating.tooEasy),
         );
         if (offered == null) break;
-        level = answerOffer(
+        level = sessionAnswerOffer(
           level,
           sessionId: id,
           offered: offered,

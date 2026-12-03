@@ -44,7 +44,7 @@ class SetLevelNotifier extends Notifier<SetLevel> {
   Future<void> answer(SetOffer offer, {required bool accepted}) async {
     final programmeId = ref.read(intakeControllerProvider).programmeId;
     if (programmeId == null) return;
-    final level = answerOffer(
+    final level = sessionAnswerOffer(
       state,
       sessionId: offer.afterSession,
       offered: offer.sets,
@@ -75,7 +75,7 @@ final class SetOffer {
 }
 
 /// The offer to show before the next session, or null (D30, RE-6). The
-/// rule is [setsToOffer] in coach_core; this only gathers its inputs: the
+/// rule is [sessionSetsToOffer] in coach_core; this only gathers its inputs: the
 /// newest session (today's open or finished one, else the newest stored at
 /// start-up), the set level, and whether more sets fit the session time.
 final setOfferProvider = Provider<SetOffer?>((ref) {
@@ -89,7 +89,7 @@ final setOfferProvider = Provider<SetOffer?>((ref) {
       current.finished ??
       ref.watch(storedAtStartProvider.select((s) => s.latestSession));
   final gate = ref.watch(contentGateProvider).value;
-  final sets = setsToOffer(
+  final sets = sessionSetsToOffer(
     programmeId: programmeId,
     level: ref.watch(setLevelProvider),
     lastSession: last,

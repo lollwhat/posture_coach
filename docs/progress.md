@@ -2,7 +2,7 @@
 
 One page for where the project stands. The plan itself is in [`requirements.md`](requirements.md) section 11.1 (D20), and decisions are in its section 0. Update this file whenever a PR merges or a week ends.
 
-Last updated: 4 Dec 2026 (D44: M2 per-rep value dropped; set summary shows a rep row of form cues). Deadline: submission about 18 Dec 2026. No feature freeze (D25).
+Last updated: 4 Dec 2026 (M3: exercise entries and per-exercise set progression in `coach_core`; D44: M2 per-rep value dropped). Deadline: submission about 18 Dec 2026. No feature freeze (D25).
 
 Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cut (decision in brackets)
 
@@ -14,7 +14,7 @@ Stages are in `requirements.md` 11.1 (D35): an ordered list with no dated target
 | --- | --- | --- | --- |
 | 1. Core app and flow | ✅ | Full flow runs on the iPhone | PRs #1–#25; smoke check (Part A, 19 checks) passed on the iPhone 28 Nov |
 | 2. Cues and measurement | 🟡 | Both cues merged with held-out results; O1, O2 and O6 measured | Wall slide cue (#30; checked on the iPhone 28 Nov). Split squat partial-depth cue (#31): held-out obvious takes caught 6/6, 0/16 false cues, κ 1.00; mild take 6 not scored (counted 12/11); not checked on the iPhone yet. O2 frame rate from fixtures (24–25 fps). Not done: O1 knee-angle check, O2 cue latency, O6 done 2 Dec: fail (MDC95 6.4°, D39) |
-| 3. Remaining features | 🟡 | Agreed feature list merged and checked on the iPhone | Re-scoped 3 Dec (D39–D42): new flow and coaching features not started. Posture check (HE-5, #33) removed from the app and `coach_core` (M1, D39, D43; code kept at tag `posture-check-final`) |
+| 3. Remaining features | 🟡 | Agreed feature list merged and checked on the iPhone | Re-scoped 3 Dec (D39–D42): new flow under way: M3 (exercise entries, per-exercise set progression) in `coach_core`, not used by the app until M6 and M8. Posture check (HE-5, #33) removed from the app and `coach_core` (M1, D39, D43; code kept at tag `posture-check-final`) |
 | 4. Device checks | ⬜ | iPhone and Android pass the smoke checklist | |
 | 5. UAT (O4), last | ⬜ | Task completion recorded for 3 participants | |
 | 6. Analysis and report | ⬜ | Submitted | |
@@ -51,7 +51,7 @@ Stages are in `requirements.md` 11.1 (D35): an ordered list with no dated target
 | RE-3 | M | ✅ | #5, #6 | unit (exercise added only in data appears) | |
 | RE-4 | S | ✅ | #6 | unit | Trimming order provisional (D17) |
 | RE-5 | S | ✅ | #6, #15 | unit, contract (fake and SQLite), widget | Each stored programme keeps its rule-table version (own column); a changed rule table stores the regenerated programme as a new record |
-| RE-6 | S | 🟡 | #19 | unit (every rating × sets, cap, decline), contract (fake and SQLite), widget | Built: 1 set per exercise, "How did that feel?" once per session on the summary, 2 sets offered after Too easy or About right (accept or decline), cap 2, rating in history, cleared by delete-all. Rating is per session. Overhead-stiffness question and rule removed (they only added a wall slide set). Not run on the iPhone yet |
+| RE-6 | S | 🟡 | #19, M3 | unit (every rating × sets, cap, decline; M3: per exercise, seeded cases against a D30 reference, each new test shown failing on a planted bug), contract (fake and SQLite), widget | M3 (D40, D43(e)): set progression keyed by exercise in `coach_core` (`ExerciseEntry`, `setsToOffer`, `answerOffer`); the old session-keyed rule is renamed `sessionSetsToOffer`/`sessionAnswerOffer` and stays in use until M8 removes the programme flow. Old flow, as built: 1 set per exercise, "How did that feel?" once per session on the summary, 2 sets offered after Too easy or About right (accept or decline), cap 2, rating in history, cleared by delete-all. Rating is per session. Overhead-stiffness question and rule removed (they only added a wall slide set). Not run on the iPhone yet |
 
 ### Camera setup and pose pipeline (PP)
 

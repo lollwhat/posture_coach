@@ -1,0 +1,340 @@
+# Implementation spec: v0.4 flow (D39–D43)
+
+Written 3 Dec 2026. This turns decisions D39–D43 (`docs/requirements.md` section 0) into modules that separate Claude sessions can build one at a time. Each module says what to read first, what to change, what not to touch, how to test it and when it is done.
+
+**Order.** Modules are numbered in build order: pure-Dart logic in `coach_core` first, then storage, then content, then screens, then the coaching extras. A module starts only when every module in its "Needs" line is merged. Modules on the same row of the map below can run at the same time, because they touch different files.
+
+**If anything here disagrees with the code, stop and ask the developer.** The spec was written from a read of the code on 3 Dec (commit `8227d4f`); names and lines may have moved.
+
+## How to hand a module to a session
+
+Paste this, with the module number:
+
+> Read `CLAUDE.md`, then `docs/implementation-spec-v0.4.md` sections "Rules for every module" and "Module Mx". Implement Module Mx only. Ask me before deciding anything the module leaves open.
+
+## Rules for every module
+
+- Follow `CLAUDE.md`: branch → implement → tests → pre-commit hook → `fyp-reviewer` → commit → PR, one module per PR (split a module into more PRs if it gets large). Commit messages end with a `Verified:` line.
+- Business logic goes in `coach_core` (pure Dart, no Flutter). Widgets and providers stay thin.
+- Do not edit a test to make it pass. Tests that only exist for removed features (intake, red flags, programme screen, posture check) are deleted with the feature; say so in the PR. Tests for kept behaviour are changed only where the behaviour changed on purpose, and the PR names each one.
+- A new guard or test counts only if it can fail: show it failing on an injected violation in a scratch copy.
+- No new package dependencies unless the module says so. The NF-4 allow-list in `test/architecture/on_device_only_test.dart` is not changed without the developer's agreement.
+- Nothing stores or sends camera frames or landmark streams (NF-4). Stored values are numbers per rep or per set only.
+- App strings pass `test/architecture/copy_guard_test.dart`. Never grade the user's posture or body, never claim to fix, treat or cure.
+- Camera, ML Kit, speech and frame rate cannot be checked by tests. Each module lists what the developer must check on the iPhone; the PR says it is not yet checked until they confirm.
+- Each PR updates `docs/progress.md` (and the requirement rows it names) when it merges.
+- Things this spec calls **developer approval** are shown to the developer in the PR before merge.
+
+## Module map
+
+| Row | Module | Needs | Area |
+| --- | --- | --- | --- |
+| 0 | M0 Tag the posture code | – | git |
+| 1 | M1 Remove the posture module from `coach_core`; keep the upside-down rule | M0 | core |
+| 1 | M2 Per-rep value | – | core |
+| 1 | M4 Good-rep target and overlay geometry | – | core |
+| 1 | M5 Demonstration clips | – | core + tool |
+| 2 | M3 Exercise-centred history and set progression | M2 | core |
+| 3 | M6 Storage | M3 | app platform |
+| 3 | M7 Content | – (can start any time) | assets |
+| 4 | M8 App flow: remove old screens; disclaimer, home, exercise screen, routing | M1, M3, M6, M7 | app |
+| 5 | M9 Coaching run: sets, rest, set summary, saving | M8 | app |
+| 6 | M10 History screen | M9 | app |
+| 6 | M11 Coaching extras: privacy mode, target overlay, upside-down prompt | M4, M9 | app |
+| 7 | M12 Demonstration player | M5, M8 | app |
+| any | M13 Right-leg split squat coachability test | developer recordings | spike |
+
+M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the second to merge resolves that one-line conflict. M2 and M3 both edit `packages/coach_core/lib/history/history_records.dart`, so M3 waits for M2.
+
+---
+
+## M0 Tag the posture code
+
+**Why.** D43: the report must be able to cite the code that produced the O6 result before it is deleted.
+
+**Do.** On `main` at the commit before any removal, create an annotated tag `posture-check-final` ("Posture check and spike code before removal, D39, D43"). Ask the developer before pushing the tag.
+
+**Done when.** `git show posture-check-final` points at a commit that still contains `packages/coach_core/lib/posture/`.
+
+---
+
+## M1 Remove the posture module from `coach_core`; keep the upside-down rule
+
+**Needs.** M0.
+
+**Read first.** `packages/coach_core/lib/posture/posture_orientation.dart`, `packages/coach_core/lib/coaching/live_coach.dart` (`FramingCheck`, `LiveCoach`), `docs/progress.md` known issue "An upside-down phone…" (28 Nov).
+
+**Do.**
+1. Move `headBelowHips` and `OrientationTally` from `posture/posture_orientation.dart` to `packages/coach_core/lib/pose/orientation.dart`, unchanged in behaviour, with their tests (`test/posture/posture_orientation_test.dart` → `test/pose/orientation_test.dart`).
+2. Add an upside-down check to the coaching framing: `FramingCheck` gets a field (for example `upsideDown`) that is true when most measurable frames in a recent window had the head below the hips. Coaching must not leave framing, and must pause if already coaching, while it is true. Choose the window length from the existing framing timings in `LiveCoachSettings`; it is an engineering choice, not a clinical threshold, so comment it as such.
+3. Delete the rest of `packages/coach_core/lib/posture/` and its exports from `coach_core.dart`: `posture_capture.dart`, `posture_check_content.dart`, `posture_check_run.dart`, `posture_measures.dart`, `saved_posture_check.dart`, and their tests in `test/posture/`. Check nothing outside the posture module and the app's posture screens imports them; if something does, stop and ask.
+4. The app still compiles after this module only if the app-side posture code is removed in the same PR. So this PR also deletes: `lib/features/posture_check/`, `lib/features/posture_spike/`, the posture route and button (`Routes.postureCheck`, its `GoRoute`, `onOpenPostureCheck` on the programme screen), the posture spike entry in `lib/app/dev_tools.dart`, the posture tiles in `lib/features/history/history_screen.dart`, `PostureCheckRepository` and its methods in `lib/features/history/user_data_store.dart` and `lib/platform/storage/sqlite_user_data_store.dart` (leave the SQLite tables; M6 resets the schema), `assets/programme/posture_check.json` and its `pubspec.yaml` entry, and the tests `test/app/posture_check_flow_test.dart`, `test/features/posture_check/`, `test/features/posture_spike/`, `test/platform/storage/posture_check_store_contract_test.dart`, plus the posture parts of `test/app/history_flow_test.dart` and `test/app/set_progression_flow_test.dart`.
+
+**Do not.** Touch `coaching/plausibility.dart` (the side-view depth check is coaching code, not posture code). Remove `docs/spikes/posture-repeatability.md`.
+
+**Tests.** Orientation tests still pass after the move. New `LiveCoach` tests: frames with the head below the hips keep coaching in framing; turning back upright allows it; a run that goes upside down mid-set pauses. If a recorded upside-down fixture exists, use it; otherwise build frames by flipping y of a recorded fixture in the test, and say so.
+
+**Done when.** `dart test` in `coach_core`, `flutter analyze` and `flutter test` pass; `grep -ri posture lib packages/coach_core/lib` finds only the word in comments or the rule's own docs; requirements row HE-5 already says cut (D39), and the known issue in `docs/progress.md` is marked fixed in logic, device check pending.
+
+**Device check (developer).** Start coaching with the phone upside down: coaching does not start. The on-screen prompt comes in M11.
+
+---
+
+## M2 Per-rep value
+
+**Needs.** Nothing.
+
+**Why.** The set summary chart (M9) and history (M10) show each rep's depth or reach.
+
+**Read first.** `packages/coach_core/lib/coaching/coaching_session.dart` (`RepResult`, `CoachingSession`), `movement.dart` (rep phases, driver, `direction`), `form_rule_evaluator.dart` (how `repMinimum`/`repMaximum` track an extreme per rep), `packages/coach_core/lib/history/history_records.dart` (`CompletedSet`).
+
+**Do.**
+1. Add to `RepResult` the rep's driver extreme over the frames of that rep: the minimum when the movement's `direction` is `decreasing` (split squat knee angle), the maximum when `increasing` (wall slide reach). Same units as the driver (degrees or body-size units). Nullable: `null` if no frame of the rep had a measurable driver. Hold exercises have no reps and are unaffected.
+2. Carry it into `CompletedSet` (it already holds `reps`), so it can be stored.
+
+**Do not.** Change rep counting, phases, thresholds or cues.
+
+**Tests.** Unit tests with hand-built driver sequences (decreasing and increasing). Fixture tests: on the recorded split squat and wall slide takes, every counted rep has a value, partial-range reps have a less extreme value than full reps of the same take (state which takes and reps in the test). Existing rep-count fixture tests unchanged.
+
+**Done when.** `dart test` passes; no app change needed beyond compiling.
+
+---
+
+## M3 Exercise-centred history and set progression
+
+**Needs.** M2.
+
+**Why.** D40, D43(e): no programme; each exercise done is its own History entry, with 1 or 2 sets. D30 set progression becomes per exercise.
+
+**Read first.** `packages/coach_core/lib/history/history_records.dart` (`SavedProgramme`, `CompletedSet`, `SessionRecord`, `NextStep`), `packages/coach_core/lib/rules/set_progression.dart` (`SetLevel`, `setsToOffer`, `answerOffer`, `FeelRating`), their tests.
+
+**Do.**
+1. Add an `ExerciseEntry` value class: `id` (0 until stored), `exerciseId`, `exerciseName`, `startedAt`, `finishedAt` (null until the run ends), `sets` (1 to `SetProgression.maxSets` `CompletedSet`s, in order), `feelRating` (nullable). Helpers the screens need: clean reps (reps with no flagged rule) and total reps across sets; whether a per-side set's other side was done or skipped (keep D29 behaviour in `CompletedSet` as it is).
+2. Change set progression to be keyed by exercise:
+   - `setsToOffer` takes the exercise's `SetLevel` and that exercise's latest finished `ExerciseEntry` (instead of a programme id and session). Offer `level.sets + 1` when the latest entry was rated `tooEasy` or `aboutRight`, the offer was not already answered after that entry, and `sets < maxSets`. No session-time `fits` check (there is no session time any more).
+   - `answerOffer` records the entry id the offer followed.
+3. Remove `SessionRecord`, `SavedProgramme`, `NextStep`, `DoSet`, `FinishSession` and other programme-session types **only if** nothing outside the app's programme/intake code uses them. The programme rule engine (`packages/coach_core/lib/rules/`) stays, with its tests (D43(c)); if the engine itself depends on one of these types, keep that type and say so in the PR.
+
+**Tests.** `ExerciseEntry` construction rules (1–2 sets, ids, finished after started). Set progression: offer after Too easy and About right, none after Too hard or no rating, none once answered, none at 2 sets, accepting moves to 2, declining stays at 1; entries of other exercises never affect this one. Keep the property-style tests if they exist for the old rule, rewritten for the new inputs.
+
+**Done when.** `dart test` passes. The app will not compile against the old types until M6 and M8; if this PR cannot compile the app, put M3 and the provider changes of M6 in one PR and say so, or keep the old types until M8 removes their last use. Ask the developer which.
+
+---
+
+## M4 Good-rep target and overlay geometry
+
+**Needs.** Nothing.
+
+**Why.** D42 target-zone overlay; developer's choice 3 Dec: the overlay and chart show the **good-rep target**, the level a rep must reach to count without a depth cue.
+
+**Read first.** `packages/coach_core/lib/coaching/exercise.dart`, `movement.dart`, `measurement.dart` (`VerticalOffset`, `JointAngle`, `MeasureContext.bodySize`), `form_rule.dart`, `assets/exercises/*.json`.
+
+**Do.**
+1. `goodRepTarget(ExerciseDefinition)` → the driver's `bottomLevel`, tightened by every **enabled** `repMinimum`/`repMaximum` rule whose measurement is the same as the driver (same type, points and side): for a `decreasing` driver take the smaller value, for `increasing` the larger. Returns `null` for hold exercises. With today's data: split squat 110 (rule `partial_depth`), wall slide 1.35 (no such rule). Test both from the shipped JSON.
+2. `targetGuide(ExerciseDefinition, MeasureContext, PoseFrame)` → what to draw, in image pixel coordinates, or `null` when not measurable this frame:
+   - `verticalOffset` driver: a horizontal line at the image y where the `to` point would sit at the target (for the wall slide: mean shoulder y minus target × body size; image y grows downwards), spanning the measured points' x range with some margin. Include whether the current value has reached the target.
+   - `jointAngle` driver: the vertex point, the current angle and the target angle, and whether reached, so the UI can draw an arc at the joint.
+   - Any other driver type: `null`, documented.
+
+**Tests.** Hand-built frames with known geometry for both driver types, including front-camera mirroring not applied (landmarks are already un-mirrored by the adapter) and `null` cases (missing landmark, zero body size).
+
+**Done when.** `dart test` passes.
+
+---
+
+## M5 Demonstration clips
+
+**Needs.** Nothing.
+
+**Why.** D42, D43(i): a stick-figure demonstration per exercise, from the developer's own recordings, called a "demonstration", never perfect or verified form.
+
+**Read first.** `packages/coach_core/lib/fixtures/pose_fixture.dart`, `packages/coach_core/tool/trim_fixture.dart`, `tool/rep_trace.dart`, a recorded fixture header (`packages/coach_core/test/fixtures/recorded/`).
+
+**Do.**
+1. A `DemonstrationClip` format and loader in `coach_core`: exercise id, camera view, image width and height, source fixture file name and rep number, and frames with a relative timestamp and x, y per landmark (no z). Leave out landmarks below the likelihood the skeleton painter uses for drawing, and document that threshold in the format. Keep it small.
+2. A tool `packages/coach_core/tool/make_demo.dart` that runs the shipped exercise definition over a fixture, finds rep *n*, checks that rep had no flagged rule, and writes the clip from just before the rep starts to just after it ends. It refuses a rep with a flag.
+3. **Developer approval:** which fixture and rep to use for each exercise. Suggest the first unflagged rep of the first normal segment of a tuning take, and show the developer the rep's value (M2) before generating. Output to `assets/demos/<exerciseId>.json`; the app registers the folder in M12.
+
+**Tests.** Loader round-trip; the tool's rep finding on a recorded fixture; refusing a flagged rep.
+
+**Done when.** `dart test` passes and the two clip files exist after the developer approves the reps.
+
+---
+
+## M6 Storage
+
+**Needs.** M3.
+
+**Why.** D43(e), D43(f): history is a list of exercise entries; start fresh, no data carried over. D43(h): privacy mode choice is remembered. D43(d): no age confirmation.
+
+**Read first.** `lib/features/history/user_data_store.dart`, `lib/platform/storage/sqlite_user_data_store.dart` (migrations list, `schemaVersion`), `lib/features/history/history_providers.dart`, `lib/features/onboarding/settings_repository.dart`, `onboarding_record.dart`, `lib/platform/storage/shared_preferences_settings_repository.dart`, the storage contract tests in `test/platform/storage/`.
+
+**Do.**
+1. Replace `ProgrammeRepository` and `SessionRepository` with one interface for exercise history, for example `ExerciseHistoryRepository`: start an entry, add a set (with per-rep values from M2), add the other side of a per-side set (D29), finish an entry, rate an entry, list entries newest first, latest entry for an exercise, read and save an exercise's `SetLevel`. `deleteAll` stays (HE-3).
+2. SQLite: add a migration that drops every old table (programmes, sessions, exercise results, reps, form events, self-reported sides, set levels, posture checks, posture values) and creates the new tables. Old data is not carried over (D43(f)). Keep earlier migrations in the list so the upgrade path still runs; check how the existing upgrade tests work and keep them meaningful. Store the per-rep value in the reps table.
+3. In-memory fake behind the same interface; one contract test suite run on both, as now (D24).
+4. Settings: add the privacy-mode flag (default off) to the settings repository and both implementations; `clear()` resets it. Remove `adultConfirmed` from `OnboardingRecord`; onboarding is complete when the disclaimer is accepted.
+5. Providers in `history_providers.dart` expose the new repository; remove the programme ones.
+
+**Do not.** Reach storage from coaching code except through the interface (the NF-4 guard checks this).
+
+**Tests.** Contract suite on both stores (entries, sets, other side Done and Skip, ratings, set levels per exercise, delete all); upgrade from the current schema version leaves an empty, working new schema; settings round-trip for the privacy flag.
+
+**Done when.** `flutter test test/platform` and `test/architecture` pass. Widget flow tests may still fail until M8; say which in the PR, or land M6 together with M8 if the developer prefers (ask).
+
+---
+
+## M7 Content
+
+**Needs.** Nothing (assets and their parsers only).
+
+**Why.** D40, D43(b), D43(g); developer's choices 3 Dec: Learn notes drafted by Claude and approved by the developer; disclaimer used as drafted.
+
+**Read first.** `assets/programme/programme_rules.json` (the `exercises` catalogue: name, region, dosage, `perSide`), `assets/programme/intake_questions.json`, `lib/features/intake/programme_content.dart` (content gate, D19), `docs/content/exercise-evidence.md`, `docs/content/dosage-research.md`, `docs/content/cue-wording-research.md`, the cue text in `assets/exercises/*.json`, `test/architecture/copy_guard_test.dart`.
+
+**Do.**
+1. **Home catalogue.** A content file listing the body parts in order with their labels and exercise ids: "Shoulders and upper back" → `wall_slide`; "Hips and legs" → `split_squat`. Put it where the developer agrees (suggest `assets/programme/home.json` with a version and status, like the other content files). Name, dosage and `perSide` keep coming from `programme_rules.json`; do not duplicate them.
+2. **Learn notes.** Add to each exercise's data (suggest a `learn` object in `assets/exercises/<id>.json`, with a `source` field): what the exercise works, what the user should feel, and the common mistakes the cues watch for. Draft from `docs/content/` only. No posture-improvement or treatment claims (D32 wording rules). **Developer approval** of the wording in the PR.
+3. **Disclaimer text** (D43(g), used as drafted):
+
+   > **Before you start**
+   > This app guides you through exercises and gives feedback on your form using your phone's camera. It does not diagnose or treat any condition, and it does not replace advice from a health professional.
+   > • Check with a doctor or physiotherapist before starting any new exercise programme.
+   > • Stop if an exercise causes pain, dizziness or feels wrong, and speak to a health professional.
+   > • Go at your own pace and stay within what feels comfortable.
+   > Button: **I understand**
+
+   Keep it as app strings in the onboarding screen (M8) or as content, whichever matches how the welcome text is held today; the copy guard must cover it either way.
+4. **Content gate (D19).** The gate keeps refusing placeholder content in release builds and stopping on a load failure, for the content that remains (home catalogue, programme catalogue, exercises). Find out whether parsing `programme_rules.json` needs `intake_questions.json`; if it does, keep loading it and tell the developer; if not, the app stops loading it. Do not delete `intake_questions.json` or the rule engine (D43(c)); ask the developer whether its red-flag questions should be removed from the file now.
+
+**Tests.** Parser tests for the home catalogue (unknown exercise id, empty body part, missing label are errors). Learn notes parse and are non-empty for every catalogue exercise. Copy guard passes; show it failing on a planted claim in a learn note.
+
+**Done when.** `dart test`, `flutter test test/architecture` and the content tests pass; the developer has approved the learn notes.
+
+---
+
+## M8 App flow: remove old screens; disclaimer, home, exercise screen, routing
+
+**Needs.** M1, M3, M6, M7.
+
+**Read first.** `lib/app/router.dart` (`redirectFor`, routes), `lib/app/routes.dart`, `lib/features/onboarding/`, `lib/features/intake/`, `lib/features/programme/`, `test/app/router_test.dart`, `test/app/app_flow_test.dart`, `test/support/test_content.dart`, `test/support/accessibility.dart`.
+
+**Do.**
+1. **Remove** the intake questionnaire, red-flag and professional-advice screens, the under-age screen, the programme screen and the session-finished screen, with their controllers, providers, routes and tests (D40, D41, D43(d)). Keep `lib/features/intake/programme_content.dart` or move the content gate to a better-named file; keep `content_screens.dart` if the content stop screens are still used.
+2. **Routes:** disclaimer (onboarding), home (`/`), exercise screen (`/exercise/:exerciseId`), coaching (`/coach/:exerciseId`), history, about, dev (debug and recording builds only, as now).
+3. **Redirect rules** (`redirectFor`): until the disclaimer is accepted, only the disclaimer is reachable; after acceptance, onboarding routes go to home; the exercise and coaching routes open only for an exercise id that is in the home catalogue and has coaching data (D16); anything unknown goes home. Developer screens get no exemption.
+4. **Disclaimer screen:** the M7 text, one button "I understand". Accepting stores the record (M6) and goes home.
+5. **Home** (D43(b)): one page; one card per body part from the home catalogue; tapping a card expands it to show that body part's exercise cards (name, dosage such as "1 set of 10 reps" or "10 reps each leg", and the camera view needed); tapping it again collapses it. App bar: a History icon and an About (info) icon (developer's choice 3 Dec). No "Not sure where to start?" (on hold, D43(c)).
+6. **Exercise screen:** name, instructions (the exercise's setup steps), the Learn note (M7), a space for the demonstration (filled by M12), the set-offer prompt when `setsToOffer` gives one ("Last time felt about right. Do 2 sets this time?", accept or decline, stored per exercise; developer's choice 3 Dec: shown here, before Start), and a Start button that opens coaching. The camera-privacy note (ON-3, D28) still shows before the first camera use, as now.
+7. Accessibility as in NF-8 (#34): headings, labels, tap targets, large text, using `test/support/accessibility.dart`.
+
+**Tests.** Rewrite `router_test.dart` for the new rules (including an unknown exercise id and a placeholder content build). App flow test: first launch → disclaimer → home → expand a card → exercise screen → Start reaches the coaching route. Set offer shown and answered on the exercise screen. Accessibility checks on the disclaimer, home and exercise screens. Update `test/support/test_content.dart` for the new content.
+
+**Done when.** `flutter analyze` and `flutter test` pass, except the coaching-run tests that M9 rewrites; list those in the PR. Update requirements: ON-1 (new text), ON-2 removed (done), HE-2 (learn notes), and add rows for the home and exercise screens (new IDs agreed with the developer).
+
+**Device check (developer).** First launch on the iPhone shows the disclaimer; home cards expand and collapse; VoiceOver reads the cards in order.
+
+---
+
+## M9 Coaching run: sets, rest, set summary, saving
+
+**Needs.** M8.
+
+**Why.** Developer's choices 3 Dec: at 2 sets, a rest countdown then set 2, both saved as one History entry; the chart shows depth or reach per rep with the good-rep target; "How did that feel?" per exercise.
+
+**Read first.** `lib/features/coaching/coaching_screen.dart` (steps, `_SummaryStep`, `_OtherSideStep`), `coaching_controller.dart`, `lib/features/programme/programme_run.dart` (how sets were saved, D29 other side), `test/app/coaching_flow_test.dart`, `test/support/coaching_fakes.dart`.
+
+**Do.**
+1. The coaching route takes the exercise id, reads name, reps or hold time and `perSide` from the catalogue, and the number of sets from the exercise's `SetLevel` (M3, M6).
+2. **Run:** set 1 (with the D29 other-side step for the split squat, unchanged) → set summary → if 2 sets: a rest countdown using `timing.restSecondsBetweenSets` from `programme_rules.json` (30 s today), then the live step again for set 2 (framing check runs again) → final summary. Whether the rest screen has a "Start now" button and whether the camera stays on during rest: **ask the developer** before building.
+3. **Set summary** after each set: reps or hold time; the per-rep chart (M2 values, good-rep target line from M4, bars of reps with a form cue in a second colour that is not the only difference: also a label or pattern for colour-blind users); the cue list as now. After the **last** set only: "How did that feel?" (Too easy, About right, Too hard) and the pain note (stop and see a professional if an exercise caused pain; existing wording, D30).
+4. **Saving:** the entry starts when coaching starts, each set is added when it ends (a per-side set when its coached side ends, the other side when reported, as D29 does now), the entry is finished when the user leaves the final summary, and the rating is stored when given. Saving failures show a message and never lose the on-screen result, as now.
+5. After the final summary, return to the exercise screen (or home: **ask the developer**).
+
+**Do not.** Change the coaching engine, cues, rep counting, voice timing or D38 behaviour.
+
+**Tests.** Widget tests with the existing fakes: 1-set run saves one entry with one set; 2-set run shows rest then set 2 and saves one entry with two sets; split squat Done and Skip still recorded as now; rating stored; pain note shown; chart shows one bar per rep and the target line; a failed save keeps the summary. Accessibility checks on the summary and rest screens.
+
+**Done when.** `flutter test` passes. Requirements: FC-7 (summary), RE-6 (per exercise), HE-1 (entries) updated.
+
+**Device check (developer).** A full 1-set and 2-set run of each exercise on the iPhone; the rest countdown; the chart matches the reps done; History shows one entry per run.
+
+---
+
+## M10 History screen
+
+**Needs.** M9.
+
+**Why.** Developer's choice 3 Dec: History grouped by exercise, each with a small chart of clean reps out of total over its past entries, then the list of entries.
+
+**Read first.** `lib/features/history/history_screen.dart`, `history_providers.dart`.
+
+**Do.**
+1. One section per exercise that has entries, in home-catalogue order. Each section: a small chart of clean reps out of total reps per entry over time (oldest to newest, last N entries; choose N and say why), then the entries newest first: date, sets done, reps per set, how it felt, cues given, right side done or skipped for the split squat.
+2. Keep "Delete all my data" (HE-3) and the empty and error states. About moves to the home app bar (M8); remove its link here unless the developer wants both.
+3. The chart's wording describes form only ("8 of 10 reps without a form cue"), never posture or improvement claims.
+
+**Tests.** Widget tests: empty state; one exercise with several entries shows the chart and list in order; two exercises in catalogue order; delete all empties it. Accessibility: the chart has a text alternative for screen readers.
+
+**Done when.** `flutter test` passes; `test/app/history_flow_test.dart` rewritten for entries.
+
+**Device check (developer).** History after several runs reads correctly with VoiceOver.
+
+---
+
+## M11 Coaching extras: privacy mode, target overlay, upside-down prompt
+
+**Needs.** M4, M9. (M1 for the upside-down state.)
+
+**Read first.** `lib/features/coaching/coaching_screen.dart` (`_LiveStep`), `lib/features/coaching/pose_spike/skeleton_painter.dart` (mirroring for display), `lib/platform/pose/live_pose_source.dart` (`buildPreview`, line 255), `camera_privacy_note.dart`.
+
+**Do.**
+1. **Privacy mode** (D42, D43(h)): a toggle in the live step's top area (chip or icon button with a text label, for example "Skeleton only"). On: a solid dark cover (`Color(0xFF121212)`) between the camera preview and the skeleton overlay, so only the skeleton shows; off: the preview as now. Off by default; the choice is read from and saved to the settings repository (M6). The camera and pose detection run the same either way. Any text describing it says it hides the camera picture on screen; it must not claim extra data protection.
+2. **Target overlay:** draw `targetGuide` (M4) on top of the skeleton with the same display transform as `SkeletonPainter` (front camera mirrored): a horizontal line for the wall slide, an arc at the knee for the split squat; a clear change (colour plus thickness or a tick) when reached. Not drawn when `null`.
+3. **Upside-down prompt:** when framing reports upside down (M1), show and speak "Turn the phone so the camera is at the top." using the existing framing-prompt timing (`CoachingUi.promptAfter`, `promptEvery`).
+
+**Tests.** Widget tests: toggle shows and hides the cover and persists across a new coaching run; the overlay painter receives the guide (painter unit test with a fake canvas or golden, your choice, say which); the upside-down prompt appears from a fake pose source.
+
+**Done when.** `flutter test` passes; the NF-4 guard still passes.
+
+**Device check (developer).** Privacy mode on the iPhone: picture hidden, skeleton and overlay still track; overlay line and arc sit where expected on both exercises; upside-down prompt shows and is spoken; frame rate not visibly worse (NF-1).
+
+---
+
+## M12 Demonstration player
+
+**Needs.** M5, M8.
+
+**Do.** On the exercise screen, play the exercise's clip (M5) as a looping stick figure, drawn with the same skeleton style as coaching, mirrored like the live preview for front-camera exercises so it matches what the user will see. Title it "Demonstration". A pause control, and the animation respects the system's reduce-motion setting (show a still frame). Register `assets/demos/` in `pubspec.yaml`.
+
+**Tests.** Widget test that the player loads the clip, loops, and shows a still frame with reduced motion; missing clip shows nothing and does not block Start.
+
+**Done when.** `flutter test` passes. **Device check:** both demonstrations play smoothly on the iPhone and match the exercise.
+
+---
+
+## M13 Right-leg split squat coachability test (spike)
+
+**Needs.** The developer's time on the iPhone (about 30 minutes). Independent of the other modules.
+
+**Why.** D43(k): coach the right leg only if the existing logic works with the right side nearest the camera.
+
+**Do.**
+1. Write a recording script like `assets/recording_scripts/split_squat_side_v2.json` for the right side near and right foot forward, and add it to the recording mode (D10).
+2. The developer records takes (suggest the same structure as the left-side v2 takes: normal and partial-depth reps). Commit them as fixtures with notes.
+3. Run the existing rep levels and `partial_depth` cue on them with `nearSide` right (no threshold changes). Report rep counts against the script and cue catches and false cues, as in `docs/evaluation/o3-split-squat.md`.
+4. Write the result to `docs/evaluation/` and stop. **The developer decides** whether right-leg coaching is built; if yes, that is a new module.
+
+**Done when.** The result document is merged with counts and cue figures, and the decision is recorded in `docs/requirements.md`.
+
+---
+
+## Left open on purpose (ask, do not decide)
+
+- "Not sure where to start?" (D43(c)): on hold; no module.
+- M3: whether old programme types stay until M8 or M3 lands with M6's provider changes.
+- M6: whether M6 lands alone with failing flow tests or together with M8.
+- M7: where the home catalogue lives; whether to remove the red-flag questions from `intake_questions.json` now.
+- M9: rest screen "Start now" button; camera on or off during rest; where the user lands after the final summary.
+- M10: whether About also stays linked from History.
+- New requirement IDs for the home and exercise screens.

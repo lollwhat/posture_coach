@@ -31,10 +31,10 @@ Paste this, with the module number:
 | --- | --- | --- | --- |
 | 0 | M0 Tag the posture code | – | git |
 | 1 | M1 Remove the posture module from `coach_core`; keep the upside-down rule | M0 | core |
-| 1 | M2 Per-rep value | – | core |
+| – | ~~M2 Per-rep value~~ dropped (D44) | – | – |
 | 1 | M4 Good-rep target and overlay geometry | – | core |
 | 1 | M5 Demonstration clips | – | core + tool |
-| 2 | M3 Exercise-centred history and set progression | M2 | core |
+| 1 | M3 Exercise-centred history and set progression | – | core |
 | 3 | M6 Storage | M3 | app platform |
 | 3 | M7 Content | – (can start any time) | assets |
 | 4 | M8 App flow: remove old screens; disclaimer, home, exercise screen, routing | M1, M3, M6, M7 | app |
@@ -44,7 +44,7 @@ Paste this, with the module number:
 | 7 | M12 Demonstration player | M5, M8 | app |
 | any | M13 Right-leg split squat coachability test | developer recordings | spike |
 
-M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the second to merge resolves that one-line conflict. M2 and M3 both edit `packages/coach_core/lib/history/history_records.dart`, so M3 waits for M2.
+M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 ---
 
@@ -90,7 +90,9 @@ M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the
 
 ---
 
-## M2 Per-rep value
+## M2 Per-rep value (dropped, D44)
+
+**Dropped 4 Dec (developer's decision, D44). Do not build.** On the 28 Nov wall slide takes the rep's peak reach could not tell half-range reps (1.61 to 1.82 shoulder widths) from good reps (1.52 to 1.86), as O3 found, and the developer judged a height chart not useful to users. M9's set summary shows a rep row of form cues instead. The original text is kept below for the record.
 
 **Needs.** Nothing.
 
@@ -112,7 +114,7 @@ M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the
 
 ## M3 Exercise-centred history and set progression
 
-**Needs.** M2.
+**Needs.** Nothing (M2 dropped, D44).
 
 **Why.** D40, D43(e): no programme; each exercise done is its own History entry, with 1 or 2 sets. D30 set progression becomes per exercise.
 
@@ -135,7 +137,7 @@ M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the
 
 **Needs.** Nothing.
 
-**Why.** D42 target-zone overlay; developer's choice 3 Dec: the overlay and chart show the **good-rep target**, the level a rep must reach to count without a depth cue.
+**Why.** D42 target-zone overlay; developer's choice 3 Dec: the overlay shows the **good-rep target**, the level a rep must reach to count without a depth cue. Since D44 (4 Dec) the target is used by the live overlay (M11) only; there is no per-rep chart.
 
 **Read first.** `packages/coach_core/lib/coaching/exercise.dart`, `movement.dart`, `measurement.dart` (`VerticalOffset`, `JointAngle`, `MeasureContext.bodySize`), `form_rule.dart`, `assets/exercises/*.json`.
 
@@ -163,7 +165,7 @@ M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the
 **Do.**
 1. A `DemonstrationClip` format and loader in `coach_core`: exercise id, camera view, image width and height, source fixture file name and rep number, and frames with a relative timestamp and x, y per landmark (no z). Leave out landmarks below the likelihood the skeleton painter uses for drawing, and document that threshold in the format. Keep it small.
 2. A tool `packages/coach_core/tool/make_demo.dart` that runs the shipped exercise definition over a fixture, finds rep *n*, checks that rep had no flagged rule, and writes the clip from just before the rep starts to just after it ends. It refuses a rep with a flag.
-3. **Developer approval:** which fixture and rep to use for each exercise. Suggest the first unflagged rep of the first normal segment of a tuning take, and show the developer the rep's value (M2) before generating. Output to `assets/demos/<exerciseId>.json`; the app registers the folder in M12.
+3. **Developer approval:** which fixture and rep to use for each exercise. Suggest the first unflagged rep of the first normal segment of a tuning take, and show the developer the chosen rep (take, rep number, no form cue) before generating. Output to `assets/demos/<exerciseId>.json`; the app registers the folder in M12.
 
 **Tests.** Loader round-trip; the tool's rep finding on a recorded fixture; refusing a flagged rep.
 
@@ -180,8 +182,8 @@ M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the
 **Read first.** `lib/features/history/user_data_store.dart`, `lib/platform/storage/sqlite_user_data_store.dart` (migrations list, `schemaVersion`), `lib/features/history/history_providers.dart`, `lib/features/onboarding/settings_repository.dart`, `onboarding_record.dart`, `lib/platform/storage/shared_preferences_settings_repository.dart`, the storage contract tests in `test/platform/storage/`.
 
 **Do.**
-1. Replace `ProgrammeRepository` and `SessionRepository` with one interface for exercise history, for example `ExerciseHistoryRepository`: start an entry, add a set (with per-rep values from M2), add the other side of a per-side set (D29), finish an entry, rate an entry, list entries newest first, latest entry for an exercise, read and save an exercise's `SetLevel`. `deleteAll` stays (HE-3).
-2. SQLite: add a migration that drops every old table (programmes, sessions, exercise results, reps, form events, self-reported sides, set levels, posture checks, posture values) and creates the new tables. Old data is not carried over (D43(f)). Keep earlier migrations in the list so the upgrade path still runs; check how the existing upgrade tests work and keep them meaningful. Store the per-rep value in the reps table.
+1. Replace `ProgrammeRepository` and `SessionRepository` with one interface for exercise history, for example `ExerciseHistoryRepository`: start an entry, add a set, add the other side of a per-side set (D29), finish an entry, rate an entry, list entries newest first, latest entry for an exercise, read and save an exercise's `SetLevel`. `deleteAll` stays (HE-3).
+2. SQLite: add a migration that drops every old table (programmes, sessions, exercise results, reps, form events, self-reported sides, set levels, posture checks, posture values) and creates the new tables. Old data is not carried over (D43(f)). Keep earlier migrations in the list so the upgrade path still runs; check how the existing upgrade tests work and keep them meaningful.
 3. In-memory fake behind the same interface; one contract test suite run on both, as now (D24).
 4. Settings: add the privacy-mode flag (default off) to the settings repository and both implementations; `clear()` resets it. Remove `adultConfirmed` from `OnboardingRecord`; onboarding is complete when the disclaimer is accepted.
 5. Providers in `history_providers.dart` expose the new repository; remove the programme ones.
@@ -254,24 +256,24 @@ M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the
 
 **Needs.** M8.
 
-**Why.** Developer's choices 3 Dec: at 2 sets, a rest countdown then set 2, both saved as one History entry; the chart shows depth or reach per rep with the good-rep target; "How did that feel?" per exercise.
+**Why.** Developer's choices 3 Dec: at 2 sets, a rest countdown then set 2, both saved as one History entry; the set summary shows a rep row of form cues (D44, 4 Dec); "How did that feel?" per exercise.
 
 **Read first.** `lib/features/coaching/coaching_screen.dart` (steps, `_SummaryStep`, `_OtherSideStep`), `coaching_controller.dart`, `lib/features/programme/programme_run.dart` (how sets were saved, D29 other side), `test/app/coaching_flow_test.dart`, `test/support/coaching_fakes.dart`.
 
 **Do.**
 1. The coaching route takes the exercise id, reads name, reps or hold time and `perSide` from the catalogue, and the number of sets from the exercise's `SetLevel` (M3, M6).
 2. **Run:** set 1 (with the D29 other-side step for the split squat, unchanged) → set summary → if 2 sets: a rest countdown using `timing.restSecondsBetweenSets` from `programme_rules.json` (30 s today), then the live step again for set 2 (framing check runs again) → final summary. Whether the rest screen has a "Start now" button and whether the camera stays on during rest: **ask the developer** before building.
-3. **Set summary** after each set: reps or hold time; the per-rep chart (M2 values, good-rep target line from M4, bars of reps with a form cue in a second colour that is not the only difference: also a label or pattern for colour-blind users); the cue list as now. After the **last** set only: "How did that feel?" (Too easy, About right, Too hard) and the pain note (stop and see a professional if an exercise caused pain; existing wording, D30).
+3. **Set summary** after each set: reps or hold time; the **rep row** (D44): one marker per rep, in order, showing whether that rep had a form cue (colour is not the only difference: also a symbol or label, for colour-blind users), then a total line such as "8 of 10 reps without a form cue" and the cued reps with their `historyLabels` (e.g. "6, 7: Elbows uneven"). Wording is "without a form cue", never good or bad (copy guard, no grading). It uses the rep count and each rep's flagged rules; no new per-rep value. Hold exercises show hold time only. **Known limitation:** the wall slide cannot detect half reps (`partial_range` is disabled), so a half rep shows as having no form cue; say so in the PR and the report. Then the cue list as now. After the **last** set only: "How did that feel?" (Too easy, About right, Too hard) and the pain note (stop and see a professional if an exercise caused pain; existing wording, D30).
 4. **Saving:** the entry starts when coaching starts, each set is added when it ends (a per-side set when its coached side ends, the other side when reported, as D29 does now), the entry is finished when the user leaves the final summary, and the rating is stored when given. Saving failures show a message and never lose the on-screen result, as now.
 5. After the final summary, return to the exercise screen (or home: **ask the developer**).
 
 **Do not.** Change the coaching engine, cues, rep counting, voice timing or D38 behaviour.
 
-**Tests.** Widget tests with the existing fakes: 1-set run saves one entry with one set; 2-set run shows rest then set 2 and saves one entry with two sets; split squat Done and Skip still recorded as now; rating stored; pain note shown; chart shows one bar per rep and the target line; a failed save keeps the summary. Accessibility checks on the summary and rest screens.
+**Tests.** Widget tests with the existing fakes: 1-set run saves one entry with one set; 2-set run shows rest then set 2 and saves one entry with two sets; split squat Done and Skip still recorded as now; rating stored; pain note shown; rep row shows one marker per rep, cued reps marked and listed with their labels, and the total line; a failed save keeps the summary. Accessibility checks on the summary and rest screens.
 
 **Done when.** `flutter test` passes. Requirements: FC-7 (summary), RE-6 (per exercise), HE-1 (entries) updated.
 
-**Device check (developer).** A full 1-set and 2-set run of each exercise on the iPhone; the rest countdown; the chart matches the reps done; History shows one entry per run.
+**Device check (developer).** A full 1-set and 2-set run of each exercise on the iPhone; the rest countdown; the rep row matches the reps done and the cues heard; History shows one entry per run.
 
 ---
 

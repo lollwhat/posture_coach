@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// ON-3: how the camera is used, shown once before the first camera
-/// permission request (D28). Shared by coaching and the posture check
-/// (HE-5); both store that it was seen in the same onboarding flag.
+/// permission request (D28), before coaching.
 class CameraPrivacyNote extends StatelessWidget {
   const CameraPrivacyNote({
     super.key,

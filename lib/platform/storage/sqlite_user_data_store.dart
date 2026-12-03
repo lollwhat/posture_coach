@@ -13,7 +13,9 @@ import '../../features/history/user_data_store.dart';
 /// events are tables, one row per rep and per rule that fired (FC-7). The
 /// self-reported side of a per-side set has its own table (D29). Each
 /// session may hold the user's feel rating, and each programme its set
-/// level (D30). Posture checks keep their averaged values only (HE-5).
+/// level (D30). The posture check tables (schema 6) are no longer written
+/// or read since the check was removed (D39, D43); they stay, and
+/// [deleteAll] still clears them, until M6 resets the schema.
 final class SqliteUserDataStore implements UserDataStore {
   SqliteUserDataStore._(this._db);
 
@@ -522,50 +524,6 @@ final class SqliteUserDataStore implements UserDataStore {
                 _ => null,
               },
               sets: setsBySession[s['id']! as int] ?? const [],
-            ),
-        ];
-      });
-
-  @override
-  Future<void> savePostureCheck(SavedPostureCheck check) => _db.transaction((
-    txn,
-  ) async {
-    final id = await txn.insert('posture_checks', {
-      'checked_at_us': check.checkedAt.microsecondsSinceEpoch,
-      'near_side': check.nearSide.name,
-      'captures': check.captures,
-    });
-    for (final MapEntry(key: measure, value: value) in check.values.entries) {
-      await txn.insert('posture_values', {
-        'check_id': id,
-        'measure': measure.name,
-        'value': value,
-      });
-    }
-  });
-
-  @override
-  Future<List<SavedPostureCheck>> postureChecks() =>
-      _db.transaction((txn) async {
-        final checks = await txn.query(
-          'posture_checks',
-          orderBy: 'checked_at_us, id',
-        );
-        final values = await txn.query('posture_values');
-        final byCheck = <int, Map<PostureMeasure, double>>{};
-        for (final v in values) {
-          (byCheck[v['check_id']! as int] ??= {})[PostureMeasure.fromName(
-            v['measure']! as String,
-          )] = (v['value']! as num)
-              .toDouble();
-        }
-        return [
-          for (final c in checks)
-            SavedPostureCheck(
-              checkedAt: _time(c['checked_at_us']),
-              nearSide: Side.fromName(c['near_side']! as String),
-              captures: c['captures']! as int,
-              values: byCheck[c['id']! as int] ?? const {},
             ),
         ];
       });

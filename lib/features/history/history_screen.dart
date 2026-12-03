@@ -5,10 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
 import '../coaching/coaching_providers.dart' show exerciseTableProvider;
-import '../posture_check/posture_check_controller.dart'
-    show postureChecksProvider;
-import '../posture_check/posture_check_screen.dart'
-    show headAngleText, shoulderPositionText;
 import '../programme/programme_screen.dart' show completedSetText;
 import '../programme/set_progression.dart' show feelRatingText;
 import 'delete_all_data.dart';
@@ -23,7 +19,6 @@ class HistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(historyProvider);
-    final checks = ref.watch(postureChecksProvider).value ?? const [];
     final table = ref.watch(exerciseTableProvider).value;
     return Scaffold(
       appBar: AppBar(title: const Text('History')),
@@ -44,16 +39,6 @@ class HistoryScreen extends ConsumerWidget {
               AsyncError() => [const Text("Your history couldn't be read.")],
               _ => [const Center(child: CircularProgressIndicator())],
             },
-            if (checks.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(
-                'Posture checks',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              for (final (i, c) in checks.reversed.indexed)
-                _PostureCheckTile(check: c, index: i),
-            ],
             const SizedBox(height: 32),
             OutlinedButton.icon(
               key: const ValueKey('delete_all'),
@@ -115,34 +100,6 @@ class _SessionCard extends StatelessWidget {
                 ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One posture check in history (HE-1, HE-5): values only, no label.
-class _PostureCheckTile extends StatelessWidget {
-  const _PostureCheckTile({required this.check, required this.index});
-
-  final SavedPostureCheck check;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final head = check[PostureMeasure.headAngle];
-    final shoulder = check[PostureMeasure.shoulderAheadOfHip];
-    return Card(
-      key: ValueKey('posture_check_$index'),
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        title: Text(dateText(check.checkedAt)),
-        subtitle: Text(
-          [
-            if (head != null) headAngleText(head),
-            if (shoulder != null) 'shoulder ${shoulderPositionText(shoulder)}',
-            '${check.nearSide.name} side, ${check.captures} captures',
-          ].join(' · '),
         ),
       ),
     );

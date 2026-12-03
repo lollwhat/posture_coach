@@ -6,6 +6,25 @@ import 'package:test/test.dart';
 import 'coaching_session_test.dart' show sideFrame;
 import 'shipped_exercises.dart';
 
+/// [f] with every landmark's y flipped in the image: the head ends up below
+/// the hips, as from a phone held upside down. No upside-down take is
+/// committed (the 28 Nov ones were rejected), so the upside-down tests build
+/// their frames this way from upright frames.
+PoseFrame flipY(PoseFrame f) => PoseFrame(
+  timestamp: f.timestamp,
+  imageWidth: f.imageWidth,
+  imageHeight: f.imageHeight,
+  landmarks: {
+    for (final MapEntry(:key, :value) in f.landmarks.entries)
+      key: Landmark(
+        x: value.x,
+        y: f.imageHeight - value.y,
+        z: value.z,
+        likelihood: value.likelihood,
+      ),
+  },
+);
+
 void main() {
   late ExerciseDefinition splitSquat;
   late ExerciseDefinition wallSlide;
@@ -18,6 +37,7 @@ void main() {
   const settings = LiveCoachSettings(
     readyAfter: Duration(milliseconds: 200),
     pauseAfter: Duration(milliseconds: 400),
+    upsideDownWindow: Duration(milliseconds: 200),
   );
   LiveCoach coach() =>
       LiveCoach(exercise: splitSquat, nearSide: Side.right, settings: settings);
@@ -27,6 +47,7 @@ void main() {
       c.addFrame(Duration(milliseconds: ms), frame(ms));
 
   PoseFrame standing(int ms) => sideFrame(ms, 170);
+  PoseFrame upsideDownStanding(int ms) => flipY(standing(ms));
   PoseFrame? noPose(int ms) => null;
 
   /// Brings [c] into the coaching stage; returns the time of the last frame.
@@ -326,6 +347,90 @@ void main() {
     });
   });
 
+  group('upside-down phone (D43, known issue 28 Nov)', () {
+    test('head below the hips keeps coaching in framing, though every '
+        'required joint is in view', () {
+      final c = coach();
+      for (var t = 0; t <= 3000; t += 40) {
+        final u = feed(c, t, upsideDownStanding);
+        expect(u.stage, CoachStage.framing, reason: 'at $t ms');
+        expect(u.event, isNull);
+        expect(u.framing.missing, isEmpty);
+        expect(u.framing.wrongSide, isFalse);
+        expect(u.framing.upsideDown, isTrue);
+        expect(u.framing.ok, isFalse);
+      }
+      expect(c.session.repCount, 0);
+    });
+
+    test('turning back upright lets coaching start once the window is '
+        'upright and the framing has been good for readyAfter', () {
+      final c = coach();
+      var t = 0;
+      for (; t <= 2000; t += 40) {
+        feed(c, t, upsideDownStanding);
+      }
+      final upright = t;
+      CoachUpdate u;
+      do {
+        u = feed(c, t += 40, standing);
+      } while (u.event == null && t < upright + 2000);
+      expect(u.event, CoachEvent.started);
+      expect(u.framing.upsideDown, isFalse);
+      // Not before the window turned upright plus readyAfter.
+      expect(t - upright, greaterThanOrEqualTo(200));
+      expect(t - upright, lessThanOrEqualTo(200 + 200 + 80));
+    });
+
+    test('turning upside down mid-set pauses at once, before pauseAfter, '
+        'and keeps the reps so far', () {
+      final c = coach();
+      var t = rep(c, start(c));
+      expect(c.session.repCount, 1);
+      final flipped = t;
+      CoachUpdate u;
+      do {
+        u = feed(c, t += 40, upsideDownStanding);
+      } while (u.event == null && t < flipped + 2000);
+      expect(u.event, CoachEvent.paused);
+      expect(u.stage, CoachStage.paused);
+      expect(u.result, isNull, reason: 'the pausing frame is not counted');
+      expect(t - flipped, lessThan(settings.pauseAfter.inMilliseconds));
+
+      // Reps done upside down are not counted.
+      for (final deg in <double>[150, 120, 95, 80, 80, 95, 120, 150, 170]) {
+        final v = feed(c, t += 40, (ms) => flipY(sideFrame(ms, deg)));
+        expect(v.stage, CoachStage.paused);
+        expect(v.result, isNull);
+      }
+      expect(c.session.repCount, 1);
+    });
+
+    test('an inverted frame reaches the rep engine only as not '
+        'measurable, even before the window says upside down', () {
+      final c = coach();
+      var t = rep(c, start(c));
+      final u = feed(c, t += 40, upsideDownStanding);
+      expect(u.framing.upsideDown, isFalse, reason: 'one frame of six');
+      expect(u.stage, CoachStage.coaching);
+      expect(u.result, isNotNull);
+      expect(u.result!.smoothed, isNull);
+      expect(u.result!.completedRep, isNull);
+    });
+
+    test('frames where it cannot be told do not count either way', () {
+      final c = coach();
+      var t = start(c);
+      // No pose for a short gap (under pauseAfter): still coaching, and the
+      // empty frames do not outvote the upright ones.
+      for (var i = 0; i < 5; i++) {
+        final u = feed(c, t += 40, noPose);
+        expect(u.framing.upsideDown, isFalse);
+        expect(u.stage, CoachStage.coaching);
+      }
+    });
+  });
+
   group('recorded split squat, front leg nearest the camera (D15)', () {
     final take = PoseFixture.decode(
       File(
@@ -398,6 +503,34 @@ void main() {
         final u = c.addFrame(f.timestamp, f);
         expect(u.stage, CoachStage.framing);
       }
+    });
+
+    test('the take flipped upside down never starts and counts nothing', () {
+      final c = LiveCoach(exercise: splitSquat, nearSide: Side.left);
+      for (final f in countTake.frames) {
+        final u = c.addFrame(f.timestamp, flipY(f));
+        expect(u.stage, CoachStage.framing, reason: 'at ${f.timestamp}');
+      }
+      expect(c.session.repCount, 0);
+    });
+
+    test('the take turned upside down after rep 3 pauses and counts no '
+        'more', () {
+      final c = LiveCoach(exercise: splitSquat, nearSide: Side.left);
+      final events = <CoachEvent>[];
+      var flipped = false;
+      var repsAtFlip = 0;
+      for (final f in countTake.frames) {
+        if (!flipped && c.session.repCount == 3) {
+          flipped = true;
+          repsAtFlip = c.session.repCount;
+        }
+        final e = c.addFrame(f.timestamp, flipped ? flipY(f) : f).event;
+        if (e != null) events.add(e);
+      }
+      expect(flipped, isTrue);
+      expect(events, [CoachEvent.started, CoachEvent.paused]);
+      expect(c.session.repCount, repsAtFlip);
     });
   });
 

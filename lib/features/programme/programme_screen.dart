@@ -18,7 +18,6 @@ class ProgrammeScreen extends StatelessWidget {
     this.saveFailed = false,
     this.sessionFinished = false,
     this.onOpenHistory,
-    this.onOpenPostureCheck,
     this.offeredSets,
     this.onAnswerOffer,
   });
@@ -50,10 +49,6 @@ class ProgrammeScreen extends StatelessWidget {
 
   /// Opens session history; no button when null.
   final VoidCallback? onOpenHistory;
-
-  /// Opens the posture check (HE-5); no button when null. Offered before
-  /// the first session too.
-  final VoidCallback? onOpenPostureCheck;
 
   /// Sets of each exercise offered for this session after a rating of Too
   /// easy or About right (D30); no offer when null. Shown only before the
@@ -152,16 +147,6 @@ class ProgrammeScreen extends StatelessWidget {
                         "of the app can't coach them yet.",
                       ),
                   ],
-                  if (onOpenPostureCheck != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: OutlinedButton.icon(
-                        key: const ValueKey('open_posture_check'),
-                        icon: const Icon(Icons.accessibility_new),
-                        label: const Text('Posture check'),
-                        onPressed: onOpenPostureCheck,
-                      ),
-                    ),
                   const _Note(
                     'This is general exercise guidance based on your '
                     'answers, not medical advice. It is not a diagnosis or '

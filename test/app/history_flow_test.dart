@@ -790,17 +790,6 @@ void main() {
         'everything the same way and returns to the disclaimer (HE-3)', (
       tester,
     ) async {
-      await store.savePostureCheck(
-        SavedPostureCheck(
-          checkedAt: now,
-          nearSide: Side.left,
-          captures: 3,
-          values: {
-            PostureMeasure.headAngle: 40,
-            PostureMeasure.shoulderAheadOfHip: 0.08,
-          },
-        ),
-      );
       final container = await launch(tester);
       await tapKey(tester, 'region_shoulders');
       expect(container.read(intakeControllerProvider).programme, isNull);
@@ -809,7 +798,6 @@ void main() {
       expect(find.text('Delete all your data?'), findsOneWidget);
       await tapKey(tester, 'confirm_delete_all');
 
-      expect(await store.postureChecks(), isEmpty);
       expect(await store.sessions(), isEmpty);
       expect(await store.latestProgramme(), isNull);
       expect(await settings.loadOnboarding(), const OnboardingRecord());
@@ -819,7 +807,6 @@ void main() {
       // A restart finds nothing either.
       final restarted = await launch(tester);
       expect(locationOf(restarted), Routes.welcome);
-      expect(await store.postureChecks(), isEmpty);
     });
 
     testWidgets('a failed delete keeps everything and says so', (tester) async {
@@ -850,12 +837,6 @@ void main() {
 final class _FlakyAddSet implements UserDataStore {
   final _inner = InMemoryUserDataStore();
 
-  @override
-  Future<void> savePostureCheck(SavedPostureCheck check) =>
-      _inner.savePostureCheck(check);
-
-  @override
-  Future<List<SavedPostureCheck>> postureChecks() => _inner.postureChecks();
   var failAddSet = false;
 
   @override
@@ -917,13 +898,6 @@ final class _FailingSessions implements UserDataStore {
 
   final bool failDelete;
   final _inner = InMemoryUserDataStore();
-
-  @override
-  Future<void> savePostureCheck(SavedPostureCheck check) =>
-      _inner.savePostureCheck(check);
-
-  @override
-  Future<List<SavedPostureCheck>> postureChecks() => _inner.postureChecks();
 
   @override
   Future<int> startSession({

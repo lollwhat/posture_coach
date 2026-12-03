@@ -1,4 +1,5 @@
 import '../pose/joint.dart';
+import '../pose/orientation.dart';
 import '../pose/pose_frame.dart';
 import 'coaching_session.dart';
 import 'exercise.dart';
@@ -8,18 +9,29 @@ import 'plausibility.dart';
 
 /// Whether one frame shows what the exercise needs (PP-2, PP-5).
 final class FramingCheck {
-  FramingCheck({required Set<Joint> missing, required this.wrongSide})
-    : missing = Set.unmodifiable(missing);
+  FramingCheck({
+    required Set<Joint> missing,
+    required this.wrongSide,
+    this.upsideDown = false,
+  }) : missing = Set.unmodifiable(missing);
 
   /// Checks [raw] (`null` when no pose was found) against the joints
-  /// [exercise] needs.
+  /// [exercise] needs. [upsideDown] is decided over recent frames by the
+  /// caller ([LiveCoach]), not from this frame alone.
   factory FramingCheck.of(
     PoseFrame? raw, {
     required ExerciseDefinition exercise,
     required MeasureContext context,
+    bool upsideDown = false,
   }) {
     final required = exercise.requiredJoints(context);
-    if (raw == null) return FramingCheck(missing: required, wrongSide: false);
+    if (raw == null) {
+      return FramingCheck(
+        missing: required,
+        wrongSide: false,
+        upsideDown: upsideDown,
+      );
+    }
     final missing = {
       for (final j in required)
         if (raw.landmark(j, minLikelihood: context.minLikelihood) == null) j,
@@ -34,7 +46,11 @@ final class FramingCheck {
           nearSide: context.nearSide!,
           minLikelihood: context.minLikelihood,
         );
-    return FramingCheck(missing: missing, wrongSide: wrongSide);
+    return FramingCheck(
+      missing: missing,
+      wrongSide: wrongSide,
+      upsideDown: upsideDown,
+    );
   }
 
   /// Required joints that are absent or below the likelihood cutoff.
@@ -45,7 +61,14 @@ final class FramingCheck {
   /// ML Kit swapped left and right in this frame).
   final bool wrongSide;
 
-  bool get ok => missing.isEmpty && !wrongSide;
+  /// The phone looks upside down (camera at the bottom): in most frames of
+  /// the last [LiveCoachSettings.upsideDownWindow] in which it could be
+  /// told, the head was below the hips ([headBelowHips]). Inverted
+  /// landmarks make the rep counter count nonsense (docs/progress.md known
+  /// issues, 28 Nov), so coaching never runs while this is true.
+  final bool upsideDown;
+
+  bool get ok => missing.isEmpty && !wrongSide && !upsideDown;
 }
 
 /// Where a live coaching run is up to.
@@ -57,7 +80,8 @@ enum CoachStage {
   coaching,
 
   /// The person left the frame for longer than [LiveCoachSettings.pauseAfter]
-  /// (PP-5): counting and cues are paused until they are back.
+  /// (PP-5), or the phone turned upside down ([FramingCheck.upsideDown]):
+  /// counting and cues are paused until the framing is good again.
   paused,
 }
 
@@ -66,13 +90,14 @@ enum CoachEvent { started, paused, resumed }
 
 /// Timing settings for [LiveCoach].
 ///
-/// All three are **engineering settings, provisional**: chosen so the flow
+/// All four are **engineering settings, provisional**: chosen so the flow
 /// is usable, not measured and not clinical. Revisit after device testing.
 final class LiveCoachSettings {
   const LiveCoachSettings({
     this.readyAfter = const Duration(seconds: 1),
     this.pauseAfter = const Duration(seconds: 2),
     this.cueGap = const Duration(seconds: 3),
+    this.upsideDownWindow = const Duration(seconds: 1),
   });
 
   /// How long every required joint must stay measurable, without a break,
@@ -89,6 +114,13 @@ final class LiveCoachSettings {
   /// about the spoken length of a cue, so cues never overlap. Rep exercises
   /// give at most one cue per rep instead (D34).
   final Duration cueGap;
+
+  /// How far back [FramingCheck.upsideDown] looks: the phone counts as
+  /// upside down when most frames in this window that could be told had
+  /// the head below the hips. **Engineering choice, not a clinical
+  /// threshold** (developer's decision, 3 Dec): the same 1 s as
+  /// [readyAfter], so the rule reacts about as fast as framing does.
+  final Duration upsideDownWindow;
 }
 
 /// What one frame did to a [LiveCoach].
@@ -120,6 +152,11 @@ final class CoachUpdate {
 ///   and no cue is given. It resumes like it starts. Reps counted before the
 ///   pause are kept; a rep or hold in progress when the pause began is
 ///   dropped ([CoachingSession.breakContinuity]).
+/// - **Upside down** ([FramingCheck.upsideDown]): never starts or resumes;
+///   while coaching it pauses at once, without waiting for
+///   [LiveCoachSettings.pauseAfter], and the frame is not given to the
+///   session. Any single frame with the head below the hips reaches the
+///   session only as "not measurable" (developer's decisions, 3 Dec).
 final class LiveCoach {
   LiveCoach({
     required this.exercise,
@@ -144,19 +181,45 @@ final class LiveCoach {
   /// bad frames (coaching).
   Duration? _runStart;
 
+  /// [headBelowHips] of recent frames where it could be told, oldest
+  /// first, kept for [LiveCoachSettings.upsideDownWindow].
+  final _orientation = <(Duration, bool)>[];
+
+  /// Adds [below] (this frame's [headBelowHips]) to the window and says
+  /// whether most of the window is upside down.
+  bool _upsideDown(Duration at, bool? below) {
+    if (below != null) _orientation.add((at, below));
+    _orientation.removeWhere((e) => at - e.$1 > settings.upsideDownWindow);
+    final n = _orientation.where((e) => e.$2).length;
+    return n > _orientation.length - n;
+  }
+
   /// Processes the detector result captured at [at]; [raw] is `null` when
   /// no pose was found. Call in capture order.
   CoachUpdate addFrame(Duration at, PoseFrame? raw) {
+    final below = raw == null
+        ? null
+        : headBelowHips(raw, minLikelihood: session.context.minLikelihood);
     final framing = FramingCheck.of(
       raw,
       exercise: exercise,
       context: session.context,
+      upsideDown: _upsideDown(at, below),
     );
     CoachEvent? event;
     FrameResult? result;
-    if (_stage == CoachStage.coaching) {
+    if (_stage == CoachStage.coaching && framing.upsideDown) {
+      _stage = CoachStage.paused;
+      _runStart = null;
+      session.breakContinuity();
+      event = CoachEvent.paused;
+    } else if (_stage == CoachStage.coaching) {
+      // A frame with the head below the hips goes to the session as "not
+      // measurable", like no pose: while the phone turns, the window still
+      // says upright for a moment, and the inverted landmarks would count
+      // a phantom rep (developer's decision, 3 Dec).
       result = session.addFrame(
-        raw ??
+        (below == true ? null : raw) ??
             PoseFrame(
               timestamp: at,
               imageWidth: 0,

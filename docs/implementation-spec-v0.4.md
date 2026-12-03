@@ -78,6 +78,16 @@ M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the
 
 **Device check (developer).** Start coaching with the phone upside down: coaching does not start. The on-screen prompt comes in M11.
 
+**Built (#39, merged 4 Dec; device check passed 4 Dec).** M0's tag `posture-check-final` is on `9b49ed7` (PR #38), developer's choice. Decisions and findings the spec did not cover:
+- *Window:* `LiveCoachSettings.upsideDownWindow`, time-based, 1 s (same as `readyAfter`); a tie or an empty window counts as upright; frames where it cannot be told are not counted (developer's decision).
+- *Mid-set:* coaching pauses on the first frame the window says upside down, with no `pauseAfter` grace, and that frame is not given to the session (developer's decision).
+- *Single inverted frames:* any frame with the head below the hips goes to the session as "not measurable", even while the window still says upright. Without this a test counted a phantom rep during the turn (developer's decision).
+- *Not in the spec's list:* `lib/features/history/delete_all_data.dart` also used the posture provider; that line was removed. `pubspec.yaml` lists the `assets/programme/` folder, not files, so it needed no change.
+- *Kept on purpose:* SQLite migration 6 and the posture tables in `SqliteUserDataStore.tables` (delete-all still clears them) until M6; so the done-when grep still finds `posture_checks` and `posture_values` in `sqlite_user_data_store.dart`. The delete-all dialog still says "your posture checks" until M8 (developer's decision).
+- *Coverage lost until M6:* no test now checks that delete-all clears posture rows (the posture store contract test went with the feature). The v1, v3 and v4 upgrade tests still run migration 6.
+- *Known limits:* the check needs the head and a hip in view, so for the wall slide (front view, hips not required for framing) it is silent if the hips are not detected. If head or hips are unreadable for over 1 s while coaching, the window empties and one bad inverted frame pauses at once (resumes after `readyAfter`). On the iPhone one mid-set flip counted one extra rep; a simulation of the turn alone did not reproduce it (`docs/progress.md` known issues).
+- `OrientationTally` has no production caller now (only its test); a candidate to remove.
+
 ---
 
 ## M2 Per-rep value
@@ -180,6 +190,8 @@ M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the
 
 **Tests.** Contract suite on both stores (entries, sets, other side Done and Skip, ratings, set levels per exercise, delete all); upgrade from the current schema version leaves an empty, working new schema; settings round-trip for the privacy flag.
 
+**From M1.** The posture tables (`posture_checks`, `posture_values`) still exist and are in `SqliteUserDataStore.tables`; nothing reads or writes them since #39. The drop migration must remove them, and the upgrade test should check they are gone (no test covers clearing them now).
+
 **Done when.** `flutter test test/platform` and `test/architecture` pass. Widget flow tests may still fail until M8; say which in the PR, or land M6 together with M8 if the developer prefers (ask).
 
 ---
@@ -227,6 +239,8 @@ M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the
 5. **Home** (D43(b)): one page; one card per body part from the home catalogue; tapping a card expands it to show that body part's exercise cards (name, dosage such as "1 set of 10 reps" or "10 reps each leg", and the camera view needed); tapping it again collapses it. App bar: a History icon and an About (info) icon (developer's choice 3 Dec). No "Not sure where to start?" (on hold, D43(c)).
 6. **Exercise screen:** name, instructions (the exercise's setup steps), the Learn note (M7), a space for the demonstration (filled by M12), the set-offer prompt when `setsToOffer` gives one ("Last time felt about right. Do 2 sets this time?", accept or decline, stored per exercise; developer's choice 3 Dec: shown here, before Start), and a Start button that opens coaching. The camera-privacy note (ON-3, D28) still shows before the first camera use, as now.
 7. Accessibility as in NF-8 (#34): headings, labels, tap targets, large text, using `test/support/accessibility.dart`.
+
+**From M1.** The delete-all dialog in `lib/features/history/delete_all_data.dart` still lists "your posture checks"; fix the wording here (developer's decision, 3 Dec). `Routes.postureCheck` and the programme screen's posture button are already gone.
 
 **Tests.** Rewrite `router_test.dart` for the new rules (including an unknown exercise id and a placeholder content build). App flow test: first launch → disclaimer → home → expand a card → exercise screen → Start reaches the coaching route. Set offer shown and answered on the exercise screen. Accessibility checks on the disclaimer, home and exercise screens. Update `test/support/test_content.dart` for the new content.
 
@@ -292,6 +306,8 @@ M1 and M2 both edit `coach_core.dart` exports; if they run at the same time, the
 1. **Privacy mode** (D42, D43(h)): a toggle in the live step's top area (chip or icon button with a text label, for example "Skeleton only"). On: a solid dark cover (`Color(0xFF121212)`) between the camera preview and the skeleton overlay, so only the skeleton shows; off: the preview as now. Off by default; the choice is read from and saved to the settings repository (M6). The camera and pose detection run the same either way. Any text describing it says it hides the camera picture on screen; it must not claim extra data protection.
 2. **Target overlay:** draw `targetGuide` (M4) on top of the skeleton with the same display transform as `SkeletonPainter` (front camera mirrored): a horizontal line for the wall slide, an arc at the knee for the split squat; a clear change (colour plus thickness or a tick) when reached. Not drawn when `null`.
 3. **Upside-down prompt:** when framing reports upside down (M1), show and speak "Turn the phone so the camera is at the top." using the existing framing-prompt timing (`CoachingUi.promptAfter`, `promptEvery`).
+
+**From M1.** `FramingCheck.upsideDown` exists, but `CoachingController._onFrame` maps framing to `FramingProblem` from `wrongSide` and `missing` only, so an upside-down phone shows "Hold still, starting…" today. Add an upside-down problem there (it has every required joint, so it must be checked before the `none` case). Coaching pauses at once on upside down mid-set, so the prompt should also show while paused.
 
 **Tests.** Widget tests: toggle shows and hides the cover and persists across a new coaching run; the overlay painter receives the guide (painter unit test with a fake canvas or golden, your choice, say which); the upside-down prompt appears from a fake pose source.
 

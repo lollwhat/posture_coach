@@ -42,6 +42,24 @@ void main() {
     for (final f in wallSlide.frames) at(f, f.timestamp + leadIn),
   ];
 
+  /// [f] with y flipped in the image: the head below the hips, as from a
+  /// phone held upside down. No upside-down take is committed, so the
+  /// upside-down tests build their frames from the upright take (M1).
+  PoseFrame flipY(PoseFrame f) => PoseFrame(
+    timestamp: f.timestamp,
+    imageWidth: f.imageWidth,
+    imageHeight: f.imageHeight,
+    landmarks: {
+      for (final MapEntry(:key, :value) in f.landmarks.entries)
+        key: Landmark(
+          x: value.x,
+          y: f.imageHeight - value.y,
+          z: value.z,
+          likelihood: value.likelihood,
+        ),
+    },
+  );
+
   late FakePoseSource source;
   late FakeSpeaker speaker;
   late InMemorySettingsRepository settings;
@@ -287,6 +305,54 @@ void main() {
     expect(find.text('Getting ready'), findsOneWidget);
     expect(find.textContaining('Move so the camera'), findsOneWidget);
     expect(speaker.said, isNot(contains('Start')));
+  });
+
+  group('upside-down phone (PP-2, M1)', () {
+    testWidgets('the recorded take upside down never starts coaching; '
+        'turned upright it does', (tester) async {
+      await pumpScreen(tester);
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      await play(tester, liveTake.map(flipY));
+      expect(find.text('Getting ready'), findsOneWidget);
+      expect(speaker.said, isNot(contains('Start')));
+      expect(tester.widget<Text>(find.byKey(const Key('count'))).data, '0');
+
+      // The same take upright, later on the clock: coaching starts.
+      final shift = liveTake.last.timestamp + const Duration(seconds: 1);
+      await play(tester, [
+        for (final f in liveTake) at(f, f.timestamp + shift),
+      ]);
+      expect(speaker.said, contains('Start'));
+      expect(find.text('Getting ready'), findsNothing);
+    });
+
+    testWidgets('turning the phone upside down mid-set pauses at once and '
+        'keeps the count', (tester) async {
+      await pumpScreen(tester);
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      final half = liveTake.length ~/ 2;
+      await play(tester, liveTake.take(half));
+      final before = tester.widget<Text>(find.byKey(const Key('count'))).data;
+      expect(int.parse(before!), greaterThan(0));
+
+      // 1.5 s upside down: the pause comes as soon as most of the last 1 s
+      // is upside down, not after pauseAfter (2 s) of bad framing.
+      final flippedAt = liveTake[half].timestamp;
+      await play(
+        tester,
+        liveTake
+            .skip(half)
+            .takeWhile(
+              (f) =>
+                  f.timestamp - flippedAt < const Duration(milliseconds: 1500),
+            )
+            .map(flipY),
+      );
+      expect(find.text('Paused'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('count'))).data, before);
+    });
   });
 
   testWidgets('counts the recorded wall slide take live and shows the '

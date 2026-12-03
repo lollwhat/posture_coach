@@ -14,7 +14,8 @@ section 0) that a change cites.
 ## When reviewing
 
 - Treat any breach of the **Hard rules** in `CLAUDE.md` as a blocking finding:
-  diagnosis or cure wording, a path around red-flag routing, camera frames or
+  diagnosis or cure wording, posture grading, removed or weakened safety advice
+  in the disclaimer or the per-exercise pain note (D41), camera frames or
   landmarks stored or sent anywhere, added ML beyond ML Kit pose detection,
   or a form-rule threshold with no cited source and no `TODO(threshold)` mark.
 - Check the architecture boundaries: `packages/coach_core` is pure Dart,

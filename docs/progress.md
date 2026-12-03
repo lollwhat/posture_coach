@@ -2,7 +2,7 @@
 
 One page for where the project stands. The plan itself is in [`requirements.md`](requirements.md) section 11.1 (D20), and decisions are in its section 0. Update this file whenever a PR merges or a week ends.
 
-Last updated: 28 Nov 2026 (split squat cue with held-out O3 result, #31; plan changed to ordered stages, D35). Deadline: submission about 18 Dec 2026. No feature freeze (D25).
+Last updated: 3 Dec 2026 (O6 result and new product direction, D39–D42). Deadline: submission about 18 Dec 2026. No feature freeze (D25).
 
 Legend: ✅ done · 🟡 partly done (see notes) · ⬜ not started · ✂️ cut (decision in brackets)
 
@@ -14,7 +14,7 @@ Stages are in `requirements.md` 11.1 (D35): an ordered list with no dated target
 | --- | --- | --- | --- |
 | 1. Core app and flow | ✅ | Full flow runs on the iPhone | PRs #1–#25; smoke check (Part A, 19 checks) passed on the iPhone 28 Nov |
 | 2. Cues and measurement | 🟡 | Both cues merged with held-out results; O1, O2 and O6 measured | Wall slide cue (#30; checked on the iPhone 28 Nov). Split squat partial-depth cue (#31): held-out obvious takes caught 6/6, 0/16 false cues, κ 1.00; mild take 6 not scored (counted 12/11); not checked on the iPhone yet. O2 frame rate from fixtures (24–25 fps). Not done: O1 knee-angle check, O2 cue latency, O6 multi-day run (not started; needs 3 different days) |
-| 3. Remaining features | 🟡 | Agreed feature list merged and checked on the iPhone | Posture check (HE-5, #33; trend off until O6 passes; not checked on the iPhone yet) |
+| 3. Remaining features | 🟡 | Agreed feature list merged and checked on the iPhone | Re-scoped 3 Dec (D39–D42): new flow and coaching features not started. Posture check (HE-5, #33) to be taken out of the user app (D39) |
 | 4. Device checks | ⬜ | iPhone and Android pass the smoke checklist | |
 | 5. UAT (O4), last | ⬜ | Task completion recorded for 3 participants | |
 | 6. Analysis and report | ⬜ | Submitted | |
@@ -191,3 +191,4 @@ In priority order. Device-only behaviour stays a manual check.
 - **29 Nov:** Phantom split squat reps fixed (FC-6, D12): rep counter and data, a minimum excursion each way (`minExcursion`, 30°) from tuning takes 1, 3, 5 and two new still takes, committed as a 0-rep regression test (the hold counted 7 before). A minimum rep duration was tried and dropped (it could not separate the phantoms; its value had been chosen after seeing held-out durations). Held-out: takes 2 and 4 unchanged at 11, take 6 12 → 9. Counts come up to 169 ms later on slow-rising reps. Known limitation: a rejected cycle's form data carries into the next rep (follow-up). Verified: dart test, flutter analyze, flutter test; device: not run.
 - **29 Nov:** D38 built (FC-4, FC-5, D34, D38, #37): the limit of 3 corrections in a row is removed, so every faulty rep is corrected, in the full form first and the shorter form on each further rep with the same fault; D37's reminder is not built. A cue still replaces the count, so a set in which every rep is flagged has no spoken counts until "N. Done.". Verified: dart test, flutter analyze, flutter test; new tests shown failing with the old limit restored (the count test with counts made to interrupt); device: not run.
 - **2 Dec:** UAT polish (HE-1, HE-3, RE-3, NF-6): History shows short rule labels from the exercise data (`historyLabels` in each exercise file, read through `ExerciseTable.historyLabelFor`) instead of rule ids, with "Form cue" for a rule with no label; "Delete all my data" is also on the intake app bar before a programme exists, with the same confirm and delete. Existing test expectations changed with the developer's approval (two History texts, two screen-reader reading orders). Verified: dart test, flutter analyze, flutter test; device: not run.
+- **3 Dec:** O6 result recorded as a fail (MDC95 6.4° over 3 days, above the 5.9° partial mark), so the posture check leaves the user app (D39); a proposed "Posture Alignment Card" plan with bands and posture-driven programmes was reviewed and not adopted. New direction: the user picks exercises from body-part cards, with one optional "Not sure where to start?" question; intake, the generated programme and the red-flag questions go (D40, D41, developer's decision; safety advice moves into the disclaimer). Coaching features agreed in principle (D42): privacy mode, target overlay, set chart, demonstrations, form progress, learn notes, and a chin tuck if its coachability test passes. Docs only; no code changed yet.

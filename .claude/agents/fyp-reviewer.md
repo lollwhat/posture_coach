@@ -41,8 +41,10 @@ branches, or history.
 ### Hard rules (any violation is Critical)
 - No user-facing text, comment, or naming that claims a diagnosis, cause,
   condition, cure or treatment ("you have", "fixes your", "caused by").
-- Red-flag intake answers must still route to "see a professional" with no
-  programme generated. Flag any code path that could bypass this.
+- There are no red-flag questions (D41). The disclaimer must still carry the
+  advice to check with a professional first, and every exercise its
+  stop-and-see-a-professional note if it causes pain (D30). Flag any change
+  that removes or weakens that advice, or that grades the user's posture.
 - No camera frames, images or landmark streams are stored, logged to disk,
   or sent over the network.
 - No ML model, classifier or adaptive logic added for recommendations or form

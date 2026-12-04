@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:coach_core/coach_core.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../features/history/exercise_history_repository.dart';
 import '../../features/history/user_data_store.dart';
+import 'sqlite_exercise_history.dart';
 
 /// [UserDataStore] in an SQLite database on the device (D24).
 ///
@@ -13,11 +15,14 @@ import '../../features/history/user_data_store.dart';
 /// events are tables, one row per rep and per rule that fired (FC-7). The
 /// self-reported side of a per-side set has its own table (D29). Each
 /// session may hold the user's feel rating, and each programme its set
-/// level (D30). The posture check tables (schema 6) are no longer written
-/// or read since the check was removed (D39, D43); they stay, and
-/// [deleteAll] still clears them, until M6 resets the schema.
+/// level (D30). Schema 7 drops the posture check tables (D39, D43) and adds
+/// the exercise history of the v0.4 flow (D40, D43(e)): entries, their sets
+/// with reps, form events and self-reported sides, and a set level per
+/// exercise ([exerciseHistory]). The programme and session tables stay
+/// until M8 removes the old flow and drops them.
 final class SqliteUserDataStore implements UserDataStore {
-  SqliteUserDataStore._(this._db);
+  SqliteUserDataStore._(this._db)
+    : exerciseHistory = SqliteExerciseHistory(_db);
 
   /// The database file, relative to the platform's database folder.
   static const fileName = 'posture_coach.db';
@@ -129,14 +134,87 @@ final class SqliteUserDataStore implements UserDataStore {
           'PRIMARY KEY (check_id, measure) '
           ')',
     ],
+    // 7: M6. The posture check is gone (D39, D43): its tables are dropped
+    // with their rows. Exercise history (D40, D43(e)): one entry per
+    // exercise run, created with its first set, with 1 to 2 sets (D30);
+    // each set's reps, form events (FC-7) and self-reported other side
+    // (D29) in their own tables, as in schema 1 and 3; a set level per
+    // exercise (D30). Values only: no column can hold an image or
+    // landmarks (NF-4). The old programme and session tables stay until M8.
+    [
+      'DROP TABLE posture_values',
+      'DROP TABLE posture_checks',
+      'CREATE TABLE exercise_entries ( '
+          'id INTEGER PRIMARY KEY, '
+          "exercise_id TEXT NOT NULL CHECK (exercise_id <> ''), "
+          'exercise_name TEXT NOT NULL, '
+          'started_at_us INTEGER NOT NULL, '
+          'finished_at_us INTEGER '
+          'CHECK (finished_at_us IS NULL OR finished_at_us >= started_at_us), '
+          'feel_rating TEXT '
+          "CHECK (feel_rating IN ('tooEasy', 'aboutRight', 'tooHard')) "
+          ')',
+      'CREATE INDEX entries_by_start ON exercise_entries (started_at_us, id)',
+      'CREATE INDEX entries_by_exercise ON exercise_entries '
+          '(exercise_id, finished_at_us, id)',
+      'CREATE TABLE entry_sets ( '
+          'id INTEGER PRIMARY KEY, '
+          'entry_id INTEGER NOT NULL '
+          'REFERENCES exercise_entries (id) ON DELETE CASCADE, '
+          'position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 2), '
+          'exercise_name TEXT NOT NULL, '
+          'started_at_us INTEGER NOT NULL, '
+          'finished_at_us INTEGER NOT NULL, '
+          'is_hold INTEGER NOT NULL CHECK (is_hold IN (0, 1)), '
+          'held_us INTEGER NOT NULL, '
+          'coached_side TEXT '
+          "CHECK (coached_side IN ('left', 'right')), "
+          'UNIQUE (entry_id, position) '
+          ')',
+      'CREATE TABLE entry_reps ( '
+          'set_id INTEGER NOT NULL '
+          'REFERENCES entry_sets (id) ON DELETE CASCADE, '
+          'number INTEGER NOT NULL, '
+          'completed_at_us INTEGER NOT NULL, '
+          'PRIMARY KEY (set_id, number) '
+          ')',
+      // One row per rule that fired during a rep, in rule order.
+      'CREATE TABLE entry_form_events ( '
+          'set_id INTEGER NOT NULL, '
+          'rep_number INTEGER NOT NULL, '
+          'position INTEGER NOT NULL, '
+          'rule_id TEXT NOT NULL, '
+          'PRIMARY KEY (set_id, rep_number, position), '
+          'FOREIGN KEY (set_id, rep_number) '
+          'REFERENCES entry_reps (set_id, number) ON DELETE CASCADE '
+          ')',
+      'CREATE TABLE entry_other_sides ( '
+          'set_id INTEGER PRIMARY KEY '
+          'REFERENCES entry_sets (id) ON DELETE CASCADE, '
+          "side TEXT NOT NULL CHECK (side IN ('left', 'right')), "
+          'done INTEGER NOT NULL CHECK (done IN (0, 1)) '
+          ')',
+      // An exercise without a row is at 1 set. No foreign key on the
+      // answered entry: removing an entry must never reset the level
+      // (saveSetLevel checks the id when it is stored).
+      'CREATE TABLE exercise_set_levels ( '
+          'exercise_id TEXT PRIMARY KEY, '
+          'sets INTEGER NOT NULL CHECK (sets BETWEEN 1 AND 2), '
+          'offer_answered_after INTEGER '
+          ')',
+    ],
   ];
 
   static int get schemaVersion => migrations.length;
 
   /// Every table, children first.
   static const tables = [
-    'posture_values',
-    'posture_checks',
+    'exercise_set_levels',
+    'entry_other_sides',
+    'entry_form_events',
+    'entry_reps',
+    'entry_sets',
+    'exercise_entries',
     'set_levels',
     'self_reported_sides',
     'form_events',
@@ -183,6 +261,9 @@ final class SqliteUserDataStore implements UserDataStore {
   }
 
   final Database _db;
+
+  @override
+  final ExerciseHistoryRepository exerciseHistory;
 
   Future<void> close() => _db.close();
 

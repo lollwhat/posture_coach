@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:coach_core/coach_core.dart';
 
 import '../onboarding/settings_repository.dart';
+import 'exercise_history_repository.dart';
 
 /// Stored programmes, each with the intake it came from (spec section 8).
 /// Providers depend on this interface, never on a concrete store (D24).
@@ -69,10 +70,17 @@ abstract interface class SessionRepository {
 
 /// Everything the app stores about the user apart from settings, in one
 /// place, so it can all be deleted at once (HE-3, NF-5).
+///
+/// The programme and session parts are the old flow; M8 removes them and
+/// their tables. Until then [exerciseHistory] (the v0.4 flow, D40) sits
+/// beside them in the same store.
 abstract interface class UserDataStore
     implements ProgrammeRepository, SessionRepository {
-  /// Deletes every programme, intake, set level and session (with its
-  /// feel rating), leaving nothing to read back.
+  /// Exercise entries and per-exercise set levels (D40, D43(e), D30).
+  ExerciseHistoryRepository get exerciseHistory;
+
+  /// Deletes every programme, intake, set level, session (with its feel
+  /// rating) and exercise entry, leaving nothing to read back.
   Future<void> deleteAll();
 }
 
@@ -93,6 +101,9 @@ final class InMemoryUserDataStore implements UserDataStore {
   final _setLevels = <String, ({int sets, int? answeredAfter})>{};
   final _sessions = <int, _StoredSession>{};
   var _nextSessionId = 1;
+
+  @override
+  final InMemoryExerciseHistory exerciseHistory = InMemoryExerciseHistory();
 
   @override
   Future<void> saveProgramme(SavedProgramme programme) async {
@@ -224,6 +235,7 @@ final class InMemoryUserDataStore implements UserDataStore {
     _programmes.clear();
     _setLevels.clear();
     _sessions.clear();
+    exerciseHistory.clear();
   }
 }
 
@@ -288,9 +300,9 @@ final class _StoredSession {
 }
 
 /// Deletes everything the app stored about the user (HE-3, NF-5):
-/// programmes, intakes, set levels and sessions with their feel ratings
-/// (D30) in [store], and every setting,
-/// including onboarding acceptance, in [settings].
+/// programmes, intakes, set levels, sessions with their feel ratings
+/// (D30) and exercise entries in [store], and every setting, including
+/// onboarding acceptance and the privacy-mode choice, in [settings].
 ///
 /// Developer fixture recordings (build-flag recording mode only) are not
 /// user data and are not touched (spec 8.1).

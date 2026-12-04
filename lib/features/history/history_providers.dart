@@ -1,6 +1,7 @@
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'exercise_history_repository.dart';
 import 'user_data_store.dart';
 
 /// Where programmes and sessions are stored. Overridden at start-up with
@@ -15,6 +16,13 @@ final programmeRepositoryProvider = Provider<ProgrammeRepository>(
 
 final sessionRepositoryProvider = Provider<SessionRepository>(
   (ref) => ref.watch(userDataStoreProvider),
+);
+
+/// Exercise entries and per-exercise set levels of the v0.4 flow (D40,
+/// D43(e)). Not used by any screen until M8 and M9; the programme and
+/// session providers above go in M8.
+final exerciseHistoryRepositoryProvider = Provider<ExerciseHistoryRepository>(
+  (ref) => ref.watch(userDataStoreProvider).exerciseHistory,
 );
 
 /// The current time. Overridden in tests.
@@ -62,6 +70,12 @@ class StoredAtStartNotifier extends Notifier<StoredAtStart> {
   /// Forgets what was read at start-up (HE-3).
   void clear() => state = StoredAtStart(notSaved: state.notSaved);
 }
+
+/// Every stored exercise entry, newest first (HE-1, D43(e)). For the
+/// History screen of M10.
+final exerciseEntriesProvider = FutureProvider<List<ExerciseEntry>>(
+  (ref) => ref.watch(exerciseHistoryRepositoryProvider).entries(),
+);
 
 /// Every stored session, newest first (HE-1).
 final historyProvider = FutureProvider<List<SessionRecord>>(

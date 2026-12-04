@@ -242,6 +242,17 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Done when.** `flutter test test/platform` and `test/architecture` pass. Widget flow tests may still fail until M8; say which in the PR, or land M6 together with M8 if the developer prefers (ask).
 
+**Decided (developer, 4 Dec; M6 PR).**
+- A started entry is stored only when its first set ends: `ExerciseHistoryRepository.startEntry(firstSet)` creates the entry with that set and returns its id. A run left before any set ends leaves nothing. M3's 1-set minimum is unchanged.
+- M6 lands **additively**, with every test green. Removing the old interfaces would stop the app compiling, and the pre-commit hook runs `flutter analyze` and `flutter test`. So `ProgrammeRepository`, `SessionRepository`, their providers and tables, and `OnboardingRecord.adultConfirmed` stay. **M8** removes them with the old flow, adds the migration that drops the old tables (programmes, sessions, exercise results, reps, form events, self-reported sides, set levels), removes `adultConfirmed` (onboarding complete on disclaimer acceptance), and simplifies `UserDataStore` to the exercise history plus `deleteAll`.
+- Schema 7 drops the posture tables and adds `exercise_entries`, `entry_sets` (position 1–2), `entry_reps`, `entry_form_events`, `entry_other_sides` and `exercise_set_levels`.
+- Choices made while building (not in the spec):
+  - The repository is `UserDataStore.exerciseHistory`, not more methods on `UserDataStore`: its method names (`addSet`, `setLevel`, …) clash with the old session and programme ones. `deleteAll` stays on `UserDataStore`.
+  - Rejected with `ArgumentError`: a set added to a finished entry, a third set, a set of another exercise, finishing twice or before the start, a set level whose answered offer is not a stored entry of that exercise, an empty exercise id. The other side may still be reported after finishing.
+  - `entries()` lists unfinished entries too (newest first by start, then id); `latestFinishedEntry` orders by finish time, then id.
+  - Privacy mode is `SettingsRepository.loadPrivacyMode` / `savePrivacyMode`, key `coaching.privacyMode`. No provider for it yet (M11).
+  - New providers: `exerciseHistoryRepositoryProvider`, `exerciseEntriesProvider` (invalidated by delete-all).
+
 ---
 
 ## M7 Content
@@ -454,8 +465,8 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 - "Not sure where to start?" (D43(c)): on hold; no module.
 - ~~M3: whether old programme types stay until M8 or M3 lands with M6's provider changes.~~ Decided: they stay until M8 (M3, #41).
-- M6: how to store a started entry before its first set (see M6 "From M3").
-- M6: whether M6 lands alone with failing flow tests or together with M8.
+- ~~M6: how to store a started entry before its first set.~~ Decided: stored when its first set ends (M6).
+- ~~M6: whether M6 lands alone with failing flow tests or together with M8.~~ Decided: alone and additive; M8 removes the old storage (M6).
 - M7: where the home catalogue lives; whether to remove the red-flag questions from `intake_questions.json` now.
 - M9: rest screen "Start now" button; camera on or off during rest; where the user lands after the final summary.
 - M10: whether About also stays linked from History.

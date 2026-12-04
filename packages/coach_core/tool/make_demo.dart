@@ -13,7 +13,8 @@
 //
 // To find the cleanest rep (developer's definition, 4 Dec; D43(i)), rank the
 // normal, unflagged reps of tuning takes by their margin from every enabled
-// form rule's threshold (see demonstrationCandidates):
+// form rule's threshold, leaving out reps whose clip jumps faster than
+// demonstrationMaxSpeed (see demonstrationCandidates):
 //   dart run tool/make_demo.dart --rank <exercise.json> [left|right]
 //     <tuning fixtures...>
 import 'dart:convert';
@@ -117,7 +118,8 @@ void _rank(Iterable<String> args) {
       if (found.isEmpty) {
         stdout.writeln(
           '${file.uri.pathSegments.last}: no candidate (counts differ from '
-          'the script, or no normal rep stayed clear of every cue)',
+          'the script, or no normal rep stayed clear of every cue and '
+          'tracking glitches)',
         );
       }
       candidates.addAll(found);
@@ -136,14 +138,15 @@ void _rank(Iterable<String> args) {
     exitCode = 66;
     return;
   }
-  stdout.writeln('margin  take  rep  statistics');
+  stdout.writeln('margin  take  rep  fastest move (body sizes/s)  statistics');
   for (final c in ranked) {
     final stats = [
       for (final MapEntry(:key, :value) in c.statistics.entries)
         '$key ${value.toStringAsFixed(3)}',
     ].join(', ');
     stdout.writeln(
-      '${c.margin.toStringAsFixed(3)}  ${c.take}  ${c.rep}  $stats',
+      '${c.margin.toStringAsFixed(3)}  ${c.take}  ${c.rep}  '
+      '${c.speed.toStringAsFixed(2)}  $stats',
     );
   }
 }

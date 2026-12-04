@@ -241,7 +241,7 @@ void main() {
       });
     }
 
-    test('the approved reps (4 Dec)', () {
+    test('the approved reps (4 Dec, with the tracking check)', () {
       String source(String id) {
         final c = DemonstrationClip.decode(
           File('../../assets/demos/$id.json').readAsStringSync(),
@@ -250,10 +250,207 @@ void main() {
       }
 
       expect(source('wall_slide'), '$_wallSlideTake rep 5');
+      expect(source('split_squat'), '$_splitSquatTake rep 1');
+    });
+  });
+
+  group('tracking check (developer choice, 4 Dec)', () {
+    // 28 Nov split squat take 5 (tuning): rep 5 has no form cue but ML Kit
+    // swaps the legs at its end; the left foot index moves 18.5 body sizes
+    // per second at 1.83 s into the clip.
+    const take5 = 'split_squat_side_v2_front_developer_20261128T095831Z.json';
+
+    test('refuses a rep whose clip jumps faster than the limit', () {
       expect(
-        source('split_squat'),
-        'split_squat_side_v2_front_developer_20261128T095831Z.json rep 5',
+        () => makeDemonstration(
+          exercise: splitSquat,
+          fixture: _load(take5),
+          sourceFixture: take5,
+          rep: 5,
+          nearSide: Side.left,
+        ),
+        throwsA(
+          isA<DemonstrationRefused>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('leftFootIndex'), contains('body sizes per second')),
+          ),
+        ),
       );
+    });
+
+    test('the same rep is made with a higher limit', () {
+      final clip = makeDemonstration(
+        exercise: splitSquat,
+        fixture: _load(take5),
+        sourceFixture: take5,
+        rep: 5,
+        nearSide: Side.left,
+        maxSpeed: 20,
+      );
+      final move = fastestMove(
+        clip,
+        MeasureContext(view: CameraView.side, nearSide: Side.left),
+      )!;
+      expect(move.joint, Joint.leftFootIndex);
+      expect(move.speed, closeTo(18.5, 0.05));
+      expect(move.speed, greaterThan(demonstrationMaxSpeed));
+    });
+
+    test('the shipped clips move no faster than the limit', () {
+      for (final (id, context) in [
+        ('wall_slide', MeasureContext(view: CameraView.front)),
+        (
+          'split_squat',
+          MeasureContext(view: CameraView.side, nearSide: Side.left),
+        ),
+      ]) {
+        final clip = DemonstrationClip.decode(
+          File('../../assets/demos/$id.json').readAsStringSync(),
+        );
+        expect(
+          fastestMove(clip, context)!.speed,
+          lessThanOrEqualTo(demonstrationMaxSpeed),
+          reason: id,
+        );
+      }
+    });
+  });
+
+  group('fastestMove', () {
+    // Front view, shoulders 100 px apart: body size 100 px.
+    DemonstrationFrame frame(int ms, {double wristX = 300, double? shoulder}) =>
+        DemonstrationFrame(
+          time: Duration(milliseconds: ms),
+          points: {
+            Joint.leftShoulder: ImagePoint(shoulder ?? 250, 200),
+            Joint.rightShoulder: const ImagePoint(150, 200),
+            Joint.leftWrist: ImagePoint(wristX, 100),
+          },
+        );
+    DemonstrationClip clip(List<DemonstrationFrame> frames) =>
+        DemonstrationClip(
+          exercise: 'wall_slide',
+          cameraView: CameraView.front,
+          imageWidth: 480,
+          imageHeight: 640,
+          sourceFixture: 'hand-made',
+          sourceRep: 1,
+          minLikelihood: 0.5,
+          frames: frames,
+        );
+    final front = MeasureContext(view: CameraView.front);
+
+    test('distance over body size over time, the fastest step', () {
+      final move = fastestMove(
+        clip([
+          frame(0),
+          frame(100, wristX: 330), // 30 px in 0.1 s: 3 body sizes/s
+          frame(150, wristX: 355), // 25 px in 0.05 s: 5 body sizes/s
+        ]),
+        front,
+      )!;
+      expect(move.joint, Joint.leftWrist);
+      expect(move.speed, closeTo(5, 1e-9));
+      expect(move.at, const Duration(milliseconds: 150));
+    });
+
+    test('uses the later frame\'s body size', () {
+      // Shoulders 200 px apart in the later frame: 40 px in 0.1 s is 2.
+      final move = fastestMove(
+        clip([frame(0), frame(100, wristX: 340, shoulder: 350)]),
+        front,
+      )!;
+      expect(move.joint, Joint.leftShoulder);
+      expect(move.speed, closeTo(100 / 200 / 0.1, 1e-9));
+    });
+
+    test('side view: body size is the near-side torso', () {
+      // Near (left) torso 100 px, far (right) torso 50 px; the knee moves
+      // 50 px in 0.1 s: 5 near-torso lengths per second (10 if the far side
+      // were used).
+      DemonstrationFrame side(int ms, double kneeX) => DemonstrationFrame(
+        time: Duration(milliseconds: ms),
+        points: {
+          Joint.leftShoulder: const ImagePoint(200, 100),
+          Joint.leftHip: const ImagePoint(200, 200),
+          Joint.rightShoulder: const ImagePoint(210, 150),
+          Joint.rightHip: const ImagePoint(210, 200),
+          Joint.leftKnee: ImagePoint(kneeX, 300),
+        },
+      );
+      final c = DemonstrationClip(
+        exercise: 'split_squat',
+        cameraView: CameraView.side,
+        imageWidth: 480,
+        imageHeight: 640,
+        sourceFixture: 'hand-made',
+        sourceRep: 1,
+        minLikelihood: 0.5,
+        frames: [side(0, 150), side(100, 200)],
+      );
+      final move = fastestMove(
+        c,
+        MeasureContext(view: CameraView.side, nearSide: Side.left),
+      )!;
+      expect(move.joint, Joint.leftKnee);
+      expect(move.speed, closeTo(5, 1e-9));
+    });
+
+    test('a landmark missing in either frame is not compared', () {
+      // The wrist is missing in the middle frame, so its 300 px jump from
+      // the first to the last frame is never measured (a documented blind
+      // spot); only the shoulders, which stay still, are compared.
+      final missing = DemonstrationFrame(
+        time: const Duration(milliseconds: 50),
+        points: {
+          Joint.leftShoulder: const ImagePoint(250, 200),
+          Joint.rightShoulder: const ImagePoint(150, 200),
+        },
+      );
+      final move = fastestMove(
+        clip([frame(0), missing, frame(100, wristX: 600)]),
+        front,
+      )!;
+      expect(move.speed, 0);
+    });
+
+    test('checkTracking: refuses above the limit and when unmeasurable', () {
+      // 25 px in 0.125 s over 100 px: exactly 2 body sizes per second, so
+      // a speed at the limit is allowed.
+      final ok = clip([frame(0), frame(125, wristX: 325)]);
+      expect(fastestMove(ok, front)!.speed, 2);
+      checkTracking(ok, front);
+      checkTracking(ok, front, maxSpeed: 2);
+      expect(
+        () => checkTracking(ok, front, maxSpeed: 1.99),
+        throwsA(
+          isA<DemonstrationRefused>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('leftWrist'), contains('rep 1 on hand-made')),
+          ),
+        ),
+      );
+      expect(
+        () => checkTracking(clip([frame(0)]), front),
+        throwsA(
+          isA<DemonstrationRefused>().having(
+            (e) => e.message,
+            'message',
+            contains('could not be checked'),
+          ),
+        ),
+      );
+    });
+
+    test('null with a single frame or no body size', () {
+      expect(fastestMove(clip([frame(0)]), front), isNull);
+      final noShoulder = DemonstrationFrame(
+        time: const Duration(milliseconds: 100),
+        points: {Joint.leftWrist: const ImagePoint(400, 100)},
+      );
+      expect(fastestMove(clip([frame(0), noShoulder]), front), isNull);
     });
   });
 

@@ -193,6 +193,32 @@ void main() {
       );
     });
 
+    test('leaves out a rep whose clip has a tracking glitch', () async {
+      // Split squat take 5 (tuning): every normal rep has a foot index
+      // (toe) jump of 15.3 to 18.5 body sizes per second.
+      const take5 = 'split_squat_side_v2_front_developer_20261128T095831Z.json';
+      final splitSquat = (await loadShipped()).exercises['split_squat']!;
+      expect(
+        demonstrationCandidates(
+          take: take5,
+          exercise: splitSquat,
+          fixture: _load(take5),
+          nearSide: Side.left,
+        ),
+        isEmpty,
+      );
+      // Wall slide take 1: every candidate's speed is within the limit.
+      final c = demonstrationCandidates(
+        take: _take1,
+        exercise: wallSlide,
+        fixture: take1,
+      );
+      expect(c, hasLength(5));
+      for (final x in c) {
+        expect(x.speed, inInclusiveRange(1, demonstrationMaxSpeed));
+      }
+    });
+
     test('refuses a held-out take', () {
       expect(
         () => demonstrationCandidates(
@@ -236,6 +262,7 @@ void main() {
           take: take,
           rep: rep,
           margin: margin,
+          speed: 1,
           statistics: const {},
         );
 

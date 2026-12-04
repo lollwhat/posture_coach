@@ -13,11 +13,26 @@
 // MeasureContext.bodySize), so jitter of nearly level joints is not read as a
 // swap.
 //
-// Each take is run as recorded and in three repaired copies:
+// Each take is run as recorded and in five repaired copies:
 //   fixed:  in each swapped frame, hip, knee, ankle, heel and foot index are
 //           swapped back, left for right;
 //   lower:  the same without the hips (knee, ankle, heel, foot index only);
-//   dropped: each swapped frame is replaced by a frame with no landmarks.
+//   dropped: each swapped frame is replaced by a frame with no landmarks;
+//   previous: a repair that could run live, frame by frame, without the
+//           take's majority (which needs the whole take). Each frame's knees
+//           and ankles are compared with the last repaired positions of
+//           each joint; if they sit closer with left and right exchanged,
+//           the frame's legs (hips included) are swapped. A real leg cannot
+//           cross the body in one frame, but a label swap jumps it there.
+//           The first frame is taken as it is.
+//   stance: a repair that could run live from each frame alone. The toes
+//           show which way the person faces (heel to toe, both feet), and in
+//           this stance the near-side foot is the front one (D15), so a frame
+//           whose near-side ankle is behind the far-side ankle has its legs
+//           (hips included) swapped.
+// For "previous" and "stance" it also prints how their swaps line up with the majority
+// detector's: frames both swap, frames only the detector flags (missed) and
+// frames only the repair swaps (extra).
 // For each copy it prints the rep count, each rep's completion time and
 // flags, the rule's per-rep statistic (ruleStatistics), and the lowest
 // standing peak: the highest driver value at the top between two counted
@@ -25,7 +40,10 @@
 //
 // Run from packages/coach_core:
 //   dart run tool/leg_swaps.dart <exercise.json> <left|right> <rule id>
-//     [--min-gap <body sizes>] <fixture.json...>
+//     [--min-gap <body sizes>] [--write <dir>] <fixture.json...>
+//
+// --write saves the fixed, previous and stance copies as fixtures in <dir>, named
+// <copy>_<fixture>, for tool/rep_trace.dart.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -42,20 +60,27 @@ const _legJoints = [
 ];
 
 void main(List<String> args) {
-  final gapAt = args.indexOf('--min-gap');
-  final minGap = gapAt < 0
-      ? 0.0
-      : gapAt + 1 < args.length
-      ? double.tryParse(args[gapAt + 1])
-      : null;
-  final positional = [
-    for (final (i, a) in args.indexed)
-      if (gapAt < 0 || (i != gapAt && i != gapAt + 1)) a,
-  ];
-  if (positional.length < 4 || minGap == null || minGap < 0) {
+  // Options with a value: --min-gap and --write.
+  final options = <String, String?>{};
+  final positional = <String>[];
+  for (var i = 0; i < args.length; i++) {
+    if (args[i] == '--min-gap' || args[i] == '--write') {
+      options[args[i]] = i + 1 < args.length ? args[++i] : null;
+    } else {
+      positional.add(args[i]);
+    }
+  }
+  final minGap = options.containsKey('--min-gap')
+      ? double.tryParse(options['--min-gap'] ?? '')
+      : 0.0;
+  final writeTo = options['--write'];
+  if (positional.length < 4 ||
+      minGap == null ||
+      minGap < 0 ||
+      (options.containsKey('--write') && writeTo == null)) {
     stderr.writeln(
       'Usage: dart run tool/leg_swaps.dart <exercise.json> <left|right> '
-      '<rule id> [--min-gap <body sizes>] <fixture.json...>',
+      '<rule id> [--min-gap <body sizes>] [--write <dir>] <fixture.json...>',
     );
     exitCode = 64;
     return;
@@ -86,8 +111,77 @@ void main(List<String> args) {
       rule: rule,
       context: context,
       minGap: minGap,
+      writeTo: writeTo,
     );
   }
+}
+
+/// The "stance" repair: for each frame, whether it swaps the legs, from that
+/// frame alone. The way the person faces is where the toes point from the
+/// heels (both feet together, so it does not depend on the labels). In this
+/// stance the near-side foot is the front one (D15), so a frame whose
+/// near-side ankle is behind the far-side ankle along that direction has its
+/// legs swapped. `false` when the feet or ankles are not measurable.
+List<bool> _stanceSwaps(
+  PoseFixture fixture,
+  MeasureContext context,
+  Side nearSide,
+) {
+  final (nearAnkle, farAnkle) = nearSide == Side.left
+      ? (Joint.leftAnkle, Joint.rightAnkle)
+      : (Joint.rightAnkle, Joint.leftAnkle);
+  return [
+    for (final f in fixture.frames)
+      () {
+        Landmark? p(Joint j) =>
+            f.landmark(j, minLikelihood: context.minLikelihood);
+        var facing = 0.0;
+        for (final (toe, heel) in [
+          (Joint.leftFootIndex, Joint.leftHeel),
+          (Joint.rightFootIndex, Joint.rightHeel),
+        ]) {
+          final t = p(toe), h = p(heel);
+          if (t != null && h != null) facing += t.x - h.x;
+        }
+        final near = p(nearAnkle), far = p(farAnkle);
+        if (facing == 0 || near == null || far == null) return false;
+        return (near.x - far.x) * facing.sign < 0;
+      }(),
+  ];
+}
+
+/// The "previous" repair: for each frame, whether it swaps the legs, worked
+/// out from earlier frames only.
+List<bool> _previousFrameSwaps(PoseFixture fixture, MeasureContext context) {
+  const pairs = [
+    (Joint.leftKnee, Joint.rightKnee),
+    (Joint.leftAnkle, Joint.rightAnkle),
+  ];
+  final last = <Joint, Landmark>{};
+  double dist(Landmark a, Landmark b) =>
+      math.sqrt(math.pow(a.x - b.x, 2) + math.pow(a.y - b.y, 2));
+  final swaps = <bool>[];
+  for (final f in fixture.frames) {
+    var same = 0.0, crossed = 0.0, compared = 0;
+    for (final (l, r) in pairs) {
+      final a = f.landmark(l, minLikelihood: context.minLikelihood);
+      final b = f.landmark(r, minLikelihood: context.minLikelihood);
+      final pa = last[l], pb = last[r];
+      if (a == null || b == null || pa == null || pb == null) continue;
+      same += dist(a, pa) + dist(b, pb);
+      crossed += dist(a, pb) + dist(b, pa);
+      compared++;
+    }
+    final swap = compared > 0 && crossed < same;
+    swaps.add(swap);
+    for (final (l, r) in pairs) {
+      final a = f.landmark(l, minLikelihood: context.minLikelihood);
+      final b = f.landmark(r, minLikelihood: context.minLikelihood);
+      if (a != null) last[swap ? r : l] = a;
+      if (b != null) last[swap ? l : r] = b;
+    }
+  }
+  return swaps;
 }
 
 enum _Flip { ankles, knees, both }
@@ -172,8 +266,11 @@ void _take({
   required FormRule rule,
   required MeasureContext context,
   required double minGap,
+  required String? writeTo,
 }) {
   final flips = _detect(fixture, context, minGap);
+  final previous = _previousFrameSwaps(fixture, context);
+  final stance = _stanceSwaps(fixture, context, nearSide);
   final swapped = flips.where((f) => f != null).length;
   final kinds = {
     for (final k in _Flip.values) k: flips.where((f) => f == k).length,
@@ -215,6 +312,14 @@ void _take({
       for (final (i, f) in fixture.frames.indexed)
         flips[i] == null ? f : _swapLegs(f, hips: false),
     ]),
+    'previous': _withFrames(fixture, [
+      for (final (i, f) in fixture.frames.indexed)
+        previous[i] ? _swapLegs(f, hips: true) : f,
+    ]),
+    'stance': _withFrames(fixture, [
+      for (final (i, f) in fixture.frames.indexed)
+        stance[i] ? _swapLegs(f, hips: true) : f,
+    ]),
     'dropped': _withFrames(fixture, [
       for (final (i, f) in fixture.frames.indexed)
         flips[i] == null
@@ -227,6 +332,26 @@ void _take({
               ),
     ]),
   };
+  for (final (label, swaps) in [('previous', previous), ('stance', stance)]) {
+    var both = 0, missed = 0, extra = 0;
+    for (var i = 0; i < flips.length; i++) {
+      final h = flips[i] != null, p = swaps[i];
+      if (h && p) both++;
+      if (h && !p) missed++;
+      if (!h && p) extra++;
+    }
+    stdout.writeln(
+      '  $label repair: swaps ${both + extra}; with the detector '
+      '$both, missed $missed, extra $extra',
+    );
+  }
+  if (writeTo != null) {
+    for (final label in ['fixed', 'previous', 'stance']) {
+      File('$writeTo/${label}_$name')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(copies[label]!.encode());
+    }
+  }
   String d(double? v) => v?.toStringAsFixed(1) ?? '-';
   final t0 = fixture.frames.first.timestamp;
   String s(Duration t) => ((t - t0).inMilliseconds / 1000).toStringAsFixed(2);

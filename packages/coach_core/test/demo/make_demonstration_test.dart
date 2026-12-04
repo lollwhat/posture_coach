@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:coach_core/coach_core.dart';
+import 'package:coach_core/evaluation.dart';
 import 'package:test/test.dart';
 
 import '../coaching/shipped_exercises.dart';
@@ -190,28 +191,70 @@ void main() {
   });
 
   group('shipped clips (developer approval, M5)', () {
-    // Regenerating with the approved take and rep must give the committed
-    // file, so a stale or hand-edited clip, or a format change, fails here.
-    for (final (id, take, nearSide) in [
-      ('wall_slide', _wallSlideTake, null),
-      ('split_squat', _splitSquatTake, Side.left),
+    // Each shipped clip is the cleanest rep (developer's definition, 4 Dec):
+    // the top candidate over every committed tuning take of its exercise.
+    // Regenerating it must give the committed file, so a stale or
+    // hand-edited clip, a format change, or a change to the data or ranking
+    // that picks another rep fails here.
+    for (final (id, nearSide) in [
+      ('wall_slide', null),
+      ('split_squat', Side.left),
     ]) {
-      test('$id is rep 1 of $take', () {
+      test('$id is the cleanest rep of the tuning takes', () {
+        final exercise = id == 'wall_slide' ? wallSlide : splitSquat;
+        final takes =
+            <String, PoseFixture>{
+              for (final f in Directory(_recorded).listSync().whereType<File>())
+                if (f.path.endsWith('.json'))
+                  f.uri.pathSegments.last: PoseFixture.decode(
+                    f.readAsStringSync(),
+                  ),
+            }..removeWhere(
+              (_, fx) =>
+                  fx.header.exercise != id ||
+                  TakeSet.fromNotes(fx.header.notes) != TakeSet.tuning,
+            );
+        expect(takes, hasLength(3));
+        final best = rankDemonstrationCandidates([
+          for (final MapEntry(key: name, value: fx) in takes.entries)
+            ...demonstrationCandidates(
+              take: name,
+              exercise: exercise,
+              fixture: fx,
+              nearSide: nearSide,
+            ),
+        ]).first;
+
         final shipped = DemonstrationClip.decode(
           File('../../assets/demos/$id.json').readAsStringSync(),
         );
+        expect(shipped.sourceFixture, best.take);
+        expect(shipped.sourceRep, best.rep);
         final made = makeDemonstration(
-          exercise: id == 'wall_slide' ? wallSlide : splitSquat,
-          fixture: id == 'wall_slide' ? wallSlideFixture : splitSquatFixture,
-          sourceFixture: take,
-          rep: 1,
+          exercise: exercise,
+          fixture: takes[best.take]!,
+          sourceFixture: best.take,
+          rep: best.rep,
           nearSide: nearSide,
         );
         expect(shipped.toJson(), made.toJson());
-        expect(shipped.sourceFixture, take);
-        expect(shipped.sourceRep, 1);
       });
     }
+
+    test('the approved reps (4 Dec)', () {
+      String source(String id) {
+        final c = DemonstrationClip.decode(
+          File('../../assets/demos/$id.json').readAsStringSync(),
+        );
+        return '${c.sourceFixture} rep ${c.sourceRep}';
+      }
+
+      expect(source('wall_slide'), '$_wallSlideTake rep 5');
+      expect(
+        source('split_squat'),
+        'split_squat_side_v2_front_developer_20261128T095831Z.json rep 5',
+      );
+    });
   });
 
   group('makeDemonstration arguments', () {

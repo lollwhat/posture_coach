@@ -10,12 +10,20 @@
 // The optional side is the near side for side-view exercises. The default
 // output is ../../assets/demos/<exerciseId>.json. Which take and rep to use
 // is the developer's approval (spec M5).
+//
+// To find the cleanest rep (developer's definition, 4 Dec; D43(i)), rank the
+// normal, unflagged reps of tuning takes by their margin from every enabled
+// form rule's threshold (see demonstrationCandidates):
+//   dart run tool/make_demo.dart --rank <exercise.json> [left|right]
+//     <tuning fixtures...>
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:coach_core/coach_core.dart';
+import 'package:coach_core/evaluation.dart';
 
 void main(List<String> args) {
+  if (args.isNotEmpty && args.first == '--rank') return _rank(args.skip(1));
   final outAt = args.indexOf('--out');
   final out = outAt >= 0 && outAt + 1 < args.length ? args[outAt + 1] : null;
   final positional = [
@@ -75,4 +83,67 @@ void main(List<String> args) {
     'no form cue; ${clip.frames.length} frames, '
     '${(ms / 1000).toStringAsFixed(2)} s',
   );
+}
+
+void _rank(Iterable<String> args) {
+  final rest = [...args];
+  Side? nearSide;
+  if (rest.length > 1 && (rest[1] == 'left' || rest[1] == 'right')) {
+    nearSide = Side.fromName(rest.removeAt(1));
+  }
+  if (rest.length < 2) {
+    stderr.writeln(
+      'Usage: dart run tool/make_demo.dart --rank <exercise.json> '
+      '[left|right] <tuning fixtures...>',
+    );
+    exitCode = 64;
+    return;
+  }
+  final List<DemonstrationCandidate> ranked;
+  try {
+    final exercise = ExerciseDefinition.fromJson(
+      jsonDecode(File(rest.first).readAsStringSync()) as Map<String, Object?>,
+    );
+    final candidates = <DemonstrationCandidate>[];
+    for (final path in rest.skip(1)) {
+      final file = File(path);
+      final fixture = PoseFixture.decode(file.readAsStringSync());
+      final found = demonstrationCandidates(
+        take: file.uri.pathSegments.last,
+        exercise: exercise,
+        fixture: fixture,
+        nearSide: nearSide,
+      );
+      if (found.isEmpty) {
+        stdout.writeln(
+          '${file.uri.pathSegments.last}: no candidate (counts differ from '
+          'the script, or no normal rep stayed clear of every cue)',
+        );
+      }
+      candidates.addAll(found);
+    }
+    ranked = rankDemonstrationCandidates(candidates);
+  } on FormatException catch (e) {
+    stderr.writeln('make_demo: ${e.message}');
+    exitCode = 64;
+    return;
+  } on ArgumentError catch (e) {
+    stderr.writeln('make_demo: ${e.message}');
+    exitCode = 64;
+    return;
+  } on FileSystemException catch (e) {
+    stderr.writeln('make_demo: ${e.message}: ${e.path}');
+    exitCode = 66;
+    return;
+  }
+  stdout.writeln('margin  take  rep  statistics');
+  for (final c in ranked) {
+    final stats = [
+      for (final MapEntry(:key, :value) in c.statistics.entries)
+        '$key ${value.toStringAsFixed(3)}',
+    ].join(', ');
+    stdout.writeln(
+      '${c.margin.toStringAsFixed(3)}  ${c.take}  ${c.rep}  $stats',
+    );
+  }
 }

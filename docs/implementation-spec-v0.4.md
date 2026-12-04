@@ -44,6 +44,7 @@ Paste this, with the module number:
 | 6 | M11 Coaching extras: privacy mode, target overlay, upside-down prompt | M4, M9 | app |
 | 7 | M12 Demonstration player | M5, M8 | app |
 | any | M13 Right-leg split squat coachability test | developer recordings | spike |
+| any | M14 Split squat leg-swap repair and re-evaluation | PR #46 merged | core + docs |
 
 M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
@@ -396,6 +397,56 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 4. Write the result to `docs/evaluation/` and stop. **The developer decides** whether right-leg coaching is built; if yes, that is a new module.
 
 **Done when.** The result document is merged with counts and cue figures, and the decision is recorded in `docs/requirements.md`.
+
+---
+
+## M14 Split squat leg-swap repair and re-evaluation
+
+**Needs.** PR #46 merged (the swap analysis, `tool/leg_swaps.dart` and the note below). Independent of M6 to M12: it touches `coach_core` coaching and the split squat evaluation only.
+
+**Why.** ML Kit sometimes swaps the left and right leg labels in the split squat side view. The side-view plausibility check does not catch it. On the recordings it changed no setting and no result on the obvious takes, but on held-out take 6 it hid 2 real reps. The developer chose to repair swaps in code (option 2, 4 Dec). Background and figures: `docs/evaluation/split-squat-leg-swaps.md`, especially "A repair that could run live".
+
+**Read first** (paths under `packages/coach_core/` unless they start with `docs/` or `assets/`). `docs/evaluation/split-squat-leg-swaps.md`; `tool/leg_swaps.dart` (`_stanceSwaps` and `_swapLegs` are the tested prototype; the "stance" copy is the rule built here); `lib/coaching/coaching_session.dart` (`addFrame`); `lib/coaching/live_coach.dart` (`addFrame`, which runs `FramingCheck` on the raw frame before the session); `lib/coaching/plausibility.dart`; `SetupGuide.leadingFoot` and `leadingFootFor` in `lib/coaching/exercise.dart`; `test/fixtures/recorded_split_squat_28nov_test.dart`; `test/coaching/coaching_session_test.dart` (the v1 takes and `knownMiscounts`); `test/demo/make_demonstration_test.dart` and `test/demo/demonstration_ranking_test.dart` (the tracking check); `docs/evaluation/o3-split-squat.md`; `assets/exercises/split_squat.json` (`source` strings).
+
+**Do.**
+1. **The repair, in `coach_core`** (pure Dart). A function that takes one raw `PoseFrame`, the near side and the leading foot, and returns the frame with the legs swapped back when they are swapped, else the same frame. The rule (the "stance" rule in the note), per frame, using no earlier or later frames:
+   - Facing direction: the sum over both feet of toe x minus heel x (`footIndex` minus `heel`, each foot only when both landmarks pass the session's minimum likelihood). Using both feet makes it independent of the labels.
+   - The leading ankle (from `leadingFootFor(nearSide)`; for the split squat that is the near side) should be ahead of the other ankle along the facing direction. If it is behind, swap left and right for hip, knee, ankle, heel and foot index (hips included; the note's "lower legs only" copy was worse).
+   - If the facing sum is 0, the ankles are at the same x, or either ankle is not measurable, leave the frame alone (the prototype swaps only when the ankle order is strictly the wrong way).
+   - A repaired frame is never swapped again, so the function is safe to apply more than once.
+   - Upper body, face and arms are never touched.
+2. **Where it runs.** On the raw frame **before** the plausibility check and the smoother, and only when the exercise's setup has a `leadingFoot` (so the wall slide, a front view, is unchanged). This is where the prototype ran it. Everything downstream (rep counter, form rules, `ruleStatistics`, `makeDemonstration`) then sees repaired frames. The platform adapter stays as it is.
+   - **The framing check must see the same repaired frame.** `LiveCoach.addFrame` runs `FramingCheck` (which calls `isPlausibleSideView`) on the raw frame before `session.addFrame`. The plausibility check uses shoulder and hip depth, and the repair swaps the hips, so the two could disagree about one frame (on take 5 the repair makes the first frame implausible). Repair once in `LiveCoach.addFrame` and pass the repaired frame to both, or repair in both places (safe, see above); report on the recorded takes whether framing pauses change. The prototype ran `CoachingSession` only, so this is untested.
+3. **No minimum size, for now.** The prototype decides from signs alone and matched on all recordings. Do not add a minimum foot length or ankle gap; leave `// TODO(threshold): source needed` where one would go (feet close together, stepping into position), and list it in the PR. Any value needs the developer's data first (CLAUDE.md).
+4. **Settings unchanged.** Rep levels 129 and 125, minimum excursion **30°** (developer's decision, 4 Dec, kept although the midpoint rule now gives 30.7°; see the note), `partial_depth` threshold 110. Do not re-tune anything.
+5. **Update the `source` strings in `assets/exercises/split_squat.json`, values unchanged.** They cite figures that were partly swap noise: `minExcursion` (smallest real rep 36.1°, midpoint 30; now 38.4° and 30.7°, kept at 30 by the developer's decision of 4 Dec), `topLevel` (take 5's 131.7° bounce, a swap artifact), `partial_depth` (good reps 75.0 to 92.2; now 76.4 to 92.2). Say what changed and point to `docs/evaluation/split-squat-leg-swaps.md`.
+6. **Keep the old figures reproducible.** Before merging, tag the last `main` commit without the repair `split-squat-pre-repair` (as M0 tagged the posture code), and say in `tool/evaluate.dart`'s and `tool/leg_swaps.dart`'s header comments that the 28 Nov O3 figures and the swap note's "original" column come from that tag: with the repair in `CoachingSession`, the tools' "original" runs are repaired too.
+7. **Re-evaluation, as a new result** (D26). Write `docs/evaluation/o3-split-squat-swap-repair.md`; do not edit the 28 Nov O3 figures. Report, with the repair:
+   - FC-6 rep counts on all six 28 Nov takes, both 17 Nov takes and both still takes (expected 0).
+   - **Wrong foot forward:** the two 26 Oct `split_squat_side_v1` takes are right side near with the **left** foot forward (the far foot leads; `coaching_session_test.dart` runs them with near side right). Under `leadingFoot: near` the repair will likely relabel most of their frames. Report what they count with and without the repair; this is the only recording of a wrong-foot stance.
+   - O3 cue agreement on held-out takes 2 and 4 (`tool/evaluate.dart evaluate`): catch rate, false cues, kappa.
+   - **Take 6 is not scored**, even if the app counts 11: with the repair it is expected to count 10 real dips plus the walk to the phone (rep 11 at 17.79 s, 41°), so matching reps to the script by position would be wrong. Report it as not alignable, with the dips found, and check by its rep times and knee angles that this is what happened.
+   - O2 frame rate is unaffected (nothing new per frame beyond a few comparisons); say so, no re-run needed.
+   - **Not blind:** state that the rule was chosen after its effect on the held-out takes was seen (`split-squat-leg-swaps.md`).
+   - Expected from the prototype (check, do not assume): every v2 take's rep count, rep times, flags and per-rep knee angles equal the "stance" copy in `tool/leg_swaps.dart`.
+
+**Tests.**
+- Unit tests for the repair on built frames: facing either way (toes pointing left or right in the image), leading foot near and far, near side left and right, swapped and not swapped, hips swapped with the legs, upper body untouched, a missing toe, heel or ankle (no change), facing sum 0 (no change). Show at least one failing on an injected bug in a scratch copy.
+- `CoachingSession`: an exercise without `leadingFoot` is unchanged frame for frame on a recorded wall slide take; a split squat take with known swaps (28 Nov take 5) gives rep 5's lowest knee angle as about 80.6° (was 75.0°).
+- Recorded-take regressions. Takes 1 to 5: **counts and flags** must not change; rep times move by up to 0.13 s and take 5 rep 5's knee angle moves (75.0° → 80.6°), which is expected. Take 6 changes **on purpose**, and stays a known miscount:
+  - `recorded_split_squat_28nov_test.dart`: the `_takes` entry (9 reps, flags 6 to 8) becomes 11 counted with flags 7 to 10; `_tailReps` for take 6 goes from 9 to 11 (rep 11 is the walk to the phone, 17.79 s, 41°); `handReps` stays 10; check the "no implausible frame in its window" test on the new reps; rewrite the doc comment.
+  - `coaching_session_test.dart`: `knownMiscounts` keeps take 6, asserted at 11 (10 real dips plus the walk). Do **not** move it to the path that expects the script's 11: the count matches by coincidence.
+  - The v1 takes there are skipped with reasons that quote their counts ("counts 10", "counts 8 of 11"); update the reasons to the repaired counts.
+  - Name every changed test in the PR. Other tests that pin split squat counts or angles (`cue_evaluation_test`, `statistics_test`, `coaching_session_test`, `live_coach_test`, `form_rule_evaluator_test`, `demonstration_ranking_test`, `make_demonstration_test`, the app's `coaching_screen_test` and `every_rep_corrected_screen_test`, `recorded_still_test`) change only if the repair changes their figures; the PR lists each one that did and why.
+- Demonstration clip and tracking check. The clips come from the session's smoothed frames, so the repair can change them.
+  - `make_demonstration_test.dart` ("refuses a rep whose clip jumps", take 5 rep 5, left foot index about 18.5 body sizes per second) and `demonstration_ranking_test.dart` (take 5 gives no candidate) use take 5's swap glitches as their failing case. Do **not** relax them. If the repair removes the glitch, keep the tracking check shown failing on another real or a built violation, and ask the developer before changing either test.
+  - The M5 test regenerates `assets/demos/split_squat.json` from take 1 rep 1 and compares. If the clip changes, or the ranking no longer picks take 1 rep 1, **stop and ask the developer** before regenerating anything.
+
+**iPhone (developer).** A split squat set with the left side near: reps counted as done; any miscounts or framing pauses noted. Also try stepping into position, standing with feet close, and a few reps with the wrong foot forward, and say whether the counter does anything odd. Not checked until the developer confirms.
+
+**Done when.** `dart test`, `flutter analyze` and `flutter test` pass; the new evaluation document is merged; `docs/progress.md` (FC-6, the known-issues row for leg swaps) and the note's Options section say the repair is built; the iPhone check is reported.
+
+**Ask, do not decide.** Changing the rule (for example adding memory between frames, or a minimum size); applying it to any exercise other than the split squat; re-tuning any setting.
 
 ---
 

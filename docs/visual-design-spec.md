@@ -1,0 +1,192 @@
+# Visual design spec (v0.4 UI)
+
+Draft, 4 Dec 2026. The implementation spec (`docs/implementation-spec-v0.4.md`) says what each screen shows and does. This spec covers how the app looks: the theme, the shared components and the visual rules every screen follows. Without it, M8 to M12 would each style their own screens and drift apart.
+
+**Status.** Direction chosen 4 Dec: **B3 · Day Session, cleaner** (light mode, D45). The mockups of all directions are on the design canvas "Posture Coach visual design directions" (claude.ai artifact, private to the developer); B3 is the reference for V1 and M8 to M12. Section 2 keeps the other directions for the record.
+
+---
+
+## 1. Principles
+
+These come from the hard rules in `CLAUDE.md` and apply to every direction.
+
+1. **No grading colours.** The app never grades the user (NF-6). So there is no red for "bad" and no green for "good", anywhere. A rep with a form cue uses a neutral accent (orange, cyan or similar), never red. A rep without a cue is not "green". Summary wording stays "without a form cue".
+2. **Colour is never the only signal.** Every coloured state also has a shape, symbol or label: rep row markers differ in shape (filled vs outlined or diamond) and carry the rep number or a symbol; selected buttons have a thicker border, not only a fill.
+3. **Calm, not clinical, not gamified.** No badges, streaks, scores, confetti or "great job". The app reports what happened.
+4. **The camera screen comes first.** Everything on the live screen is readable at about 2 to 2.5 metres away, over a moving camera picture or the privacy cover: big rep count, short cue in a solid banner, nothing that relies on fine detail.
+5. **Safety text is never hidden.** The disclaimer, the pain note and the framing and stop prompts use body text at full contrast, never greyed out or collapsed behind a tap.
+6. **Accessible as drawn** (NF-8): text contrast at least 4.5:1 (3:1 for text 24 pt and up), tap targets at least 44 × 44 pt, layouts survive the largest text size (`lib/app/accessible_layout.dart` rules stay), every icon-only button has a label, motion respects reduce-motion.
+7. **Front-camera mirroring is shown, not explained.** The skeleton, target overlay and demonstration figure are drawn mirrored for front-camera exercises so they match what the user sees (M11, M12).
+
+## 2. The three directions
+
+All three show the same four screens: home with a card expanded, the exercise screen with a set offer, live coaching, and a set summary. Text on the mockups uses the real exercise names, dosages, cue lines, history labels and pain note from the assets. The Learn note is not drawn yet; its text comes from M7.
+
+| | A · Calm Studio | B · Night Session | C · Colour Blocks |
+| --- | --- | --- | --- |
+| Feel | Light, quiet, clinic-calm | Dark, sporty, training app | Bright, friendly, bold |
+| Ground / surface | `#F6F8F7` / `#FFFFFF` | `#121212` / `#1E1F22` | `#F7F7FA` / `#FFFFFF` |
+| Text | `#13231F` | `#F2F2F0` | `#1A1B2E` |
+| Primary accent | Teal `#0F6E64` (keeps today's seed colour) | Amber `#FFB547` (dark text on it) | One colour per body part: indigo `#3341A8` (shoulders), orange `#F28A2E` (hips and legs) |
+| Form-cue marker | Burnt orange `#C2571A`, dashed outline with "!" | Cyan `#5CC8E6`, outline with ◆ | Orange diamond with the rep number |
+| Type | Figtree | Space Grotesk headings, Inter body | Bricolage Grotesque headings, DM Sans body |
+| Shape | 16–24 pt radius, soft cards | 10–16 pt radius, sharp, numbered lists | 22–32 pt radius, pills, full-colour blocks |
+| Camera screen | The only dark screen | Same dark as every screen | Dark, with the body-part colour on the cue banner |
+| Dark mode | Needs a separate dark theme (extra work) | Already dark; a light theme is optional | Needs a separate dark theme (extra work) |
+| Risk | Can look plain | Dark everywhere suits evening use less well in daylight; amber reads as "warning" to some | Two accents must both pass contrast in both themes; busier |
+
+Ideas in single directions that can be mixed into any of them:
+- **B:** numbered body parts and setup steps; a huge rep count at the bottom-left of the live screen.
+- **C:** a live progress strip (one segment per rep) at the top of the live screen; the rest countdown on the set summary screen itself, with "Start set 2 now" (M9 open question: whether to have that button).
+- **A:** a speaker icon on the cue banner, showing the cue is also spoken.
+
+### B2 · Night Session, cleaner (added 4 Dec, developer prefers B)
+
+B's dark ground, amber and cyan, made cleaner using two reference shots the developer liked (Dribbble: "Nutrition App UI – DailyMe" and "Doctor Appointment Mobile App Design – DocSpot", both by Phenomenon Studio). Style only, taken from those shots; no layouts or assets copied:
+- **Lighter type:** Inter at 400 to 600, with no heavy uppercase headings. Space Grotesk is used only for the big numbers (rep count, summary).
+- **Thin outlines in place of filled boxes:** 1 px borders (`#2E2E33`) on surface cards (`#17171A`) over the ground (`#0D0D0F`).
+- **Pill shapes:** every button and chip is fully rounded. Amber goes on the one main action per screen (Start, Done); the secondary choice in a pair (Do 2 sets, About right) is near-white.
+- **Ring gauges:** the live rep count sits in a ring that fills as reps are done, and the set summary shows "9/10 reps without a form cue" in a larger ring.
+- **Rows instead of blocks:** setup and Learn open from plain rows with hairline dividers, not inline text blocks.
+- **Rep row markers:** reps without a cue are filled pills; reps with a cue are dashed cyan outlines, so they differ in shape as well as colour.
+- **History:** a small stacked bar chart per exercise. The amber part is reps without a form cue and the dashed cyan part is reps with one; it has a text alternative and a legend.
+- **New ideas, not in the implementation spec yet:** a "Last time" card on home, and the privacy toggle drawn as a switch. Each needs the developer's agreement before M8 or M11 builds it.
+
+Tokens if B2 is chosen: ground `#0D0D0F`, surface `#17171A`, outline `#2E2E33` (stronger `#3A3A40` on controls), ink `#F4F4F5`, ink muted `#A1A1AA`, primary amber `#FFB547` with ink `#0D0D0F` on it, cue marker cyan `#67D3EE`, radius 18 / 24 / 28, pills fully rounded. Dark only at first; a light theme would be extra work.
+
+### B3 · Day Session, cleaner (added 4 Dec, light mode of B2)
+
+Same layouts and components as B2, in light mode. The live coaching screen stays dark, because the camera picture and the privacy cover (`#121212`, M11) are dark. Its controls and cue card become white pills and cards on top of it.
+
+Tokens if B3 is chosen:
+- **Surfaces:** ground `#F4F4F5`, surface `#FFFFFF`, outline `#E4E4E7` (stronger `#D4D4D8` on controls).
+- **Text:** ink `#18181B`, ink muted `#52525B` (7:1 on white), secondary text `#3F3F46`.
+- **Main action:** teal-blue `#0E7490` fill with white text (developer swapped amber and teal-blue, 4 Dec).
+- **Choices:** the selected choice and secondary pill buttons are near-black `#18181B` with white text.
+- **Charts and rings:** teal-blue `#0E7490` for the summary ring and the History bars.
+- **Form cue marker:** amber. Use `#F5A524` for fills with dark text, `#D97706` for dashed outlines and chart parts (3:1 on white), and `#B45309` for cue text (4.5:1 on white). Bright amber on white is too faint for lines and text.
+- **Camera screen:** the target arc, landmarks, rep ring and privacy switch use a brighter teal `#3AAFCB` so they show on the dark ground. The cue card is white with an amber speaker dot, and the skeleton is white.
+
+If B3 is chosen, the dark theme (B2) can follow later as an option that follows the system setting, since the components are the same.
+
+**Chosen: B3 (D45, developer's decision, 4 Dec).** Light mode only for now; B2 stays on the canvas as a possible dark theme later (section 7).
+
+## 3. Design tokens
+
+Tokens live in one Dart file and nowhere else; widgets read them through `Theme.of(context)` and a `ThemeExtension`, never as literal colours.
+
+**B3 values (D45).** Each text pair must pass the V1 contrast test; the ratios below are estimates to confirm there.
+
+| Role | Value |
+| --- | --- |
+| `ground` | `#F4F4F5` |
+| `surface` | `#FFFFFF` |
+| `surfaceMuted` | `#F4F4F5` (nested rows, icon tiles) |
+| `outline`, `outlineStrong` | `#E4E4E7`, `#D4D4D8` (controls) |
+| `ink`, `inkMuted`, `inkSecondary` | `#18181B`, `#52525B`, `#3F3F46` |
+| `primary`, `onPrimary` | Teal-blue `#0E7490`, `#FFFFFF`: Start, Done, rings, History bars |
+| `choiceSelected`, `onChoiceSelected` | `#18181B`, `#FFFFFF`: selected choice, secondary pill buttons |
+| `cueMarker`, `cueMarkerLine`, `cueMarkerText` | Amber `#F5A524` (fills, with `#0D0D0F` on it), `#D97706` (dashed outlines, chart parts), `#B45309` (text) |
+| `camera`, `onCamera`, `onCameraMuted` | `#121212`, `#FFFFFF`, `#A1A1AA` |
+| `overlayLine` | Bright teal `#3AAFCB` (target guide, landmarks, rep ring, privacy switch on the camera screen) |
+| `overlayReached` | To be chosen in M11: `overlayLine` plus a tick and a thicker stroke (not a colour alone) |
+| `error`, `onError` | To be chosen in V1: not red-for-form; only for saving or loading failures |
+
+Type: Inter 400/500/600 for all text, Space Grotesk 400 for the big numbers (rep count, summary ring). Headings at weight 500 with tight letter spacing (−0.02 to −0.03 em), no uppercase headings; small uppercase overlines allowed at 12 to 13 pt. Radii: 18 (tiles), 24 (cards), 28 (demonstration frame, large cards); buttons and chips fully rounded. Outlines 1 px; no shadows.
+
+**Colour roles** (each has a light value; dark values if the direction supports dark mode):
+
+| Role | Use |
+| --- | --- |
+| `ground` | Page background |
+| `surface`, `surfaceMuted` | Cards; nested or secondary cards |
+| `ink`, `inkMuted` | Body text; secondary text (must still pass 4.5:1 on `surface`) |
+| `primary`, `onPrimary` | Main buttons, selected state, progress |
+| `primaryContainer`, `onPrimaryContainer` | Set-offer card, selected choice background |
+| `cueMarker`, `onCueMarker` | Rep row markers and labels for reps with a form cue; never used for errors |
+| `outline` | Card borders, unselected buttons |
+| `camera`, `onCamera` | Live screen ground and privacy cover (`#121212`, M11) and text on it |
+| `overlayLine`, `overlayReached` | Skeleton landmarks and target guide; reached state (M11) |
+| `error`, `onError` | Saving or loading failures only (not user form) |
+| Body-part colours | Only if direction C is chosen |
+
+**Type scale** (sizes in logical points at text scale 1.0; all scale with the system text size, headings clamped as `ScreenHeading` does today):
+
+| Style | Size / weight | Use |
+| --- | --- | --- |
+| `display` | 64–88 / heavy | Live rep count |
+| `headlineLarge` | 30–34 / heavy | Screen titles |
+| `titleMedium` | 17–20 / bold | Card titles, section headings |
+| `bodyLarge` | 17 / medium | Live cue banner, safety text |
+| `bodyMedium` | 15 / regular | Body text |
+| `labelSmall` | 12–13 / bold, uppercase allowed | Overlines such as "Wall slide · Set 1 of 2" |
+
+**Spacing:** 4 pt grid; screen padding 20; gaps 8, 12, 16, 24. **Radius:** small, medium and large from the direction. **Elevation:** none or a single border; no drop-shadow stacks. **Motion:** 150–250 ms ease-out for expand and collapse; none when reduce-motion is on (demonstration shows a still frame, M12).
+
+**Fonts.** Bundle the chosen fonts as assets in the app (no runtime download: NF-4 forbids network use during coaching, and the allow-list must not grow for fonts). Check each font's licence (all three directions use SIL Open Font License fonts) and record it in About.
+
+## 4. Shared components
+
+Built once in V1 and used by M8 to M12. Each takes its colours from the tokens and has its accessibility built in.
+
+| Component | Used by | Notes |
+| --- | --- | --- |
+| `PrimaryButton`, `SecondaryButton` | All | Height 56 (primary) / 44+; full-width on phones; label never only an icon |
+| `ChoiceGroup` | Set offer, "How did that feel?" | Selected = fill plus thicker border, announced as selected |
+| `BodyPartCard` (expandable) | Home (M8) | Header is one button with expanded/collapsed state for VoiceOver; children are `ExerciseCard`s |
+| `ExerciseCard` | Home (M8) | Name, dosage line, camera-view chip; whole card is one link |
+| `InfoChip` | Camera view, privacy toggle | 44 pt tall when tappable |
+| `SetOfferCard` | Exercise screen (M8) | `primaryContainer`; two buttons |
+| `DemonstrationFrame` | Exercise screen (M12) | Dark frame, "Demonstration" label, pause button |
+| `SafetyNote` | Disclaimer, final summary, camera privacy note | Full-contrast text, never collapsible |
+| `LiveTopBar` | Live (M9, M11) | Stop button, privacy toggle; over `camera` colour |
+| `RepCounter` | Live | `display` style, "of 10" smaller; announced on change |
+| `CueBanner` | Live | Solid fill, `bodyLarge`, max 3 lines; also used for framing and upside-down prompts (M11) |
+| `TargetGuidePainter` styling | Live (M11) | Line or arc in `overlayLine`; reached = `overlayReached` plus thicker stroke or tick |
+| `RepRow` | Set summary (M9), History (M10) | One marker per rep; cued reps differ by shape and symbol as well as colour; one text alternative for the whole row |
+| `RestTimer` | Rest (M9) | Ring plus mm:ss; `role=timer` equivalent label |
+| `HistoryChart` | History (M10) | Text alternative listing each entry |
+| `EmptyState`, `ErrorState`, `LoadingState` | All lists and loads | One look across the app |
+| `AppDialog` | Delete all data, leave coaching | Destructive action named in the button |
+
+## 5. Screen notes
+
+What each screen module takes from this spec, on top of its own "Do" list:
+
+- **M8** disclaimer, home, exercise screen: use `SafetyNote`, `BodyPartCard`, `ExerciseCard`, `SetOfferCard`, `PrimaryButton`. App bar: title left, History and About icon buttons right.
+- **M9** live, set summary, rest: `LiveTopBar`, `RepCounter`, `CueBanner`, `RepRow`, `ChoiceGroup`, `RestTimer`, `SafetyNote` (pain note).
+- **M10** History: `HistoryChart`, `RepRow` (small), `EmptyState`, `AppDialog`.
+- **M11** privacy cover in `camera` colour, target guide styling, upside-down prompt in `CueBanner`.
+- **M12** `DemonstrationFrame`, figure drawn with the skeleton style in the chosen direction's colours.
+
+## 6. Module V1: Theme and shared widgets
+
+**Needs.** Nothing (direction chosen: B3, D45). Build before M8 so M8 to M12 use it.
+
+**Read first.** This spec, `lib/app/app.dart` (today: `ColorScheme.fromSeed(Colors.teal)`), `lib/app/accessible_layout.dart`, `test/support/accessibility.dart`, `lib/features/coaching/pose_spike/skeleton_painter.dart`.
+
+**Do.**
+1. `lib/app/theme/tokens.dart` (colour roles, type scale, spacing, radii) and `lib/app/theme/app_theme.dart` (`ThemeData` for light, and dark if the direction has it, plus a `ThemeExtension` for roles Material lacks: `cueMarker`, `camera`, `overlayLine`, `overlayReached`). `MaterialApp.router` uses it; `themeMode` follows the system if both themes exist.
+2. Bundle the fonts under `assets/fonts/` and register them in `pubspec.yaml`. Adding font asset files is not a new package dependency; ask the developer before adding any package (for example `google_fonts`, which fetches at runtime and is ruled out by NF-4).
+3. The shared widgets in section 4 that M8 needs first (buttons, `ChoiceGroup`, cards, `SafetyNote`, states, `AppDialog`) in `lib/app/widgets/`. The live and summary widgets (`CueBanner`, `RepCounter`, `RepRow`, `RestTimer`) may come with M9 if V1 gets large; say which in the PR.
+4. Restyle the screens that exist today only through the theme (no per-screen rewrites; those come with M8 to M12).
+
+**Do not.** Use red or green for user form states. Hard-code colours in feature widgets. Add a network font loader.
+
+**Tests.**
+- A token contrast test: every text/background pair the theme uses (`ink`/`ground`, `inkMuted`/`surface`, `onPrimary`/`primary`, `onCueMarker`/`cueMarker`, `onCamera`/`camera`, and dark pairs) meets 4.5:1. Show it failing on a planted low-contrast pair.
+- A guard that feature code (`lib/features/`) contains no `Color(0x…)` or `Colors.` literals, except the privacy cover until M11 moves it to `camera`. Show it failing on a planted literal.
+- Widget tests per shared widget with `test/support/accessibility.dart` (labels, tap targets, large text).
+- `RepRow`: markers for cued reps differ in more than colour (a test that checks the symbol or shape, not only the colour).
+
+**Done when.** `flutter analyze` and `flutter test` pass; the app runs with the new theme.
+
+**Device check (developer).** Fonts render on the iPhone; light (and dark, if any) look right; VoiceOver reads the shared widgets correctly; the largest text size does not break the home or exercise screens.
+
+## 7. Open (ask, do not decide)
+
+- ~~Which direction~~ Decided: B3 (D45).
+- Dark mode: B3 is light only for now. Whether to add B2 as a dark theme that follows the system, and when.
+- App name and icon on the home screen (the mockups say "Posture Coach"; the copy guard must still pass).
+- Whether V1 includes the live and summary widgets or leaves them to M9.
+- Requirement ID for the visual design (for example a new NF row), agreed with the developer.

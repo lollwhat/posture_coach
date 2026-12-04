@@ -37,7 +37,8 @@ Paste this, with the module number:
 | 1 | M3 Exercise-centred history and set progression | – | core |
 | 3 | M6 Storage | M3 | app platform |
 | 3 | M7 Content | – (can start any time) | assets |
-| 4 | M8 App flow: remove old screens; disclaimer, home, exercise screen, routing | M1, M3, M6, M7 | app |
+| 3 | V1 Theme and shared widgets (`docs/visual-design-spec.md` section 6, D45) | – | app |
+| 4 | M8 App flow: remove old screens; disclaimer, home, exercise screen, routing | M1, M3, M6, M7, V1 | app |
 | 5 | M9 Coaching run: sets, rest, set summary, saving | M8 | app |
 | 6 | M10 History screen | M9 | app |
 | 6 | M11 Coaching extras: privacy mode, target overlay, upside-down prompt | M4, M9 | app |
@@ -273,7 +274,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 ## M8 App flow: remove old screens; disclaimer, home, exercise screen, routing
 
-**Needs.** M1, M3, M6, M7.
+**Needs.** M1, M3, M6, M7, V1 (theme and shared widgets, `docs/visual-design-spec.md`). Screens use the V1 theme and widgets; no colours hard-coded in feature code (D45).
 
 **Read first.** `lib/app/router.dart` (`redirectFor`, routes), `lib/app/routes.dart`, `lib/features/onboarding/`, `lib/features/intake/`, `lib/features/programme/`, `test/app/router_test.dart`, `test/app/app_flow_test.dart`, `test/support/test_content.dart`, `test/support/accessibility.dart`.
 

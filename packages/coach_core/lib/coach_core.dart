@@ -10,6 +10,8 @@ export 'coaching/measurement.dart';
 export 'coaching/movement.dart';
 export 'coaching/plausibility.dart';
 export 'coaching/target_guide.dart';
+export 'demo/demonstration_clip.dart';
+export 'demo/make_demonstration.dart';
 export 'fixtures/fixture_recorder.dart';
 export 'fixtures/pose_fixture.dart';
 export 'fixtures/recording_script.dart';

@@ -194,6 +194,15 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Done when.** `dart test` passes and the two clip files exist after the developer approves the reps.
 
+**Decided (developer, 4 Dec; M5).**
+- Reps (developer approval): rep 1 of 28 Nov tuning take 1 for each exercise, chosen as the first unflagged rep of the first normal segment (the spec's suggestion), not by comparing reps for the cleanest (D43(i) says "cleanest"; report it that way), both labelled normal in the script and with no form cue under the shipped definitions. Wall slide `wall_slide_front_v1_front_developer_20261128T085543Z.json` rep 1 (leaves the top 1.07 s, counted 1.79 s); split squat `split_squat_side_v2_front_developer_20261128T093940Z.json` rep 1, left side near (23.84 s to 24.97 s). Clips: `assets/demos/wall_slide.json` (43 frames, 1.69 s) and `assets/demos/split_squat.json` (52 frames, 2.12 s).
+- Padding: 0.5 s before the rep starts and after it ends (`demonstrationPadding`, a display choice, not a threshold).
+- Frames hold the coaching session's **smoothed** landmarks (same smoother and plausibility check as live coaching), not raw ones.
+- All 33 landmarks are kept when their likelihood is at least 0.5 (`PoseFrame.defaultMinLikelihood`, the skeleton painter's full-strength threshold); weaker ones are left out.
+- Choices made while building: the rep starts on the frame that last left the `top` phase before the rep was counted (a dip below the top level and back does not start it) and ends on the frame that counts it. A frame the session could not measure, or with no landmark left, is left out (the player holds the previous frame). Times are microseconds from the clip's first frame; points are `[x, y]` rounded to 0.1 px; no z or likelihood. `DemonstrationFrame.toPoseFrame` gives a `PoseFrame` (likelihood 1) so M12 can reuse the skeleton painter. A hold exercise, a fixture of another exercise, rep < 1, a side view without a near side or a front view with one is an `ArgumentError` (the tool exits 64); a rep not counted or flagged is a `DemonstrationRefused`, and the tool exits 1. New public names exported from `coach_core`: `DemonstrationClip`, `DemonstrationFrame`, `makeDemonstration`, `DemonstrationRefused`, `demonstrationPadding`.
+- A test regenerates both clips from the approved take and rep and checks they equal the committed files.
+- From M5 for M12: the clip's points are un-mirrored (anatomical sides), so mirror for display as the live preview does; register `assets/demos/` in `pubspec.yaml` (not done in M5). The 0.5 s after the rep falls in the next rep's flag window (FC-7); rep 2 is also unflagged on both takes.
+
 ---
 
 ## M6 Storage

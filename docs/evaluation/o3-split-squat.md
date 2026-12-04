@@ -8,6 +8,8 @@ The second D26 result: how well the split squat's one cue (`partial_depth`, "Low
 
 **Update, 29 Nov: phantom reps and a minimum excursion.** On the iPhone, standing still with slightly bent knees counted phantom reps with these levels. The fix adds a minimum knee bend each way (30°) to rep counting. Re-run once with it, takes 2 and 4 still count 11 and 11 and keep the same cue result; take 6 now counts 9 (see [Phantom reps and the minimum excursion](#phantom-reps-and-the-minimum-excursion-29-nov)). The sections below are the 28 Nov result as it was run.
 
+**Update, 4 Dec: leg label swaps.** ML Kit sometimes swaps the left and right leg labels on these takes. With the swaps fixed, the rep levels and the threshold below rest on the same figures, but the deepest good tuning rep (75.0°, take 5 rep 5) was a swap artifact: it is 80.6°, and the good-rep range becomes 76.4° to 92.2°. Take 6 still cannot be scored. See [`split-squat-leg-swaps.md`](split-squat-leg-swaps.md). The sections below are unchanged.
+
 ## Method
 
 ### Recordings

@@ -166,6 +166,13 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Done when.** `dart test` passes.
 
+**Decided (developer, 4 Dec; M4).**
+- Only **depth rules** tighten the target: for a decreasing driver a `repMinimum` rule with `greaterThan`, for an increasing driver a `repMaximum` rule with `lessThan`, enabled, on the same measurement (type, points in order, side selector as written). Other per-rep rules on the driver are ignored. Shipped data: split squat 110, wall slide 1.35.
+- `TargetLine` (`y`, `left`, `right`) extends `targetLineMargin` = 0.25 × body size beyond the measured points at each end (a display choice, not a threshold).
+- `TargetArc` carries `vertex`, `from` and `to` (hip, knee, ankle for the split squat) so M11 can orient the arc.
+- A `jointAngle` driver on `mean` gives `null` (no single joint to draw at).
+- Choices made while building: both guides carry `current`, `target` and `reached`; exactly at the target counts as reached (the depth rule fires only past its threshold). Coordinates are the frame's image pixels; M11 applies the skeleton's display mirroring.
+
 ---
 
 ## M5 Demonstration clips

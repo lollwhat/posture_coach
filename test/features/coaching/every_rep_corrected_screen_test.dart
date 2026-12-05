@@ -65,7 +65,6 @@ void main() {
           initialOnboardingProvider.overrideWithValue(
             const OnboardingRecord(
               disclaimerAccepted: true,
-              adultConfirmed: true,
               privacyAcknowledged: true,
             ),
           ),

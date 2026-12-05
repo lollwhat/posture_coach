@@ -12,8 +12,12 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
         await SharedPreferences.getInstance(),
       );
 
-  static const _disclaimer = 'onboarding.disclaimerAccepted';
-  static const _adult = 'onboarding.adultConfirmed';
+  // The D43(g) disclaimer has its own key (developer's decision, M8), so an
+  // install that accepted the old welcome page sees the new safety advice
+  // once. Keys from before M8 ('onboarding.disclaimerAccepted',
+  // 'onboarding.adultConfirmed') are never read, and delete-all ([clear])
+  // removes them.
+  static const _disclaimer = 'onboarding.disclaimerAccepted.v2';
   static const _privacy = 'onboarding.privacyAcknowledged';
   static const _privacyMode = 'coaching.privacyMode';
 
@@ -22,14 +26,12 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
   @override
   Future<OnboardingRecord> loadOnboarding() async => OnboardingRecord(
     disclaimerAccepted: _prefs.getBool(_disclaimer) ?? false,
-    adultConfirmed: _prefs.getBool(_adult) ?? false,
     privacyAcknowledged: _prefs.getBool(_privacy) ?? false,
   );
 
   @override
   Future<void> saveOnboarding(OnboardingRecord record) async {
     await _prefs.setBool(_disclaimer, record.disclaimerAccepted);
-    await _prefs.setBool(_adult, record.adultConfirmed);
     await _prefs.setBool(_privacy, record.privacyAcknowledged);
   }
 

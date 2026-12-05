@@ -30,9 +30,8 @@ Future<void> main() async {
     onboarding = const OnboardingRecord();
   }
 
-  // The latest programme and session, so the app reopens at the programme
-  // with today's sets (HE-1), e.g. after iOS ends it when camera access
-  // changes.
+  // Exercise history (HE-1, D43(e)). The screens read it through
+  // repositories when they need it; nothing is read before the first frame.
   UserDataStore store;
   var notSaved = false;
   try {
@@ -43,18 +42,7 @@ Future<void> main() async {
     store = InMemoryUserDataStore(alsoDelete: SqliteUserDataStore.deleteFile);
     notSaved = true;
   }
-  var stored = StoredAtStart(notSaved: notSaved);
-  try {
-    final programme = await store.latestProgramme();
-    stored = StoredAtStart(
-      programme: programme,
-      latestSession: await store.latestSession(),
-      setLevel: programme == null ? null : await store.setLevel(programme.id),
-      notSaved: notSaved,
-    );
-  } catch (_) {
-    // Unreadable records: start at the intake, as on a first launch.
-  }
+  final stored = StoredAtStart(notSaved: notSaved);
 
   runApp(
     ProviderScope(

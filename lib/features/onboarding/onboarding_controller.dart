@@ -14,18 +14,14 @@ final initialOnboardingProvider = Provider<OnboardingRecord>(
   (ref) => const OnboardingRecord(),
 );
 
-/// Onboarding progress: the stored [record], plus whether the user said they
-/// are under 18 in this run of the app.
+/// Onboarding progress: the stored [record].
 final class OnboardingState {
-  const OnboardingState({required this.record, this.underAge = false});
+  const OnboardingState({required this.record});
 
   final OnboardingRecord record;
 
-  /// The user selected "under 18" (ON-2). Onboarding has ended; nothing else
-  /// is reachable until the app is restarted. Not stored.
-  final bool underAge;
-
-  bool get isComplete => !underAge && record.isComplete;
+  /// The disclaimer was accepted (ON-1).
+  bool get isComplete => record.isComplete;
 }
 
 /// Records each onboarding step and stores it. The router decides which
@@ -35,18 +31,9 @@ final class OnboardingController extends Notifier<OnboardingState> {
   OnboardingState build() =>
       OnboardingState(record: ref.watch(initialOnboardingProvider));
 
-  /// The welcome page's one tap (D28): accepts the disclaimer (ON-1) and
-  /// confirms 18 or older (ON-2) together.
-  Future<void> acceptAsAdult() async {
-    if (state.underAge) return;
-    await _update(
-      state.record.copyWith(disclaimerAccepted: true, adultConfirmed: true),
-    );
-  }
-
-  void declareUnderAge() {
-    state = OnboardingState(record: state.record, underAge: true);
-  }
+  /// "I understand" on the disclaimer (ON-1, D43(g)).
+  Future<void> acceptDisclaimer() =>
+      _update(state.record.copyWith(disclaimerAccepted: true));
 
   /// The camera-privacy explanation was seen (ON-3). Shown once, before the
   /// first camera permission request (D28); only after onboarding.
@@ -60,7 +47,6 @@ final class OnboardingController extends Notifier<OnboardingState> {
   void reset() => state = const OnboardingState(record: OnboardingRecord());
 
   Future<void> _update(OnboardingRecord record) async {
-    if (state.underAge) return;
     state = OnboardingState(record: record);
     try {
       await ref.read(settingsRepositoryProvider).saveOnboarding(record);

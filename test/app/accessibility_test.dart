@@ -1,23 +1,26 @@
-/// Accessibility of onboarding, intake, professional advice, the content stop
-/// screens and About (NF-8; there is no separate accessibility requirement):
-/// screen-reader labels and order, large text, contrast and tap targets.
+/// Accessibility of the disclaimer, home, the exercise screen, the content
+/// stop screens, History and About (NF-8; there is no separate
+/// accessibility requirement): screen-reader labels and order, large text,
+/// contrast and tap targets.
 ///
 /// These checks cannot replace a VoiceOver pass on the iPhone.
 library;
 
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' show Tristate;
 
+import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/accessible_layout.dart';
+import 'package:posture_coach/app/content_assets.dart';
 import 'package:posture_coach/app/routes.dart';
-import 'package:posture_coach/features/intake/intake_screen.dart';
-import 'package:posture_coach/features/intake/programme_content.dart';
+import 'package:posture_coach/features/history/user_data_store.dart';
+import 'package:posture_coach/features/home/home_content.dart';
+import 'package:posture_coach/features/home/home_screen.dart';
+import 'package:posture_coach/features/onboarding/disclaimer_copy.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 
 import '../support/accessibility.dart';
@@ -25,43 +28,22 @@ import '../support/test_content.dart';
 
 Finder _key(String key) => find.byKey(ValueKey(key));
 
-/// The shipped content, with its real (longer) wording.
-Map<String, Object?> _shippedQuestionnaire() =>
-    jsonDecode(File(questionnairePath).readAsStringSync())
-        as Map<String, Object?>;
+const _shoulders = 'Shoulders and upper back';
+const _hips = 'Hips and legs';
 
-/// The shipped questions with the first red flag made urgent, so the urgent
-/// advice, which no shipped question reaches, can be shown too.
-AssetReader _shippedWithUrgentQuestion() {
-  final json = _shippedQuestionnaire();
-  final questions = json['redFlagQuestions']! as List<Object?>;
-  final first = questions.first! as Map<String, Object?>;
-  first['level'] = 'urgent';
-  return testAssetReader({questionnairePath: jsonEncode(json)});
-}
+AssetReader _brokenContent() => testAssetReader({homePath: '{"bodyParts": 3'});
 
-AssetReader _placeholderContent() => testAssetReader({
-  questionnairePath: jsonEncode(testQuestionnaireJson(status: 'placeholder')),
-  rulesPath: jsonEncode(testRulesJson()),
-});
-
-AssetReader _brokenContent() =>
-    testAssetReader({questionnairePath: '{"regions": 3'});
-
-Future<ProviderContainer> _toRedFlags(
-  WidgetTester tester, {
-  AssetReader? assets,
-  bool allowPlaceholder = false,
-  String region = 'shoulders',
+Future<void> _openExercise(
+  WidgetTester tester,
+  String id, {
+  UserDataStore? store,
 }) async {
-  final container = await pumpApp(
+  await pumpApp(tester, store: store);
+  await scrollAndTap(
     tester,
-    assets: assets,
-    allowPlaceholder: allowPlaceholder,
+    find.text(id == 'wall_slide' ? _shoulders : _hips),
   );
-  await scrollAndTap(tester, _key('region_$region'));
-  await scrollAndTap(tester, find.text('Continue'));
-  return container;
+  await scrollAndTap(tester, _key('exercise_$id'));
 }
 
 /// A screen in scope: how to get there, and the controls a user needs on it.
@@ -71,120 +53,69 @@ typedef _Screen = ({
 });
 
 final _screens = <String, _Screen>{
-  'welcome': (
+  'disclaimer': (
     open: (tester) async {
       await pumpApp(tester, onboarding: const OnboardingRecord());
     },
-    controls: [
-      find.widgetWithText(FilledButton, "I'm 18 or older and I accept"),
-      find.widgetWithText(OutlinedButton, "I'm under 18"),
-    ],
+    controls: [_key('accept_disclaimer')],
   ),
-  'under 18': (
+  'home': (
     open: (tester) async {
-      await pumpApp(tester, onboarding: const OnboardingRecord());
-      await scrollAndTap(tester, find.text("I'm under 18"));
-    },
-    controls: [],
-  ),
-  'intake: regions': (
-    open: (tester) async {
-      await pumpApp(tester, assets: testAssetReader());
-      await scrollAndTap(tester, _key('region_shoulders'));
+      await pumpApp(tester);
     },
     controls: [
-      _key('region_shoulders'),
-      _key('region_hips'),
-      find.widgetWithText(FilledButton, 'Continue'),
+      find.text(_shoulders),
+      find.text(_hips),
+      find.byTooltip('History'),
+      find.byTooltip('About'),
     ],
   ),
-  'intake: regions, limit reached, developer tools': (
+  'home: both cards expanded, developer tools': (
     open: (tester) async {
       await pumpApp(tester, devTools: true);
-      await scrollAndTap(tester, _key('region_shoulders'));
-      await scrollAndTap(tester, _key('region_hips'));
+      await scrollAndTap(tester, find.text(_shoulders));
+      await scrollAndTap(tester, find.text(_hips));
     },
-    controls: [find.widgetWithText(FilledButton, 'Continue')],
+    controls: [_key('exercise_wall_slide'), _key('exercise_split_squat')],
   ),
-  'intake: red-flag question': (
-    open: (tester) async {
-      await _toRedFlags(tester, assets: testAssetReader());
-    },
-    controls: [_key('rf_told_to_limit_yes'), _key('rf_told_to_limit_no')],
-  ),
-  'intake: second red-flag question, with Back': (
-    open: (tester) async {
-      await _toRedFlags(tester, assets: testAssetReader());
-      await scrollAndTap(tester, _key('rf_told_to_limit_no'));
-    },
-    controls: [
-      _key('rf_injury_or_operation_yes'),
-      _key('rf_injury_or_operation_no'),
-    ],
-  ),
-  'intake: about you': (
-    open: (tester) async {
-      await _toRedFlags(tester, assets: testAssetReader());
-      await scrollAndTap(tester, _key('rf_told_to_limit_no'));
-      await scrollAndTap(tester, _key('rf_injury_or_operation_no'));
-      await scrollAndTap(tester, _key('session_time_ten_minutes'));
-    },
-    controls: [
-      _key('session_time_ten_minutes'),
-      _key('session_time_twenty_minutes'),
-      _key('session_time_thirty_minutes'),
-      find.widgetWithText(FilledButton, 'View my programme'),
-    ],
-  ),
-  'intake: placeholder banner': (
+  'home: placeholder banner': (
     open: (tester) async {
       await pumpApp(
         tester,
-        assets: _placeholderContent(),
+        assets: placeholderHomeContent(),
         allowPlaceholder: true,
       );
+    },
+    controls: [find.text(_shoulders)],
+  ),
+  'exercise: wall slide': (
+    open: (tester) => _openExercise(tester, 'wall_slide'),
+    controls: [_key('start_exercise'), find.byType(BackButton)],
+  ),
+  'exercise: split squat': (
+    open: (tester) => _openExercise(tester, 'split_squat'),
+    controls: [_key('start_exercise')],
+  ),
+  'exercise: set offer': (
+    open: (tester) async {
+      final store = InMemoryUserDataStore();
+      await storeRun(
+        store,
+        'wall_slide',
+        at: DateTime(2026, 12, 1),
+        rating: FeelRating.aboutRight,
+      );
+      await _openExercise(tester, 'wall_slide', store: store);
     },
     controls: [
-      _key('region_shoulders'),
-      find.widgetWithText(FilledButton, 'Continue'),
+      find.text('Keep 1 set'),
+      find.text('Do 2 sets'),
+      _key('start_exercise'),
     ],
-  ),
-  'advice: urgent': (
-    open: (tester) async {
-      await _toRedFlags(tester, assets: _shippedWithUrgentQuestion());
-      await scrollAndTap(tester, _key('rf_told_to_limit_yes'));
-    },
-    controls: [],
-  ),
-  'advice: check first': (
-    open: (tester) async {
-      await _toRedFlags(tester, assets: testAssetReader());
-      await scrollAndTap(tester, _key('rf_told_to_limit_yes'));
-    },
-    controls: [],
-  ),
-  'advice: out of scope': (
-    open: (tester) async {
-      await _toRedFlags(tester, assets: testAssetReader());
-      await scrollAndTap(tester, _key('rf_told_to_limit_no'));
-      await scrollAndTap(tester, _key('rf_injury_or_operation_yes'));
-    },
-    controls: [],
-  ),
-  'advice: placeholder banner': (
-    open: (tester) async {
-      await _toRedFlags(
-        tester,
-        assets: _placeholderContent(),
-        allowPlaceholder: true,
-      );
-      await scrollAndTap(tester, _key('rf1_yes'));
-    },
-    controls: [],
   ),
   'content not ready': (
     open: (tester) async {
-      await pumpApp(tester, assets: _placeholderContent());
+      await pumpApp(tester, assets: placeholderHomeContent());
     },
     controls: [],
   ),
@@ -193,6 +124,14 @@ final _screens = <String, _Screen>{
       await pumpApp(tester, assets: _brokenContent());
     },
     controls: [],
+  ),
+  'history': (
+    open: (tester) async {
+      final container = await pumpApp(tester);
+      unawaited(routerOf(container).push<void>(Routes.history));
+      await tester.pumpAndSettle();
+    },
+    controls: [_key('delete_all'), _key('about_credits')],
   ),
   'about': (
     open: (tester) async {
@@ -241,27 +180,14 @@ void main() {
       }
     }
 
-    testWidgets('at standard text sizes the next-step button stays on screen '
-        'without scrolling', (tester) async {
+    testWidgets('at standard text sizes Start and "I understand" stay on '
+        'screen without scrolling', (tester) async {
       useScreen(tester, smallPhone, textScale: 1.35);
-      await pumpApp(tester, assets: testAssetReader());
-      expect(find.text('Continue').hitTestable(), findsOneWidget);
-    });
-
-    testWidgets('each intake page opens at its top, even after scrolling to '
-        'the bottom of the one before', (tester) async {
-      useScreen(tester, smallPhone, textScale: 3);
-      await pumpApp(tester, assets: testAssetReader());
-      ScrollPosition position() =>
-          tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-
-      await scrollAndTap(tester, _key('region_shoulders'));
-      await scrollAndTap(tester, find.text('Continue'));
-      expect(position().pixels, 0);
-      await scrollAndTap(tester, _key('rf_told_to_limit_no'));
-      expect(position().pixels, 0);
-      await scrollAndTap(tester, _key('rf_injury_or_operation_no'));
-      expect(position().pixels, 0);
+      await pumpApp(tester, onboarding: const OnboardingRecord());
+      expect(find.text(disclaimerAccept).hitTestable(), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await _openExercise(tester, 'wall_slide');
+      expect(find.text('Start').hitTestable(), findsOneWidget);
     });
   });
 
@@ -270,14 +196,16 @@ void main() {
         tester.getSemantics(finder).getSemanticsData();
 
     final headings = <String, List<String>>{
-      'welcome': ['Welcome to Posture Coach'],
-      'under 18': ['This app is for adults'],
-      'intake: regions': ['What would you like to work on?'],
-      'advice: check first': ['Please speak to a professional first'],
-      'advice: urgent': ['Please get urgent medical help now'],
+      'disclaimer': [disclaimerTitle],
+      'home': ['Choose an exercise'],
+      'exercise: wall slide': [
+        'Wall slide',
+        'How to set up',
+        'What it works',
+        'What the cues watch for',
+      ],
       'content not ready': ['Content not ready'],
       'content load failed': ["The app can't continue"],
-      'intake: about you': ['How much time do you have for each session?'],
       'about': ['About and credits', 'Credits'],
     };
     for (final MapEntry(key: name, value: titles) in headings.entries) {
@@ -286,8 +214,11 @@ void main() {
         useScreen(tester, tallScreen);
         await _screens[name]!.open(tester);
         for (final title in titles) {
+          // The exercise name is also the app-bar title; the heading is the
+          // one in the page.
+          final finder = find.text(title).last;
           expect(
-            semanticsOf(tester, find.text(title)).flagsCollection.isHeader,
+            semanticsOf(tester, finder).flagsCollection.isHeader,
             isTrue,
             reason: title,
           );
@@ -295,49 +226,6 @@ void main() {
         handle.dispose();
       });
     }
-
-    testWidgets('each red-flag answer is read with its question, and the '
-        'question is announced when it changes (IQ-2)', (tester) async {
-      final handle = tester.ensureSemantics();
-      useScreen(tester, tallScreen);
-      await _toRedFlags(tester);
-
-      for (var number = 1; number <= 3; number++) {
-        final question = 'Test safety question $number';
-        for (final (id, answer) in [('yes', 'Yes'), ('no', 'No')]) {
-          final data = semanticsOf(tester, _key('rf${number}_$id'));
-          expect(data.label, '$answer. Answer to: $question');
-          expect(data.flagsCollection.isButton, isTrue);
-          expect(data.hasAction(SemanticsAction.tap), isTrue);
-        }
-        final spoken = semanticsOf(tester, find.text(question));
-        expect(spoken.label, 'Question $number of 3\n$question');
-        expect(spoken.flagsCollection.isHeader, isTrue);
-        expect(spoken.flagsCollection.isLiveRegion, isTrue);
-
-        if (number < 3) await scrollAndTap(tester, _key('rf${number}_no'));
-      }
-      handle.dispose();
-    });
-
-    testWidgets('the chosen answer is read as selected, with its question', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      useScreen(tester, tallScreen);
-      await _toRedFlags(tester);
-      await answerRedFlagsNo(tester);
-      await scrollAndTap(tester, _key('time_long'));
-
-      final chosen = semanticsOf(tester, _key('time_long'));
-      expect(chosen.label, 'Long session. Answer to: Test time question');
-      expect(chosen.flagsCollection.isSelected, Tristate.isTrue);
-      expect(
-        semanticsOf(tester, _key('time_short')).flagsCollection.isSelected,
-        Tristate.isFalse,
-      );
-      handle.dispose();
-    });
 
     testWidgets('a heading is its own item, apart from the text beside it', (
       tester,
@@ -366,73 +254,88 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the welcome page is read top to bottom', (tester) async {
+    testWidgets('the disclaimer is read top to bottom, bullets skipped', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       useScreen(tester, tallScreen);
-      await _screens['welcome']!.open(tester);
-
+      await _screens['disclaimer']!.open(tester);
       expect(readingOrder(tester), [
-        'Welcome to Posture Coach',
-        startsWith('Posture Coach guides you'),
-        startsWith('It is not a medical device'),
-        startsWith('If you are in pain'),
-        startsWith('Posture Coach is for adults'),
-        "I'm 18 or older and I accept",
-        "I'm under 18",
+        disclaimerTitle,
+        disclaimerIntro,
+        ...disclaimerPoints,
+        disclaimerAccept,
       ]);
       handle.dispose();
     });
 
-    testWidgets('a red-flag page is read: Back, step, title, question, then '
-        'its answers', (tester) async {
+    testWidgets('home is read in card order; a card is one button that says '
+        'whether it is expanded, and its exercises follow it', (tester) async {
       final handle = tester.ensureSemantics();
       useScreen(tester, tallScreen);
-      await _toRedFlags(tester);
+      await pumpApp(tester);
 
-      expect(readingOrder(tester), [
-        'Back',
-        'Step 2 of 3',
-        'Delete all my data',
-        'A few safety questions',
-        'Question 1 of 3\nTest safety question 1',
-        'Yes. Answer to: Test safety question 1',
-        'No. Answer to: Test safety question 1',
-      ]);
+      final header = find.ancestor(
+        of: find.text(_shoulders),
+        matching: find.byKey(const ValueKey('body-part-header')),
+      );
+      final collapsed = semanticsOf(tester, header);
+      expect(collapsed.flagsCollection.isButton, isTrue);
+      expect(collapsed.flagsCollection.isExpanded, Tristate.isFalse);
+
+      await scrollAndTap(tester, find.text(_shoulders));
+      await scrollAndTap(tester, find.text(_hips));
+      expect(
+        semanticsOf(tester, header).flagsCollection.isExpanded,
+        Tristate.isTrue,
+      );
+      final order = readingOrder(tester);
+      int at(Pattern p) => order.indexWhere((l) => l.contains(p));
+      expect(at('Choose an exercise'), lessThan(at(_shoulders)));
+      expect(at(_shoulders), lessThan(at('Wall slide.')));
+      expect(at('Wall slide.'), lessThan(at(_hips)));
+      expect(at(_hips), lessThan(at('Split squat.')));
+      expect(order, contains('Wall slide. 1 set of 10 reps. Front view.'));
+      expect(
+        order,
+        contains('Split squat. 1 set of 10 reps on each side. Side view.'),
+      );
       handle.dispose();
     });
 
-    testWidgets('headings and paragraphs are read one at a time', (
+    testWidgets('the exercise screen is read top to bottom: setup steps with '
+        'their numbers, then the learn note and its stop note, then Start', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      useScreen(tester, tallScreen);
+      await _screens['exercise: wall slide']!.open(tester);
+      final order = readingOrder(tester);
+      int at(Pattern p) => order.indexWhere((l) => l.contains(p));
+      expect(order.where((l) => l.startsWith('1.')), hasLength(1));
+      expect(at('How to set up'), lessThan(at('1.')));
+      expect(at('1.'), lessThan(at('What it works')));
+      expect(at('What it works'), lessThan(at('What the cues watch for')));
+      expect(at('What the cues watch for'), lessThan(at('If it causes pain')));
+      expect(at('If it causes pain'), lessThan(order.lastIndexOf('Start')));
+      // Bullets are not read.
+      expect(order.where((l) => l.trim() == '•'), isEmpty);
+      handle.dispose();
+    });
+
+    testWidgets('kept screens are read one item at a time, in order', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       useScreen(tester, tallScreen);
       final expected = <String, List<Object>>{
-        'intake: regions': [
-          'Step 1 of 3',
-          'Delete all my data',
-          'What would you like to work on?',
-          'Choose 1 or 2 areas.',
-          'Shoulders and upper back',
-          'Hips',
-          'Continue',
-        ],
-        'advice: check first': [
-          'Please speak to a professional first',
-          startsWith('From your answer'),
-          startsWith('No programme has been created'),
-        ],
-        'under 18': [
-          'This app is for adults',
-          startsWith('Posture Coach was designed'),
-          startsWith('If something about your posture'),
-        ],
         'content not ready': [
           'Content not ready',
-          startsWith('The questions and exercises'),
+          startsWith('The exercises in this version'),
         ],
         'content load failed': [
           "The app can't continue",
-          startsWith("The app's questions and exercises"),
+          startsWith("The app's exercises could not be loaded"),
           // Developer detail, shown in debug builds only.
           startsWith('FormatException'),
         ],
@@ -454,24 +357,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the urgent warning icon is decorative: the advice is read '
-        'from its title on', (tester) async {
-      final handle = tester.ensureSemantics();
-      useScreen(tester, tallScreen);
-      await _screens['advice: urgent']!.open(tester);
-
-      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-      expect(readingOrder(tester).first, 'Please get urgent medical help now');
-      expect(
-        tester.semantics.simulatedAccessibilityTraversal().where(
-          (n) => n.getSemanticsData().flagsCollection.isImage,
-        ),
-        isEmpty,
-      );
-      handle.dispose();
-    });
-
-    testWidgets('the loading spinner has a label', (tester) async {
+    testWidgets('the loading screen has a label', (tester) async {
       final handle = tester.ensureSemantics();
       final never = Completer<String>();
       await tester.pumpWidget(
@@ -479,7 +365,7 @@ void main() {
           overrides: [
             assetReaderProvider.overrideWithValue((_) => never.future),
           ],
-          child: const MaterialApp(home: IntakeGateScreen()),
+          child: const MaterialApp(home: HomeScreen()),
         ),
       );
       await tester.pump();
@@ -501,7 +387,7 @@ void main() {
     ) async {
       await pumpApp(tester);
       final scheme = Theme.of(
-        tester.element(find.byType(IntakeScreen)),
+        tester.element(find.byType(HomeScreen)),
       ).colorScheme;
 
       final text = {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../intake/intake_controller.dart';
+import '../exercise/set_offer.dart';
 import '../onboarding/onboarding_controller.dart';
 import 'history_providers.dart';
 import 'user_data_store.dart';
@@ -16,17 +16,16 @@ final deleteAllDataProvider = Provider<Future<void> Function()>(
       ref.read(settingsRepositoryProvider),
     );
     ref.read(storedAtStartProvider.notifier).clear();
-    ref.invalidate(intakeControllerProvider);
-    ref.invalidate(historyProvider);
     ref.invalidate(exerciseEntriesProvider);
+    ref.invalidate(exerciseSetLevelProvider);
+    ref.invalidate(exerciseSetOfferProvider);
     // Last: the router then leaves the current screen for the disclaimer.
     ref.read(onboardingControllerProvider.notifier).reset();
   },
 );
 
 /// Asks for confirmation, then deletes all the user's data. Shown from
-/// History and before a programme exists, on the intake screen (HE-3). A
-/// failed delete keeps everything and says so.
+/// History (HE-3). A failed delete keeps everything and says so.
 Future<void> confirmAndDeleteAllData(
   BuildContext context,
   WidgetRef ref,
@@ -36,9 +35,8 @@ Future<void> confirmAndDeleteAllData(
     builder: (context) => AlertDialog(
       title: const Text('Delete all your data?'),
       content: const Text(
-        'This removes your answers, your programme, your session history, '
-        'your posture checks and your onboarding choices from this phone. '
-        'It cannot be undone.',
+        'This removes your exercise history, your set choices and your '
+        'settings from this phone. It cannot be undone.',
       ),
       actions: [
         TextButton(

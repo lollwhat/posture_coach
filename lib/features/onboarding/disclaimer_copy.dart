@@ -1,8 +1,7 @@
 /// The disclaimer shown before first use (D43(g), used as drafted; ON-1).
 ///
-/// App strings, as the welcome text is today, so the copy guard (NF-6)
-/// scans them. M8 shows them on the disclaimer screen, which replaces the
-/// welcome page; nothing shows them before then. The safety advice must
+/// App strings, so the copy guard (NF-6) scans them. Shown on the
+/// disclaimer screen (`onboarding_screens.dart`). The safety advice must
 /// stay (CLAUDE.md hard rule): not a diagnosis or treatment, not a
 /// replacement for a health professional, check before starting, stop if
 /// it causes pain, dizziness or feels wrong.

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/build_flags.dart';
 import 'package:posture_coach/app/routes.dart';
+import 'package:posture_coach/features/home/home_screen.dart';
 
 import 'support/test_content.dart';
 
@@ -40,5 +41,15 @@ void main() {
     final container = await pumpApp(tester);
     expect(find.byTooltip('Developer tools'), findsNothing);
     expect(allRoutePaths(container), isNot(contains(Routes.dev)));
+  });
+
+  testWidgets('in a build without developer tools, /dev opens home', (
+    tester,
+  ) async {
+    final container = await pumpApp(tester);
+    routerOf(container).go(Routes.dev);
+    await tester.pumpAndSettle();
+    expect(locationOf(container), Routes.home);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 }

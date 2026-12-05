@@ -310,7 +310,7 @@ class _CameraPrivacyStep extends StatelessWidget {
 }
 
 /// ON-4: camera access is off. Says how to turn it on; never crashes, and
-/// the person can go back to the programme.
+/// the person can go back to the exercise screen.
 class _CameraDeniedStep extends StatelessWidget {
   const _CameraDeniedStep({required this.exercise, required this.onRetry});
 

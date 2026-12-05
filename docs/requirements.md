@@ -178,10 +178,19 @@ Priorities use MoSCoW: M = Must, S = Should, C = Could. Every Must has a testabl
 
 | ID | Requirement | Pri | Acceptance criterion |
 | --- | --- | --- | --- |
-| ON-1 | Show a disclaimer that the app is not diagnosis or treatment; user must accept before continuing | M | No screen past onboarding is reachable without acceptance |
+| ON-1 | *(Amended by D43(g), M8.)* Show a disclaimer before first use: the app does not diagnose or treat any condition and does not replace a health professional; check with a doctor or physiotherapist before starting any new exercise programme; stop if an exercise causes pain, dizziness or feels wrong; go at your own pace. The user must accept ("I understand") before continuing | M | No screen past the disclaimer is reachable without acceptance; the acceptance is stored and survives a restart |
 | ON-2 | *(Removed by D43.)* Confirm the user is 18 or older | M | Selecting under 18 ends onboarding with an explanation |
 | ON-3 | Explain that camera frames are processed on the device and never stored or sent (true for every normal build; evaluation participants get a separate consent form, see 8.1) | M | Explanation shown before the camera permission request |
 | ON-4 | Request camera permission only when first needed; handle denial gracefully | M | Denial shows how to enable it; app does not crash |
+
+### 5.1a Home and exercise screen (HO)
+
+Added with M8 (D40, D43(b), D42; IDs agreed with the developer, 5 Dec).
+
+| ID | Requirement | Pri | Acceptance criterion |
+| --- | --- | --- | --- |
+| HO-1 | Home shows one card per body part from the home catalogue, in its order; tapping a card expands it to that body part's exercise cards (name, dosage at the exercise's current set level, camera view), and tapping it again collapses it. App bar opens History and About | M | Every exercise in the home catalogue is reachable from home; an exercise not on a card, or without coaching data (D16), cannot be opened |
+| HO-2 | The exercise screen shows the exercise's setup steps, its learn note (what it works, what the cues watch for, the stop note, D30), the set offer when there is one (D30), and Start, which opens coaching for that exercise | M | Start reaches coaching for that exercise; the stop note is visible without any tap; an offer answered here is stored per exercise |
 
 ### 5.2 Intake questionnaire (IQ)
 

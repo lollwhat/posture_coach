@@ -1,10 +1,11 @@
 import 'package:coach_core/coach_core.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Reads one text asset by its full path.
-typedef AssetReader = Future<String> Function(String path);
+import '../../app/content_assets.dart';
+
+// Moved to app/content_assets.dart for the home content (M7); re-exported so
+// the intake flow's imports keep working until M8 removes it.
+export '../../app/content_assets.dart';
 
 const _programmeDir = 'assets/programme';
 const _exerciseDir = 'assets/exercises';
@@ -73,14 +74,6 @@ final class ContentLoadFailed extends ContentGate {
   /// For the developer; shown only in debug builds.
   final String detail;
 }
-
-final assetReaderProvider = Provider<AssetReader>(
-  (ref) => rootBundle.loadString,
-);
-
-/// True only in a debug build. Release and profile builds refuse placeholder
-/// content (D19).
-final allowPlaceholderContentProvider = Provider<bool>((ref) => kDebugMode);
 
 /// Loads the content once and decides whether intake may run. Never
 /// completes with an error: a failure is a [ContentLoadFailed].

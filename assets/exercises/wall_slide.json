@@ -113,5 +113,17 @@
     "keep_elbows_level_again": "Wait. Keep your elbows level.",
     "thats_it": "That's it.",
     "slide_higher": "Slide your arms a little higher, if it feels comfortable."
+  },
+  "learn": {
+    "works": "Works the muscles that move your shoulder blades as you slide your arms up the wall, mainly the one along the side of your ribs (serratus anterior).",
+    "feel": "You may feel the muscles around your shoulder blades and along the sides of your ribs working. Slide only as high as feels comfortable. If it causes pain, stop and speak to a health professional.",
+    "mistakes": [
+      {
+        "rule": "uneven_elbow_height",
+        "text": "One elbow lower than the other. Keep both elbows at the same height as you slide; the app tells you if one drops."
+      }
+    ],
+    "status": "provisional",
+    "source": "Drafted by Claude from docs/content/exercise-evidence.md section 3 (Hardwick et al. 2006 [20]: serratus anterior activity rises with arm elevation in the wall slide; Uysal et al. 2022 [21]: serratus anterior the most active of the three muscles reported, about 32% MVIC) and the wording advice in section 7.3 (say what it works, not an outcome). \"May feel\" is inferred from the muscles those EMG studies found active; no source describes what users feel. The mistake is the one enabled form rule (uneven_elbow_height); partial_range is disabled, so the note does not mention range. Stop advice as D30. No posture or treatment claim (NF-6, D32). No physiotherapist review (D21). Developer approval pending (M7 PR)."
   }
 }

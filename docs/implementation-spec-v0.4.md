@@ -271,6 +271,15 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Done when.** `dart test`, `flutter test test/architecture` and the content tests pass; the developer has approved the learn notes.
 
+**Decided (developer, 5 Dec; M7 PR).**
+- Home catalogue at `assets/programme/home.json` (version, status, source, `bodyParts` with `id`, `label`, `exercises`). Parsed by `HomeCatalogue` in `coach_core` (`content/home_content.dart`). `HomeContent` loads it with the programme catalogue and the exercise table and refuses, at load: an exercise missing from the programme catalogue, one with no coaching file (D16), one with no learn note, and a learn note naming a disabled rule. Also rejected: no body parts, a repeated body part, an exercise on two cards, an empty body part, a missing or blank label, a non-snake_case id.
+- Content gate **additive**, as in M6: `loadHomeContent` and `homeContentGateProvider` (`lib/features/home/home_content.dart`) read `home.json`, `programme_rules.json` and the exercise files, **not** `intake_questions.json` (`ProgrammeRuleTable` parses on its own; only the rule engine needs the questionnaire). Placeholder content is refused in release and profile builds (home file, catalogue or any learn note), a load failure is a hard stop. The intake gate (`contentGateProvider`) stays until **M8** switches to the new gate and removes it. `AssetReader`, `assetReaderProvider` and `allowPlaceholderContentProvider` moved to `lib/app/content_assets.dart`; `programme_content.dart` re-exports them until M8.
+- Red-flag questions stay in `intake_questions.json` for now; decide with "Not sure where to start?" (the questionnaire parser requires them and the kept rule engine needs the questionnaire).
+- Learn notes: a `learn` object in each exercise file with `works`, `feel`, `mistakes` (`rule`, `text`), `status`, `source`. "Feel" names where the work may be felt, inferred from the EMG muscles in `docs/content/exercise-evidence.md` (no source describes what users feel; said in each `source`), and repeats the D30 stop advice. `mistakes` lists only faults with an enabled rule (wall slide `uneven_elbow_height`, split squat `partial_depth`). The exercise parser checks that a mistake's rule exists; whether it is enabled is checked in `HomeContent`, so test variants with a rule switched off still parse.
+- Disclaimer: the welcome text is app strings today, so the D43(g) text is app strings too, as constants in `lib/features/onboarding/disclaimer_copy.dart` (scanned by the copy guard; a test checks the three advice lines). Nothing shows it until M8.
+
+**From M7 (for M8).** Show the disclaimer from `disclaimer_copy.dart`; switch the app to `homeContentGateProvider`, then delete `contentGateProvider` and the re-export in `programme_content.dart`. Name, dosage and `perSide` come from `HomeContent.catalogue`, learn notes from `HomeContent.exercises`.
+
 ---
 
 ## M8 App flow: remove old screens; disclaimer, home, exercise screen, routing
@@ -456,7 +465,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 - ~~M3: whether old programme types stay until M8 or M3 lands with M6's provider changes.~~ Decided: they stay until M8 (M3, #41).
 - M6: how to store a started entry before its first set (see M6 "From M3").
 - M6: whether M6 lands alone with failing flow tests or together with M8.
-- M7: where the home catalogue lives; whether to remove the red-flag questions from `intake_questions.json` now.
+- ~~M7: where the home catalogue lives; whether to remove the red-flag questions from `intake_questions.json` now.~~ Decided: `assets/programme/home.json`; red-flag questions stay for now (M7).
 - M9: rest screen "Start now" button; camera on or off during rest; where the user lands after the final summary.
 - M10: whether About also stays linked from History.
 - New requirement IDs for the home and exercise screens.

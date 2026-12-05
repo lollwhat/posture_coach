@@ -111,5 +111,17 @@
     "lower_further_again": "Wait. Back knee lower, if it's comfortable.",
     "thats_it": "That's it.",
     "keep_chest_tall": "Keep your chest tall."
+  },
+  "learn": {
+    "works": "Strengthens the muscles around your hips and legs, especially the large muscles of your buttocks (gluteal muscles).",
+    "feel": "You may feel the muscles of your buttocks and hips working. Lower only as far as feels comfortable. If it causes pain, stop and speak to a health professional.",
+    "mistakes": [
+      {
+        "rule": "partial_depth",
+        "text": "Shallow reps, where you stop well before the bottom. Lower your back knee as far as is comfortable; on the coached side, the app tells you when a rep was shallow."
+      }
+    ],
+    "status": "provisional",
+    "source": "Drafted by Claude from docs/content/exercise-evidence.md section 4 (Neto et al. 2020 [28]: split squat in the very high band for gluteus maximus activation; Distefano et al. 2009 [29]: gluteus medius active in the lunge) and the wording advice in section 7.3 (\"Strengthens the muscles around your hips and legs\"; not a pelvic-tilt exercise). \"May feel\" is inferred from the muscles those EMG studies found active; no source describes what users feel. The mistake is the one enabled form rule (partial_depth); trunk_lean cannot be measured from the side view (D26), so the note does not mention it. Fix wording follows the shipped cue (docs/content/cue-wording-research.md: keep a comfort qualifier). \"On the coached side\": only the left leg is coached; the right side is self-paced with no cue (D29). Stop advice as D30. No posture or treatment claim (NF-6, D32). No physiotherapist review (D21). Developer approval pending (M7 PR)."
   }
 }

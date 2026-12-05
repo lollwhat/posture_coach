@@ -82,17 +82,17 @@ Tokens live in one Dart file and nowhere else; widgets read them through `Theme.
 | `ground` | `#F4F4F5` |
 | `surface` | `#FFFFFF` |
 | `surfaceMuted` | `#F4F4F5` (nested rows, icon tiles) |
-| `outline`, `outlineStrong` | `#E4E4E7`, `#D4D4D8` (controls) |
+| `outline`, `outlineStrong` | `#E4E4E7` (cards, dividers), `#8A8A92` (borders of tappable controls). The canvas drew `#D4D4D8` (1.5:1 on white); darkened in V1 so control borders reach 3:1 on white and the ground (WCAG 1.4.11, the NF-8 test; developer's decision, 5 Dec) |
 | `ink`, `inkMuted`, `inkSecondary` | `#18181B`, `#52525B`, `#3F3F46` |
 | `primary`, `onPrimary` | Teal-blue `#0E7490`, `#FFFFFF`: Start, Done, rings, History bars |
 | `choiceSelected`, `onChoiceSelected` | `#18181B`, `#FFFFFF`: selected choice, secondary pill buttons |
 | `cueMarker`, `cueMarkerLine`, `cueMarkerText` | Amber `#F5A524` (fills, with `#0D0D0F` on it), `#D97706` (dashed outlines, chart parts), `#B45309` (text) |
 | `camera`, `onCamera`, `onCameraMuted` | `#121212`, `#FFFFFF`, `#A1A1AA` |
 | `overlayLine` | Bright teal `#3AAFCB` (target guide, landmarks, rep ring, privacy switch on the camera screen) |
-| `overlayReached` | To be chosen in M11: `overlayLine` plus a tick and a thicker stroke (not a colour alone) |
-| `error`, `onError` | To be chosen in V1: not red-for-form; only for saving or loading failures |
+| `overlayReached` | Same as `overlayLine` (`#3AAFCB`); reached is shown by a thicker stroke (5 → 8 px) plus a tick, not a colour (developer's decision, 5 Dec). V1 adds the token and stroke widths; M11 draws it |
+| `error`, `onError` | Near-black `#18181B`, `#FFFFFF`: only for saving or loading failures, told apart by an icon and wording, so the app has no red anywhere (developer's decision, 5 Dec) |
 
-Type: Inter 400/500/600 for all text, Space Grotesk 400 for the big numbers (rep count, summary ring). Headings at weight 500 with tight letter spacing (−0.02 to −0.03 em), no uppercase headings; small uppercase overlines allowed at 12 to 13 pt. Radii: 18 (tiles), 24 (cards), 28 (demonstration frame, large cards); buttons and chips fully rounded. Outlines 1 px; no shadows.
+Type: Inter 400/500/600 for all text, Space Grotesk 400 for the big numbers (rep count, summary ring). Headings at weight 500 with tight letter spacing (−0.02 to −0.03 em), no uppercase headings; small uppercase overlines allowed at 12 to 13 pt. Radii: 18 (tiles), 24 (cards), 28 (demonstration frame, large cards); buttons and chips fully rounded. Outlines 1 px; no shadows. Tappable controls are at least 48 pt tall (44 pt for iOS, 48 for Android, NF-12; the accessibility tests check both).
 
 **Colour roles** (each has a light value; dark values if the direction supports dark mode):
 
@@ -168,7 +168,7 @@ What each screen module takes from this spec, on top of its own "Do" list:
 **Do.**
 1. `lib/app/theme/tokens.dart` (colour roles, type scale, spacing, radii) and `lib/app/theme/app_theme.dart` (`ThemeData` for light, and dark if the direction has it, plus a `ThemeExtension` for roles Material lacks: `cueMarker`, `camera`, `overlayLine`, `overlayReached`). `MaterialApp.router` uses it; `themeMode` follows the system if both themes exist.
 2. Bundle the fonts under `assets/fonts/` and register them in `pubspec.yaml`. Adding font asset files is not a new package dependency; ask the developer before adding any package (for example `google_fonts`, which fetches at runtime and is ruled out by NF-4).
-3. The shared widgets in section 4 that M8 needs first (buttons, `ChoiceGroup`, cards, `SafetyNote`, states, `AppDialog`) in `lib/app/widgets/`. The live and summary widgets (`CueBanner`, `RepCounter`, `RepRow`, `RestTimer`) may come with M9 if V1 gets large; say which in the PR.
+3. The shared widgets in section 4 that M8 needs first (buttons, `ChoiceGroup`, cards, `SafetyNote`, states, `AppDialog`) in `lib/app/widgets/`. The live and summary widgets (`CueBanner`, `RepCounter`, `RepRow`, `RestTimer`) come with M9, with the `RepRow` shape test (developer's decision, 5 Dec).
 4. Restyle the screens that exist today only through the theme (no per-screen rewrites; those come with M8 to M12).
 
 **Do not.** Use red or green for user form states. Hard-code colours in feature widgets. Add a network font loader.

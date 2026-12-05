@@ -441,6 +441,8 @@ void main() {
           'About and credits',
           'Credits',
           startsWith('Contains public sector information'),
+          // V1: the bundled fonts' licence credit (visual design spec 3).
+          startsWith('Fonts: Inter'),
         ],
       };
       for (final MapEntry(key: name, value: order) in expected.entries) {

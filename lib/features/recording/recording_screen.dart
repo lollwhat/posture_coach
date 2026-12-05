@@ -2,6 +2,7 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../../platform/pose/live_pose_source.dart';
 import '../coaching/pose_spike/skeleton_painter.dart';
 import 'recording_controller.dart';
@@ -50,8 +51,9 @@ class _RecordingScreenState extends State<RecordingScreen>
 
   @override
   Widget build(BuildContext context) {
+    final colors = CoachColors.of(context);
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: colors.camera,
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
@@ -66,7 +68,7 @@ class _RecordingScreenState extends State<RecordingScreen>
                         padding: const EdgeInsets.all(24),
                         child: Text(
                           c.error!,
-                          style: const TextStyle(color: Colors.white),
+                          style: TextStyle(color: colors.onCamera),
                         ),
                       )
                     : c.buildPreview(
@@ -74,6 +76,7 @@ class _RecordingScreenState extends State<RecordingScreen>
                           painter: SkeletonPainter(
                             c.latestFrame,
                             mirrorDisplay: c.previewMirrored,
+                            palette: colors.skeleton,
                           ),
                         ),
                       ),
@@ -89,7 +92,9 @@ class _RecordingScreenState extends State<RecordingScreen>
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       border: Border.all(
-                        color: recording ? Colors.red : Colors.amber,
+                        color: recording
+                            ? colors.dev.recording
+                            : colors.dev.recordingIdle,
                         width: 8,
                       ),
                     ),
@@ -105,8 +110,8 @@ class _RecordingScreenState extends State<RecordingScreen>
                       Text(
                         '${c.countdownLeft}',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.amber,
+                        style: TextStyle(
+                          color: colors.dev.recordingIdle,
                           fontSize: 160,
                           fontWeight: FontWeight.bold,
                         ),
@@ -148,14 +153,17 @@ class _StatusBar extends StatelessWidget {
     String mmss(Duration d) =>
         '${d.inMinutes.toString().padLeft(2, '0')}:'
         '${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+    final dev = CoachColors.of(context).dev;
+    // White on the old orange was 2.2:1; dark text on it passes.
+    final fg = recording ? dev.onRecording : dev.onRecordingIdle;
     return Container(
-      color: recording ? Colors.red : Colors.amber.shade800,
+      color: recording ? dev.recording : dev.recordingIdleStrong,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
           Icon(
             recording ? Icons.fiber_manual_record : Icons.science,
-            color: Colors.white,
+            color: fg,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -164,17 +172,11 @@ class _StatusBar extends StatelessWidget {
                   ? 'RECORDING LANDMARKS  ${mmss(c.elapsed)} / '
                         '${mmss(Duration(seconds: c.lengthSeconds))}'
                   : 'Recording mode build (testing only)',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(color: fg, fontWeight: FontWeight.bold),
             ),
           ),
           if (!recording)
-            Text(
-              'saved: ${c.savedCount}',
-              style: const TextStyle(color: Colors.white),
-            ),
+            Text('saved: ${c.savedCount}', style: TextStyle(color: fg)),
         ],
       ),
     );
@@ -191,11 +193,11 @@ class _Panel extends StatelessWidget {
     margin: const EdgeInsets.all(8),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.75),
+      color: CoachColors.of(context).camera.withValues(alpha: 0.75),
       borderRadius: BorderRadius.circular(12),
     ),
     child: DefaultTextStyle(
-      style: const TextStyle(color: Colors.white),
+      style: TextStyle(color: CoachColors.of(context).onCamera),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -214,19 +216,17 @@ class _SetupPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     final script = c.script;
+    final colors = CoachColors.of(context);
     return _Panel(
       children: [
         if (c.lastSaved case final saved?)
-          Text(
-            'Saved $saved',
-            style: const TextStyle(color: Colors.greenAccent),
-          ),
+          Text('Saved $saved', style: TextStyle(color: colors.dev.recordingOk)),
         DropdownButton<RecordingScript>(
           value: script,
           isExpanded: true,
-          dropdownColor: Colors.grey.shade900,
-          style: const TextStyle(color: Colors.white),
-          hint: const Text('No scripts', style: TextStyle(color: Colors.white)),
+          dropdownColor: colors.dev.panelDark,
+          style: TextStyle(color: colors.onCamera),
+          hint: Text('No scripts', style: TextStyle(color: colors.onCamera)),
           items: [
             for (final s in c.scripts)
               DropdownMenuItem(value: s, child: Text(s.title)),
@@ -260,7 +260,10 @@ class _SetupPanel extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.dev.recording,
+                  foregroundColor: colors.dev.onRecording,
+                ),
                 onPressed: script == null ? null : c.arm,
                 icon: const Icon(Icons.fiber_manual_record),
                 label: const Text('Start countdown'),
@@ -341,17 +344,18 @@ class _RecordingPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = controller.recorder;
     final expected = controller.script?.expectedRepCount ?? 0;
+    final colors = CoachColors.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           'Tap anywhere for each rep: ${r?.markers.length ?? 0} / $expected',
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: colors.onCamera,
             fontSize: 22,
             fontWeight: FontWeight.bold,
-            shadows: [Shadow(blurRadius: 4)],
+            shadows: const [Shadow(blurRadius: 4)],
           ),
         ),
         _StopButton(label: 'Hold to stop', onStop: controller.stop),
@@ -374,10 +378,10 @@ class _StopButton extends StatelessWidget {
       child: GestureDetector(
         onLongPress: onStop,
         child: Chip(
-          avatar: const Icon(Icons.stop, color: Colors.white),
+          avatar: Icon(Icons.stop, color: CoachColors.of(context).onCamera),
           label: Text(label),
-          backgroundColor: Colors.grey.shade800,
-          labelStyle: const TextStyle(color: Colors.white),
+          backgroundColor: CoachColors.of(context).dev.panel,
+          labelStyle: TextStyle(color: CoachColors.of(context).onCamera),
         ),
       ),
     ),
@@ -430,8 +434,9 @@ class _ReviewPanelState extends State<_ReviewPanel> {
     final frames = r.frames.length;
     final posePct = frames == 0 ? 0 : (r.framesWithPose * 100 / frames).round();
     final expected = c.script?.expectedRepCount ?? 0;
-    const fieldStyle = TextStyle(color: Colors.white);
-    const labelStyle = TextStyle(color: Colors.white70);
+    final colors = CoachColors.of(context);
+    final fieldStyle = TextStyle(color: colors.onCamera);
+    final labelStyle = TextStyle(color: colors.onCameraMuted);
     return _Panel(
       children: [
         Text(
@@ -441,14 +446,14 @@ class _ReviewPanelState extends State<_ReviewPanel> {
           '${c.interrupted ? '\nStopped early: app went to the background.' : ''}',
         ),
         if (c.elapsed < const Duration(seconds: 30))
-          const Text(
+          Text(
             'Shorter than 30 s: fixtures should be at least 30 s.',
-            style: TextStyle(color: Colors.amber),
+            style: TextStyle(color: colors.dev.recordingIdle),
           ),
         TextField(
           controller: _subject,
           style: fieldStyle,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Subject (developer or code like P01, never a name)',
             labelStyle: labelStyle,
           ),
@@ -457,13 +462,13 @@ class _ReviewPanelState extends State<_ReviewPanel> {
           controller: _notes,
           style: fieldStyle,
           maxLines: 2,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Notes: light, distance, anything off-script',
             labelStyle: labelStyle,
           ),
         ),
         if (_error case final e?)
-          Text(e, style: const TextStyle(color: Colors.redAccent)),
+          Text(e, style: TextStyle(color: colors.dev.recordingIdle)),
         const SizedBox(height: 8),
         Row(
           children: [

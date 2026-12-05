@@ -17,4 +17,13 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('credits the bundled fonts and their licence', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: AboutScreen()));
+
+    expect(find.text(fontLicenceStatement), findsOneWidget);
+    expect(fontLicenceStatement, contains('Inter'));
+    expect(fontLicenceStatement, contains('Space Grotesk'));
+    expect(fontLicenceStatement, contains('SIL Open Font License 1.1'));
+  });
 }

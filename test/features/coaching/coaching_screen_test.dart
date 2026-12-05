@@ -93,7 +93,6 @@ void main() {
           initialOnboardingProvider.overrideWithValue(
             OnboardingRecord(
               disclaimerAccepted: true,
-              adultConfirmed: true,
               privacyAcknowledged: privacySeen,
             ),
           ),

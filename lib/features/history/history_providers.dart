@@ -19,8 +19,8 @@ final sessionRepositoryProvider = Provider<SessionRepository>(
 );
 
 /// Exercise entries and per-exercise set levels of the v0.4 flow (D40,
-/// D43(e)). Not used by any screen until M8 and M9; the programme and
-/// session providers above go in M8.
+/// D43(e)). The programme and session providers above are no longer used
+/// and go with the old storage in M8's second PR.
 final exerciseHistoryRepositoryProvider = Provider<ExerciseHistoryRepository>(
   (ref) => ref.watch(userDataStoreProvider).exerciseHistory,
 );
@@ -48,7 +48,7 @@ final class StoredAtStart {
   final SetLevel? setLevel;
 
   /// The device database could not be opened: nothing done in this run
-  /// outlives it, and the programme screen says so.
+  /// outlives it, and home says so.
   final bool notSaved;
 }
 
@@ -71,13 +71,8 @@ class StoredAtStartNotifier extends Notifier<StoredAtStart> {
   void clear() => state = StoredAtStart(notSaved: state.notSaved);
 }
 
-/// Every stored exercise entry, newest first (HE-1, D43(e)). For the
-/// History screen of M10.
+/// Every stored exercise entry, newest first (HE-1, D43(e)). The History
+/// screen lists them; M10 rebuilds that screen.
 final exerciseEntriesProvider = FutureProvider<List<ExerciseEntry>>(
   (ref) => ref.watch(exerciseHistoryRepositoryProvider).entries(),
-);
-
-/// Every stored session, newest first (HE-1).
-final historyProvider = FutureProvider<List<SessionRecord>>(
-  (ref) => ref.watch(sessionRepositoryProvider).sessions(),
 );

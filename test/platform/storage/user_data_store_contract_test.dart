@@ -634,7 +634,6 @@ void _contract(_Factory create) {
       await subject.settings.saveOnboarding(
         const OnboardingRecord(
           disclaimerAccepted: true,
-          adultConfirmed: true,
           privacyAcknowledged: true,
         ),
       );

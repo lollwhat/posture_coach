@@ -5,124 +5,128 @@ import 'package:go_router/go_router.dart';
 
 import '../features/about/about_screen.dart';
 import '../features/coaching/coaching_screen.dart';
-import '../features/history/history_providers.dart';
+import '../features/exercise/exercise_screen.dart';
 import '../features/history/history_screen.dart';
-import '../features/intake/intake_controller.dart';
-import '../features/intake/intake_screen.dart';
-import '../features/intake/professional_advice_screen.dart';
-import '../features/intake/programme_content.dart';
+import '../features/home/home_content.dart';
+import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_controller.dart';
 import '../features/onboarding/onboarding_screens.dart';
-import '../features/programme/programme_run.dart';
-import '../features/programme/programme_screen.dart';
-import '../features/programme/session_finished_screen.dart';
-import '../features/programme/set_progression.dart';
 import 'dev_tools.dart';
 import 'routes.dart';
 
-/// Where [location] must go instead, or null to allow it. Every navigation
-/// passes through here, so these are the app's safety gates:
+/// Where [location] (a path) must go instead, or null to allow it. Every
+/// navigation passes through here, so these are the app's safety gates:
 ///
-/// - ON-1, ON-2: until the welcome page is accepted, only it is reachable.
-///   After "under 18", only the explanation.
-/// - NF-7: after a red-flag "yes", only the professional-advice screen.
-/// - The programme screen and the session summary need a programme the
-///   rule engine generated.
-/// - Coaching opens only for an exercise in that programme.
+/// - ON-1: until the disclaimer is accepted, only it is reachable. After
+///   that, onboarding routes go home.
+/// - The exercise and coaching routes open only for an exercise on a home
+///   card that has coaching data (D16), and only once [content] is loaded
+///   and allowed by the content gate (D19).
+/// - Anything else unknown goes home.
 ///
 /// The developer screens get no exemption.
 String? redirectFor({
   required String location,
   required OnboardingState onboarding,
-  required IntakeState intake,
+  required HomeContentGate? content,
 }) {
-  String? only(String route) => location == route ? null : route;
-
-  final record = onboarding.record;
-  if (onboarding.underAge) return only(Routes.underAge);
-  if (!record.isComplete) return only(Routes.welcome);
-
-  if (intake.advisedToSeeProfessional) return only(Routes.professionalAdvice);
-
-  final hasProgramme = intake.programme != null;
-  if (location.startsWith(Routes.onboardingPrefix) ||
-      location == Routes.professionalAdvice ||
-      location == '/') {
-    return hasProgramme ? Routes.programme : Routes.intake;
+  if (!onboarding.isComplete) {
+    return location == Routes.disclaimer ? null : Routes.disclaimer;
   }
-  if ((location == Routes.programme || location == Routes.sessionFinished) &&
-      !hasProgramme) {
-    return Routes.intake;
+  if (location.startsWith(Routes.onboardingPrefix)) return Routes.home;
+
+  for (final prefix in [Routes.exercisePrefix, Routes.coachPrefix]) {
+    if (location.startsWith(prefix)) {
+      final id = location.substring(prefix.length);
+      return homeExercise(content, id) == null ? Routes.home : null;
+    }
   }
-  if (location == Routes.intake && hasProgramme) return Routes.programme;
-  if (location.startsWith(Routes.coachPrefix)) {
-    final programme = intake.programme;
-    if (programme == null) return Routes.intake;
-    final id = location.substring(Routes.coachPrefix.length);
-    final inProgramme = programme.exercises.any((e) => e.exerciseId == id);
-    return inProgramme ? null : Routes.programme;
-  }
-  return null;
+  const known = {Routes.home, Routes.history, Routes.about, Routes.dev};
+  return known.contains(location) ? null : Routes.home;
+}
+
+/// The content gate and [exerciseId]'s catalogue entry and coaching data,
+/// if [content] may run and [exerciseId] is on a home card with coaching
+/// data (D16); otherwise null.
+({
+  HomeContentReady gate,
+  CatalogueExercise catalogue,
+  ExerciseDefinition exercise,
+})?
+homeExercise(HomeContentGate? content, String exerciseId) {
+  if (content is! HomeContentReady) return null;
+  final c = content.content;
+  final onCard = c.home.bodyParts.any(
+    (p) => p.exerciseIds.contains(exerciseId),
+  );
+  final catalogue = c.catalogue.exercises[exerciseId];
+  final exercise = c.exercises.exercises[exerciseId];
+  if (!onCard || catalogue == null || exercise == null) return null;
+  return (gate: content, catalogue: catalogue, exercise: exercise);
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  // Re-run the redirect whenever onboarding or the intake changes. Only the
-  // onboarding fields the redirect reads: storing the camera-privacy note
-  // during coaching (D28) must not refresh the router, which would drop
-  // the pending push of the coaching route, so Start would stop working.
+  // Re-run the redirect whenever onboarding or the content gate changes.
+  // Only the onboarding field the redirect reads: storing the
+  // camera-privacy note during coaching (D28) must not refresh the router,
+  // which would drop the pending push of the coaching route, so Start would
+  // stop working.
   final refresh = ValueNotifier(0);
   ref
     ..listen(
-      onboardingControllerProvider.select((s) => (s.isComplete, s.underAge)),
+      onboardingControllerProvider.select((s) => s.isComplete),
       (_, _) => refresh.value++,
     )
-    ..listen(intakeControllerProvider, (_, _) => refresh.value++);
+    ..listen(homeContentGateProvider, (_, _) => refresh.value++);
+
+  HomeContentGate? content() => ref.read(homeContentGateProvider).value;
 
   final router = GoRouter(
-    initialLocation: Routes.intake,
+    initialLocation: Routes.home,
     refreshListenable: refresh,
     redirect: (context, state) => redirectFor(
-      location: state.matchedLocation,
+      location: state.uri.path,
       onboarding: ref.read(onboardingControllerProvider),
-      intake: ref.read(intakeControllerProvider),
+      content: content(),
     ),
+    // A path no route matches (the redirect lets none through, except
+    // `/dev` in a build without developer tools): go home.
+    onException: (_, _, router) => router.go(Routes.home),
     routes: [
       GoRoute(
-        path: Routes.welcome,
+        path: Routes.disclaimer,
         pageBuilder: (_, state) =>
-            _onboardingPage(state, const WelcomeScreen()),
+            _onboardingPage(state, const DisclaimerScreen()),
       ),
+      GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
       GoRoute(
-        path: Routes.underAge,
-        pageBuilder: (_, state) =>
-            _onboardingPage(state, const UnderAgeScreen()),
-      ),
-      GoRoute(path: Routes.intake, builder: (_, _) => const IntakeGateScreen()),
-      GoRoute(
-        path: Routes.professionalAdvice,
-        builder: (_, _) => const ProfessionalAdviceScreen(),
-      ),
-      GoRoute(
-        path: Routes.programme,
-        builder: (_, _) => const _ProgrammeRoute(),
-      ),
-      GoRoute(
-        path: Routes.sessionFinished,
-        builder: (_, state) => switch (state.extra) {
-          final SessionRecord session => SessionFinishedScreen(
-            session: session,
-            programme: ref.read(activeProgrammeProvider),
-          ),
-          // Opened without a session (not from Finish session).
-          _ => const _GoToProgramme(),
+        path: Routes.exercisePattern,
+        builder: (_, state) {
+          final found = homeExercise(
+            content(),
+            state.pathParameters['exerciseId']!,
+          );
+          // The redirect only lets this route open for a home exercise; the
+          // gate does not change once loaded, so this is only a fallback.
+          if (found == null) return const SizedBox.shrink();
+          return ExerciseScreen(
+            catalogue: found.catalogue,
+            exercise: found.exercise,
+            showPlaceholderBanner: found.gate.showPlaceholderBanner,
+          );
         },
       ),
       GoRoute(path: Routes.history, builder: (_, _) => const HistoryScreen()),
       GoRoute(path: Routes.about, builder: (_, _) => const AboutScreen()),
       GoRoute(
         path: Routes.coachPattern,
-        builder: (_, state) =>
-            _CoachingRoute(exerciseId: state.pathParameters['exerciseId']!),
+        builder: (_, state) {
+          final id = state.pathParameters['exerciseId']!;
+          final found = homeExercise(content(), id);
+          // The redirect only lets this route open for a home exercise.
+          if (found == null) return const SizedBox.shrink();
+          return _CoachingRoute(catalogue: found.catalogue);
+        },
       ),
       if (ref.watch(devToolsEnabledProvider))
         GoRoute(path: Routes.dev, builder: (_, _) => const DevHomeScreen()),
@@ -137,7 +141,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// Onboarding pages fade in over [onboardingTransition]. Without this, go_router
 /// gave these pages no transition here (checked in widget tests), so the page
 /// change was instant. The onboarding pages wait for this transition to finish
-/// before taking taps (ON-2, see onboarding_screens).
+/// before taking taps (see onboarding_screens).
 Page<void> _onboardingPage(GoRouterState state, Widget child) =>
     CustomTransitionPage<void>(
       key: state.pageKey,
@@ -147,157 +151,31 @@ Page<void> _onboardingPage(GoRouterState state, Widget child) =>
           FadeTransition(opacity: animation, child: page),
     );
 
-class _ProgrammeRoute extends ConsumerStatefulWidget {
-  const _ProgrammeRoute();
+/// Coaches one set of an exercise with its catalogue reps or hold time and
+/// `perSide` (D29), then returns to the exercise screen. The side facing
+/// the camera comes from the exercise data (D15).
+///
+/// Saves nothing yet (developer's decision, M8): sets, rest, the set
+/// summary and saving to exercise history are M9.
+class _CoachingRoute extends StatelessWidget {
+  const _CoachingRoute({required this.catalogue});
 
-  @override
-  ConsumerState<_ProgrammeRoute> createState() => _ProgrammeRouteState();
-}
-
-class _ProgrammeRouteState extends ConsumerState<_ProgrammeRoute> {
-  /// A coaching route is open; a second tap on Start (before the first push
-  /// has shown) must not open another on top of it.
-  bool _coaching = false;
-
-  Future<void> _start(BuildContext context, ProgrammeExercise exercise) async {
-    if (_coaching) return;
-    _coaching = true;
-    try {
-      // The coaching screen asks for camera access when it first needs the
-      // camera (ON-4).
-      await context.push<void>(Routes.coach(exercise.exerciseId));
-    } finally {
-      _coaching = false;
-    }
-  }
+  final CatalogueExercise catalogue;
 
   @override
   Widget build(BuildContext context) {
-    final programme = ref.watch(activeProgrammeProvider);
-    // The redirect only lets this route open with a programme.
-    if (programme == null) return const SizedBox.shrink();
-    final gate = ref.watch(contentGateProvider).value;
-    return ProgrammeScreen(
-      programme: programme,
-      showPlaceholderBanner: gate is ContentReady && gate.showPlaceholderBanner,
-      completed: ref.watch(programmeRunProvider),
-      next: ref.watch(nextStepProvider),
-      sessionFinished:
-          ref.watch(currentSessionProvider.select((s) => s.finished)) != null,
-      onFinishSession: () {
-        final finished = ref.read(currentSessionProvider.notifier).finish();
-        if (finished != null) {
-          context.push<void>(Routes.sessionFinished, extra: finished);
-        }
-      },
-      saveFailed:
-          ref.watch(currentSessionProvider.select((s) => s.saveFailed)) ||
-          ref.watch(storedAtStartProvider.select((s) => s.notSaved)),
-      onStartExercise: _start,
-      onOpenHistory: () => context.push<void>(Routes.history),
-      offeredSets: ref.watch(setOfferProvider)?.sets,
-      onAnswerOffer: (accepted) {
-        final offer = ref.read(setOfferProvider);
-        if (offer != null) {
-          ref.read(setLevelProvider.notifier).answer(offer, accepted: accepted);
-        }
-      },
-    );
-  }
-}
-
-class _GoToProgramme extends StatefulWidget {
-  const _GoToProgramme();
-
-  @override
-  State<_GoToProgramme> createState() => _GoToProgrammeState();
-}
-
-class _GoToProgrammeState extends State<_GoToProgramme> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.go(Routes.programme);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => const Scaffold();
-}
-
-/// Coaches one programme exercise with its prescribed reps or hold time,
-/// then saves the set to history (HE-1) and returns to the programme. The
-/// side facing the camera comes from the exercise data (D15).
-class _CoachingRoute extends ConsumerStatefulWidget {
-  const _CoachingRoute({required this.exerciseId});
-
-  final String exerciseId;
-
-  @override
-  ConsumerState<_CoachingRoute> createState() => _CoachingRouteState();
-}
-
-class _CoachingRouteState extends ConsumerState<_CoachingRoute> {
-  /// When the screen opened: the set's start time.
-  late final DateTime _startedAt;
-
-  /// The set was saved when its coached side ended (D29).
-  var _recorded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _startedAt = ref.read(clockProvider)();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final exercise = ref
-        .watch(intakeControllerProvider)
-        .programme
-        ?.exercises
-        .where((e) => e.exerciseId == widget.exerciseId)
-        .firstOrNull;
-    // The redirect only lets this route open for a programme exercise.
-    if (exercise == null) return const SizedBox.shrink();
+    final dosage = catalogue.dosage;
+    final id = catalogue.id;
     return CoachingScreen(
-      exerciseId: exercise.exerciseId,
-      targetReps: exercise.reps,
-      targetHoldSeconds: exercise.holdSeconds,
-      perSide: exercise.perSide,
-      // D29: a per-side set is saved when its coached side ends, before the
-      // self-paced other side, and the other side joins it when reported.
-      onCoachedSideDone: (summary, side) {
-        _recorded = true;
-        ref
-            .read(currentSessionProvider.notifier)
-            .record(
-              summary,
-              exerciseName: exercise.name,
-              startedAt: _startedAt,
-              coachedSide: side,
-            );
-      },
-      onOtherSide: (other) =>
-          ref.read(currentSessionProvider.notifier).recordOtherSide(other),
-      onFinished: (summary, _) {
-        // Saving finishes in the background; the programme shows the set
-        // at once.
-        if (!_recorded) {
-          _recorded = true;
-          ref
-              .read(currentSessionProvider.notifier)
-              .record(
-                summary,
-                exerciseName: exercise.name,
-                startedAt: _startedAt,
-              );
-        }
+      exerciseId: id,
+      targetReps: dosage.reps,
+      targetHoldSeconds: dosage.holdSeconds,
+      perSide: dosage.perSide,
+      onFinished: (_, _) {
         if (context.canPop()) {
           context.pop();
         } else {
-          context.go(Routes.programme);
+          context.go(Routes.exercise(id));
         }
       },
     );

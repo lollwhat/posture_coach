@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import '../../app/accessible_layout.dart';
 import '../../app/dev_tools.dart';
 
-/// Strip shown above intake and the programme when a debug build runs on
-/// placeholder content (D19).
+/// Strip shown above home and the exercise screen when a debug build runs
+/// on placeholder content (D19).
 class PlaceholderContentBanner extends StatelessWidget {
   const PlaceholderContentBanner({super.key});
 
@@ -34,15 +34,15 @@ class ContentStopScreen extends StatelessWidget {
   const ContentStopScreen.notReady({super.key})
     : title = 'Content not ready',
       message =
-          'The questions and exercises in this version are still being '
-          "prepared, so the app can't continue yet.",
+          'The exercises in this version are still being prepared, so the '
+          "app can't continue yet.",
       detail = null;
 
   const ContentStopScreen.loadFailed({super.key, this.detail})
     : title = "The app can't continue",
       message =
-          "The app's questions and exercises could not be loaded, so it "
-          "can't build a programme. Reinstalling the app may help.";
+          "The app's exercises could not be loaded, so it can't continue. "
+          'Reinstalling the app may help.';
 
   final String title;
   final String message;

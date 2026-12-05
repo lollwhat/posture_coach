@@ -1,24 +1,27 @@
 /// Route paths.
 abstract final class Routes {
-  /// Introduction, disclaimer and age on one page (ON-1, ON-2, D28).
-  static const welcome = '/onboarding/welcome';
-  static const underAge = '/onboarding/under-age';
-  static const intake = '/intake';
-  static const professionalAdvice = '/professional-advice';
-  static const programme = '/programme';
+  /// The disclaimer with its safety advice (ON-1, D43(g)); the whole of
+  /// onboarding since M8.
+  static const disclaimer = '/onboarding/disclaimer';
 
-  /// The short summary after Finish session (D28). Opened with the
-  /// finished session as its `extra`.
-  static const sessionFinished = '/session-finished';
+  /// One card per body part, each expanding to its exercises (D40,
+  /// D43(b)).
+  static const home = '/';
 
-  /// Session history and "Delete all my data" (HE-1, HE-3).
+  /// One exercise before coaching: instructions, learn note, set offer and
+  /// Start. [exercise] gives the path for an exercise id.
+  static const exercisePattern = '/exercise/:exerciseId';
+  static const exercisePrefix = '/exercise/';
+  static String exercise(String exerciseId) => '$exercisePrefix$exerciseId';
+
+  /// Exercise history and "Delete all my data" (HE-1, HE-3).
   static const history = '/history';
 
   /// About and credits, including the Open Government Licence statement.
   static const about = '/about';
 
-  /// Live coaching for one exercise of the programme: [coach] gives the
-  /// path for an exercise id.
+  /// Live coaching for one exercise: [coach] gives the path for an
+  /// exercise id.
   static const coachPattern = '/coach/:exerciseId';
   static const coachPrefix = '/coach/';
   static String coach(String exerciseId) => '$coachPrefix$exerciseId';

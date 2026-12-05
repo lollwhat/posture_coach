@@ -67,8 +67,8 @@ final class HomeContentLoadFailed extends HomeContentGate {
 /// Loads the home content once and decides whether the home flow may run.
 /// Never completes with an error: a failure is a [HomeContentLoadFailed].
 ///
-/// Not used by any screen until M8, which replaces the intake gate
-/// (`contentGateProvider`) with this one.
+/// Home, the exercise screen, coaching and the router's exercise check all
+/// read it (M8).
 final homeContentGateProvider = FutureProvider<HomeContentGate>((ref) async {
   final HomeContent content;
   try {

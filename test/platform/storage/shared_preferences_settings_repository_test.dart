@@ -12,10 +12,7 @@ void main() {
 
   test('a saved record is read back by a new repository', () async {
     SharedPreferences.setMockInitialValues({});
-    const record = OnboardingRecord(
-      disclaimerAccepted: true,
-      adultConfirmed: true,
-    );
+    const record = OnboardingRecord(disclaimerAccepted: true);
     await (await SharedPreferencesSettingsRepository.open()).saveOnboarding(
       record,
     );
@@ -29,7 +26,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     const record = OnboardingRecord(
       disclaimerAccepted: true,
-      adultConfirmed: true,
       privacyAcknowledged: true,
     );
     await (await SharedPreferencesSettingsRepository.open()).saveOnboarding(
@@ -37,5 +33,20 @@ void main() {
     );
     final reopened = await SharedPreferencesSettingsRepository.open();
     expect(await reopened.loadOnboarding(), record);
+  });
+
+  test('an acceptance of the old welcome page does not count: the D43(g) '
+      'disclaimer is shown once (ON-1)', () async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding.disclaimerAccepted': true,
+      'onboarding.adultConfirmed': true,
+      'onboarding.privacyAcknowledged': true,
+    });
+    final repo = await SharedPreferencesSettingsRepository.open();
+    final record = await repo.loadOnboarding();
+    expect(record.disclaimerAccepted, isFalse);
+    expect(record.isComplete, isFalse);
+    // The camera note was about the same camera use; it stays seen.
+    expect(record.privacyAcknowledged, isTrue);
   });
 }

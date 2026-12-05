@@ -336,6 +336,23 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Device check (developer).** First launch on the iPhone shows the disclaimer; home cards expand and collapse; VoiceOver reads the cards in order.
 
+**Decided (developer, 5 Dec; M8).**
+- Two PRs. PR 1: routes, redirect, disclaimer, home, exercise screen, set offer, History as a minimal entry list, and the old screens, controllers, providers and tests removed. PR 2: the old storage (`ProgrammeRepository`, `SessionRepository`, their store methods and providers, the programme/session fields of `StoredAtStart`) and migration 8.
+- Coaching saves nothing until M9: the coaching route runs one set at the catalogue dosage (`reps`, `holdSeconds`, `perSide`) and returns to the exercise screen (pop, or go to it when there is nothing to pop).
+- History lists `exerciseEntriesProvider` (name, date, each set, form cues, rating) with Delete all and About until M10.
+- Requirement IDs HO-1 (home) and HO-2 (exercise screen).
+
+**Built in PR 1 (notes for M9 to M12).**
+- `adultConfirmed` and its stored key went in PR 1 (it is onboarding, not the database); `OnboardingState` has no `underAge`; `acceptDisclaimer()` replaces `acceptAsAdult()`. The acceptance is stored under `onboarding.disclaimerAccepted.v2` (developer's decision, 5 Dec), so an install that accepted the old welcome page sees the D43(g) text once.
+- The exercise screen keeps the offer's buttons off until the offer has been read again after an answer (Riverpod keeps the old value while reloading).
+- Routes: `Routes.disclaimer` (`/onboarding/disclaimer`), `Routes.home` (`/`), `Routes.exercise(id)`, `Routes.coach(id)`, history, about, dev. `redirectFor` takes the content gate (`HomeContentGate?`); `homeExercise(gate, id)` in `router.dart` gives the catalogue entry and coaching data of an exercise on a home card, or null. The router refreshes on the gate. Unknown paths, and `/dev` in a build without developer tools (`onException`), go home.
+- Set offer: `exerciseSetLevelProvider(id)` and `exerciseSetOfferProvider(id)` (families, `lib/features/exercise/set_offer.dart`), `answerSetOfferProvider`. **M9:** after finishing or rating an entry, invalidate `exerciseSetOfferProvider(id)` (and `exerciseEntriesProvider`); the set count for the run is `exerciseSetLevelProvider(id)`. Delete-all invalidates both families.
+- Text helpers: `dosageText`, `cameraViewText`, `setOfferText` in `lib/features/home/exercise_text.dart` (dosage "1 set of 10 reps", "1 set of 10 reps on each side"; developer can change the wording). `setText`, `completedSetText`, `feelRatingText`, `flaggedRepsText` now live in `history_screen.dart`.
+- Content stop screens and the placeholder banner moved to `lib/features/home/content_screens.dart`. At accessibility text sizes the banner scrolls with the page.
+- Shared widgets changed: `BodyPartCard` keeps its expanded state in `PageStorage` (give it a `PageStorageKey`); `ExerciseCard` hides its decorative arrow at accessibility text sizes.
+- The demonstration slot (M12) is a comment in `exercise_screen.dart` between the setup steps and the learn note; nothing is drawn there yet.
+- Home says so when the database could not be opened (`StoredAtStart.notSaved`); `main.dart` no longer reads the old programme or session.
+
 ---
 
 ## M9 Coaching run: sets, rest, set summary, saving

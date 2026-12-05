@@ -34,7 +34,17 @@ class BodyPartCard extends StatefulWidget {
 }
 
 class _BodyPartCardState extends State<BodyPartCard> {
-  late bool _expanded = widget.initiallyExpanded;
+  /// Kept in [PageStorage] (under the card's key, if it is a
+  /// [PageStorageKey]), so a card scrolled out of a lazy list and built
+  /// again keeps its state, as [ExpansionTile] does.
+  late bool _expanded =
+      PageStorage.maybeOf(context)?.readState(context) as bool? ??
+      widget.initiallyExpanded;
+
+  void _toggle() {
+    setState(() => _expanded = !_expanded);
+    PageStorage.maybeOf(context)?.writeState(context, _expanded);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +65,7 @@ class _BodyPartCardState extends State<BodyPartCard> {
               child: InkWell(
                 key: const ValueKey('body-part-header'),
                 borderRadius: BorderRadius.circular(Radii.tile),
-                onTap: () => setState(() => _expanded = !_expanded),
+                onTap: _toggle,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
                     minHeight: Sizes.minTapTarget,
@@ -187,20 +197,24 @@ class ExerciseCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: Spacing.m),
-                Container(
-                  width: Sizes.minTapTarget,
-                  height: Sizes.minTapTarget,
-                  decoration: BoxDecoration(
-                    color: colors.choiceSelected,
-                    shape: BoxShape.circle,
+                // Decorative; at the large accessibility text sizes the
+                // text needs its width more (NF-8).
+                if (!actionsScrollWithContent(context)) ...[
+                  const SizedBox(width: Spacing.m),
+                  Container(
+                    width: Sizes.minTapTarget,
+                    height: Sizes.minTapTarget,
+                    decoration: BoxDecoration(
+                      color: colors.choiceSelected,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.arrow_outward,
+                      size: 18,
+                      color: colors.onChoiceSelected,
+                    ),
                   ),
-                  child: Icon(
-                    Icons.arrow_outward,
-                    size: 18,
-                    color: colors.onChoiceSelected,
-                  ),
-                ),
+                ],
               ],
             ),
           ),

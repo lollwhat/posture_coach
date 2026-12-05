@@ -1,6 +1,6 @@
 # Visual design spec (v0.4 UI)
 
-Draft, 4 Dec 2026. The implementation spec (`docs/implementation-spec-v0.4.md`) says what each screen shows and does. This spec covers how the app looks: the theme, the shared components and the visual rules every screen follows. Without it, M8 to M12 would each style their own screens and drift apart.
+Draft, 4 Dec 2026. The implementation spec (`docs/implementation-spec-v0.4.md`) has no screen section of its own: what each screen shows and does is in the "Do" list of the module that builds it (M8: disclaimer, home, exercise screen; M9: coaching run, rest, set summary; M10: History; M11: privacy mode, target overlay, upside-down prompt; M12: demonstration player). This spec covers how the app looks: the theme, the shared components and the visual rules every screen follows. Without it, M8 to M12 would each style their own screens and drift apart.
 
 **Status.** Direction chosen 4 Dec: **B3 · Day Session, cleaner** (light mode, D45). The mockups of all directions are on the design canvas "Posture Coach visual design directions" (claude.ai artifact, private to the developer); B3 is the reference for V1 and M8 to M12. Section 2 keeps the other directions for the record.
 

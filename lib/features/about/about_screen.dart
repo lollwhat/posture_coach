@@ -10,6 +10,12 @@ const openGovernmentLicenceStatement =
     'Contains public sector information licensed under the Open Government '
     'Licence v3.0';
 
+/// The bundled fonts and their licence (visual design spec section 3). The
+/// licence texts ship in `assets/fonts/`.
+const fontLicenceStatement =
+    'Fonts: Inter (The Inter Project Authors) and Space Grotesk (The Space '
+    'Grotesk Project Authors), both under the SIL Open Font License 1.1';
+
 /// About and credits. Reached from the history screen.
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -35,6 +41,8 @@ class AboutScreen extends StatelessWidget {
               openGovernmentLicenceStatement,
               key: const ValueKey('licence_statement'),
             ),
+            const SizedBox(height: 8),
+            Text(fontLicenceStatement, key: const ValueKey('font_licence')),
           ],
         ),
       ),

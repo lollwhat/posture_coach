@@ -9,6 +9,7 @@ import '../features/recording/recording_screen.dart';
 import '../features/recording/timing_log_file.dart';
 import 'build_flags.dart';
 import 'routes.dart';
+import 'theme/app_theme.dart';
 
 /// Whether the developer screens exist in this build: debug builds, and
 /// builds made with the recording flag (which run in profile mode, D10).
@@ -63,7 +64,10 @@ class DevHomeScreen extends StatelessWidget {
             // Compile-time constant: absent from normal builds (D10, NF-4).
             if (kRecordingMode)
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                style: FilledButton.styleFrom(
+                  backgroundColor: CoachColors.of(context).dev.recording,
+                  foregroundColor: CoachColors.of(context).dev.onRecording,
+                ),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const RecordingScreen(),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/app_theme.dart';
 import 'camera_privacy_note.dart';
 import 'coaching_controller.dart';
 import 'debug_thresholds.dart';
@@ -389,8 +390,10 @@ class _LiveStep extends StatelessWidget {
     final exercise = state.exercise!;
     final isHold = exercise.movement is HoldDefinition;
     final coaching = state.stage == CoachStage.coaching;
+    final colors = CoachColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: colors.camera,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -400,6 +403,7 @@ class _LiveStep extends StatelessWidget {
                 painter: SkeletonPainter(
                   controller.latestFrame,
                   mirrorDisplay: controller.previewMirrored,
+                  palette: colors.skeleton,
                   highlight: controller.highlight,
                 ),
               ),
@@ -412,8 +416,9 @@ class _LiveStep extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (kDebugThresholdsEnabled)
-                    const _Banner(
-                      color: Colors.purple,
+                    _Banner(
+                      color: colors.dev.warning,
+                      textColor: colors.dev.onWarning,
                       text: 'DEBUG THRESHOLDS: made-up test values',
                     ),
                   Row(
@@ -426,8 +431,8 @@ class _LiveStep extends StatelessWidget {
                             children: [
                               Text(
                                 exercise.name,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: colors.onCamera,
                                   fontSize: 18,
                                 ),
                               ),
@@ -440,13 +445,13 @@ class _LiveStep extends StatelessWidget {
                                   ),
                                 },
                                 key: const Key('phase'),
-                                style: const TextStyle(color: Colors.white70),
+                                style: TextStyle(color: colors.onCameraMuted),
                               ),
                               if (!kReleaseMode)
                                 Text(
                                   '${state.processedFps ?? '-'} fps',
-                                  style: const TextStyle(
-                                    color: Colors.white54,
+                                  style: TextStyle(
+                                    color: colors.onCameraMuted,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -464,7 +469,9 @@ class _LiveStep extends StatelessWidget {
                                   : '${state.repCount}',
                               key: const Key('count'),
                               style: TextStyle(
-                                color: coaching ? Colors.white : Colors.white54,
+                                color: coaching
+                                    ? colors.onCamera
+                                    : colors.onCameraMuted,
                                 fontSize: 64,
                                 fontWeight: FontWeight.bold,
                                 height: 1,
@@ -472,7 +479,7 @@ class _LiveStep extends StatelessWidget {
                             ),
                             Text(
                               isHold ? 'held' : 'reps',
-                              style: const TextStyle(color: Colors.white70),
+                              style: TextStyle(color: colors.onCameraMuted),
                             ),
                           ],
                         ),
@@ -481,15 +488,22 @@ class _LiveStep extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   if (!coaching)
+                    // Framing and paused prompts: a white card; the wording
+                    // ("Paused. ...") tells them apart, not a colour.
                     _Banner(
-                      color: state.stage == CoachStage.paused
-                          ? Colors.red.shade700
-                          : Colors.amber.shade800,
+                      color: scheme.surface,
+                      textColor: scheme.onSurface,
                       text: _framingText(state, nearSide),
                     ),
                   const Spacer(),
                   if (state.cueText case final cue?)
-                    _Banner(color: Colors.redAccent.shade700, text: cue),
+                    // Form cue: the neutral cue-marker colour, never red
+                    // (no grading colours, principle 1).
+                    _Banner(
+                      color: colors.cueMarker,
+                      textColor: colors.onCueMarker,
+                      text: cue,
+                    ),
                   const SizedBox(height: 8),
                   FilledButton.tonal(
                     onPressed: controller.finish,
@@ -538,7 +552,7 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     decoration: BoxDecoration(
-      color: Colors.black54,
+      color: CoachColors.of(context).camera.withValues(alpha: 0.54),
       borderRadius: BorderRadius.circular(8),
     ),
     child: child,
@@ -546,9 +560,14 @@ class _Panel extends StatelessWidget {
 }
 
 class _Banner extends StatelessWidget {
-  const _Banner({required this.color, required this.text});
+  const _Banner({
+    required this.color,
+    required this.textColor,
+    required this.text,
+  });
 
   final Color color;
+  final Color textColor;
   final String text;
 
   @override
@@ -562,8 +581,8 @@ class _Banner extends StatelessWidget {
     child: Text(
       text,
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        color: Colors.white,
+      style: TextStyle(
+        color: textColor,
         fontSize: 20,
         fontWeight: FontWeight.w600,
       ),
@@ -698,8 +717,9 @@ class _SummaryStep extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (kDebugThresholdsEnabled)
-                  const _Banner(
-                    color: Colors.purple,
+                  _Banner(
+                    color: CoachColors.of(context).dev.warning,
+                    textColor: CoachColors.of(context).dev.onWarning,
                     text: 'DEBUG THRESHOLDS: made-up test values',
                   ),
                 Text(

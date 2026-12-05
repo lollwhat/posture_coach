@@ -2,20 +2,16 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// Colour for the user's anatomical left side. Used to check mirroring on
-/// device: raising the left arm must move an orange limb.
-const leftSideColor = Colors.orange;
-const rightSideColor = Colors.lightBlueAccent;
-const midlineColor = Colors.white;
+import '../../../app/theme/app_theme.dart';
 
-/// Ring colour for joints a form cue points at (FC-4).
-const highlightColor = Colors.redAccent;
-
-Color sideColor(Joint joint) => joint.name.startsWith('left')
-    ? leftSideColor
+/// Colour for a joint's side. The user's anatomical left is orange, used to
+/// check mirroring on device: raising the left arm must move an orange limb.
+Color sideColor(Joint joint, SkeletonPalette palette) =>
+    joint.name.startsWith('left')
+    ? palette.left
     : joint.name.startsWith('right')
-    ? rightSideColor
-    : midlineColor;
+    ? palette.right
+    : palette.midline;
 
 /// Maps a landmark in upright image pixels to a point in a preview box of
 /// [box] size showing the whole image.
@@ -57,17 +53,23 @@ const _bones = <(Joint, Joint)>[
 /// Draws the skeleton for the latest frame. Landmarks below
 /// [PoseFrame.defaultMinLikelihood] are drawn faint so dropouts are visible.
 ///
-/// Joints in [highlight] are ringed in [highlightColor] (FC-4).
+/// Joints in [highlight] are ringed in the palette's highlight colour
+/// (FC-4).
 class SkeletonPainter extends CustomPainter {
-  SkeletonPainter(this.frame, {required this.mirrorDisplay, this.highlight})
-    : super(
-        repaint: highlight == null
-            ? frame
-            : Listenable.merge([frame, highlight]),
-      );
+  SkeletonPainter(
+    this.frame, {
+    required this.mirrorDisplay,
+    required this.palette,
+    this.highlight,
+  }) : super(
+         repaint: highlight == null
+             ? frame
+             : Listenable.merge([frame, highlight]),
+       );
 
   final ValueListenable<PoseFrame?> frame;
   final bool mirrorDisplay;
+  final SkeletonPalette palette;
 
   /// Joints a form rule is pointing at right now, or `null` for none.
   final ValueListenable<Set<Joint>>? highlight;
@@ -91,10 +93,10 @@ class SkeletonPainter extends CustomPainter {
       if (la == null || lb == null) continue;
       final ok = strong(la) && strong(lb);
       final color = a.name.startsWith('left') && b.name.startsWith('left')
-          ? leftSideColor
+          ? palette.left
           : a.name.startsWith('right') && b.name.startsWith('right')
-          ? rightSideColor
-          : midlineColor;
+          ? palette.right
+          : palette.midline;
       canvas.drawLine(
         at(la),
         at(lb),
@@ -108,7 +110,10 @@ class SkeletonPainter extends CustomPainter {
         at(l),
         strong(l) ? 5 : 3,
         Paint()
-          ..color = sideColor(joint).withValues(alpha: strong(l) ? 1 : 0.3),
+          ..color = sideColor(
+            joint,
+            palette,
+          ).withValues(alpha: strong(l) ? 1 : 0.3),
       );
     }
     for (final joint in highlight?.value ?? const <Joint>{}) {
@@ -118,13 +123,13 @@ class SkeletonPainter extends CustomPainter {
         ..drawCircle(
           at(l),
           18,
-          Paint()..color = highlightColor.withValues(alpha: 0.35),
+          Paint()..color = palette.highlight.withValues(alpha: 0.35),
         )
         ..drawCircle(
           at(l),
           18,
           Paint()
-            ..color = highlightColor
+            ..color = palette.highlight
             ..style = PaintingStyle.stroke
             ..strokeWidth = 4,
         );
@@ -135,5 +140,6 @@ class SkeletonPainter extends CustomPainter {
   bool shouldRepaint(SkeletonPainter old) =>
       old.frame != frame ||
       old.mirrorDisplay != mirrorDisplay ||
+      old.palette != palette ||
       old.highlight != highlight;
 }

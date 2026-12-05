@@ -2,6 +2,7 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../../../platform/pose/live_pose_source.dart';
 import '../coaching_debug_entry.dart';
 import 'pose_spike_controller.dart';
@@ -74,8 +75,9 @@ class _PoseSpikeScreenState extends State<PoseSpikeScreen>
 
   @override
   Widget build(BuildContext context) {
+    final colors = CoachColors.of(context);
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: colors.camera,
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
@@ -88,7 +90,7 @@ class _PoseSpikeScreenState extends State<PoseSpikeScreen>
                         padding: const EdgeInsets.all(24),
                         child: Text(
                           c.error!,
-                          style: const TextStyle(color: Colors.white),
+                          style: TextStyle(color: colors.onCamera),
                         ),
                       )
                     : LivePreview(controller: c),
@@ -122,6 +124,7 @@ class LivePreview extends StatelessWidget {
       painter: SkeletonPainter(
         controller.latestFrame,
         mirrorDisplay: controller.previewMirrored,
+        palette: CoachColors.of(context).skeleton,
       ),
     ),
   );
@@ -141,15 +144,16 @@ class _Readout extends StatelessWidget {
     final dropPct = (live == null || live.deliveredFrames == 0)
         ? '-'
         : '${(live.droppedFrames * 100 / live.deliveredFrames).round()}%';
-    const style = TextStyle(
-      color: Colors.white,
+    final colors = CoachColors.of(context);
+    final style = TextStyle(
+      color: colors.onCamera,
       fontSize: 12,
       fontFamily: 'Courier',
     );
     return Container(
       margin: const EdgeInsets.all(8),
       padding: const EdgeInsets.all(8),
-      color: Colors.black54,
+      color: colors.camera.withValues(alpha: 0.54),
       child: ValueListenableBuilder<PoseFrame?>(
         valueListenable: controller.latestFrame,
         builder: (context, frame, _) => Column(
@@ -176,7 +180,9 @@ class _Readout extends StatelessWidget {
                   Text(
                     '${joint.name} '
                     '${frame?.landmarks[joint]?.likelihood.toStringAsFixed(2) ?? '--'}',
-                    style: style.copyWith(color: sideColor(joint)),
+                    style: style.copyWith(
+                      color: sideColor(joint, colors.skeleton),
+                    ),
                   ),
               ],
             ),
@@ -197,10 +203,11 @@ class _Controls extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     final locked = c.measuring;
+    final colors = CoachColors.of(context);
     return Container(
       margin: const EdgeInsets.all(8),
       padding: const EdgeInsets.all(8),
-      color: Colors.black54,
+      color: colors.camera.withValues(alpha: 0.54),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -252,7 +259,8 @@ class _Controls extends StatelessWidget {
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: locked ? Colors.red : null,
+                  backgroundColor: locked ? colors.dev.recording : null,
+                  foregroundColor: locked ? colors.dev.onRecording : null,
                 ),
                 onPressed: onToggleMeasuring,
                 child: Text(locked ? 'Stop ${c.measuredSeconds}s' : 'Measure'),

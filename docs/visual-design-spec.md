@@ -11,7 +11,7 @@ Draft, 4 Dec 2026. The implementation spec (`docs/implementation-spec-v0.4.md`) 
 These come from the hard rules in `CLAUDE.md` and apply to every direction.
 
 1. **No grading colours.** The app never grades the user (NF-6). So there is no red for "bad" and no green for "good", anywhere. A rep with a form cue uses a neutral accent (orange, cyan or similar), never red. A rep without a cue is not "green". Summary wording stays "without a form cue".
-2. **Colour is never the only signal.** Every coloured state also has a shape, symbol or label: rep row markers differ in shape (filled vs outlined or diamond) and carry the rep number or a symbol; selected buttons have a thicker border, not only a fill.
+2. **Colour is never the only signal.** Every coloured state also has a shape, symbol or label: rep row markers differ in shape (filled vs outlined or diamond) and carry the rep number or a symbol; selected buttons have a thicker border or a tick, not only a fill (V1's `ChoiceGroup` uses a tick, see section 6).
 3. **Calm, not clinical, not gamified.** No badges, streaks, scores, confetti or "great job". The app reports what happened.
 4. **The camera screen comes first.** Everything on the live screen is readable at about 2 to 2.5 metres away, over a moving camera picture or the privacy cover: big rep count, short cue in a solid banner, nothing that relies on fine detail.
 5. **Safety text is never hidden.** The disclaimer, the pain note and the framing and stop prompts use body text at full contrast, never greyed out or collapsed behind a tap.
@@ -82,17 +82,17 @@ Tokens live in one Dart file and nowhere else; widgets read them through `Theme.
 | `ground` | `#F4F4F5` |
 | `surface` | `#FFFFFF` |
 | `surfaceMuted` | `#F4F4F5` (nested rows, icon tiles) |
-| `outline`, `outlineStrong` | `#E4E4E7`, `#D4D4D8` (controls) |
+| `outline`, `outlineStrong` | `#E4E4E7` (cards, dividers), `#8A8A92` (borders of tappable controls). The canvas drew `#D4D4D8` (1.5:1 on white); darkened in V1 so control borders reach 3:1 on white and the ground (WCAG 1.4.11, the NF-8 test; developer's decision, 5 Dec) |
 | `ink`, `inkMuted`, `inkSecondary` | `#18181B`, `#52525B`, `#3F3F46` |
 | `primary`, `onPrimary` | Teal-blue `#0E7490`, `#FFFFFF`: Start, Done, rings, History bars |
 | `choiceSelected`, `onChoiceSelected` | `#18181B`, `#FFFFFF`: selected choice, secondary pill buttons |
 | `cueMarker`, `cueMarkerLine`, `cueMarkerText` | Amber `#F5A524` (fills, with `#0D0D0F` on it), `#D97706` (dashed outlines, chart parts), `#B45309` (text) |
 | `camera`, `onCamera`, `onCameraMuted` | `#121212`, `#FFFFFF`, `#A1A1AA` |
 | `overlayLine` | Bright teal `#3AAFCB` (target guide, landmarks, rep ring, privacy switch on the camera screen) |
-| `overlayReached` | To be chosen in M11: `overlayLine` plus a tick and a thicker stroke (not a colour alone) |
-| `error`, `onError` | To be chosen in V1: not red-for-form; only for saving or loading failures |
+| `overlayReached` | Same as `overlayLine` (`#3AAFCB`); reached is shown by a thicker stroke (5 → 8 px) plus a tick, not a colour (developer's decision, 5 Dec). V1 adds the token and stroke widths; M11 draws it |
+| `error`, `onError` | Near-black `#18181B`, `#FFFFFF`: only for saving or loading failures, told apart by an icon and wording, so the app has no red anywhere (developer's decision, 5 Dec) |
 
-Type: Inter 400/500/600 for all text, Space Grotesk 400 for the big numbers (rep count, summary ring). Headings at weight 500 with tight letter spacing (−0.02 to −0.03 em), no uppercase headings; small uppercase overlines allowed at 12 to 13 pt. Radii: 18 (tiles), 24 (cards), 28 (demonstration frame, large cards); buttons and chips fully rounded. Outlines 1 px; no shadows.
+Type: Inter 400/500/600 for all text, Space Grotesk 400 for the big numbers (rep count, summary ring). Headings at weight 500 with tight letter spacing (−0.02 to −0.03 em), no uppercase headings; small uppercase overlines allowed at 12 to 13 pt. Radii: 18 (tiles), 24 (cards), 28 (demonstration frame, large cards); buttons and chips fully rounded. Outlines 1 px; no shadows. Tappable controls are at least 48 pt tall (44 pt for iOS, 48 for Android, NF-12; the accessibility tests check both).
 
 **Colour roles** (each has a light value; dark values if the direction supports dark mode):
 
@@ -102,7 +102,7 @@ Type: Inter 400/500/600 for all text, Space Grotesk 400 for the big numbers (rep
 | `surface`, `surfaceMuted` | Cards; nested or secondary cards |
 | `ink`, `inkMuted` | Body text; secondary text (must still pass 4.5:1 on `surface`) |
 | `primary`, `onPrimary` | Main buttons, selected state, progress |
-| `primaryContainer`, `onPrimaryContainer` | Set-offer card, selected choice background |
+| `primaryContainer`, `onPrimaryContainer` | Set-offer card. In B3 this is the white surface with ink (the canvas draws the set offer as a white card); the selected choice uses `choiceSelected` |
 | `cueMarker`, `onCueMarker` | Rep row markers and labels for reps with a form cue; never used for errors |
 | `outline` | Card borders, unselected buttons |
 | `camera`, `onCamera` | Live screen ground and privacy cover (`#121212`, M11) and text on it |
@@ -114,9 +114,9 @@ Type: Inter 400/500/600 for all text, Space Grotesk 400 for the big numbers (rep
 
 | Style | Size / weight | Use |
 | --- | --- | --- |
-| `display` | 64–88 / heavy | Live rep count |
+| `display` | 64–88 / heavy (B3: Space Grotesk 400) | Live rep count |
 | `headlineLarge` | 30–34 / heavy | Screen titles |
-| `titleMedium` | 17–20 / bold | Card titles, section headings |
+| `titleMedium` | 17–20 / bold (B3: Inter 500) | Card titles, section headings |
 | `bodyLarge` | 17 / medium | Live cue banner, safety text |
 | `bodyMedium` | 15 / regular | Body text |
 | `labelSmall` | 12–13 / bold, uppercase allowed | Overlines such as "Wall slide · Set 1 of 2" |
@@ -168,7 +168,7 @@ What each screen module takes from this spec, on top of its own "Do" list:
 **Do.**
 1. `lib/app/theme/tokens.dart` (colour roles, type scale, spacing, radii) and `lib/app/theme/app_theme.dart` (`ThemeData` for light, and dark if the direction has it, plus a `ThemeExtension` for roles Material lacks: `cueMarker`, `camera`, `overlayLine`, `overlayReached`). `MaterialApp.router` uses it; `themeMode` follows the system if both themes exist.
 2. Bundle the fonts under `assets/fonts/` and register them in `pubspec.yaml`. Adding font asset files is not a new package dependency; ask the developer before adding any package (for example `google_fonts`, which fetches at runtime and is ruled out by NF-4).
-3. The shared widgets in section 4 that M8 needs first (buttons, `ChoiceGroup`, cards, `SafetyNote`, states, `AppDialog`) in `lib/app/widgets/`. The live and summary widgets (`CueBanner`, `RepCounter`, `RepRow`, `RestTimer`) may come with M9 if V1 gets large; say which in the PR.
+3. The shared widgets in section 4 that M8 needs first (buttons, `ChoiceGroup`, cards, `SafetyNote`, states, `AppDialog`) in `lib/app/widgets/`. The live and summary widgets (`CueBanner`, `RepCounter`, `RepRow`, `RestTimer`) come with M9, with the `RepRow` shape test (developer's decision, 5 Dec).
 4. Restyle the screens that exist today only through the theme (no per-screen rewrites; those come with M8 to M12).
 
 **Do not.** Use red or green for user form states. Hard-code colours in feature widgets. Add a network font loader.
@@ -180,6 +180,21 @@ What each screen module takes from this spec, on top of its own "Do" list:
 - `RepRow`: markers for cued reps differ in more than colour (a test that checks the symbol or shape, not only the colour).
 
 **Done when.** `flutter analyze` and `flutter test` pass; the app runs with the new theme.
+
+**Built (5 Dec, PR #49). Notes for M8 to M12.**
+- **Reading colours.** Every colour is in `lib/app/theme/tokens.dart` (`B3`, `DevColors`). Widgets read `Theme.of(context).colorScheme` or `CoachColors.of(context)`, never `B3.x` directly. The guard `test/architecture/colour_literal_guard_test.dart` fails on any colour literal anywhere in `lib/` outside `tokens.dart`, which is stricter than "Tests" above. Its allow-list is empty: there is no privacy cover yet, so M11 builds it in `camera` from the start.
+- **New colour pairs.** A widget that puts a new text/background or meaningful line/background pair on screen adds it to `contrastPairs` in `tokens.dart`; `test/app/theme/contrast_test.dart` checks it.
+- **Where the Material roles point** (`app_theme.dart`): `secondary` is `choiceSelected` (near-black); `secondaryContainer` is `#E4E4E7` (`FilledButton.tonal`, e.g. Finish on the coaching screen); `outline` is the control border `#8A8A92` and `outlineVariant` the card border `#E4E4E7`; `primaryContainer` is the white surface.
+- **Tap targets.** `Sizes.minTapTarget` is 48 (44 pt for iOS, 48 for Android): `test/support/accessibility.dart` checks both.
+- **`ChoiceGroup`.** Selected = near-black fill plus a tick (the shape cue); a thicker border on a near-black fill cannot be seen, so the tick replaces it. Announced as a selected button in a mutually exclusive group. Stacks into a column at large text (`actionsScrollWithContent`).
+- **`SecondaryButton`.** Near-black filled by default (Do 2 sets); `outlined: true` for the quieter choice (Keep 1 set, Delete all my data). `AppDialog` uses it: the named action near-black, Cancel outlined. There is no red destructive style.
+- **Existing coaching screen until M9/M11** (moved onto roles, layout unchanged): form-cue banner `cueMarker` with `onCueMarker` text; framing and paused prompts a white surface card with ink (the "Paused." wording tells them apart); panels `camera` at 54 % alpha with `onCamera`/`onCameraMuted` text. M9's `CueBanner` replaces these.
+- **Skeleton until M11.** Side colours stay (`DevColors.skeletonLeft` orange, `skeletonRight` light blue) for the mirroring check on device. The FC-4 joint ring is `overlayLine` teal, not amber, because the coached left leg is orange (developer's decision, 5 Dec). `SkeletonPainter` takes a `SkeletonPalette` (`CoachColors.of(context).skeleton`); M11 restyles it to the B3 look (white skeleton, teal landmarks) and can then reconsider the ring.
+- **Dev-only colours.** The pose spike, DEBUG THRESHOLDS banner and recording mode use `DevColors` through `CoachColors.dev`. The recording status bar's idle text is now dark on orange (white on it was 2.2:1).
+- **Fonts.** Only Inter 400/500/600 and Space Grotesk 400 are bundled. `FontWeight.bold` (700, still used for the coaching screen's count and some recording text) falls back to 600 or a synthetic bold; new code uses the theme's text styles, which stay within 400 to 600. Licence credit: `fontLicenceStatement` in About.
+- **Not yet built from section 4:** `DemonstrationFrame` (M12), `LiveTopBar` (M9, M11), `TargetGuidePainter` styling (M11), `HistoryChart` (M10), and the M9 widgets above. The B3 canvas draws un-cued `RepRow` markers as near-black filled pills with the rep number and cued ones as dashed `cueMarkerLine` outlines with `cueMarkerText` numbers; the canvas legend's "lines #0E7490" for amber is a typo, and the tokens here win.
+- **`CoachColors.of`** falls back to the B3 values when a theme has no extension (bare `MaterialApp` in widget tests). The app always sets it through `buildAppTheme()`.
+- **Device check still open** (developer): fonts render, the coaching screen's amber cue banner and teal ring are readable, VoiceOver on the shared widgets (not on any screen until M8), the largest text size on existing screens.
 
 **Device check (developer).** Fonts render on the iPhone; light (and dark, if any) look right; VoiceOver reads the shared widgets correctly; the largest text size does not break the home or exercise screens.
 

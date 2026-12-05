@@ -261,8 +261,8 @@ enum OtherSide {
 }
 
 /// One exercise as the user did it from its exercise screen: one History
-/// entry with 1 to [SetProgression.maxSets] sets (D40, D43(e)). Replaces
-/// the programme session ([SessionRecord]) once the old flow is removed
+/// entry with 1 to [SetProgression.maxSets] sets (D40, D43(e)). Replaced
+/// the programme session ([SessionRecord]) when the old flow was removed
 /// (M8).
 ///
 /// Holds no landmarks or frames (NF-4).

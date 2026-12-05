@@ -3,9 +3,9 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../features/history/exercise_history_repository.dart';
 
-/// [ExerciseHistoryRepository] on the tables of `SqliteUserDataStore`
-/// schema 7 (D40, D43(e)), in the same database, so delete-all clears it
-/// with everything else (HE-3).
+/// [ExerciseHistoryRepository] on the exercise tables of
+/// `SqliteUserDataStore` (D40, D43(e); added in schema 7), in the same
+/// database, so delete-all clears it with everything else (HE-3).
 ///
 /// Holds numbers per set and per rep only: no frames or landmarks (NF-4).
 final class SqliteExerciseHistory implements ExerciseHistoryRepository {

@@ -262,58 +262,9 @@ void main() {
 }
 
 /// The in-memory store, but delete-all fails with an [Exception], as a
-/// database error does. The old programme and session methods only
-/// delegate; they go with the old storage in M8's second PR.
+/// database error does.
 final class _FailingDelete implements UserDataStore {
   final _inner = InMemoryUserDataStore();
-
-  @override
-  Future<int> startSession({
-    required String programmeId,
-    required DateTime startedAt,
-  }) => _inner.startSession(programmeId: programmeId, startedAt: startedAt);
-
-  @override
-  Future<void> addSet(int sessionId, CompletedSet set) =>
-      _inner.addSet(sessionId, set);
-
-  @override
-  Future<void> addOtherSide(int sessionId, SelfReportedSide other) =>
-      _inner.addOtherSide(sessionId, other);
-
-  @override
-  Future<void> markCompleted(int sessionId) => _inner.markCompleted(sessionId);
-
-  @override
-  Future<void> finishSession(int sessionId, DateTime at) =>
-      _inner.finishSession(sessionId, at);
-
-  @override
-  Future<void> rateSession(int sessionId, FeelRating rating) =>
-      _inner.rateSession(sessionId, rating);
-
-  @override
-  Future<SetLevel> setLevel(String programmeId) => _inner.setLevel(programmeId);
-
-  @override
-  Future<void> saveSetLevel(String programmeId, SetLevel level) =>
-      _inner.saveSetLevel(programmeId, level);
-
-  @override
-  Future<List<SessionRecord>> sessions() => _inner.sessions();
-
-  @override
-  Future<SessionRecord?> latestSession() => _inner.latestSession();
-
-  @override
-  Future<void> saveProgramme(SavedProgramme programme) =>
-      _inner.saveProgramme(programme);
-
-  @override
-  Future<SavedProgramme?> latestProgramme() => _inner.latestProgramme();
-
-  @override
-  Future<SavedProgramme?> programme(String id) => _inner.programme(id);
 
   @override
   ExerciseHistoryRepository get exerciseHistory => _inner.exerciseHistory;

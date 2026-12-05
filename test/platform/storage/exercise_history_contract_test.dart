@@ -1,6 +1,6 @@
 /// One contract for every [ExerciseHistoryRepository] (D24): the in-memory
 /// fake inside [InMemoryUserDataStore] and the SQLite tables of
-/// [SqliteUserDataStore] schema 7, so the fake cannot drift from the real
+/// [SqliteUserDataStore], so the fake cannot drift from the real
 /// thing.
 ///
 /// Covers M6: exercise entries (D40, D43(e), HE-1), their sets with rep
@@ -550,8 +550,7 @@ void _sqliteOnly() {
           as int;
 
   test('a version-6 database is upgraded: the posture tables and their rows '
-      'are gone, the exercise history is empty and works, and the old '
-      'sessions stay until M8', () async {
+      'are gone, and the exercise history is empty and works', () async {
     final old = await databaseFactoryFfi.openDatabase(
       path,
       options: OpenDatabaseOptions(
@@ -597,11 +596,10 @@ void _sqliteOnly() {
       (await store.exerciseHistory.latestFinishedEntry('wall_slide'))!.id,
       id,
     );
-    expect((await store.sessions()).single.programmeId, 'p1');
     await store.close();
 
     final db = await databaseFactoryFfi.openDatabase(path);
-    expect(await db.getVersion(), 7);
+    expect(await db.getVersion(), SqliteUserDataStore.schemaVersion);
     final tables = {
       for (final t in await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'table'",

@@ -15,7 +15,6 @@ final deleteAllDataProvider = Provider<Future<void> Function()>(
       ref.read(userDataStoreProvider),
       ref.read(settingsRepositoryProvider),
     );
-    ref.read(storedAtStartProvider.notifier).clear();
     ref.invalidate(exerciseEntriesProvider);
     ref.invalidate(exerciseSetLevelProvider);
     ref.invalidate(exerciseSetOfferProvider);

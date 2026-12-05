@@ -5,6 +5,7 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/features/history/exercise_history_repository.dart';
 import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
@@ -452,6 +453,9 @@ final class _SlowStart implements UserDataStore {
 
   @override
   Future<SavedProgramme?> programme(String id) => _inner.programme(id);
+
+  @override
+  ExerciseHistoryRepository get exerciseHistory => _inner.exerciseHistory;
 
   @override
   Future<void> deleteAll() => _inner.deleteAll();

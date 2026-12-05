@@ -353,6 +353,12 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 - The demonstration slot (M12) is a comment in `exercise_screen.dart` between the setup steps and the learn note; nothing is drawn there yet.
 - Home says so when the database could not be opened (`StoredAtStart.notSaved`); `main.dart` no longer reads the old programme or session.
 
+**Built in PR 2 (notes for M9 to M12).**
+- `UserDataStore` is `exerciseHistory` plus `deleteAll`; the repository methods stay on `ExerciseHistoryRepository` (`exerciseHistoryRepositoryProvider`). There is no programme or session storage left in the app.
+- Schema 8 (`SqliteUserDataStore.schemaVersion`): migration 8 drops the old tables; `SqliteUserDataStore.tables` lists the exercise tables only. A new table needs a migration 9 and an entry in `tables` (the schema test compares them).
+- `storedAtStartProvider` is a plain `Provider<StoredAtStart>` (only `notSaved`); delete-all no longer touches it.
+- `coach_core` still has `SavedProgramme`, `SessionRecord` and `sessionSetsToOffer`/`sessionAnswerOffer`, unused by the app; they stay while the rule engine does (D43(c)).
+
 ---
 
 ## M9 Coaching run: sets, rest, set summary, saving

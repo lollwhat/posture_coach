@@ -27,8 +27,9 @@ abstract final class SetProgression {
 /// the user last answered.
 ///
 /// Stored per exercise ([setsToOffer], [answerOffer]): each exercise starts
-/// at [SetProgression.startingSets]. The old flow still stores it per
-/// programme, keyed by session ([sessionSetsToOffer], until M8).
+/// at [SetProgression.startingSets]. The session-keyed variant of the old
+/// flow ([sessionSetsToOffer]) is no longer used by the app since M8; it
+/// stays with the rule engine (D43(c)).
 final class SetLevel {
   /// Throws [ArgumentError] if [sets] is outside 1 to
   /// [SetProgression.maxSets].

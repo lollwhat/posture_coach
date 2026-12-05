@@ -15,6 +15,7 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
   static const _disclaimer = 'onboarding.disclaimerAccepted';
   static const _adult = 'onboarding.adultConfirmed';
   static const _privacy = 'onboarding.privacyAcknowledged';
+  static const _privacyMode = 'coaching.privacyMode';
 
   final SharedPreferences _prefs;
 
@@ -30,6 +31,14 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
     await _prefs.setBool(_disclaimer, record.disclaimerAccepted);
     await _prefs.setBool(_adult, record.adultConfirmed);
     await _prefs.setBool(_privacy, record.privacyAcknowledged);
+  }
+
+  @override
+  Future<bool> loadPrivacyMode() async => _prefs.getBool(_privacyMode) ?? false;
+
+  @override
+  Future<void> savePrivacyMode(bool on) async {
+    await _prefs.setBool(_privacyMode, on);
   }
 
   /// Removes every key the app stored, not only the ones above, so a

@@ -9,8 +9,14 @@ abstract interface class SettingsRepository {
 
   Future<void> saveOnboarding(OnboardingRecord record);
 
+  /// Whether privacy mode is on (D43(h)): the user's last choice, off
+  /// until they choose it.
+  Future<bool> loadPrivacyMode();
+
+  Future<void> savePrivacyMode(bool on);
+
   /// Removes every stored setting (HE-3). Loading afterwards gives the
-  /// empty record.
+  /// empty record and privacy mode off.
   Future<void> clear();
 }
 
@@ -21,6 +27,7 @@ final class InMemorySettingsRepository implements SettingsRepository {
   InMemorySettingsRepository([this._onboarding = const OnboardingRecord()]);
 
   OnboardingRecord _onboarding;
+  var _privacyMode = false;
 
   @override
   Future<OnboardingRecord> loadOnboarding() async => _onboarding;
@@ -31,7 +38,16 @@ final class InMemorySettingsRepository implements SettingsRepository {
   }
 
   @override
+  Future<bool> loadPrivacyMode() async => _privacyMode;
+
+  @override
+  Future<void> savePrivacyMode(bool on) async {
+    _privacyMode = on;
+  }
+
+  @override
   Future<void> clear() async {
     _onboarding = const OnboardingRecord();
+    _privacyMode = false;
   }
 }

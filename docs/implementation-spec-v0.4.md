@@ -252,6 +252,13 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
   - `entries()` lists unfinished entries too (newest first by start, then id); `latestFinishedEntry` orders by finish time, then id.
   - Privacy mode is `SettingsRepository.loadPrivacyMode` / `savePrivacyMode`, key `coaching.privacyMode`. No provider for it yet (M11).
   - New providers: `exerciseHistoryRepositoryProvider`, `exerciseEntriesProvider` (invalidated by delete-all).
+- Review fixes (fyp-reviewer, #47):
+  - `exercise_set_levels.offer_answered_after` has no foreign key, so removing an entry can never reset a level. `saveSetLevel` checks the id in code. A test asserts the table has no foreign key.
+  - Reads select entry ids with a subquery, not one bound variable per entry. Older Android SQLite allows only 999 bound variables, so History would have broken after about 1,000 runs (NF-12).
+- Known, left as is:
+  - After `deleteAll`, SQLite starts entry ids from 1 again (plain `INTEGER PRIMARY KEY`); the fake keeps counting. Harmless while nothing holds an id across a delete.
+  - The two restart tests `return` early for the fake, so they report as passed rather than skipped (same pattern as the old contract file).
+  - No test covers `deleteAllDataProvider` invalidating `exerciseEntriesProvider` (see M10 "From M6").
 
 ---
 
@@ -303,6 +310,12 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Tests.** Rewrite `router_test.dart` for the new rules (including an unknown exercise id and a placeholder content build). App flow test: first launch → disclaimer → home → expand a card → exercise screen → Start reaches the coaching route. Set offer shown and answered on the exercise screen. Accessibility checks on the disclaimer, home and exercise screens. Update `test/support/test_content.dart` for the new content.
 
+**From M6 (#47).** M6 landed additively (developer's decision), so the old storage removal is M8's:
+- Remove `ProgrammeRepository`, `SessionRepository`, `InMemoryUserDataStore`'s programme and session parts, `SqliteUserDataStore`'s programme and session methods, and `programmeRepositoryProvider`, `sessionRepositoryProvider`, `historyProvider` and the programme/session fields of `StoredAtStart`. `UserDataStore` keeps `exerciseHistory` and `deleteAll` (the repository's methods may then move onto it, or stay where they are).
+- Add migration 8 that drops the old tables, children first: `set_levels`, `self_reported_sides`, `form_events`, `reps`, `exercise_results`, `sessions`, `programmes` (the D43(f) reset). Remove them from `SqliteUserDataStore.tables`. Add an upgrade test from schema 7 (old rows gone; exercise entries and set levels kept). The old upgrade tests in `user_data_store_contract_test.dart` (version 1, 3 and 4) read sessions, so they go with the old API; keep "schema version is the number of migrations" and the delete-all file check, rewritten for the exercise tables.
+- Remove `OnboardingRecord.adultConfirmed` and its key `onboarding.adultConfirmed` in `SharedPreferencesSettingsRepository`; `isComplete` becomes `disclaimerAccepted`. A stored key from an older install is harmless (never read, and cleared by delete-all).
+- Three test fakes implement `UserDataStore` (`_SlowStart` in `set_progression_flow_test.dart`; `_FlakyAddSet` and `_FailingSessions` in `history_flow_test.dart`). They go or change with those tests.
+
 **Done when.** `flutter analyze` and `flutter test` pass, except the coaching-run tests that M9 rewrites; list those in the PR. Update requirements: ON-1 (new text), ON-2 removed (done), HE-2 (learn notes), and add rows for the home and exercise screens (new IDs agreed with the developer).
 
 **Device check (developer).** First launch on the iPhone shows the disclaimer; home cards expand and collapse; VoiceOver reads the cards in order.
@@ -333,6 +346,14 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Tests.** Widget tests with the existing fakes: 1-set run saves one entry with one set; 2-set run shows rest then set 2 and saves one entry with two sets; split squat Done and Skip still recorded as now; rating stored; pain note shown; rep row shows one marker per rep, cued reps marked and listed with their labels, and the total line; a failed save keeps the summary. Accessibility checks on the summary and rest screens.
 
+**From M6 (#47).** Storage is `ref.watch(exerciseHistoryRepositoryProvider)` (`ExerciseHistoryRepository`):
+- Call `startEntry(firstSet)` when the first set ends (for the split squat, when the left side ends, as now); it returns the entry id. The entry's start time is that set's `startedAt`. Nothing is stored before then, so a run left during the first set leaves no entry (developer's decision).
+- The second set: `addSet(entryId, set)`. It throws on a finished entry, a third set or another exercise's set.
+- Done or Skip on the right side: `addOtherSide(entryId, side)` on the last set; also allowed after `finishEntry`.
+- End of the run: `finishEntry(entryId, at)`, once only (a second call throws). Rating: `rateEntry(entryId, rating)`, before or after finishing.
+- Offer: `setsToOffer(exerciseId:, level: await setLevel(id), lastEntry: await latestFinishedEntry(id))`; after the answer, `saveSetLevel(id, answerOffer(..., entryId:))`.
+- Do not keep an entry id across delete-all: SQLite reuses ids after it.
+
 **Done when.** `flutter test` passes. Requirements: FC-7 (summary), RE-6 (per exercise), HE-1 (entries) updated.
 
 **Device check (developer).** A full 1-set and 2-set run of each exercise on the iPhone; the rest countdown; the rep row matches the reps done and the cues heard; History shows one entry per run.
@@ -353,6 +374,8 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 3. The chart's wording describes form only ("8 of 10 reps without a form cue"), never posture or improvement claims.
 
 **Tests.** Widget tests: empty state; one exercise with several entries shows the chart and list in order; two exercises in catalogue order; delete all empties it. Accessibility: the chart has a text alternative for screen readers.
+
+**From M6 (#47).** Read entries from `exerciseEntriesProvider` (newest first by start time). It includes **unfinished** entries (`finishedAt` null: the app closed or the user left after at least one set); decide with the developer whether History shows them and how. Delete-all already invalidates this provider, but no test covers that yet: add one in the rewritten history flow test.
 
 **Done when.** `flutter test` passes; `test/app/history_flow_test.dart` rewritten for entries.
 
@@ -376,6 +399,8 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 **From M1.** `FramingCheck.upsideDown` exists, but `CoachingController._onFrame` maps framing to `FramingProblem` from `wrongSide` and `missing` only, so an upside-down phone shows "Hold still, starting…" today. Add an upside-down problem there (it has every required joint, so it must be checked before the `none` case). Coaching pauses at once on upside down mid-set, so the prompt should also show while paused. Add the prompt check to the two tests in `coaching_screen_test.dart` group "upside-down phone (PP-2, M1)".
 
 **Tests.** Widget tests: toggle shows and hides the cover and persists across a new coaching run; the overlay painter receives the guide (painter unit test with a fake canvas or golden, your choice, say which); the upside-down prompt appears from a fake pose source.
+
+**From M6 (#47).** The privacy-mode choice is stored: `SettingsRepository.loadPrivacyMode()` / `savePrivacyMode(bool)` (key `coaching.privacyMode`), off by default, reset by delete-all. There is no provider for it yet; add one here.
 
 **Done when.** `flutter test` passes; the NF-4 guard still passes.
 

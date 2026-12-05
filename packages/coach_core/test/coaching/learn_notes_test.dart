@@ -16,15 +16,17 @@ void main() {
       json['learn']! as Map<String, Object?>;
 
   group('shipped learn notes', () {
-    test('every shipped exercise has a learn note with non-empty works, feel '
-        'and at least one mistake, provisional and sourced', () async {
+    test('every shipped exercise has a learn note with at least one body '
+        'part worked and one mistake, provisional and sourced', () async {
       final table = await loadShipped();
       expect(table.exercises.keys, containsAll(['wall_slide', 'split_squat']));
       for (final e in table.exercises.values) {
         final learn = e.learn;
         expect(learn, isNotNull, reason: e.id);
-        expect(learn!.works.trim(), isNotEmpty, reason: e.id);
-        expect(learn.feel.trim(), isNotEmpty, reason: e.id);
+        expect(learn!.works, isNotEmpty, reason: e.id);
+        for (final w in learn.works) {
+          expect(w.trim(), isNotEmpty, reason: e.id);
+        }
         expect(learn.mistakes, isNotEmpty, reason: e.id);
         for (final m in learn.mistakes) {
           expect(m.text.trim(), isNotEmpty, reason: '${e.id}.${m.ruleId}');
@@ -38,11 +40,8 @@ void main() {
       final table = await loadShipped();
       for (final e in table.exercises.values) {
         expect(
-          e.learn!.feel,
-          contains(
-            'If it causes pain, stop and speak to a health '
-            'professional.',
-          ),
+          e.learn!.stop,
+          'If it causes pain, stop and speak to a health professional.',
           reason: e.id,
         );
       }
@@ -81,9 +80,9 @@ void main() {
       expect(() => ExerciseDefinition.fromJson(json), throwsFormatException);
     });
 
-    test('blank or missing works, feel, mistake text, status or source is '
+    test('blank or missing works, mistake text, stop, status or source is '
         'rejected', () {
-      for (final key in ['works', 'feel', 'source']) {
+      for (final key in ['stop', 'source']) {
         final blank = shippedJson('split_squat');
         learnOf(blank)[key] = ' ';
         expect(
@@ -92,7 +91,7 @@ void main() {
           reason: 'blank $key',
         );
       }
-      for (final key in ['works', 'feel', 'mistakes', 'status', 'source']) {
+      for (final key in ['works', 'mistakes', 'stop', 'status', 'source']) {
         final missing = shippedJson('split_squat');
         learnOf(missing).remove(key);
         expect(
@@ -109,6 +108,23 @@ void main() {
         () => ExerciseDefinition.fromJson(blankText),
         throwsFormatException,
       );
+    });
+
+    test('works must be a non-empty list of non-blank phrases', () {
+      for (final works in <Object>[
+        <String>[],
+        ['Buttocks (glutes)', '  '],
+        'Buttocks (glutes)',
+        [3],
+      ]) {
+        final json = shippedJson('split_squat');
+        learnOf(json)['works'] = works;
+        expect(
+          () => ExerciseDefinition.fromJson(json),
+          throwsFormatException,
+          reason: '$works',
+        );
+      }
     });
 
     test('learn must be a map; an exercise without one still parses', () {

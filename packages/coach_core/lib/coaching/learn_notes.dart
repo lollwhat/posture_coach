@@ -1,19 +1,27 @@
 import '../rules/content_status.dart';
 import 'json_read.dart';
 
-/// A short "learn" note for one exercise (D42, HE-2): what it works, what the
-/// user may feel, and the mistakes the live cues watch for.
+/// A short "learn" note for one exercise (D42, HE-2): the body parts it
+/// works, the mistakes the live cues watch for, and the stop advice (D30).
+/// Kept to short phrases (developer's choice, 5 Dec).
 ///
 /// Wording rules (NF-6, D32): say what the exercise trains, never that it
 /// changes posture or treats anything.
 final class LearnNotes {
   LearnNotes({
-    required this.works,
-    required this.feel,
+    required List<String> works,
     required List<LearnMistake> mistakes,
+    required this.stop,
     required this.status,
     required this.source,
-  }) : mistakes = List.unmodifiable(mistakes) {
+  }) : works = List.unmodifiable(works),
+       mistakes = List.unmodifiable(mistakes) {
+    if (this.works.isEmpty) {
+      throw const FormatException('Learn notes: "works" is empty');
+    }
+    if (this.works.any((w) => w.trim().isEmpty)) {
+      throw const FormatException('Learn notes: a "works" entry is blank');
+    }
     final rules = <String>{};
     for (final m in this.mistakes) {
       if (!rules.add(m.ruleId)) {
@@ -26,26 +34,28 @@ final class LearnNotes {
   factory LearnNotes.fromJson(Map<String, Object?> json) {
     const type = 'Learn notes';
     return LearnNotes(
-      works: readText(json, 'works', type),
-      feel: readText(json, 'feel', type),
+      works: readStrings(json, 'works', type),
       mistakes: [
         for (final m in readMaps(json, 'mistakes', type))
           LearnMistake.fromJson(m),
       ],
+      stop: readText(json, 'stop', type),
       status: ContentStatus.fromName(readString(json, 'status', type)),
       source: readText(json, 'source', type),
     );
   }
 
-  /// What the exercise works, in plain words.
-  final String works;
-
-  /// What the user may feel while doing it, with the stop advice (D30).
-  final String feel;
+  /// The body parts it works, each a short phrase naming the area and the
+  /// muscle, e.g. "Buttocks (glutes)". Never empty. Unmodifiable.
+  final List<String> works;
 
   /// The mistakes the cues watch for, one per enabled form rule, in data
   /// order. Unmodifiable.
   final List<LearnMistake> mistakes;
+
+  /// The stop-and-see-a-professional advice if it causes pain (D30). Must
+  /// not be removed or weakened (CLAUDE.md hard rule).
+  final String stop;
 
   /// Review status of the wording (D19, D21).
   final ContentStatus status;
@@ -67,6 +77,6 @@ final class LearnMistake {
   /// The id of the enabled form rule that watches for this mistake.
   final String ruleId;
 
-  /// The note shown to the user.
+  /// The mistake in a few words, e.g. "Uneven elbows".
   final String text;
 }

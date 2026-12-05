@@ -204,4 +204,4 @@ What each screen module takes from this spec, on top of its own "Do" list:
 - Dark mode: B3 is light only for now. Whether to add B2 as a dark theme that follows the system, and when.
 - App name and icon on the home screen (the mockups say "Posture Coach"; the copy guard must still pass).
 - Whether V1 includes the live and summary widgets or leaves them to M9.
-- Requirement ID for the visual design (for example a new NF row), agreed with the developer.
+- ~~Requirement ID for the visual design~~ Decided: NF-14 in `docs/requirements.md` (D46, 5 Dec).

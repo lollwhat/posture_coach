@@ -217,7 +217,7 @@ Red-flag questions and their wording are drafted by the developer from published
 | RE-3 | Store rules and exercise content as data, separate from code | M | Adding an exercise needs no change to engine code |
 | RE-4 | Respect session time available | S | Programme duration does not exceed the user's stated time |
 | RE-5 | Version the rule table and record the version used for each programme | S | Programme record holds a rule-table version |
-| RE-6 | Start every exercise at 1 set and offer 2 sets after a session rated Too easy or About right (D30) | S | A new programme has 1 set per exercise; after such a rating the next session offers 2 sets, and after Too hard it stays at 1 (unit tested) |
+| RE-6 | *(Amended by D40, D43(e).)* Start every exercise at 1 set and offer 2 sets after a run of that exercise rated Too easy or About right (D30) | S | Every exercise starts at 1 set; after such a rating the next run of that exercise offers 2 sets, and after Too hard it stays at 1 (unit tested) |
 
 ### 5.4 Camera setup and pose pipeline (PP)
 
@@ -247,9 +247,9 @@ Red-flag questions and their wording are drafted by the developer from published
 
 | ID | Requirement | Pri | Acceptance criterion |
 | --- | --- | --- | --- |
-| HE-1 | Save each session: date, exercises, sets, reps, holds, form errors | M | Completed session appears in history after app restart |
+| HE-1 | *(Amended by D43(e), M8.)* Save each exercise done as its own entry: exercise, date, sets, reps, holds, form errors, the self-reported other side (D29) and the feel rating | M | A finished exercise entry appears in history after app restart |
 | HE-2 | Show instructions and a "why this exercise" note for every exercise | M | Each exercise in content has both fields filled |
-| HE-3 | Let the user delete all their data | M | After deletion, history and intake are empty |
+| HE-3 | Let the user delete all their data | M | *(Amended by D40, M8.)* After deletion, history, set levels and settings are empty, and the disclaimer shows again |
 | HE-4 | Export a session or weekly summary as a shareable file | C | File opens on another device and lists sessions and flagged errors |
 | HE-5 | *(Cut again by D39, 3 Dec: O6 failed.)* Posture check (D31, reinstated; was cut by D23): a side-view check of head and shoulder position, averaged over 3 captures, compared only with the user's own earlier checks; a trend view only if the multi-day repeatability run passes, otherwise a snapshot | C | Two checks show a trend line (or, if the run fails, the latest snapshot); wording makes no diagnostic claim and names no cause |
 

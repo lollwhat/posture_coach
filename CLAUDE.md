@@ -23,11 +23,13 @@ packages/coach_core/   # pure Dart: NO Flutter, NO plugin imports
   lib/pose/            # PoseFrame, Landmark, Joint, smoothing
   lib/geometry/        # angles, distances
   lib/coaching/        # rep state machines, form rule evaluation, CoachingSession
-  lib/rules/           # programme rule engine (intake → programme)
-  lib/posture/         # posture check measures, captures, repeatability (D31)
+  lib/content/         # home catalogue and content gate
+  lib/history/         # exercise entries and set records
+  lib/rules/           # set progression (D30); old programme rule engine, unused by the app, kept until "Not sure where to start?" is decided (D43(c))
+  lib/demo/, lib/fixtures/, lib/evaluation/, lib/timing/   # demonstration clips, landmark fixtures, evaluation and timing (dev and tests)
 lib/                   # Flutter app
-  app/                 # router (go_router), theme, root providers
-  features/            # intake/, programme/, coaching/, history/, posture_spike/ (dev only) (UI + Riverpod providers)
+  app/                 # router (go_router), theme, shared widgets, root providers
+  features/            # onboarding/, home/, exercise/, coaching/, history/, about/, recording/ (dev only) (UI + Riverpod providers)
   platform/            # camera, ML Kit adapter, TTS, storage implementations
 ```
 

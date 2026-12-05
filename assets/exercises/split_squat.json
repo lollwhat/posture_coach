@@ -111,5 +111,20 @@
     "lower_further_again": "Wait. Back knee lower, if it's comfortable.",
     "thats_it": "That's it.",
     "keep_chest_tall": "Keep your chest tall."
+  },
+  "learn": {
+    "works": [
+      "Front of your thighs (quadriceps)",
+      "Buttocks (glutes)"
+    ],
+    "mistakes": [
+      {
+        "rule": "partial_depth",
+        "text": "Shallow reps"
+      }
+    ],
+    "stop": "If it causes pain, stop and speak to a health professional.",
+    "status": "provisional",
+    "source": "Works: Knoll et al. 2019, Int J Exerc Sci 12:950-959 (doi:10.70252/avxz2000): 17 active women, the traditional split squat gave higher vastus lateralis, vastus medialis and rectus femoris activity than a single-leg squat variation. Mausehund et al. 2019, J Strength Cond Res 33(Suppl 1):S85-S94 (doi:10.1519/jsc.0000000000002617): 11 strength-trained adults, loaded split squat, similar gluteus maximus and quadriceps stimulus to other unilateral squats. Neto et al. 2020 [28] (exercise-evidence section 4): split squat in the very high band for gluteus maximus. Hamstrings left out: their activity was reported only under a barbell load (Mausehund). Mistake: the one enabled form rule (partial_depth), labelled as in the history label and cue (\"shallow\"); trunk_lean cannot be measured from the side (D26). The right side is self-paced with no cue (D29). Short phrases are the developer's choice (5 Dec). Stop advice as D30. No posture or treatment claim (NF-6, D32). No physiotherapist review (D21)."
   }
 }

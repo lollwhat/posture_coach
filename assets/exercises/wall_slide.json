@@ -113,5 +113,19 @@
     "keep_elbows_level_again": "Wait. Keep your elbows level.",
     "thats_it": "That's it.",
     "slide_higher": "Slide your arms a little higher, if it feels comfortable."
+  },
+  "learn": {
+    "works": [
+      "Shoulder blades, mainly the serratus anterior along the sides of your ribs"
+    ],
+    "mistakes": [
+      {
+        "rule": "uneven_elbow_height",
+        "text": "Uneven elbows"
+      }
+    ],
+    "stop": "If it causes pain, stop and speak to a health professional.",
+    "status": "provisional",
+    "source": "Works: docs/content/exercise-evidence.md section 3. Hardwick et al. 2006 [20]: serratus anterior activity rises with arm elevation in the wall slide. Uysal et al. 2022 [21] (doi:10.4085/1062-6050-0305.21): plain wall slide, serratus anterior 32% MVIC against about 11-12% for the lower and upper trapezius, and low middle deltoid activity; so the note names the shoulder blade muscles, not the shoulders in general. Mistake: the one enabled form rule (uneven_elbow_height); partial_range is disabled, so range is not mentioned. Short phrases are the developer's choice (5 Dec). Stop advice as D30. No posture or treatment claim (NF-6, D32). No physiotherapist review (D21)."
   }
 }

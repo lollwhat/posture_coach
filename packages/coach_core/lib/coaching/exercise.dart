@@ -2,6 +2,7 @@ import '../fixtures/recording_script.dart';
 import '../pose/joint.dart';
 import 'form_rule.dart';
 import 'json_read.dart';
+import 'learn_notes.dart';
 import 'measurement.dart';
 import 'movement.dart';
 
@@ -17,6 +18,7 @@ final class ExerciseDefinition {
     List<FormRule> rules = const [],
     Map<String, String> cues = const {},
     Map<String, String> historyLabels = const {},
+    this.learn,
   }) : name = name ?? id,
        setup = setup ?? SetupGuide(),
        rules = List.unmodifiable(rules),
@@ -29,6 +31,15 @@ final class ExerciseDefinition {
       if (!this.rules.any((r) => r.id == ruleId)) {
         throw FormatException(
           'Exercise $id: history label for unknown rule "$ruleId"',
+        );
+      }
+    }
+    for (final m in learn?.mistakes ?? const <LearnMistake>[]) {
+      // Whether the rule is enabled is checked where the note is shown
+      // (HomeContent), so variants with a rule switched off still parse.
+      if (!this.rules.any((r) => r.id == m.ruleId)) {
+        throw FormatException(
+          'Exercise $id: learn note for unknown rule "${m.ruleId}"',
         );
       }
     }
@@ -135,6 +146,11 @@ final class ExerciseDefinition {
       ],
       cues: cues,
       historyLabels: historyLabels,
+      learn: switch (json['learn']) {
+        null => null,
+        final Map<String, Object?> m => LearnNotes.fromJson(m),
+        _ => throw const FormatException('Exercise: "learn" must be a map'),
+      },
     );
   }
 
@@ -161,6 +177,10 @@ final class ExerciseDefinition {
   /// Short labels for the history list, by rule id (HE-1). A rule without
   /// one shows [fallbackHistoryLabel] in history.
   final Map<String, String> historyLabels;
+
+  /// The exercise's learn note (D42, HE-2), or null when the data has none.
+  /// Every exercise on the home screen must have one ([HomeContent]).
+  final LearnNotes? learn;
 
   /// Whether a session needs a near side from setup.
   bool get needsNearSide => cameraView == CameraView.side;

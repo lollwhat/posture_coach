@@ -39,15 +39,14 @@ void main() {
     return container.read(homeContentGateProvider.future);
   }
 
-  test('the shipped content loads without the intake questionnaire', () async {
+  test('the shipped content loads', () async {
     final read = <String>[];
     final content = await loadHomeContent(reader(read));
     expect(
       [for (final p in content.home.bodyParts) p.label],
       ['Shoulders and upper back', 'Hips and legs'],
     );
-    expect(read, isNot(contains(endsWith('intake_questions.json'))));
-    expect(read, containsAll([homePath, programmeRulesPath]));
+    expect(read, containsAll([homePath, exerciseCataloguePath]));
   });
 
   test(
@@ -97,7 +96,7 @@ void main() {
     ];
     for (final overrides in <Map<String, String?>>[
       {homePath: null},
-      {programmeRulesPath: null},
+      {exerciseCataloguePath: null},
       {'assets/exercises/split_squat.json': null},
       {homePath: '{not json'},
       {homePath: jsonEncode(unknown)},

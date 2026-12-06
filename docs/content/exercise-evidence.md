@@ -167,7 +167,7 @@ Checked on 26 Nov in `assets/` and `lib/`:
 
 - Onboarding: "It does not diagnose, treat or assess any condition" (`lib/features/onboarding/onboarding_screens.dart`).
 - Programme screen: "This is general exercise guidance based on your answers, not medical advice. It is not a diagnosis or treatment." (`lib/features/programme/programme_screen.dart`).
-- Programme reasons: "Because you said your shoulders and upper back are a concern." and "Because you said your hips are a concern." (`assets/programme/programme_rules.json`).
+- Programme reasons: "Because you said your shoulders and upper back are a concern." and "Because you said your hips are a concern." (`assets/programme/programme_rules.json`; removed with the programme rule engine, D47, still at tag `programme-engine-final`).
 - No string claims the exercises improve, correct or fix posture. **The current copy makes no improvement or cure claim.**
 
 Two suggestions, neither made here:

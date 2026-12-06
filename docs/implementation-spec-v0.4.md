@@ -292,7 +292,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 **Decided (developer, 5 Dec; M7, #48).**
 - Home catalogue at `assets/programme/home.json` (version, status, source, `bodyParts` with `id`, `label`, `exercises`). Parsed by `HomeCatalogue` in `coach_core` (`content/home_content.dart`). `HomeContent` loads it with the programme catalogue and the exercise table and refuses, at load: an exercise missing from the programme catalogue, one with no coaching file (D16), one with no learn note, and a learn note naming a disabled rule. Also rejected: no body parts, a repeated body part, an exercise on two cards, an empty body part, a missing or blank label, a non-snake_case id.
 - Content gate **additive**, as in M6: `loadHomeContent` and `homeContentGateProvider` (`lib/features/home/home_content.dart`) read `home.json`, `programme_rules.json` and the exercise files, **not** `intake_questions.json` (`ProgrammeRuleTable` parses on its own; only the rule engine needs the questionnaire). Placeholder content is refused in release and profile builds (home file, catalogue or any learn note), a load failure is a hard stop. The intake gate (`contentGateProvider`) stays until **M8** switches to the new gate and removes it. `AssetReader`, `assetReaderProvider` and `allowPlaceholderContentProvider` moved to `lib/app/content_assets.dart`; `programme_content.dart` re-exports them until M8.
-- Red-flag questions stay in `intake_questions.json` for now; decide with "Not sure where to start?" (the questionnaire parser requires them and the kept rule engine needs the questionnaire).
+- Red-flag questions stay in `intake_questions.json` for now; decide with "Not sure where to start?" (the questionnaire parser requires them and the kept rule engine needs the questionnaire). *Later: removed with the engine, D47.*
 - Learn notes: a `learn` object in each exercise file with `works` (a list of short phrases: body part and muscle), `mistakes` (`rule`, short `text`), `stop` (D30 advice), `status`, `source`. Developer's choice (5 Dec, after a first draft with sentences and a "what you may feel" part): short phrases only, no "feel" part. Wall slide works "Shoulder blades, mainly the serratus anterior along the sides of your ribs" (EMG: serratus anterior is the main muscle; trapezius and deltoid low, so not "shoulders" in general); split squat "Front of your thighs (quadriceps)" and "Buttocks (glutes)" (Knoll et al. 2019, Mausehund et al. 2019, Neto et al. 2020; sources in each `source`). Mistakes "Uneven elbows" and "Shallow reps", only for enabled rules. **Approved by the developer, 5 Dec** (status stays provisional: no physiotherapist review, D21). The exercise parser checks that a mistake's rule exists; whether it is enabled is checked in `HomeContent`, so test variants with a rule switched off still parse.
 - Disclaimer: the welcome text is app strings today, so the D43(g) text is app strings too, as constants in `lib/features/onboarding/disclaimer_copy.dart` (scanned by the copy guard; a test checks the three advice lines). Nothing shows it until M8.
 
@@ -358,7 +358,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 - `UserDataStore` is `exerciseHistory` plus `deleteAll`; the repository methods stay on `ExerciseHistoryRepository` (`exerciseHistoryRepositoryProvider`). There is no programme or session storage left in the app.
 - Schema 8 (`SqliteUserDataStore.schemaVersion`): migration 8 drops the old tables; `SqliteUserDataStore.tables` lists the exercise tables only. A new table needs a migration 9 and an entry in `tables` (the schema test compares them).
 - `storedAtStartProvider` is a plain `Provider<StoredAtStart>` (only `notSaved`); delete-all no longer touches it.
-- `coach_core` still has `SavedProgramme`, `SessionRecord` and `sessionSetsToOffer`/`sessionAnswerOffer`, unused by the app; they stay while the rule engine does (D43(c)).
+- `coach_core` still has `SavedProgramme`, `SessionRecord` and `sessionSetsToOffer`/`sessionAnswerOffer`, unused by the app; they stay while the rule engine does (D43(c)). *Later: all removed, D47.*
 - Device: `flutter install` uninstalls first and deletes the app's data; to check an upgrade on the iPhone, install over the old build (`docs/progress.md`, known issues).
 
 ---
@@ -597,7 +597,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 ## Left open on purpose (ask, do not decide)
 
-- "Not sure where to start?" (D43(c)): on hold; no module.
+- ~~"Not sure where to start?" (D43(c)): on hold; no module.~~ Dropped (developer, 7 Dec, D47); the programme rule engine, intake parsing and red-flag content are removed, code at tag `programme-engine-final`.
 - ~~M3: whether old programme types stay until M8 or M3 lands with M6's provider changes.~~ Decided: they stay until M8 (M3, #41).
 - ~~M6: how to store a started entry before its first set.~~ Decided: stored when its first set ends (M6).
 - ~~M6: whether M6 lands alone with failing flow tests or together with M8.~~ Decided: alone and additive; M8 removes the old storage (M6).

@@ -12,9 +12,8 @@
 /// - `assets/recording_scripts/`: shown only in the build-flag recording
 ///   mode (D10), to the developer.
 ///
-/// Red-flag items are expected as questions ending in `?` ("Have you been
-/// diagnosed with …?"). A statement form ("Previous diagnosis of …") fails
-/// this guard on purpose: rephrase it as a question.
+/// A banned phrase inside a question ending in `?` is excused, as is one
+/// that a nearby negation turns into a disclaimer ("does not diagnose").
 library;
 
 import 'dart:convert';
@@ -191,13 +190,13 @@ void main() {
       'It is not a diagnosis or treatment.',
       'It does not diagnose, treat or assess any condition.',
       'This app doesn’t diagnose anything.',
-      'Have you been diagnosed with osteoporosis?',
-      'Have you been treated for cancer (e.g. chemotherapy)?',
-      'How much time do you have for each session?',
+      'Did a doctor diagnose this?',
+      'Were you treated for an injury (e.g. a sprain)?',
+      'How much time do you have today?',
       'Correct your form: keep your knee over your foot.',
       'Do a small posterior pelvic tilt before you lift.',
       'Treat this as a warm-up.',
-      'Because you said your shoulders feel stiff, we added a mobility set.',
+      'Because you said it felt easy, a second set is offered.',
       // D32: neutral posture-check wording the planned feature needs.
       'Posture check: stand side-on so the camera sees your head and shoulders.',
       'Your head angle and shoulder position are compared with your earlier checks.',

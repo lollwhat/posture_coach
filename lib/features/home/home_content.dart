@@ -4,19 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/content_assets.dart';
 
 const homePath = 'assets/programme/home.json';
-const programmeRulesPath = 'assets/programme/programme_rules.json';
+const exerciseCataloguePath = 'assets/programme/exercise_catalogue.json';
 const _exerciseDir = 'assets/exercises';
 
 /// Loads what the home and exercise screens show (D40, D43(b)): the home
-/// catalogue, the programme catalogue (name, dosage, `perSide`) and the
-/// exercise files (coaching data, learn notes). The intake questionnaire is
-/// not needed and not read.
+/// catalogue, the exercise catalogue (name, dosage, `perSide`) and the
+/// exercise files (coaching data, learn notes).
 ///
 /// Throws if any file is missing or malformed, or if the files do not fit
 /// together. Callers treat that as a hard stop (D19).
 Future<HomeContent> loadHomeContent(AssetReader read) async => HomeContent(
   home: HomeCatalogue.parse(await read(homePath)),
-  catalogue: ProgrammeRuleTable.parse(await read(programmeRulesPath)),
+  catalogue: ExerciseCatalogue.parse(await read(exerciseCataloguePath)),
   exercises: await ExerciseTable.load(
     await read('$_exerciseDir/rule_table.json'),
     (file) => read('$_exerciseDir/$file'),

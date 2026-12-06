@@ -251,8 +251,8 @@ final class SetupGuide {
   /// level.
   final SideSelector? leadingFoot;
 
-  /// The side that faces the camera when the exercise is coached from a
-  /// programme (side views only). The rep levels and form rules were
+  /// The side that faces the camera when the exercise is coached from an
+  /// exercise screen (side views only). The rep levels and form rules were
   /// derived with this side nearest the camera, so it is the one side the
   /// app supports (D15). `null` for a front view.
   final Side? nearSide;
@@ -295,7 +295,6 @@ final class SetupGuide {
 ///
 /// The index file names the version and lists one file per exercise:
 /// `{"ruleTableVersion": "0.1.0", "exercises": ["wall_slide.json", ...]}`.
-/// A programme records the version it was built with.
 final class ExerciseTable {
   ExerciseTable({
     required this.version,

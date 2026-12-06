@@ -1,8 +1,8 @@
 import '../history/history_records.dart';
 
-/// The user's answer to "How did that feel?" after a session (D30, RE-6).
+/// The user's answer to "How did that feel?" after an exercise (D30, RE-6).
 /// The user's own rating, never a measurement: it only decides whether the
-/// next session offers another set.
+/// next run offers another set.
 enum FeelRating {
   tooEasy,
   aboutRight,
@@ -27,9 +27,7 @@ abstract final class SetProgression {
 /// the user last answered.
 ///
 /// Stored per exercise ([setsToOffer], [answerOffer]): each exercise starts
-/// at [SetProgression.startingSets]. The session-keyed variant of the old
-/// flow ([sessionSetsToOffer]) is no longer used by the app since M8; it
-/// stays with the rule engine (D43(c)).
+/// at [SetProgression.startingSets].
 final class SetLevel {
   /// Throws [ArgumentError] if [sets] is outside 1 to
   /// [SetProgression.maxSets].
@@ -43,12 +41,11 @@ final class SetLevel {
     }
   }
 
-  /// Sets in the exercise's next run (old flow: sets of each exercise in
-  /// the programme's next session).
+  /// Sets in the exercise's next run.
   final int sets;
 
-  /// The id of the rated [ExerciseEntry] (old flow: session) whose offer
-  /// the user accepted or declined, so the same offer is not made again.
+  /// The id of the rated [ExerciseEntry] whose offer the user accepted or
+  /// declined, so the same offer is not made again.
   /// Null if no offer was answered.
   final int? offerAnsweredAfter;
 
@@ -120,62 +117,5 @@ SetLevel answerOffer(
   return SetLevel(
     sets: accepted ? offered : level.sets,
     offerAnsweredAfter: entryId,
-  );
-}
-
-/// Old flow, removed in M8: the sets of each exercise to offer for the
-/// next session of [programmeId], or null for no offer (D30, RE-6).
-/// Deterministic. The new flow uses [setsToOffer].
-///
-/// The rating is per session, the single question D30 asks. An offer is
-/// made only when [lastSession] (the newest session, finished or not) is a
-/// finished session of this programme rated Too easy or About right, the
-/// user has not yet answered an offer after it, [level] is below
-/// [SetProgression.maxSets], and the larger programme still [fits] the
-/// user's session time (RE-4). Too hard, no rating, an unfinished session
-/// or another programme's session keep the current sets.
-int? sessionSetsToOffer({
-  required String programmeId,
-  required SetLevel level,
-  required SessionRecord? lastSession,
-  bool Function(int sets)? fits,
-}) {
-  if (lastSession == null ||
-      lastSession.programmeId != programmeId ||
-      lastSession.finishedAt == null) {
-    return null;
-  }
-  switch (lastSession.feelRating) {
-    case null || FeelRating.tooHard:
-      return null;
-    case FeelRating.tooEasy || FeelRating.aboutRight:
-      break;
-  }
-  if (level.offerAnsweredAfter == lastSession.id) return null;
-  if (level.sets >= SetProgression.maxSets) return null;
-  final offered = level.sets + 1;
-  if (fits != null && !fits(offered)) return null;
-  return offered;
-}
-
-/// Old flow, removed in M8: [level] after the user accepted or declined
-/// [offered] sets, offered after session [sessionId] (D30). The new flow
-/// uses [answerOffer]. Declining keeps the current sets; either
-/// answer stops the same offer being made again.
-///
-/// Throws [ArgumentError] if [offered] is not one more than [level]'s sets,
-/// or is above [SetProgression.maxSets].
-SetLevel sessionAnswerOffer(
-  SetLevel level, {
-  required int sessionId,
-  required int offered,
-  required bool accepted,
-}) {
-  if (offered != level.sets + 1 || offered > SetProgression.maxSets) {
-    throw ArgumentError.value(offered, 'offered', 'not an offer for $level');
-  }
-  return SetLevel(
-    sets: accepted ? offered : level.sets,
-    offerAnsweredAfter: sessionId,
   );
 }

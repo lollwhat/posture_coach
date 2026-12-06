@@ -5,9 +5,9 @@ import 'package:coach_core/coach_core.dart';
 import 'package:test/test.dart';
 
 import '../coaching/shipped_exercises.dart';
-import '../rules/rules_support.dart';
+import 'content_support.dart';
 
-/// The home catalogue (D40, D43(b)) and how it fits the programme catalogue
+/// The home catalogue (D40, D43(b)) and how it fits the exercise catalogue
 /// and the exercise files (D16, D19, D42).
 void main() {
   Map<String, Object?> shippedHomeJson() =>
@@ -20,7 +20,7 @@ void main() {
   Future<HomeContent> contentFor(Map<String, Object?> home) async =>
       HomeContent(
         home: HomeCatalogue.fromJson(home),
-        catalogue: ProgrammeRuleTable.parse(shippedRuleTableSource()),
+        catalogue: ExerciseCatalogue.parse(shippedCatalogueSource()),
         exercises: await loadShipped(),
       );
 
@@ -42,7 +42,7 @@ void main() {
       );
     });
 
-    test('fits the programme catalogue and the exercise files, and is not '
+    test('fits the exercise catalogue and the exercise files, and is not '
         'placeholder, so a release build can show it (D19)', () async {
       final content = await contentFor(shippedHomeJson());
       expect(content.isPlaceholder, isFalse);
@@ -63,15 +63,13 @@ void main() {
       expect(() => contentFor(home), throwsA(isA<FormatException>()));
     });
 
-    test('an exercise with a coaching file but missing from the programme '
+    test('an exercise with a coaching file but missing from the exercise '
         'catalogue is rejected', () async {
-      final rules =
-          jsonDecode(shippedRuleTableSource()) as Map<String, Object?>;
+      final rules = shippedCatalogueJson();
       (rules['exercises']! as List).removeWhere(
         (e) => (e as Map<String, Object?>)['id'] == 'split_squat',
       );
-      (rules['basePrograms']! as Map<String, Object?>).remove('hips');
-      final catalogue = ProgrammeRuleTable.fromJson(rules);
+      final catalogue = ExerciseCatalogue.fromJson(rules);
       final exercises = await loadShipped();
       expect(exercises.exercises, contains('split_squat'));
       expect(
@@ -87,8 +85,7 @@ void main() {
     test('an exercise in the catalogue without a coaching file is rejected '
         '(D16)', () async {
       final home = shippedHomeJson();
-      final rules =
-          jsonDecode(shippedRuleTableSource()) as Map<String, Object?>;
+      final rules = shippedCatalogueJson();
       final catalogue = rules['exercises'] as List;
       catalogue.add({
         ...(catalogue.first as Map<String, Object?>),
@@ -98,7 +95,7 @@ void main() {
       part(home, 0)['exercises'] = ['wall_slide', 'wall_angel'];
       // Built outside the closure, so only HomeContent can throw below.
       final homeCatalogue = HomeCatalogue.fromJson(home);
-      final table = ProgrammeRuleTable.fromJson(rules);
+      final table = ExerciseCatalogue.fromJson(rules);
       final exercises = await loadShipped();
       expect(
         () => HomeContent(
@@ -168,7 +165,7 @@ void main() {
       expect(
         () => HomeContent(
           home: HomeCatalogue.fromJson(shippedHomeJson()),
-          catalogue: ProgrammeRuleTable.parse(shippedRuleTableSource()),
+          catalogue: ExerciseCatalogue.parse(shippedCatalogueSource()),
           exercises: exercises,
         ),
         throwsFormatException,
@@ -210,7 +207,7 @@ void main() {
         expect(
           () => HomeContent(
             home: HomeCatalogue.fromJson(shippedHomeJson()),
-            catalogue: ProgrammeRuleTable.parse(shippedRuleTableSource()),
+            catalogue: ExerciseCatalogue.parse(shippedCatalogueSource()),
             exercises: exercises,
           ),
           throwsFormatException,
@@ -231,7 +228,7 @@ void main() {
         expect(
           () => HomeContent(
             home: HomeCatalogue.fromJson(shippedHomeJson()),
-            catalogue: ProgrammeRuleTable.parse(shippedRuleTableSource()),
+            catalogue: ExerciseCatalogue.parse(shippedCatalogueSource()),
             exercises: exercises,
           ),
           throwsFormatException,
@@ -246,12 +243,11 @@ void main() {
       final home = shippedHomeJson()..['status'] = 'placeholder';
       expect((await contentFor(home)).isPlaceholder, isTrue);
 
-      final rules = jsonDecode(shippedRuleTableSource()) as Map<String, Object?>
-        ..['status'] = 'placeholder';
+      final rules = shippedCatalogueJson()..['status'] = 'placeholder';
       expect(
         HomeContent(
           home: HomeCatalogue.fromJson(shippedHomeJson()),
-          catalogue: ProgrammeRuleTable.fromJson(rules),
+          catalogue: ExerciseCatalogue.fromJson(rules),
           exercises: await loadShipped(),
         ).isPlaceholder,
         isTrue,
@@ -270,7 +266,7 @@ void main() {
       expect(
         HomeContent(
           home: HomeCatalogue.fromJson(shippedHomeJson()),
-          catalogue: ProgrammeRuleTable.parse(shippedRuleTableSource()),
+          catalogue: ExerciseCatalogue.parse(shippedCatalogueSource()),
           exercises: exercises,
         ).isPlaceholder,
         isTrue,

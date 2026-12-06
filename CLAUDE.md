@@ -23,9 +23,9 @@ packages/coach_core/   # pure Dart: NO Flutter, NO plugin imports
   lib/pose/            # PoseFrame, Landmark, Joint, smoothing
   lib/geometry/        # angles, distances
   lib/coaching/        # rep state machines, form rule evaluation, CoachingSession
-  lib/content/         # home catalogue and content gate
+  lib/content/         # home catalogue, exercise catalogue and content gate
   lib/history/         # exercise entries and set records
-  lib/rules/           # set progression (D30); old programme rule engine, unused by the app, kept until "Not sure where to start?" is decided (D43(c))
+  lib/rules/           # set progression (D30), content status
   lib/demo/, lib/fixtures/, lib/evaluation/, lib/timing/   # demonstration clips, landmark fixtures, evaluation and timing (dev and tests)
 lib/                   # Flutter app
   app/                 # router (go_router), theme, shared widgets, root providers
@@ -36,7 +36,7 @@ lib/                   # Flutter app
 - `coach_core` must stay pure Dart so it compiles and tests without a device. If a change needs Flutter or a plugin inside `coach_core`, stop and propose an alternative.
 - ML Kit types never cross into `coach_core`. The adapter in `lib/platform/` converts ML Kit poses into `PoseFrame`.
 - Storage sits behind repository interfaces (e.g. `SessionRepository`); providers depend on interfaces, never on a concrete database. v1 is local-only; cloud sync is future work.
-- Exercises, form rules, red-flag questions and cue text are data (versioned JSON assets), not code (RE-3).
+- Exercises, form rules and cue text are data (versioned JSON assets), not code (RE-3).
 
 ## Pose pipeline conventions
 
@@ -101,7 +101,7 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 - Local storage package: decided, SQLite via `sqflite`, settings in `shared_preferences` (D24). The coaching path must reach storage only through a repository interface (the NF-4 guard enforces this)
 - Final exercise list: decided, wall slide and split squat only (D26); split squat coaches the left leg, then a self-paced right side the user confirms with Done or Skip, recorded as self-reported (D29). Thresholds come from the developer's baseline and literature; no physiotherapist is available (D21)
 - Posture check: dropped (D39) and its code removed (D43), except the head-below-hips rule, which moves into coaching. The multi-day run gave MDC95 6.4°, a fail under the rule fixed before data; results in `docs/spikes/posture-repeatability.md`. Do not bring back posture grading, bands or posture-driven exercise choice
-- Product flow and features: decided 3 Dec (D40 flow, D41 no red flags, D42 coaching features). D43 amends all three. D42 items are confirmed with the developer one at a time before building; no chin tuck; the right leg of the split squat is coached only if its coachability test passes; "Not sure where to start?" is on hold, so the rule engine stays for now
+- Product flow and features: decided 3 Dec (D40 flow, D41 no red flags, D42 coaching features). D43 amends all three. D42 items are confirmed with the developer one at a time before building; no chin tuck; the right leg of the split squat is coached only if its coachability test passes; "Not sure where to start?" is dropped and the programme rule engine, intake and red-flag code are removed (D47; code at tag `programme-engine-final`)
 
 ## Test devices
 

@@ -32,7 +32,7 @@ class ExerciseScreen extends ConsumerStatefulWidget {
     this.showPlaceholderBanner = false,
   });
 
-  /// Name and dosage (programme catalogue).
+  /// Name and dosage (exercise catalogue).
   final CatalogueExercise catalogue;
 
   /// Coaching data: camera view, setup steps, learn note.

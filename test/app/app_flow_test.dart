@@ -551,7 +551,7 @@ void main() {
     final failures = <String, Map<String, String?>>{
       'a missing home catalogue': {homePath: null},
       'a malformed home catalogue': {homePath: '{"bodyParts": 3'},
-      'a missing programme catalogue': {programmeRulesPath: null},
+      'a missing exercise catalogue': {exerciseCataloguePath: null},
       'a missing exercise index': {'assets/exercises/rule_table.json': null},
       'a malformed exercise file': {'assets/exercises/wall_slide.json': '{}'},
     };

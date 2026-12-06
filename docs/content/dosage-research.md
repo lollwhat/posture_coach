@@ -1,6 +1,6 @@
 # Dosage research for the v1 exercises
 
-20 Nov 2026 · research for D21 / D22 · input to the `dosage` and `timing` fields in `assets/programme/programme_rules.json`
+20 Nov 2026 · research for D21 / D22 · input to the `dosage` and `timing` fields in `assets/programme/exercise_catalogue.json` (`programme_rules.json` before D47)
 
 This document collects published dosage guidance (sets, reps, hold time, rest, weekly frequency, progression) for the four v1 exercises in D22, so the developer can choose the final values. It recommends values; it does not change any asset. No physiotherapist has reviewed it (D21).
 
@@ -97,7 +97,7 @@ Prescribing the left leg only (with `perSide: false`) would not match any publis
 
 **Disagreement and gaps.** The published W exercises are done **prone** (lying face down) or supported, not standing. Lynch's Y-to-W is done on an exercise ball [8], and NCT07841652 uses prone Y/T/W raises [9]. A standing W-pull without a band has much less resistance, so these doses are an extrapolation, not a direct source. No dose for the standing, bodyweight version was found. Lynch's population was competitive swimmers aged about 19, not sedentary adults.
 
-## 4. Summary table (same shape as `dosage` in `programme_rules.json`)
+## 4. Summary table (same shape as `dosage` in `exercise_catalogue.json`, without the set count since D47)
 
 Recommended starting values, for the developer to copy after choosing. The `holdSeconds` exercise uses `sets` as the number of holds.
 

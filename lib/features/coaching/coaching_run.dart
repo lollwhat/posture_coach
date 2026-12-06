@@ -147,10 +147,10 @@ class CoachingRunController extends Notifier<CoachingRunState> {
   }
 
   /// The user reported the other side of the per-side set just stored
-  /// (D29). Done is stored with the set; Skip stores nothing, as before M9
-  /// (developer's decision, 6 Dec), so a skipped side reads "not recorded".
+  /// (D29). Done and Skip are both stored with the set (developer's
+  /// decision, M10), so History tells a skipped side from one never
+  /// answered ("not recorded").
   Future<void> otherSide(SelfReportedSide other) {
-    if (!other.done) return _queue;
     return _enqueue(() async {
       final id = _entryId;
       // The coached side was not stored: the run already says so.

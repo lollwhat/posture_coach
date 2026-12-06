@@ -234,8 +234,8 @@ void main() {
   });
 
   testWidgets('split squat: the left side is stored when it ends; Done on '
-      'the right side is stored with it, Skip stores nothing, as before M9 '
-      '(D29)', (tester) async {
+      'the right side and Skip are each stored with it (D29; Skip stored '
+      'since M10)', (tester) async {
     for (final (key, done) in [
       ('other-side-done', true),
       ('other-side-skip', false),
@@ -262,7 +262,7 @@ void main() {
       set = (await store.exerciseHistory.entries()).single.sets.single;
       expect(
         set.selfReported,
-        done ? const SelfReportedSide(side: Side.right, done: true) : isNull,
+        SelfReportedSide(side: Side.right, done: done),
         reason: key,
       );
       expect(find.byKey(const Key('summary-other-side')), findsOneWidget);
@@ -422,7 +422,11 @@ void main() {
     )).single;
     expect(entry.sets, hasLength(2));
     expect(entry.sets[0].coachedSide, Side.left);
-    expect(entry.sets[0].selfReported, isNull);
+    // Skip is stored since M10 (developer's decision).
+    expect(
+      entry.sets[0].selfReported,
+      const SelfReportedSide(side: Side.right, done: false),
+    );
     expect(entry.sets[1].coachedSide, Side.left);
     expect(
       entry.sets[1].selfReported,

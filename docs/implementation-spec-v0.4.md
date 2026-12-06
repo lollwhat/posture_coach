@@ -434,6 +434,11 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Device check (developer).** History after several runs reads correctly with VoiceOver.
 
+**Built (M10).**
+- Developer's decisions (6 Dec): unfinished entries are listed with "Ended before the end of the run" and counted in the chart (their reps were done); Skip on the split squat right side is now stored (`addOtherSide` with `done: false` in `coaching_run.dart`), so History shows done, skipped or not recorded (never answered); the chart shows the last 10 entries (ten bars fit a 320 pt screen; about two weeks of near-daily runs); About is linked from home only.
+- Files: `historySections` and `HistoryChartPoint` in `coach_core` (`lib/history/history_sections.dart`), `HistoryChart` in `lib/app/widgets/history_chart.dart`, the screen in `lib/features/history/history_screen.dart`.
+- Also decided (developer, 6 Dec): an exercise with entries but no longer in the home catalogue gets a section after the catalogue ones, by its newest entry, so no run is hidden; unfinished bars look the same as finished ones in the chart, and the text alternative and the entry card say the run ended early.
+
 ---
 
 ## M11 Coaching extras: privacy mode, target overlay, upside-down prompt
@@ -553,5 +558,5 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 - ~~M6: whether M6 lands alone with failing flow tests or together with M8.~~ Decided: alone and additive; M8 removes the old storage (M6).
 - ~~M7: where the home catalogue lives; whether to remove the red-flag questions from `intake_questions.json` now.~~ Decided: `assets/programme/home.json`; red-flag questions stay for now (M7).
 - ~~M9: rest screen "Start now" button; camera on or off during rest; where the user lands after the final summary.~~ Decided (developer, 6 Dec): Start now, yes; camera off during the rest; back to the exercise screen. Also: the live-screen widgets (`LiveTopBar`, `RepCounter`, `CueBanner`) move to M11 (M9).
-- M10: whether About also stays linked from History.
+- ~~M10: whether About also stays linked from History.~~ Decided: home only (developer, 6 Dec).
 - New requirement IDs for the home and exercise screens.

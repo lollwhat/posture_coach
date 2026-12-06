@@ -534,6 +534,6 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 - ~~M6: how to store a started entry before its first set.~~ Decided: stored when its first set ends (M6).
 - ~~M6: whether M6 lands alone with failing flow tests or together with M8.~~ Decided: alone and additive; M8 removes the old storage (M6).
 - ~~M7: where the home catalogue lives; whether to remove the red-flag questions from `intake_questions.json` now.~~ Decided: `assets/programme/home.json`; red-flag questions stay for now (M7).
-- M9: rest screen "Start now" button; camera on or off during rest; where the user lands after the final summary.
+- ~~M9: rest screen "Start now" button; camera on or off during rest; where the user lands after the final summary.~~ Decided (developer, 6 Dec): Start now, yes; camera off during the rest; back to the exercise screen. Also: the live-screen widgets (`LiveTopBar`, `RepCounter`, `CueBanner`) move to M11 (M9).
 - M10: whether About also stays linked from History.
 - New requirement IDs for the home and exercise screens.

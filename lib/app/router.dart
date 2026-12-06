@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/about/about_screen.dart';
-import '../features/coaching/coaching_screen.dart';
+import '../features/coaching/coaching_run_screen.dart';
 import '../features/exercise/exercise_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_content.dart';
@@ -125,7 +125,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           final found = homeExercise(content(), id);
           // The redirect only lets this route open for a home exercise.
           if (found == null) return const SizedBox.shrink();
-          return _CoachingRoute(catalogue: found.catalogue);
+          return _CoachingRoute(
+            catalogue: found.catalogue,
+            restSeconds:
+                found.gate.content.catalogue.timing.restSecondsBetweenSets,
+          );
         },
       ),
       if (ref.watch(devToolsEnabledProvider))
@@ -151,27 +155,32 @@ Page<void> _onboardingPage(GoRouterState state, Widget child) =>
           FadeTransition(opacity: animation, child: page),
     );
 
-/// Coaches one set of an exercise with its catalogue reps or hold time and
-/// `perSide` (D29), then returns to the exercise screen. The side facing
-/// the camera comes from the exercise data (D15).
-///
-/// Saves nothing yet (developer's decision, M8): sets, rest, the set
-/// summary and saving to exercise history are M9.
+/// Coaches a run of an exercise (M9): its sets at the catalogue reps or
+/// hold time and `perSide` (D29), the number of sets from its set level
+/// (D30), with a rest between sets, saved to History as one entry. After
+/// the final summary it returns to the exercise screen (developer's
+/// decision, 6 Dec), which then shows any set offer the run earned. The
+/// side facing the camera comes from the exercise data (D15).
 class _CoachingRoute extends StatelessWidget {
-  const _CoachingRoute({required this.catalogue});
+  const _CoachingRoute({required this.catalogue, required this.restSeconds});
 
   final CatalogueExercise catalogue;
+  final int restSeconds;
 
   @override
   Widget build(BuildContext context) {
-    final dosage = catalogue.dosage;
     final id = catalogue.id;
-    return CoachingScreen(
-      exerciseId: id,
-      targetReps: dosage.reps,
-      targetHoldSeconds: dosage.holdSeconds,
-      perSide: dosage.perSide,
-      onFinished: (_, _) {
+    return CoachingRunScreen(
+      catalogue: catalogue,
+      restSeconds: restSeconds,
+      onLeave: ({required saved}) {
+        if (!saved) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(
+              content: Text("Part of this run couldn't be saved to History."),
+            ),
+          );
+        }
         if (context.canPop()) {
           context.pop();
         } else {

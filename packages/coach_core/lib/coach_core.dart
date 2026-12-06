@@ -10,6 +10,7 @@ export 'coaching/live_coach.dart';
 export 'coaching/measurement.dart';
 export 'coaching/movement.dart';
 export 'coaching/plausibility.dart';
+export 'coaching/rep_row.dart';
 export 'coaching/target_guide.dart';
 export 'content/home_content.dart';
 export 'demo/demonstration_clip.dart';

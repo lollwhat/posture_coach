@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:posture_coach/app/app.dart';
 import 'package:posture_coach/app/dev_tools.dart';
 import 'package:posture_coach/app/router.dart';
+import 'package:posture_coach/features/exercise/demonstration.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/app/content_assets.dart';
@@ -53,6 +54,13 @@ const completedOnboarding = OnboardingRecord(
 /// Pumps the whole app and returns its provider container. By default the
 /// shipped content files (provisional, so a release build runs them, D19)
 /// and a completed onboarding.
+///
+/// [demonstrations] is off by default: the exercise screen then has no
+/// demonstration player (M12), whose endless loop would keep
+/// `pumpAndSettle` from ever settling (developer's choice, 6 Dec). Tests
+/// that turn it on pump by time on the exercise screen. A test that
+/// overrides `demonstrationProvider` in [overrides] must also pass
+/// `demonstrations: true`, or the two overrides clash.
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   OnboardingRecord onboarding = completedOnboarding,
@@ -63,11 +71,14 @@ Future<ProviderContainer> pumpApp(
   UserDataStore? store,
   StoredAtStart stored = const StoredAtStart(),
   List<Override> overrides = const [],
+  bool demonstrations = false,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         ...overrides,
+        if (!demonstrations)
+          demonstrationProvider.overrideWith((ref, id) async => null),
         settingsRepositoryProvider.overrideWithValue(
           settings ?? InMemorySettingsRepository(onboarding),
         ),

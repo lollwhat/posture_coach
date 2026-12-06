@@ -12,12 +12,15 @@ import '../../app/widgets/info_chip.dart';
 import '../../app/widgets/safety_note.dart';
 import '../home/content_screens.dart';
 import '../home/exercise_text.dart';
+import 'demonstration.dart';
+import 'demonstration_player.dart';
 import 'set_offer.dart';
 
 /// One exercise before coaching (D40, D42): name, dosage and camera view,
 /// the setup steps, the learn note (what it works, what the cues watch for,
 /// and the stop advice, D30), the set offer when there is one (D30,
-/// developer's choice 3 Dec: here, before Start), and Start.
+/// developer's choice 3 Dec: here, before Start), and Start. The
+/// demonstration (M12) sits after the setup steps when the exercise has one.
 ///
 /// The router opens it only for an exercise on a home card with coaching
 /// data (D16), so [catalogue] and [exercise] are that exercise's.
@@ -95,6 +98,8 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
         ref.watch(exerciseSetLevelProvider(_id)).value?.sets ??
         SetProgression.startingSets;
     final offer = ref.watch(exerciseSetOfferProvider(_id)).value;
+    // Nothing while it loads or if there is none; never blocks Start (M12).
+    final demonstration = ref.watch(demonstrationProvider(_id)).value;
     final scrollActions = actionsScrollWithContent(context);
     final start = PrimaryButton(
       key: const ValueKey('start_exercise'),
@@ -160,7 +165,16 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
                   const _SectionHeading('How to set up'),
                   for (final (i, step) in widget.exercise.setup.steps.indexed)
                     _Numbered(i + 1, step),
-                  // M12 puts the demonstration here.
+                  if (demonstration != null) ...[
+                    const SizedBox(height: Spacing.xl),
+                    DemonstrationPlayer(
+                      clip: demonstration,
+                      exerciseName: widget.catalogue.name,
+                      // Coaching uses the front camera only (D14), and its
+                      // preview is mirrored; the figure matches it.
+                      mirrorDisplay: true,
+                    ),
+                  ],
                   if (learn != null) ...[
                     const SizedBox(height: Spacing.xl),
                     const _SectionHeading('What it works'),

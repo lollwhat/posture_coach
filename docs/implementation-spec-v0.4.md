@@ -390,7 +390,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 **From M6 (#47).** Storage is `ref.watch(exerciseHistoryRepositoryProvider)` (`ExerciseHistoryRepository`):
 - Call `startEntry(firstSet)` when the first set ends (for the split squat, when the left side ends, as now); it returns the entry id. The entry's start time is that set's `startedAt`. Nothing is stored before then, so a run left during the first set leaves no entry (developer's decision).
 - The second set: `addSet(entryId, set)`. It throws on a finished entry, a third set or another exercise's set.
-- Done or Skip on the right side: `addOtherSide(entryId, side)` on the last set; also allowed after `finishEntry`.
+- Done or Skip on the right side: `addOtherSide(entryId, side)` on the last set; also allowed after `finishEntry`. **As built in M9:** only Done is stored; Skip stores nothing, as before M9 (developer's decision, 6 Dec).
 - End of the run: `finishEntry(entryId, at)`, once only (a second call throws). Rating: `rateEntry(entryId, rating)`, before or after finishing.
 - Offer: `setsToOffer(exerciseId:, level: await setLevel(id), lastEntry: await latestFinishedEntry(id))`; after the answer, `saveSetLevel(id, answerOffer(..., entryId:))`.
 - Do not keep an entry id across delete-all: SQLite reuses ids after it.
@@ -398,6 +398,12 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 **Done when.** `flutter test` passes. Requirements: FC-7 (summary), RE-6 (per exercise), HE-1 (entries) updated.
 
 **Device check (developer).** A full 1-set and 2-set run of each exercise on the iPhone; the rest countdown; the rep row matches the reps done and the cues heard; History shows one entry per run.
+
+**Built (M9, #52, merged 6 Dec; checked on the iPhone 6 Dec).**
+- Developer's decisions (6 Dec): the rest has a Start now button; the camera is off during the rest (each set has its own `CoachingScreen`, controller and camera source; `CoachingArgs.setNumber`, and a set after the first skips the setup step and starts the camera at once); after the final summary the app returns to the exercise screen; Skip on the right side stores nothing; the live-screen widgets (`LiveTopBar`, `RepCounter`, `CueBanner`) moved to M11.
+- Files: `lib/features/coaching/coaching_run.dart` (run state and saving queue), `coaching_run_screen.dart` (`CoachingRunScreen`, `RestStep`), the set summary in `coaching_screen.dart`, `RepRow` in `coach_core` (`lib/coaching/rep_row.dart`), shared `RepRowView` and `RestTimer` in `lib/app/widgets/`. Test driver for whole runs: `test/support/coaching_run_driver.dart`.
+- Found while building: a quick second tap on "Rest before set 2" landed on Start now (same place), so Start now ignores taps for `RestStep.tapGuard` (0.6 s); the rest counts one-second ticks, so it waits while the app is suspended; set 1's start time is when its screen opened (includes the privacy and setup steps), as in the old flow; an unexpected error while saving is reported and never keeps the user on the final summary; `exerciseEntriesProvider` is invalidated after every save.
+- Known limitation: a wall slide half rep shows as having no form cue (`partial_range` disabled, D44).
 
 ---
 
@@ -417,6 +423,12 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 **Tests.** Widget tests: empty state; one exercise with several entries shows the chart and list in order; two exercises in catalogue order; delete all empties it. Accessibility: the chart has a text alternative for screen readers.
 
 **From M6 (#47).** Read entries from `exerciseEntriesProvider` (newest first by start time). It includes **unfinished** entries (`finishedAt` null: the app closed or the user left after at least one set); decide with the developer whether History shows them and how. Delete-all already invalidates this provider, but no test covers that yet: add one in the rewritten history flow test.
+
+**From M9 (#52).**
+- **Skipped and unanswered right sides look the same.** Skip stores nothing (developer's decision, 6 Dec), so a split squat set whose `selfReported` is null was either skipped or never answered (the app closed first); today's `completedSetText` shows both as "not recorded". Do item 1 asks for "done or skipped": ask the developer whether "not recorded" is enough or Skip should be stored after all (`addOtherSide` with `done: false` is allowed; it would be a change in `coaching_run.dart`, `otherSide`).
+- **Unfinished entries** come from a run left during the rest or set 2 (a run left during set 1 stores nothing), or the app closing before the final summary is left. The entry then holds the sets done so far.
+- **Rep row:** reuse `RepRowView` (`lib/app/widgets/rep_row.dart`, built with the History size in mind; markers differ by shape, one screen-reader label for the row) and the wording helpers `repRowTotalText` and `cuedRepsText`; build rows with `RepRow.of(set.reps, (ruleId) => table.historyLabelFor(exerciseId, ruleId))`.
+- `exerciseEntriesProvider` is invalidated after every save during a run and when the run is left, so History is current without a restart.
 
 **Done when.** `flutter test` passes; `test/app/history_flow_test.dart` rewritten for entries.
 
@@ -442,6 +454,12 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 **Tests.** Widget tests: toggle shows and hides the cover and persists across a new coaching run; the overlay painter receives the guide (painter unit test with a fake canvas or golden, your choice, say which); the upside-down prompt appears from a fake pose source.
 
 **From M6 (#47).** The privacy-mode choice is stored: `SettingsRepository.loadPrivacyMode()` / `savePrivacyMode(bool)` (key `coaching.privacyMode`), off by default, reset by delete-all. There is no provider for it yet; add one here.
+
+**From M9 (#52).**
+- **Live widgets moved here** (developer's decision, 6 Dec): `LiveTopBar` (Stop and the privacy toggle), `RepCounter` and `CueBanner` from `docs/visual-design-spec.md` sections 4 and 5 were not built in M9; the live step's layout is still the pre-M9 one (`_LiveStep`, `_Panel`, `_Banner` in `coaching_screen.dart`). Building them here fits, since this module reworks the live step anyway; confirm with the developer whether in this PR or a second one.
+- **Large text:** the setup step overflows on a small phone at text scale 2 and 3 (its `Column` in `coaching_screen.dart`, seen while writing M9's tests), and the live step was never checked. `test/app/coaching_run_accessibility_test.dart` reaches each M9 screen at normal size first to step around this; add the setup and live steps to it once fixed.
+- **One screen per set:** `CoachingRunScreen` shows a new `CoachingScreen` (new controller and camera source) for each set, and set 2 starts in the live step without setup. The privacy toggle, overlay and upside-down prompt must work in set 2 too, and the privacy choice must carry from set 1 to set 2 (read it from the provider, not per-screen state).
+- **Tests:** `test/support/coaching_run_driver.dart` drives a whole run through the app (open, start, play the recorded wall slide take, rest, set 2).
 
 **Done when.** `flutter test` passes; the NF-4 guard still passes.
 

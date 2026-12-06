@@ -390,7 +390,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 **From M6 (#47).** Storage is `ref.watch(exerciseHistoryRepositoryProvider)` (`ExerciseHistoryRepository`):
 - Call `startEntry(firstSet)` when the first set ends (for the split squat, when the left side ends, as now); it returns the entry id. The entry's start time is that set's `startedAt`. Nothing is stored before then, so a run left during the first set leaves no entry (developer's decision).
 - The second set: `addSet(entryId, set)`. It throws on a finished entry, a third set or another exercise's set.
-- Done or Skip on the right side: `addOtherSide(entryId, side)` on the last set; also allowed after `finishEntry`. **As built in M9:** only Done is stored; Skip stores nothing, as before M9 (developer's decision, 6 Dec).
+- Done or Skip on the right side: `addOtherSide(entryId, side)` on the last set; also allowed after `finishEntry`. **As built in M9:** only Done is stored; Skip stores nothing, as before M9 (developer's decision, 6 Dec). **Changed in M10:** Skip is stored too (`done: false`, developer's decision, 6 Dec).
 - End of the run: `finishEntry(entryId, at)`, once only (a second call throws). Rating: `rateEntry(entryId, rating)`, before or after finishing.
 - Offer: `setsToOffer(exerciseId:, level: await setLevel(id), lastEntry: await latestFinishedEntry(id))`; after the answer, `saveSetLevel(id, answerOffer(..., entryId:))`.
 - Do not keep an entry id across delete-all: SQLite reuses ids after it.
@@ -435,6 +435,9 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 **Built (M10).**
 - Developer's decisions (6 Dec): unfinished entries are listed with "Ended before the end of the run" and counted in the chart (their reps were done); Skip on the split squat right side is now stored (`addOtherSide` with `done: false` in `coaching_run.dart`), so History shows done, skipped or not recorded (never answered); the chart shows the last 10 entries (ten bars fit a 320 pt screen; about two weeks of near-daily runs); About is linked from home only.
 - Files: `historySections` and `HistoryChartPoint` in `coach_core` (`lib/history/history_sections.dart`), `HistoryChart` in `lib/app/widgets/history_chart.dart`, the screen in `lib/features/history/history_screen.dart`.
+- Found while building: the chart's scale label reads "N reps" (a bare number did not say what it counts); an entry with no reps reads "no reps counted" in the chart text, never "0 of 0"; the history helper for the right side is `historyOtherSideText`, because `coaching_screen.dart` already has a public `otherSideText` and a file importing both would not compile; `setText` no longer adds "with a form cue" (the rep row shows cues); the empty, error and loading states sit in one scrolling page so "Delete all my data" stays reachable at 3x text.
+- Back on the other-side step counts as Skip (unchanged since D29), so since M10 it is stored as `done: false` too.
+- No device check: VoiceOver checks were dropped from the project (developer, 6 Dec).
 - Also decided (developer, 6 Dec): an exercise with entries but no longer in the home catalogue gets a section after the catalogue ones, by its newest entry, so no run is hidden; unfinished bars look the same as finished ones in the chart, and the text alternative and the entry card say the run ended early.
 
 ---
@@ -465,6 +468,11 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 - **Tests:** `test/support/coaching_run_driver.dart` drives a whole run through the app (open, start, play the recorded wall slide take, rest, set 2).
 
 **Done when.** `flutter test` passes; the NF-4 guard still passes.
+
+**From M10 (#53).**
+- **Shared checkout.** On 6 Dec the M11 session switched the main checkout to `m11-coaching-extras` while M10's uncommitted files were in it; M10 moved its work to its own worktree and removed its files from the checkout, leaving M11's `coaching_controller.dart` alone. Tests run in the checkout during that window may have failed on M10's files (e.g. History tests). Rebase on `main` (M10 merged as `e016072`) before testing again.
+- **`coaching_run.dart` changed:** `otherSide` now stores Skip (`done: false`); `coaching_flow_test.dart` expects it in two tests. Keep that if M11 touches the run.
+- **Accessibility:** History is in `test/app/accessibility_test.dart` (with data); the coaching setup and live steps are the only screens left without large-text checks.
 
 **Device check (developer).** Privacy mode on the iPhone: picture hidden, skeleton and overlay still track; overlay line and arc sit where expected on both exercises; upside-down prompt shows and is spoken; frame rate not visibly worse (NF-1).
 

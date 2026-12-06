@@ -40,11 +40,11 @@ class PrivacyModeController extends AsyncNotifier<bool> {
 }
 
 /// Whether the cover shows for privacy-mode state [value]. While the stored
-/// choice is still loading the cover shows (the safe direction); if it
-/// cannot be read, privacy mode is off, its default.
+/// choice is still loading, or if it cannot be read, the cover shows: the
+/// safe direction (developer's decision, 6 Dec). The toggle still turns it
+/// off.
 bool privacyCoverShown(AsyncValue<bool> value) => switch (value) {
   AsyncData(:final value) => value,
-  AsyncError() => false,
   _ => true,
 };
 

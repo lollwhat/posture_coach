@@ -47,10 +47,10 @@ void main() {
       expect(privacyCoverShown(const AsyncLoading()), isTrue);
     });
 
-    test('an unreadable choice is off, its default', () {
+    test('covers when the choice cannot be read (developer, 6 Dec)', () {
       expect(
         privacyCoverShown(AsyncError(Exception('x'), StackTrace.empty)),
-        isFalse,
+        isTrue,
       );
     });
   });

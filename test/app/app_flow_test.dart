@@ -250,6 +250,125 @@ void main() {
       expect(exerciseCard('wall_slide'), findsOneWidget);
     });
 
+    group('Last time line (HO-1)', () {
+      Finder lastTimeIn(String id) => find.descendant(
+        of: exerciseCard(id),
+        matching: find.textContaining(RegExp('^(Last time|Not done)')),
+      );
+
+      String lastTimeOf(WidgetTester tester, String id) =>
+          tester.widget<Text>(lastTimeIn(id)).data!;
+
+      testWidgets('an exercise never done says so', (tester) async {
+        await pumpApp(tester);
+        await tapText(tester, _shoulders);
+        await tapText(tester, _hips);
+        expect(lastTimeOf(tester, 'wall_slide'), 'Not done yet');
+        expect(lastTimeOf(tester, 'split_squat'), 'Not done yet');
+      });
+
+      testWidgets('reads the latest entry of that exercise, finished or '
+          'not, as its date and reps without a form cue', (tester) async {
+        final store = InMemoryUserDataStore();
+        await storeRun(store, 'wall_slide', at: DateTime(2026, 11, 20, 9));
+        // The later run was left early: it still counts, as in History.
+        await store.exerciseHistory.startEntry(
+          testSet(
+            'wall_slide',
+            at: DateTime(2026, 11, 22, 18),
+            flags: const [
+              [],
+              ['elbows_off_wall'],
+              [],
+            ],
+          ),
+        );
+        await storeRun(store, 'split_squat', at: DateTime(2026, 11, 25, 9));
+        await pumpApp(tester, store: store);
+        await tapText(tester, _shoulders);
+        await tapText(tester, _hips);
+        expect(
+          lastTimeOf(tester, 'wall_slide'),
+          'Last time: 22 Nov \u00b7 2 of 3 reps without a form cue',
+        );
+        expect(
+          lastTimeOf(tester, 'split_squat'),
+          'Last time: 25 Nov \u00b7 2 of 2 reps without a form cue',
+        );
+      });
+
+      testWidgets('is the last part of the card\'s label, spoken without '
+          'the dot', (tester) async {
+        final handle = tester.ensureSemantics();
+        final store = InMemoryUserDataStore();
+        await storeRun(store, 'wall_slide', at: DateTime(2026, 11, 20, 9));
+        await pumpApp(tester, store: store);
+        await tapText(tester, _shoulders);
+        expect(
+          find.bySemanticsLabel(
+            'Wall slide. 1 set of 10 reps. Front view. '
+            'Last time: 20 Nov, 2 of 2 reps without a form cue.',
+          ),
+          findsOneWidget,
+        );
+        handle.dispose();
+      });
+
+      testWidgets('changes when a newer run is saved (the entries are read '
+          'again, as after a coaching run)', (tester) async {
+        final store = InMemoryUserDataStore();
+        await storeRun(store, 'wall_slide', at: DateTime(2026, 11, 20, 9));
+        final container = await pumpApp(tester, store: store);
+        await tapText(tester, _shoulders);
+        expect(
+          lastTimeOf(tester, 'wall_slide'),
+          'Last time: 20 Nov \u00b7 2 of 2 reps without a form cue',
+        );
+
+        await store.exerciseHistory.startEntry(
+          testSet(
+            'wall_slide',
+            at: DateTime(2026, 12, 6, 9),
+            flags: const [
+              [],
+              [],
+              [],
+              ['x'],
+            ],
+          ),
+        );
+        container.invalidate(exerciseEntriesProvider);
+        await tester.pumpAndSettle();
+        expect(
+          lastTimeOf(tester, 'wall_slide'),
+          'Last time: 6 Dec \u00b7 3 of 4 reps without a form cue',
+        );
+      });
+
+      testWidgets('no line when the database could not be opened, so the '
+          'empty history is not read as "Not done yet"', (tester) async {
+        await pumpApp(tester, stored: const StoredAtStart(notSaved: true));
+        await tapText(tester, _shoulders);
+        expect(exerciseCard('wall_slide'), findsOneWidget);
+        expect(lastTimeIn('wall_slide'), findsNothing);
+      });
+
+      testWidgets('no line while the history cannot be read, rather than '
+          'a "Not done yet" that may be wrong', (tester) async {
+        await pumpApp(
+          tester,
+          overrides: [
+            exerciseEntriesProvider.overrideWith(
+              (ref) => throw StateError('unreadable'),
+            ),
+          ],
+        );
+        await tapText(tester, _shoulders);
+        expect(exerciseCard('wall_slide'), findsOneWidget);
+        expect(lastTimeIn('wall_slide'), findsNothing);
+      });
+    });
+
     testWidgets('the dosage shows the stored set level (D30)', (tester) async {
       final store = InMemoryUserDataStore();
       await store.exerciseHistory.saveSetLevel('wall_slide', SetLevel(sets: 2));

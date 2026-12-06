@@ -12,6 +12,7 @@ import '../coaching/coaching_providers.dart' show exerciseTableProvider;
 import '../home/home_content.dart';
 import 'delete_all_data.dart';
 import 'history_providers.dart';
+import 'history_text.dart';
 
 /// Past exercise runs (M10, HE-1): one section per exercise that has
 /// entries, in home-catalogue order, each with a small chart of reps without
@@ -246,7 +247,7 @@ String chartSemantics(List<HistoryChartPoint> points) {
     head,
     for (final p in points)
       '${dateText(p.startedAt)}: '
-          '${p.total == 0 ? 'no reps counted' : '${p.withoutCue} of ${p.total} ${p.total == 1 ? 'rep' : 'reps'} without a form cue'}'
+          '${repsWithoutCueText(p.withoutCue, p.total)}'
           '${p.finished ? '' : ', $_unfinishedLower'}.',
   ].join(' ');
 }
@@ -294,27 +295,3 @@ String? historyOtherSideText(CompletedSet set) {
 }
 
 String _cap(String s) => s[0].toUpperCase() + s.substring(1);
-
-const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-/// "Fri 20 Nov 2026, 09:05", in local time.
-String dateText(DateTime t) {
-  final l = t.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${_weekdays[l.weekday - 1]} ${l.day} ${_months[l.month - 1]} '
-      '${l.year}, ${two(l.hour)}:${two(l.minute)}';
-}

@@ -47,7 +47,7 @@ class DevHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Posture Coach (dev)')),
+      appBar: AppBar(title: const Text('Formly (dev)')),
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,

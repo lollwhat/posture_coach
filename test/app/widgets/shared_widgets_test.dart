@@ -310,6 +310,59 @@ void main() {
       expect(taps, 1);
       handle.dispose();
     });
+
+    testWidgets('the Last time line is shown under the chips, in the muted '
+        'text colour, and is the last part of the spoken label (HO-1)', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpThemed(
+        tester,
+        ExerciseCard(
+          name: 'Split squat',
+          dosage: '10 reps each leg',
+          cameraView: 'Side view',
+          lastTime: 'Last time: 6 Dec \u00b7 9 of 10 reps without a form cue',
+          lastTimeSpoken: 'Last time: 6 Dec, 9 of 10 reps without a form cue',
+          onTap: () {},
+        ),
+      );
+      final line = find.text(
+        'Last time: 6 Dec \u00b7 9 of 10 reps without a form cue',
+      );
+      expect(line, findsOneWidget);
+      expect(
+        tester.getTopLeft(line).dy,
+        greaterThan(tester.getBottomLeft(find.text('Side view')).dy),
+      );
+      expect(
+        tester.widget<Text>(line).style?.color,
+        buildAppTheme().textTheme.bodySmall?.color,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Split squat. 10 reps each leg. Side view. '
+          'Last time: 6 Dec, 9 of 10 reps without a form cue.',
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('without a Last time line the card is as before', (
+      tester,
+    ) async {
+      await pumpThemed(
+        tester,
+        ExerciseCard(
+          name: 'Split squat',
+          dosage: '10 reps each leg',
+          cameraView: 'Side view',
+          onTap: () {},
+        ),
+      );
+      expect(find.textContaining('Last time'), findsNothing);
+    });
   });
 
   group('SafetyNote (principle 5)', () {

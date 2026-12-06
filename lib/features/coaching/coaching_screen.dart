@@ -428,11 +428,11 @@ class _CameraDeniedStep extends StatelessWidget {
               Text(
                 isIOS
                     ? '1. Open the Settings app.\n'
-                          '2. Scroll down and tap Posture Coach.\n'
+                          '2. Scroll down and tap Formly.\n'
                           '3. Turn on Camera.\n'
                           '4. Come back here and tap Try again.'
                     : '1. Open the Settings app.\n'
-                          '2. Tap Apps, then Posture Coach, then '
+                          '2. Tap Apps, then Formly, then '
                           'Permissions.\n'
                           '3. Tap Camera and allow it.\n'
                           '4. Come back here and tap Try again.',

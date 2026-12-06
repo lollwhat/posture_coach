@@ -1,7 +1,7 @@
 {
   "version": "0.1.0",
   "status": "provisional",
-  "source": "Home screen structure (D40, D43(b)): one card per body part, in this order, labels as agreed by the developer on 3 Dec. The labels name a body area, not a posture or condition (docs/content/exercise-evidence.md, Q2). Each card lists exercise ids only; name, dosage and perSide come from programme_rules.json, coaching data and learn notes from assets/exercises/<id>.json. Not clinical content.",
+  "source": "Home screen structure (D40, D43(b)): one card per body part, in this order, labels as agreed by the developer on 3 Dec. The labels name a body area, not a posture or condition (docs/content/exercise-evidence.md, Q2). Each card lists exercise ids only; name, dosage and perSide come from exercise_catalogue.json, coaching data and learn notes from assets/exercises/<id>.json. Not clinical content.",
   "bodyParts": [
     {
       "id": "shoulders_upper_back",

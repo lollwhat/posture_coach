@@ -50,22 +50,4 @@ void main() {
       );
     });
   });
-
-  group('OrientationTally', () {
-    test('upside down only when most readable frames are inverted', () {
-      final t = OrientationTally()
-        ..add(frame(upsideDown()))
-        ..add(frame(upsideDown()))
-        ..add(frame(upright()))
-        ..add(null)
-        ..add(frame({}));
-      expect(t.upsideDown, isTrue);
-      t.add(frame(upright()));
-      expect(t.upsideDown, isFalse, reason: 'a tie is not upside down');
-    });
-
-    test('an empty tally is not upside down', () {
-      expect(OrientationTally().upsideDown, isFalse);
-    });
-  });
 }

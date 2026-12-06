@@ -129,4 +129,4 @@ Not cited for content because they could not be read: NICE CKS *Shoulder pain* (
 1. Choose the set (8 or 6). Done 26 Nov: C3 and C4 only (PR #18).
 2. Decide on PAR-Q+ permission: email eparmedx@gmail.com now if adapted PAR-Q+ wording is wanted, or confirm with the supervisor that independently worded questions citing PAR-Q+/GAQ as topic sources are acceptable.
 3. Optional: get the full text of Finucane et al. 2020 through the APU library to decide C13 and to strengthen the C7 citation.
-4. Then replace `rf_placeholder_*` in `assets/programme/intake_questions.json` (a separate change with its own branch and PR), with each item's `source` naming the IDs above, and add the OGL v3.0 statement to the about/credits screen.
+4. (Not done: the red-flag questions and `intake_questions.json` were removed, D41, D47; the file is at tag `programme-engine-final`.) Then replace `rf_placeholder_*` in `assets/programme/intake_questions.json` (a separate change with its own branch and PR), with each item's `source` naming the IDs above, and add the OGL v3.0 statement to the about/credits screen.

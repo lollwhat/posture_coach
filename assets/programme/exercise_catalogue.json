@@ -1,0 +1,31 @@
+{
+  "catalogueVersion": "0.5.0",
+  "status": "provisional",
+  "notes": "Provisional (D19, D21): no physiotherapist has reviewed this file, so it is not 'reviewed'. Each dosage rests on the published sources in docs/content/dosage-research.md: ACSM 2009 (ref 1, single-set training is enough for novices; 10 to 15 reps with under 1 minute rest for endurance sets) and Garber et al. 2011 (ref 2, single-set training is enough for novices), plus the per-leg split squat handout (ref 12, 8 to 12 reps on each leg). Every exercise starts at 1 set (D30, RE-6); the user's feel rating offers a second set, so the number of sets is not in this file. Wall slide and split squat are the only v1 exercises (D22, D26). Rep counts are not adapted to any measured baseline yet. The rest time is a developer estimate, not a measured time; replace it with a time measured in UAT. The programme rules and base programmes that used to sit in this file were removed with the programme rule engine (D47).",
+  "timing": {
+    "restSecondsBetweenSets": 30,
+    "status": "provisional",
+    "source": "Developer estimate, not a published figure. Rest: 30 s, within ACSM's under-1-minute guidance for endurance sets (docs/content/dosage-research.md ref 1). To be replaced with times measured in UAT (dosage-research section 5, Q3)."
+  },
+  "exercises": [
+    {
+      "id": "wall_slide",
+      "name": "Wall slide",
+      "dosage": {
+        "reps": 10
+      },
+      "status": "provisional",
+      "source": "Dosage: 1 set of 10 reps, both arms together, 30 s rest (D30 sets the start at 1 set). Rep range from ACSM 2009 (dosage-research ref 1: 8 to 12 for novices, 10 to 15 for endurance) and rest under 1 minute from the same source. Single-set start from ACSM 2009 and Garber et al. 2011 (refs 1, 2; dosage-research section 3.1). No trial gives a wall-slide-only dose (section 3.1). No physiotherapist review (D21)."
+    },
+    {
+      "id": "split_squat",
+      "name": "Split squat",
+      "dosage": {
+        "reps": 10,
+        "perSide": true
+      },
+      "status": "provisional",
+      "source": "Dosage: 1 set of 10 reps on each leg, 30 s rest (D30 sets the start at 1 set). Per-leg rep range from the NHS trust handout (dosage-research ref 12: 8 to 12 reps on each leg) and ACSM 2009 (ref 1: 8 to 12 reps for novices, 10 to 15 with under 1 minute rest for endurance). Single-set start from ACSM 2009 and Garber et al. 2011 (refs 1, 2; dosage-research section 3.2). D29: the left leg is coached; the right leg is self-paced and recorded as self-reported. No randomised trial gives this dose (section 3.2). No physiotherapist review (D21)."
+    }
+  ]
+}

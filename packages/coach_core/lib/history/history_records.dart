@@ -2,34 +2,7 @@ import '../coaching/coaching_session.dart';
 import '../coaching/json_read.dart';
 import '../coaching/live_coach.dart';
 import '../coaching/measurement.dart';
-import '../rules/intake.dart';
-import '../rules/programme.dart';
 import '../rules/set_progression.dart';
-
-/// A generated programme as stored (spec section 8): the [intake] it came
-/// from, an [id] and when it was created. The rule-table version is part of
-/// [programme] (RE-5, D18).
-///
-/// Only programmes the rule engine generated are stored. A red-flag result
-/// is never stored (PR #7): it gives no programme.
-final class SavedProgramme {
-  SavedProgramme({
-    required this.id,
-    required this.createdAt,
-    required this.intake,
-    required this.programme,
-  }) {
-    if (id.isEmpty) throw ArgumentError.value(id, 'id', 'must not be empty');
-  }
-
-  final String id;
-  final DateTime createdAt;
-  final IntakeResponse intake;
-  final Programme programme;
-
-  /// The programme rule table the programme was built from (RE-5).
-  String get ruleTableVersion => programme.ruleTableVersion;
-}
 
 /// The side of a per-side exercise that the camera does not coach (D29):
 /// the user did it at their own pace and tapped Done, or tapped Skip.
@@ -215,7 +188,7 @@ final class CompletedSet {
     selfReported: other,
   );
 
-  /// The set as the programme screen shows it.
+  /// The set as History shows it.
   ExerciseSummary get summary => ExerciseSummary(
     exerciseId: exerciseId,
     isHold: isHold,
@@ -261,9 +234,7 @@ enum OtherSide {
 }
 
 /// One exercise as the user did it from its exercise screen: one History
-/// entry with 1 to [SetProgression.maxSets] sets (D40, D43(e)). Replaced
-/// the programme session ([SessionRecord]) when the old flow was removed
-/// (M8).
+/// entry with 1 to [SetProgression.maxSets] sets (D40, D43(e)).
 ///
 /// Holds no landmarks or frames (NF-4).
 final class ExerciseEntry {
@@ -372,183 +343,6 @@ final class ExerciseEntry {
     'feelRating': feelRating?.name,
     'sets': [for (final s in sets) s.toJson()],
   };
-}
-
-/// One workout (spec section 8, Session): the sets done for one programme,
-/// in the order they were done. Old flow: removed in M8, replaced by
-/// [ExerciseEntry] (D40).
-final class SessionRecord {
-  SessionRecord({
-    required this.id,
-    required this.programmeId,
-    required this.startedAt,
-    required this.completed,
-    required List<CompletedSet> sets,
-    this.finishedAt,
-    this.feelRating,
-  }) : sets = List.unmodifiable(sets);
-
-  final int id;
-  final String programmeId;
-  final DateTime startedAt;
-
-  /// Every exercise of the programme had all its sets done.
-  final bool completed;
-
-  /// When the user tapped Finish session (D28), or null while the session
-  /// is open. A finished session takes no more sets.
-  final DateTime? finishedAt;
-
-  /// The user's answer to "How did that feel?" on the summary (D30), or
-  /// null if they did not answer.
-  final FeelRating? feelRating;
-
-  /// In the order they were done. Unmodifiable.
-  final List<CompletedSet> sets;
-
-  /// When the last set ended, or [startedAt] if there is none.
-  DateTime get endedAt => sets.isEmpty
-      ? startedAt
-      : sets.map((s) => s.finishedAt).reduce((a, b) => a.isAfter(b) ? a : b);
-
-  Duration get duration => endedAt.difference(startedAt);
-
-  /// The sets of each exercise, by exercise id, in order.
-  Map<String, List<ExerciseSummary>> get setsByExercise {
-    final out = <String, List<ExerciseSummary>>{};
-    for (final s in sets) {
-      (out[s.exerciseId] ??= []).add(s.summary);
-    }
-    return out;
-  }
-
-  SessionRecord copyWith({
-    int? id,
-    bool? completed,
-    List<CompletedSet>? sets,
-    DateTime? finishedAt,
-    FeelRating? feelRating,
-  }) => SessionRecord(
-    id: id ?? this.id,
-    programmeId: programmeId,
-    startedAt: startedAt,
-    completed: completed ?? this.completed,
-    sets: sets ?? this.sets,
-    finishedAt: finishedAt ?? this.finishedAt,
-    feelRating: feelRating ?? this.feelRating,
-  );
-
-  /// For comparison in tests and debugging.
-  Map<String, Object?> toJson() => {
-    'id': id,
-    'programmeId': programmeId,
-    'startedAtUs': startedAt.microsecondsSinceEpoch,
-    'completed': completed,
-    'finishedAtUs': finishedAt?.microsecondsSinceEpoch,
-    'feelRating': feelRating?.name,
-    'sets': [for (final s in sets) s.toJson()],
-  };
-}
-
-/// Whether a set done at [at] for [programmeId] belongs to [current]: the
-/// same programme on the same calendar day (local time), and not yet
-/// finished (D28). Otherwise it starts a new session.
-bool continuesSession(
-  SessionRecord? current, {
-  required String programmeId,
-  required DateTime at,
-}) {
-  if (current == null || current.programmeId != programmeId) return false;
-  if (current.finishedAt != null) return false;
-  final a = current.startedAt.toLocal();
-  final b = at.toLocal();
-  return a.year == b.year && a.month == b.month && a.day == b.day;
-}
-
-/// Whether [sets] cover every exercise of [programme] with at least its
-/// prescribed number of sets that count in full. False for a programme with no exercises.
-bool coversProgramme(Programme programme, Iterable<CompletedSet> sets) {
-  if (programme.exercises.isEmpty) return false;
-  final done = _fullSets(sets);
-  return programme.exercises.every((e) => (done[e.exerciseId] ?? 0) >= e.sets);
-}
-
-/// What the programme screen offers as its one main action (D28).
-sealed class NextStep {
-  const NextStep();
-}
-
-/// Coach set [setNumber] of [exercise]. [setNumber] is 1 for an exercise
-/// not started yet: after another exercise's sets, that is the next
-/// exercise.
-final class DoSet extends NextStep {
-  const DoSet(this.exercise, this.setNumber);
-
-  final ProgrammeExercise exercise;
-  final int setNumber;
-
-  @override
-  bool operator ==(Object other) =>
-      other is DoSet &&
-      other.exercise == exercise &&
-      other.setNumber == setNumber;
-
-  @override
-  int get hashCode => Object.hash(exercise, setNumber);
-
-  @override
-  String toString() => 'DoSet(${exercise.exerciseId}, $setNumber)';
-}
-
-/// Every exercise has its prescribed sets: end the session.
-final class FinishSession extends NextStep {
-  const FinishSession();
-
-  @override
-  bool operator ==(Object other) => other is FinishSession;
-
-  @override
-  int get hashCode => 0;
-
-  @override
-  String toString() => 'FinishSession()';
-}
-
-/// The main action after [sets] (in the order done) of today's session on
-/// [programme] (D28): the next set of the exercise done last while it has
-/// sets left; then the first exercise, in programme order, with sets left;
-/// once every exercise has its sets, [FinishSession]. Null for a programme
-/// with no exercises.
-///
-/// Every set done counts here, in full or not: after a per-side set whose
-/// other side was skipped (D29), the main action moves on rather than
-/// offering that set again. Credit ([coversProgramme], the programme
-/// screen's "N of M sets done") still counts only full sets.
-NextStep? nextStep(Programme programme, Iterable<CompletedSet> sets) {
-  if (programme.exercises.isEmpty) return null;
-  final done = <String, int>{};
-  for (final s in sets) {
-    done[s.exerciseId] = (done[s.exerciseId] ?? 0) + 1;
-  }
-  int left(ProgrammeExercise e) => e.sets - (done[e.exerciseId] ?? 0);
-  final lastId = sets.isEmpty ? null : sets.last.exerciseId;
-  final last = programme.exercises
-      .where((e) => e.exerciseId == lastId)
-      .firstOrNull;
-  final next =
-      (last != null && left(last) > 0 ? last : null) ??
-      programme.exercises.where((e) => left(e) > 0).firstOrNull;
-  if (next == null) return const FinishSession();
-  return DoSet(next, (done[next.exerciseId] ?? 0) + 1);
-}
-
-/// Sets that count in full, by exercise id.
-Map<String, int> _fullSets(Iterable<CompletedSet> sets) {
-  final done = <String, int>{};
-  for (final s in sets) {
-    if (s.countsAsFullSet) done[s.exerciseId] = (done[s.exerciseId] ?? 0) + 1;
-  }
-  return done;
 }
 
 DateTime _readTime(Map<String, Object?> json, String key, String type) =>

@@ -4,7 +4,7 @@
 
 Final Year Project (APU). A Flutter app that coaches corrective exercises for people who already notice a minor postural concern (v1 regions: shoulders/upper back and hips).
 
-Flow: onboarding → intake questionnaire with red-flag routing → rule-based programme with visible reasons → live on-device pose coaching (skeleton overlay, voice cues, reps and holds) → session history stored on the device.
+Flow: disclaimer with safety advice → home page with one card per body part, each expanding to its exercises → live on-device pose coaching (skeleton overlay, voice cues, reps and holds) → set summary → history stored on the device, one entry per exercise. The user picks the exercise; there is no questionnaire or generated programme.
 
 The app does not diagnose or treat any condition. All pose processing happens on the device; camera frames are never stored or sent anywhere.
 

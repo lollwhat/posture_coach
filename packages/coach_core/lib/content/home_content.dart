@@ -1,13 +1,13 @@
 import '../coaching/exercise.dart';
 import '../coaching/json_read.dart';
 import '../rules/content_status.dart';
-import '../rules/programme_rule_table.dart';
+import 'exercise_catalogue.dart';
 
 /// The home screen's body parts, in order, each with its exercises (D40,
 /// D43(b)). Loaded from `assets/programme/home.json` (RE-3).
 ///
 /// Holds ids only: an exercise's name, dosage and `perSide` come from the
-/// programme catalogue, and its coaching data and learn note from its
+/// exercise catalogue, and its coaching data and learn note from its
 /// exercise file. [HomeContent] checks that the three fit together.
 final class HomeCatalogue {
   HomeCatalogue({
@@ -101,12 +101,10 @@ final class BodyPart {
 
 /// Everything the home and exercise screens read, loaded together so a
 /// mismatch stops the app at load time (D19): the home catalogue, the
-/// programme catalogue and the exercise files.
-///
-/// Does not need the intake questionnaire.
+/// exercise catalogue and the exercise files.
 final class HomeContent {
   /// Throws [FormatException] if a home exercise is missing from the
-  /// programme catalogue, has no coaching file (D16, D40: only coached
+  /// exercise catalogue, has no coaching file (D16, D40: only coached
   /// exercises are offered), has no learn note (D42), or has a learn note
   /// naming a disabled form rule (a check the app does not make).
   HomeContent({
@@ -119,7 +117,7 @@ final class HomeContent {
         if (!catalogue.exercises.containsKey(id)) {
           throw FormatException(
             'home: body part "${part.id}" lists "$id", which is not in the '
-            'programme catalogue',
+            'exercise catalogue',
           );
         }
         final exercise = exercises.exercises[id];
@@ -151,7 +149,7 @@ final class HomeContent {
   final HomeCatalogue home;
 
   /// Name, dosage and `perSide` by exercise id.
-  final ProgrammeRuleTable catalogue;
+  final ExerciseCatalogue catalogue;
 
   /// Coaching data and learn notes by exercise id.
   final ExerciseTable exercises;

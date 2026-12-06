@@ -31,7 +31,7 @@ class CoachingRunScreen extends ConsumerWidget {
 
   final CatalogueExercise catalogue;
 
-  /// `timing.restSecondsBetweenSets` in `programme_rules.json`.
+  /// `timing.restSecondsBetweenSets` in `exercise_catalogue.json`.
   final int restSeconds;
 
   final void Function({required bool saved}) onLeave;

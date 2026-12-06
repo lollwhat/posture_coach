@@ -531,6 +531,8 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 ## M13 Right-leg split squat coachability test (spike)
 
+**On hold (developer's decision, 7 Dec).** Not started; the right side of the split squat stays self-reported (D29).
+
 **Needs.** The developer's time on the iPhone (about 30 minutes). Independent of the other modules.
 
 **Why.** D43(k): coach the right leg only if the existing logic works with the right side nearest the camera.

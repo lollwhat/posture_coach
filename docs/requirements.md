@@ -440,6 +440,6 @@ Current status per stage and per requirement: [`progress.md`](progress.md). The 
 - [x] Build the placeholder guard with the intake screens (D19, PR #7)
 - [x] Re-plan the remaining work and set the v1 exercise list (D20, D22; ordered stages, D35)
 - [x] Set up CI to run `coach_core` tests on every push (NF-10, PR #3); architecture guards and pre-commit hook added (PR #10)
-- [ ] Right-leg split squat coachability test (about 30 minutes on the iPhone, D43): a few takes with the right side nearest the camera, run through the existing rep levels and depth cue; coach the right leg only if counts and cues hold
+- [ ] *(On hold, developer's decision 7 Dec: the right side stays self-reported, D29.)* Right-leg split squat coachability test (about 30 minutes on the iPhone, D43): a few takes with the right side nearest the camera, run through the existing rep levels and depth cue; coach the right leg only if counts and cues hold
 - [ ] Tag `posture-check-final` before the posture module is removed (D43)
 - [ ] Write requirements for the D40 and D43 screens (disclaimer, home with expanding body-part cards, exercise screen, set summary, history entries) and the D42 features before building them; "Not sure where to start?" was dropped (D47)

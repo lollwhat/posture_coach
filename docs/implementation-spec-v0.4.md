@@ -587,7 +587,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
   - `make_demonstration_test.dart` ("refuses a rep whose clip jumps", take 5 rep 5, left foot index about 18.5 body sizes per second) and `demonstration_ranking_test.dart` (take 5 gives no candidate) use take 5's swap glitches as their failing case. Do **not** relax them. If the repair removes the glitch, keep the tracking check shown failing on another real or a built violation, and ask the developer before changing either test.
   - The M5 test regenerates `assets/demos/split_squat.json` from take 1 rep 1 and compares. If the clip changes, or the ranking no longer picks take 1 rep 1, **stop and ask the developer** before regenerating anything.
 
-**iPhone (developer).** A split squat set with the left side near: reps counted as done; any miscounts or framing pauses noted. Also try stepping into position, standing with feet close, and a few reps with the wrong foot forward, and say whether the counter does anything odd. Not checked until the developer confirms.
+**iPhone (developer).** A split squat set with the left side near: reps counted as done; any miscounts or framing pauses noted. Also try stepping into position, standing with feet close, and a few reps with the wrong foot forward, and say whether the counter does anything odd. **Passed (developer, 7 Dec):** nothing odd reported.
 
 **Done when.** `dart test`, `flutter analyze` and `flutter test` pass; the new evaluation document is merged; `docs/progress.md` (FC-6, the known-issues row for leg swaps) and the note's Options section say the repair is built; the iPhone check is reported.
 

@@ -72,7 +72,10 @@ flutter:
   # Exercise data (RE-3, D12): rep detection, form rules and cue texts.
   # Recording scripts for the build-flag recording mode (D10, D11) are plain
   # data; the code that uses them is compiled out of normal builds.
+  # Demonstration clips (M5, M12) are landmark points of one recorded rep per
+  # exercise, no images.
   assets:
+    - assets/demos/
     - assets/exercises/
     - assets/programme/
     - assets/recording_scripts/

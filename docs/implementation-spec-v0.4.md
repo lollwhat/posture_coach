@@ -511,6 +511,13 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Done when.** `flutter test` passes. **Device check:** both demonstrations play smoothly on the iPhone and match the exercise.
 
+**Built (6 Dec).**
+- **Developer's choices (6 Dec):** crop the frame to the figure (box round every point of the whole clip, widened by `demonstrationMarginShare` = 0.06 of its longer side; the figure is at most `demonstrationMaxFigureHeight` = 300 pt tall; both display choices); with reduced motion a still at half the clip's length (`middleFrameIndex`; the padding is equal on both sides, so it is about halfway through the rep: the wall slide's top, one frame before the split squat's bottom) and a Play button the user may still press; the dark `camera` frame with the coaching `CoachColors.skeleton` figure (not the canvas's white frame and ink figure, so it looks like the live skeleton; answers M11 PR 2's "For M12" note); the "Demonstration" title plus the caption "A stick figure from one recorded rep." (screen reader: "Stick figure of one rep of <name>, playing/paused").
+- **Files:** `coach_core` `lib/demo/demonstration_playback.dart` (`DemonstrationPlayback`: `frameIndexAt`, `loopLength`, `frameInterval`, `middleFrameIndex`, `croppedToFigure`); `lib/features/exercise/demonstration.dart` (`demonstrationProvider`, `demonstrationPath`); `lib/features/exercise/demonstration_player.dart` (`DemonstrationPlayer`, named so because `coach_core` already has `DemonstrationFrame`; in `lib/features/`, not `lib/app/widgets/`, since it uses the coaching `SkeletonPainter`).
+- **Playback:** a `Ticker` (stops by itself when the route is covered); frames are held, never interpolated; the last frame is held one average frame interval before the loop restarts. Mirrored always, since coaching uses the front camera only (D14).
+- **No clip:** a missing, unreadable or malformed clip, or one naming another exercise, gives `null` (logged with `debugPrint`) and the screen shows nothing there.
+- **Tests:** `pumpApp(demonstrations: false)` by default (developer's decision, 6 Dec): the loop never lets `pumpAndSettle` settle. A test that turns it on routes to the exercise screen and pumps by time, and calls `rootBundle.clear()` first.
+
 ---
 
 ## M13 Right-leg split squat coachability test (spike)

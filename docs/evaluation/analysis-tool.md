@@ -81,3 +81,7 @@ For dropped frames, long sets, camera start and cue latency, use the timing logs
 
 - `test/evaluation/rule_statistic_equivalence_test.dart` runs the app's own `CoachingSession` with each candidate threshold written into the exercise data, on every committed recording. It checks that the tool's per-rep prediction matches the app's flags. It covers both comparison directions, per-rep and frame rules, and minimum durations of 0 to 800 ms.
 - The other tests check the counting, intervals, kappa, hold finding and frame rate against hand-worked values.
+
+## Screening candidate measurements for a fault
+
+`tool/screen_candidates.dart screen` tries several candidate per-rep measurements for one fault on **tuning takes only** (it refuses held-out takes). Each candidate is a form rule written in a candidates file (for the wall slide half range: `tool/wall_slide_range_candidates.json`), with its comparison fixed before the takes are screened. For each candidate it prints the value's range for ordinary reps and for each scripted fault, and the threshold, J, catch and flagged negatives that D33 would choose. A candidate that separates still has to be written into the exercise JSON with its source and evaluated once with `evaluate`. `spoken` lists, rep by rep, the rules that flagged and the cue the app speaks with an exercise file as written (D34). First use and results: [`o3-wall-slide-partial-range.md`](o3-wall-slide-partial-range.md).

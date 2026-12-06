@@ -10,7 +10,7 @@ class PostureCoachApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
-      title: 'Posture Coach',
+      title: 'Formly',
       // B3 is light only for now (D45); a dark theme may follow.
       theme: buildAppTheme(),
       routerConfig: ref.watch(routerProvider),

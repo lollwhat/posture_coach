@@ -88,6 +88,47 @@ void main() {
     expect(run.source.disposed, isTrue);
   });
 
+  testWidgets('home shows the run just saved on the exercise\'s Last time '
+      'line, and the next run replaces it (HO-1)', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(store: store);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('exercise_wall_slide')),
+        matching: find.text('Not done yet'),
+      ),
+      findsOneWidget,
+    );
+
+    await tapKey(tester, 'exercise_wall_slide');
+    await run.start();
+    await run.setUpAndPlay();
+    await run.leaveSummary();
+    final entry = (await store.exerciseHistory.entries()).single;
+    expect(entry.totalReps, 10);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(locationOf(container), Routes.home);
+    final line = find.descendant(
+      of: find.byKey(const ValueKey('exercise_wall_slide')),
+      matching: find.textContaining('Last time'),
+    );
+    // Counts as the run stored them; the take has cued reps (7 to 9).
+    expect(
+      tester.widget<Text>(line).data,
+      contains('${entry.cleanReps} of 10 reps without a form cue'),
+    );
+    expect(entry.cleanReps, lessThan(10));
+    expect(
+      tester.widget<Text>(line).data,
+      startsWith('Last time: ${entry.startedAt.day} '),
+    );
+  });
+
   testWidgets('the set summary shows one marker per rep, the cued reps '
       'marked and listed with their History labels, and the total line '
       '(D44)', (tester) async {

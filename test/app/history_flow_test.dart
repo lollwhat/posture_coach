@@ -376,6 +376,34 @@ void main() {
       expect(locationOf(restarted), Routes.disclaimer);
     });
 
+    testWidgets('the Last time line that home showed is gone afterwards '
+        '(HO-1)', (tester) async {
+      await storeRun(store, 'wall_slide', at: DateTime(2026, 11, 20, 9));
+      final container = await launch(tester);
+      await tapText(tester, 'Shoulders and upper back');
+      final card = find.byKey(const ValueKey('exercise_wall_slide'));
+      Finder inCard(Finder f) => find.descendant(of: card, matching: f);
+      // Home read the entry, so delete-all must clear what it holds.
+      expect(
+        inCard(
+          find.text('Last time: 20 Nov \u00b7 2 of 2 reps without a form cue'),
+        ),
+        findsOneWidget,
+      );
+
+      await tapKey(tester, 'open_history');
+      await tapKey(tester, 'delete_all');
+      await tapText(tester, 'Delete');
+      expect(locationOf(container), Routes.disclaimer);
+      await tapText(tester, disclaimerAccept);
+      expect(locationOf(container), Routes.home);
+      // Home starts collapsed again after the disclaimer.
+      expect(card, findsNothing);
+      await tapText(tester, 'Shoulders and upper back');
+      expect(inCard(find.text('Not done yet')), findsOneWidget);
+      expect(inCard(find.textContaining('Last time')), findsNothing);
+    });
+
     testWidgets('a failed delete keeps everything and says so', (tester) async {
       store = _FailingDelete();
       final container = await withData(tester);

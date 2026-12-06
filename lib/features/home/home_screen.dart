@@ -14,10 +14,11 @@ import '../history/history_providers.dart';
 import 'content_screens.dart';
 import 'exercise_text.dart';
 import 'home_content.dart';
+import 'last_time_provider.dart';
 
 /// Home (D40, D43(b)): one card per body part from the home catalogue, in
 /// its order. Tapping a card expands it to that body part's exercise cards
-/// (name, dosage, camera view); tapping it again collapses it. An exercise
+/// (name, dosage, camera view, last time); tapping it again collapses it. An exercise
 /// card opens the exercise screen.
 ///
 /// The content gate (D19) decides first: placeholder content in a release
@@ -57,7 +58,7 @@ class _Home extends ConsumerWidget {
     final scrollBanner = actionsScrollWithContent(context);
     return Scaffold(
       appBar: AppBar(
-        title: const AppBarTitle('Posture Coach'),
+        title: const AppBarTitle('Formly'),
         actions: [
           const DevToolsButton(),
           IconButton(
@@ -149,11 +150,23 @@ class _ExerciseCardFor extends ConsumerWidget {
     final sets =
         ref.watch(exerciseSetLevelProvider(exerciseId)).value?.sets ??
         SetProgression.startingSets;
+    // No line until the history is read, or if it cannot be, or when the
+    // database could not be opened (the history on the phone is then not
+    // what is being read): "Not done yet" would be a claim about data that
+    // is not there.
+    final notSaved = ref.watch(storedAtStartProvider.select((s) => s.notSaved));
+    final last = notSaved
+        ? null
+        : ref.watch(lastTimeProvider(exerciseId)).asData;
     return ExerciseCard(
       key: ValueKey('exercise_$exerciseId'),
       name: catalogue.name,
       dosage: dosageText(catalogue.dosage, sets: sets),
       cameraView: cameraViewText(exercise.cameraView),
+      lastTime: last == null ? null : lastTimeText(last.value),
+      lastTimeSpoken: last == null
+          ? null
+          : lastTimeText(last.value, spoken: true),
       onTap: () => context.push<void>(Routes.exercise(exerciseId)),
     );
   }

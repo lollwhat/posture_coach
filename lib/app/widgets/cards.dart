@@ -147,6 +147,8 @@ class ExerciseCard extends StatelessWidget {
     required this.name,
     required this.dosage,
     required this.cameraView,
+    this.lastTime,
+    this.lastTimeSpoken,
     required this.onTap,
   });
 
@@ -157,6 +159,14 @@ class ExerciseCard extends StatelessWidget {
 
   /// For example "Side view".
   final String cameraView;
+
+  /// The "Last time" line (HO-1), shown under the chips, for example "Last
+  /// time: 6 Dec · 9 of 10 reps without a form cue". Null shows no line.
+  final String? lastTime;
+
+  /// [lastTime] as a screen reader should say it, when the printed form has
+  /// a symbol it would read out; defaults to [lastTime].
+  final String? lastTimeSpoken;
   final VoidCallback onTap;
 
   @override
@@ -165,7 +175,12 @@ class ExerciseCard extends StatelessWidget {
     final colors = CoachColors.of(context);
     return Semantics(
       link: true,
-      label: '$name. $dosage. $cameraView.',
+      label: [
+        '$name.',
+        '$dosage.',
+        '$cameraView.',
+        if (lastTime != null) '${lastTimeSpoken ?? lastTime}.',
+      ].join(' '),
       // Keeps the tap action on the merged node: excluding the subtree
       // would drop the InkWell's.
       onTap: onTap,
@@ -194,6 +209,10 @@ class ExerciseCard extends StatelessWidget {
                           InfoChip(label: cameraView),
                         ],
                       ),
+                      if (lastTime case final line?) ...[
+                        const SizedBox(height: Spacing.s),
+                        Text(line, style: theme.textTheme.bodySmall),
+                      ],
                     ],
                   ),
                 ),

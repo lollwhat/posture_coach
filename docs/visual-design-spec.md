@@ -50,7 +50,7 @@ B's dark ground, amber and cyan, made cleaner using two reference shots the deve
 - **Rows instead of blocks:** setup and Learn open from plain rows with hairline dividers, not inline text blocks.
 - **Rep row markers:** reps without a cue are filled pills; reps with a cue are dashed cyan outlines, so they differ in shape as well as colour.
 - **History:** a small stacked bar chart per exercise. The amber part is reps without a form cue and the dashed cyan part is reps with one; it has a text alternative and a legend.
-- **New ideas, not in the implementation spec yet:** a "Last time" card on home, and the privacy toggle drawn as a switch. Each needs the developer's agreement before M8 or M11 builds it. (Switch: declined for M11, 6 Dec; a labelled chip was built.)
+- **New ideas, not in the implementation spec yet:** a "Last time" card on home (agreed 7 Dec as a line on each exercise card, HO-1), and the privacy toggle drawn as a switch. Each needs the developer's agreement before M8 or M11 builds it. (Switch: declined for M11, 6 Dec; a labelled chip was built.)
 
 Tokens if B2 is chosen: ground `#0D0D0F`, surface `#17171A`, outline `#2E2E33` (stronger `#3A3A40` on controls), ink `#F4F4F5`, ink muted `#A1A1AA`, primary amber `#FFB547` with ink `#0D0D0F` on it, cue marker cyan `#67D3EE`, radius 18 / 24 / 28, pills fully rounded. Dark only at first; a light theme would be extra work.
 
@@ -134,7 +134,7 @@ Built once in V1 and used by M8 to M12. Each takes its colours from the tokens a
 | `PrimaryButton`, `SecondaryButton` | All | Height 56 (primary) / 44+; full-width on phones; label never only an icon |
 | `ChoiceGroup` | Set offer, "How did that feel?" | Selected = fill plus thicker border, announced as selected |
 | `BodyPartCard` (expandable) | Home (M8) | Header is one button with expanded/collapsed state for VoiceOver; children are `ExerciseCard`s |
-| `ExerciseCard` | Home (M8) | Name, dosage line, camera-view chip; whole card is one link |
+| `ExerciseCard` | Home (M8) | Name, dosage line, camera-view chip, and a "Last time" line in `bodySmall` (HO-1): "Last time: 6 Dec · 9 of 10 reps without a form cue", or "Not done yet". Counts only, no grading colour (principles 1 and 3). Whole card is one link; the line is the last part of its screen-reader label (the dot is spoken as a comma) |
 | `InfoChip` | Camera view, privacy toggle | 44 pt tall when tappable |
 | `SetOfferCard` | Exercise screen (M8) | `primaryContainer`; two buttons |
 | `DemonstrationFrame` | Exercise screen (M12) | Dark frame, "Demonstration" label, pause button |
@@ -207,6 +207,6 @@ What each screen module takes from this spec, on top of its own "Do" list:
 
 - ~~Which direction~~ Decided: B3 (D45).
 - Dark mode: B3 is light only for now. Whether to add B2 as a dark theme that follows the system, and when.
-- App name and icon on the home screen (the mockups say "Posture Coach"; the copy guard must still pass).
+- ~~App name~~ Decided: Formly (D48, 7 Dec). The icon is still open.
 - Whether V1 includes the live and summary widgets or leaves them to M9.
 - ~~Requirement ID for the visual design~~ Decided: NF-14 in `docs/requirements.md` (D46, 5 Dec).

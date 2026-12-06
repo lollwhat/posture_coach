@@ -78,6 +78,17 @@ final _screens = <String, _Screen>{
     },
     controls: [_key('exercise_wall_slide'), _key('exercise_split_squat')],
   ),
+  'home: cards expanded, Last time lines (HO-1)': (
+    open: (tester) async {
+      final store = InMemoryUserDataStore();
+      await storeRun(store, 'wall_slide', at: DateTime(2026, 12, 1, 9));
+      await storeRun(store, 'split_squat', at: DateTime(2026, 12, 2, 9));
+      await pumpApp(tester, store: store);
+      await scrollAndTap(tester, find.text(_shoulders));
+      await scrollAndTap(tester, find.text(_hips));
+    },
+    controls: [_key('exercise_wall_slide'), _key('exercise_split_squat')],
+  ),
   'home: placeholder banner': (
     open: (tester) async {
       await pumpApp(
@@ -329,10 +340,17 @@ void main() {
       expect(at(_shoulders), lessThan(at('Wall slide.')));
       expect(at('Wall slide.'), lessThan(at(_hips)));
       expect(at(_hips), lessThan(at('Split squat.')));
-      expect(order, contains('Wall slide. 1 set of 10 reps. Front view.'));
+      // The "Last time" line is the last part of the card's label (HO-1).
       expect(
         order,
-        contains('Split squat. 1 set of 10 reps on each side. Side view.'),
+        contains('Wall slide. 1 set of 10 reps. Front view. Not done yet.'),
+      );
+      expect(
+        order,
+        contains(
+          'Split squat. 1 set of 10 reps on each side. Side view. '
+          'Not done yet.',
+        ),
       );
       handle.dispose();
     });

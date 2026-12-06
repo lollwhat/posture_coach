@@ -101,8 +101,11 @@ Future<void> expectPageReadable(WidgetTester tester) async {
 }
 
 /// Scrolls down to [finder] and checks it can be tapped, within the screen's
-/// width.
-Future<void> expectReachable(WidgetTester tester, Finder finder) async {
+/// width. Returns where to tap: its centre, or, for a widget taller than the
+/// screen (a card at three times the text size on a small phone), the centre
+/// of the part on screen. A widget no taller than the screen must be tappable
+/// at its centre, as before.
+Future<Offset> expectReachable(WidgetTester tester, Finder finder) async {
   if (find.byType(Scrollable).evaluate().isNotEmpty) {
     await tester.scrollUntilVisible(
       finder,
@@ -113,16 +116,32 @@ Future<void> expectReachable(WidgetTester tester, Finder finder) async {
     );
     await tester.pumpAndSettle();
   }
-  expect(finder.hitTestable(), findsOneWidget);
   final rect = tester.getRect(finder);
-  final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
   expect(rect.left, greaterThanOrEqualTo(0));
-  expect(rect.right, lessThanOrEqualTo(width));
+  expect(rect.right, lessThanOrEqualTo(size.width));
+  if (rect.height <= size.height) {
+    expect(finder.hitTestable(), findsOneWidget);
+    return rect.center;
+  }
+  // Taller than the screen: it scrolls, and a tap on the part that is
+  // showing must land on it.
+  final shown = rect.intersect(Offset.zero & size);
+  expect(shown.isEmpty, isFalse, reason: 'no part of $finder is on screen');
+  final hit = HitTestResult();
+  tester.binding.hitTestInView(hit, shown.center, tester.view.viewId);
+  final target = tester.renderObject(finder);
+  expect(
+    hit.path.any((entry) => entry.target == target),
+    isTrue,
+    reason: 'a tap at ${shown.center} does not reach $finder',
+  );
+  return shown.center;
 }
 
 Future<void> scrollAndTap(WidgetTester tester, Finder finder) async {
-  await expectReachable(tester, finder);
-  await tester.tap(finder);
+  final point = await expectReachable(tester, finder);
+  await tester.tapAt(point);
   await tester.pumpAndSettle();
 }
 

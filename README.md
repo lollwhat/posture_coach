@@ -1,4 +1,6 @@
-# posture_coach
+# Formly
+
+The repository, Dart package and database file keep the working name `posture_coach` (D48).
 
 [![CI](https://github.com/lollwhat/posture_coach/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lollwhat/posture_coach/actions/workflows/ci.yml)
 

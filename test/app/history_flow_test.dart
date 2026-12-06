@@ -5,19 +5,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
+import 'package:posture_coach/app/widgets/history_chart.dart';
+import 'package:posture_coach/app/widgets/rep_row.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/exercise/set_offer.dart';
 import 'package:posture_coach/features/history/exercise_history_repository.dart';
+import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/history_screen.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/features/onboarding/disclaimer_copy.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import 'package:posture_coach/features/onboarding/settings_repository.dart';
 
+import '../support/accessibility.dart';
 import '../support/test_content.dart';
 
-/// The History screen on exercise entries (HE-1, a minimal list until M10)
-/// and delete-all (HE-3, NF-5).
+/// The History screen on exercise entries (HE-1, M10: sections per
+/// exercise with a chart) and delete-all (HE-3, NF-5).
 void main() {
   late UserDataStore store;
   late SettingsRepository settings;
@@ -50,9 +54,30 @@ void main() {
     );
   }
 
-  group('history screen', () {
-    testWidgets('opens from the home app bar and lists entries newest first '
-        'with their sets, form cues and rating', (tester) async {
+  group('history screen (M10)', () {
+    /// Opens History from the home app bar on a tall screen, so every
+    /// section of the lazy list is built.
+    Future<ProviderContainer> openHistory(WidgetTester tester) async {
+      useScreen(tester, tallScreen);
+      final container = await launch(tester);
+      await tapKey(tester, 'open_history');
+      expect(locationOf(container), Routes.history);
+      expect(find.byType(HistoryScreen), findsOneWidget);
+      return container;
+    }
+
+    testWidgets('shows the empty state when there is no entry yet, and '
+        'still offers delete all (HE-3)', (tester) async {
+      await openHistory(tester);
+      expect(find.byKey(const ValueKey('history_empty')), findsOneWidget);
+      expect(find.text('Nothing here yet.'), findsOneWidget);
+      expect(find.byType(HistoryChart), findsNothing);
+      expect(find.byKey(const ValueKey('delete_all')), findsOneWidget);
+    });
+
+    testWidgets('one exercise with several entries: its chart (oldest '
+        'first) then its entries newest first, with sets, reps, rep row, '
+        'cues and rating (HE-1, FC-7)', (tester) async {
       final history = store.exerciseHistory;
       final first = await history.startEntry(
         testSet(
@@ -62,6 +87,7 @@ void main() {
           flags: [
             [],
             ['uneven_elbow_height'],
+            [],
           ],
         ),
       );
@@ -75,29 +101,125 @@ void main() {
       );
       await history.finishEntry(first, DateTime(2026, 11, 20, 9, 6));
       await history.rateEntry(first, FeelRating.aboutRight);
-      await history.startEntry(
+      final second = await history.startEntry(
         testSet(
           'wall_slide',
           name: 'Wall slide',
           at: DateTime(2026, 11, 21, 18, 30),
         ),
       );
+      await history.finishEntry(second, DateTime(2026, 11, 21, 18, 35));
 
-      final container = await launch(tester);
-      await tapKey(tester, 'open_history');
-      expect(locationOf(container), Routes.history);
-      expect(find.byType(HistoryScreen), findsOneWidget);
+      await openHistory(tester);
+      expect(find.text('Wall slide'), findsOneWidget);
       final dates = tester
           .widgetList<Text>(find.textContaining('Nov 2026'))
           .map((t) => t.data)
           .toList();
       expect(dates, ['Sat 21 Nov 2026, 18:30', 'Fri 20 Nov 2026, 09:00']);
-      expect(find.text('Set 1: 2 reps, 1 with a form cue'), findsOneWidget);
-      expect(find.text('Form cues: rep 2 (Elbows uneven)'), findsOneWidget);
+      // Chart above the entries.
+      final chart = find.byKey(const ValueKey('history_chart_wall_slide'));
+      expect(
+        tester.getTopLeft(chart).dy,
+        lessThan(tester.getTopLeft(find.byKey(ValueKey('entry_$second'))).dy),
+      );
+      final points = tester.widget<HistoryChart>(chart).points;
+      expect(points.map((p) => p.entryId), [first, second]);
+      expect(points.map((p) => (p.withoutCue, p.total)), [(4, 5), (2, 2)]);
+
+      expect(find.byKey(ValueKey('sets_done_$first')), findsOneWidget);
+      expect(find.text('2 sets'), findsOneWidget);
+      expect(find.text('1 set'), findsOneWidget);
+      expect(find.text('Set 1: 3 reps'), findsOneWidget);
       expect(find.text('Set 2: 2 reps'), findsOneWidget);
+      expect(find.text('2 of 3 reps without a form cue'), findsOneWidget);
+      expect(find.text('2: Elbows uneven'), findsOneWidget);
+      expect(find.text('2 of 2 reps without a form cue'), findsNWidgets(2));
       expect(find.text('How it felt: About right'), findsOneWidget);
       // A one-set entry has no set number.
       expect(find.text('2 reps'), findsOneWidget);
+      // One rep row per set: 3 + 2 + 2 markers.
+      expect(find.byType(RepRowView), findsNWidgets(3));
+      expect(find.byType(RepMarkerPill), findsNWidgets(7));
+    });
+
+    testWidgets('two exercises appear in home-catalogue order, whatever '
+        'was done last', (tester) async {
+      // Home lists wall slide (shoulders) before split squat (hips).
+      await storeRun(store, 'wall_slide', at: DateTime(2026, 11, 20, 9));
+      await storeRun(store, 'split_squat', at: DateTime(2026, 11, 22, 9));
+      await openHistory(tester);
+      final wall = find.byKey(const ValueKey('history_section_wall_slide'));
+      final split = find.byKey(const ValueKey('history_section_split_squat'));
+      expect(wall, findsOneWidget);
+      expect(split, findsOneWidget);
+      expect(tester.getTopLeft(wall).dy, lessThan(tester.getTopLeft(split).dy));
+      expect(find.byType(HistoryChart), findsNWidgets(2));
+    });
+
+    testWidgets('the chart shows the last $historyChartEntries entries; the '
+        'list shows them all', (tester) async {
+      for (var day = 1; day <= 12; day++) {
+        await storeRun(store, 'wall_slide', at: DateTime(2026, 11, day, 9));
+      }
+      await openHistory(tester);
+      final chart = tester.widget<HistoryChart>(find.byType(HistoryChart));
+      expect(chart.points, hasLength(historyChartEntries));
+      expect(chart.points.first.startedAt, DateTime(2026, 11, 3, 9));
+      expect(find.byType(RepRowView), findsNWidgets(12));
+    });
+
+    testWidgets('the chart has a text alternative listing each entry, '
+        'counts only (NF-8)', (tester) async {
+      final handle = tester.ensureSemantics();
+      await storeRun(store, 'wall_slide', at: DateTime(2026, 11, 20, 9));
+      await store.exerciseHistory.startEntry(
+        testSet(
+          'wall_slide',
+          at: DateTime(2026, 11, 21, 9),
+          flags: [
+            ['uneven_elbow_height'],
+            [],
+          ],
+        ),
+      );
+      await openHistory(tester);
+      expect(
+        find.bySemanticsLabel(
+          'Last 2 runs, oldest first. '
+          'Fri 20 Nov 2026, 09:00: 2 of 2 reps without a form cue. '
+          'Sat 21 Nov 2026, 09:00: 1 of 2 reps without a form cue, ended '
+          'before the end of the run.',
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('an unfinished entry is listed with a note and counted in '
+        'the chart (developer, M10)', (tester) async {
+      final id = await storeRun(
+        store,
+        'wall_slide',
+        at: DateTime(2026, 11, 20, 9),
+        finished: false,
+      );
+      await openHistory(tester);
+      expect(find.byKey(ValueKey('unfinished_$id')), findsOneWidget);
+      expect(find.text('Ended before the end of the run'), findsOneWidget);
+      final chart = tester.widget<HistoryChart>(find.byType(HistoryChart));
+      expect(chart.points.single.finished, isFalse);
+      expect(chart.points.single.total, 2);
+    });
+
+    testWidgets('a finished entry has no unfinished note', (tester) async {
+      final id = await storeRun(
+        store,
+        'wall_slide',
+        at: DateTime(2026, 11, 20, 9),
+      );
+      await openHistory(tester);
+      expect(find.byKey(ValueKey('unfinished_$id')), findsNothing);
     });
 
     testWidgets('a flagged rep shows its label from the exercise data, and '
@@ -114,20 +236,17 @@ void main() {
           ],
         ),
       );
-      await launch(tester);
-      await tapKey(tester, 'open_history');
-      expect(
-        find.text('Form cues: rep 1 (Elbows uneven), rep 2 (Form cue)'),
-        findsOneWidget,
-      );
+      await openHistory(tester);
+      expect(find.text('1: Elbows uneven'), findsOneWidget);
+      expect(find.text('2: Form cue'), findsOneWidget);
       expect(find.textContaining('no_such_rule'), findsNothing);
       expect(find.textContaining('uneven_elbow_height'), findsNothing);
     });
 
-    testWidgets('a per-side set shows the tracked side and the self-reported '
-        'side apart (D29)', (tester) async {
+    testWidgets('a per-side set shows the tracked side, and the right side '
+        'done, skipped or not recorded (D29)', (tester) async {
       final history = store.exerciseHistory;
-      for (final done in [true, null]) {
+      for (final done in [true, false, null]) {
         final id = await history.startEntry(
           testSet(
             'split_squat',
@@ -142,37 +261,48 @@ void main() {
         if (done != null) {
           await history.addOtherSide(
             id,
-            const SelfReportedSide(side: Side.right, done: true),
+            SelfReportedSide(side: Side.right, done: done),
           );
         }
       }
-      await launch(tester);
-      await tapKey(tester, 'open_history');
-      expect(
-        find.text(
-          'Left side 2 reps, 1 with a form cue (tracked); right side done, '
-          'not tracked',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.text(
-          // Skip is not stored (D29), so history can't tell it from a
-          // right side never answered.
-          'Left side 2 reps, 1 with a form cue (tracked); right side not '
-          'recorded',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Form cues, left side: rep 1 (Shallow rep)'),
-        findsNWidgets(2),
-      );
+      await openHistory(tester);
+      expect(find.text('Left side 2 reps (tracked)'), findsNWidgets(3));
+      expect(find.text('Right side done, not tracked'), findsOneWidget);
+      expect(find.text('Right side skipped'), findsOneWidget);
+      expect(find.text('Right side not recorded'), findsOneWidget);
+      expect(find.text('1: Shallow rep'), findsNWidgets(3));
     });
 
-    testWidgets('shows a note when there is no entry yet', (tester) async {
-      await launch(tester);
+    testWidgets('About is not linked from History (developer, M10)', (
+      tester,
+    ) async {
+      await storeRun(store, 'wall_slide', at: DateTime(2026, 11, 20, 9));
+      await openHistory(tester);
+      expect(find.byKey(const ValueKey('about_credits')), findsNothing);
+      expect(find.text('About and credits'), findsNothing);
+    });
+
+    testWidgets('a read error says so and Try again reads again', (
+      tester,
+    ) async {
+      final failing = _FailingRead(store.exerciseHistory);
+      useScreen(tester, tallScreen);
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(
+        tester,
+        store: store,
+        settings: settings,
+        onboarding: await settings.loadOnboarding(),
+        overrides: [
+          exerciseTableProvider.overrideWith((ref) async => shipped),
+          exerciseHistoryRepositoryProvider.overrideWithValue(failing),
+        ],
+      );
       await tapKey(tester, 'open_history');
+      expect(find.text("Your history couldn't be read."), findsOneWidget);
+      expect(find.byKey(const ValueKey('delete_all')), findsOneWidget);
+      failing.fail = false;
+      await tapText(tester, 'Try again');
       expect(find.byKey(const ValueKey('history_empty')), findsOneWidget);
     });
   });
@@ -220,9 +350,16 @@ void main() {
     testWidgets('after confirming: entries, set levels and onboarding are '
         'empty, and the app is back at the disclaimer', (tester) async {
       final container = await withData(tester);
+      // History read the entry before the delete.
+      expect(
+        await container.read(exerciseEntriesProvider.future),
+        hasLength(1),
+      );
       await tapKey(tester, 'confirm_delete_all');
 
       expect(await store.exerciseHistory.entries(), isEmpty);
+      // What the app holds is emptied too, so History reads empty (M10).
+      expect(await container.read(exerciseEntriesProvider.future), isEmpty);
       expect((await store.exerciseHistory.setLevel('wall_slide')).sets, 1);
       expect(await settings.loadOnboarding(), const OnboardingRecord());
       expect(locationOf(container), Routes.disclaimer);
@@ -271,4 +408,49 @@ final class _FailingDelete implements UserDataStore {
 
   @override
   Future<void> deleteAll() async => throw Exception('disk full');
+}
+
+/// Reads fail with an [Exception] until [fail] is cleared; everything else
+/// goes to [_inner].
+final class _FailingRead implements ExerciseHistoryRepository {
+  _FailingRead(this._inner);
+
+  final ExerciseHistoryRepository _inner;
+  var fail = true;
+
+  @override
+  Future<List<ExerciseEntry>> entries() async {
+    if (fail) throw Exception('disk error');
+    return _inner.entries();
+  }
+
+  @override
+  Future<int> startEntry(CompletedSet firstSet) => _inner.startEntry(firstSet);
+
+  @override
+  Future<void> addSet(int entryId, CompletedSet set) =>
+      _inner.addSet(entryId, set);
+
+  @override
+  Future<void> addOtherSide(int entryId, SelfReportedSide other) =>
+      _inner.addOtherSide(entryId, other);
+
+  @override
+  Future<void> finishEntry(int entryId, DateTime at) =>
+      _inner.finishEntry(entryId, at);
+
+  @override
+  Future<void> rateEntry(int entryId, FeelRating rating) =>
+      _inner.rateEntry(entryId, rating);
+
+  @override
+  Future<ExerciseEntry?> latestFinishedEntry(String exerciseId) =>
+      _inner.latestFinishedEntry(exerciseId);
+
+  @override
+  Future<SetLevel> setLevel(String exerciseId) => _inner.setLevel(exerciseId);
+
+  @override
+  Future<void> saveSetLevel(String exerciseId, SetLevel level) =>
+      _inner.saveSetLevel(exerciseId, level);
 }

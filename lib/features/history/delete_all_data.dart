@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../coaching/privacy_mode.dart';
 import '../exercise/set_offer.dart';
 import '../onboarding/onboarding_controller.dart';
 import 'history_providers.dart';
@@ -18,6 +19,7 @@ final deleteAllDataProvider = Provider<Future<void> Function()>(
     ref.invalidate(exerciseEntriesProvider);
     ref.invalidate(exerciseSetLevelProvider);
     ref.invalidate(exerciseSetOfferProvider);
+    ref.invalidate(privacyModeProvider);
     // Last: the router then leaves the current screen for the disclaimer.
     ref.read(onboardingControllerProvider.notifier).reset();
   },

@@ -1,4 +1,5 @@
-/// Accessibility of the M9 set summary and rest screens (NF-8): tap
+/// Accessibility of the coaching setup step (M11) and the M9 set summary
+/// and rest screens (NF-8): tap
 /// targets, labels and contrast; large text on a small phone; the rep row
 /// read as one item.
 ///
@@ -49,6 +50,13 @@ typedef _Screen = ({
 });
 
 final _screens = <String, _Screen>{
+  'setup step': (
+    open: (run) async {
+      await run.openExercise();
+      await run.start();
+    },
+    controls: [find.text("I'm set up")],
+  ),
   'set summary, set 1 of 2': (
     open: (run) async {
       await run.openExercise(store: await _twoSetStore());
@@ -107,9 +115,9 @@ void main() {
     for (final scale in [1.0, 2.0, 3.0]) {
       for (final MapEntry(key: name, value: screen) in _screens.entries) {
         testWidgets('$name at text scale $scale', (tester) async {
-          // Reached at the default size, then the text grows: the setup and
-          // live steps on the way are not M9's and have their own open
-          // large-text item (progress.md, NF-8 pass).
+          // Reached at the default size, then the text grows: the live step
+          // on the way has its own open large-text item (progress.md, NF-8
+          // pass; M11 PR 2).
           useScreen(tester, smallPhone);
           await screen.open(CoachingRunDriver(tester));
           tester.platformDispatcher.textScaleFactorTestValue = scale;

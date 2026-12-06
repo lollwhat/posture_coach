@@ -50,8 +50,9 @@ enum CoachingStep {
   summary,
 }
 
-/// What the framing check asks the person to fix.
-enum FramingProblem { none, notInFrame, wrongSide }
+/// What the framing check asks the person to fix. [upsideDown]: the phone
+/// is held with the camera at the bottom (head below the hips, M1).
+enum FramingProblem { none, notInFrame, wrongSide, upsideDown }
 
 /// Display settings (not clinical, provisional).
 abstract final class CoachingUi {
@@ -228,6 +229,12 @@ class CoachingController extends Notifier<CoachingState> {
   /// Joints the current cue points at (FC-4).
   final ValueNotifier<Set<Joint>> highlight = ValueNotifier(const {});
 
+  /// The good-rep target to draw this frame (D42, M4), measured on the same
+  /// smoothed frame and context as the coach, so its `reached` agrees with
+  /// the depth cue. `null` when there is nothing to draw: outside the
+  /// coaching stage (no smoothed frame), a hold, or not measurable.
+  final ValueNotifier<TargetGuide?> targetOverlay = ValueNotifier(null);
+
   late final PoseSource _source;
   late final Speaker _speaker;
   StreamSubscription<PipelineEvent>? _sub;
@@ -278,6 +285,7 @@ class CoachingController extends Notifier<CoachingState> {
       unawaited(_speaker.dispose());
       latestFrame.dispose();
       highlight.dispose();
+      targetOverlay.dispose();
     });
     unawaited(_load());
     // ON-3, D28: the camera-privacy explanation comes before the setup step,
@@ -432,6 +440,7 @@ class CoachingController extends Notifier<CoachingState> {
     if (state.step != CoachingStep.live) return;
     _cueUntil = null;
     highlight.value = const {};
+    targetOverlay.value = null;
     _coach?.interrupt();
     state = state.copyWith(stage: _coach?.stage, cueText: () => null);
     await _source.stop();
@@ -466,6 +475,7 @@ class CoachingController extends Notifier<CoachingState> {
     }
     highlight.value = const {};
     latestFrame.value = null;
+    targetOverlay.value = null;
     final otherSide = args.perSide && state.nearSide != null;
     state = state.copyWith(
       step: otherSide ? CoachingStep.otherSide : CoachingStep.summary,
@@ -538,7 +548,19 @@ class CoachingController extends Notifier<CoachingState> {
   void _onFrame(LiveCoach coach, Duration at, PoseFrame? frame) {
     latestFrame.value = frame;
     final update = coach.addFrame(at, frame);
-    final problem = update.framing.wrongSide
+    targetOverlay.value = switch (update.result?.smoothed) {
+      final smoothed? => targetGuide(
+        coach.exercise,
+        coach.session.context,
+        smoothed,
+      ),
+      null => null,
+    };
+    // Upside down first: an inverted pose has every required joint, and
+    // turning the phone is the fix to ask for before anything else (M1).
+    final problem = update.framing.upsideDown
+        ? FramingProblem.upsideDown
+        : update.framing.wrongSide
         ? FramingProblem.wrongSide
         : update.framing.missing.isNotEmpty
         ? FramingProblem.notInFrame
@@ -703,4 +725,6 @@ String framingPrompt(FramingProblem problem, Side? nearSide) =>
       FramingProblem.notInFrame => 'Move so the camera can see all of you.',
       FramingProblem.wrongSide =>
         'Turn so your ${nearSide?.name ?? 'other'} side faces the phone.',
+      FramingProblem.upsideDown =>
+        'Turn the phone so the camera is at the top.',
     };

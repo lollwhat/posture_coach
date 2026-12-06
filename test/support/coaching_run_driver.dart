@@ -16,6 +16,7 @@ import 'package:posture_coach/features/coaching/coaching_run_screen.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
+import 'package:posture_coach/features/onboarding/settings_repository.dart';
 
 import 'coaching_fakes.dart';
 import 'test_content.dart';
@@ -68,6 +69,7 @@ class CoachingRunDriver {
     OnboardingRecord onboarding = completedOnboarding,
     String exerciseId = 'wall_slide',
     UserDataStore? store,
+    SettingsRepository? settings,
     List<Override> overrides = const [],
   }) async {
     rootBundle.clear();
@@ -75,6 +77,7 @@ class CoachingRunDriver {
       tester,
       onboarding: onboarding,
       store: store,
+      settings: settings,
       overrides: [
         ...overrides,
         poseSourceFactoryProvider.overrideWithValue(() {

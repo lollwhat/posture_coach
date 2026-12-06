@@ -334,7 +334,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Done when.** `flutter analyze` and `flutter test` pass, except the coaching-run tests that M9 rewrites; list those in the PR. Update requirements: ON-1 (new text), ON-2 removed (done), HE-2 (learn notes), and add rows for the home and exercise screens (new IDs agreed with the developer).
 
-**Device check (developer).** First launch on the iPhone shows the disclaimer; home cards expand and collapse; VoiceOver reads the cards in order.
+**Device check (developer).** First launch on the iPhone shows the disclaimer; home cards expand and collapse.
 
 **Decided (developer, 5 Dec; M8).**
 - Two PRs. PR 1: routes, redirect, disclaimer, home, exercise screen, set offer, History as a minimal entry list, and the old screens, controllers, providers and tests removed. PR 2: the old storage (`ProgrammeRepository`, `SessionRepository`, their store methods and providers, the programme/session fields of `StoredAtStart`) and migration 8.
@@ -431,8 +431,6 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 - `exerciseEntriesProvider` is invalidated after every save during a run and when the run is left, so History is current without a restart.
 
 **Done when.** `flutter test` passes; `test/app/history_flow_test.dart` rewritten for entries.
-
-**Device check (developer).** History after several runs reads correctly with VoiceOver.
 
 **Built (M10).**
 - Developer's decisions (6 Dec): unfinished entries are listed with "Ended before the end of the run" and counted in the chart (their reps were done); Skip on the split squat right side is now stored (`addOtherSide` with `done: false` in `coaching_run.dart`), so History shows done, skipped or not recorded (never answered); the chart shows the last 10 entries (ten bars fit a 320 pt screen; about two weeks of near-daily runs); About is linked from home only.

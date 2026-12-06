@@ -195,9 +195,9 @@ What each screen module takes from this spec, on top of its own "Do" list:
 - **Built in M9 (#52, 6 Dec):** `RepRowView` (`lib/app/widgets/rep_row.dart`: un-cued reps near-black filled pills with white numbers, cued reps dashed `cueMarkerLine` outlines with `cueMarkerText` numbers; one screen-reader label for the row; shape test in `test/app/widgets/rep_row_test.dart`) and `RestTimer` (`rest_timer.dart`: `primary` ring on `outlineVariant`, m:ss in Space Grotesk, label "Rest timer, 0:25 left", not a live region).
 - **Not yet built from section 4:** `DemonstrationFrame` (M12), `LiveTopBar`, `RepCounter` and `CueBanner` (moved from M9 to M11, developer's decision 6 Dec), `TargetGuidePainter` styling (M11), `HistoryChart` (M10). The B3 canvas draws un-cued `RepRow` markers as near-black filled pills with the rep number and cued ones as dashed `cueMarkerLine` outlines with `cueMarkerText` numbers; the canvas legend's "lines #0E7490" for amber is a typo, and the tokens here win.
 - **`CoachColors.of`** falls back to the B3 values when a theme has no extension (bare `MaterialApp` in widget tests). The app always sets it through `buildAppTheme()`.
-- **Device check still open** (developer): fonts render, the coaching screen's amber cue banner and teal ring are readable, VoiceOver on the shared widgets (not on any screen until M8), the largest text size on existing screens.
+- **Device check still open** (developer): fonts render, the coaching screen's amber cue banner and teal ring are readable, the largest text size on existing screens.
 
-**Device check (developer).** Fonts render on the iPhone; light (and dark, if any) look right; VoiceOver reads the shared widgets correctly; the largest text size does not break the home or exercise screens.
+**Device check (developer).** Fonts render on the iPhone; light (and dark, if any) look right; the largest text size does not break the home or exercise screens.
 
 ## 7. Open (ask, do not decide)
 

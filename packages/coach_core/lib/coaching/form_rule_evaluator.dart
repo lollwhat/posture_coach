@@ -33,7 +33,6 @@ enum CueMode {
 final class Cue {
   const Cue({
     required this.ruleId,
-    required this.cueId,
     required this.text,
     required this.highlight,
     required this.at,
@@ -41,7 +40,6 @@ final class Cue {
   });
 
   final String ruleId;
-  final String cueId;
   final CueKind kind;
 
   /// The words to show and speak, from the exercise data.
@@ -231,7 +229,6 @@ final class FormRuleEvaluator {
 
   Cue _cue(FormRule r, String cueId, CueKind kind, Duration at) => Cue(
     ruleId: r.id,
-    cueId: cueId,
     kind: kind,
     text: cueTexts[cueId]!,
     highlight: kind == CueKind.confirm
@@ -253,7 +250,6 @@ final class FormRuleEvaluator {
     _lastCue = at;
     return Cue(
       ruleId: best.id,
-      cueId: best.cueId,
       text: cueTexts[best.cueId]!,
       highlight: {for (final h in best.highlight) ...h.joints(context)},
       at: at,
@@ -269,18 +265,6 @@ final class FormRuleEvaluator {
     _extreme.clear();
     _firedThisRep.clear();
     _measuredThisRep.clear();
-    _corrected = null;
-  }
-
-  /// Forgets all timing and per-rep state. (The app builds a new session per
-  /// set, so this is for callers that reuse one evaluator.)
-  void reset() {
-    _violatingSince.clear();
-    _lastCued.clear();
-    _extreme.clear();
-    _firedThisRep.clear();
-    _measuredThisRep.clear();
-    _lastCue = null;
     _corrected = null;
   }
 }

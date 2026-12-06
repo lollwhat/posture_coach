@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/widgets/app_dialog.dart';
 import '../coaching/privacy_mode.dart';
 import '../exercise/set_offer.dart';
 import '../onboarding/onboarding_controller.dart';
@@ -31,28 +32,15 @@ Future<void> confirmAndDeleteAllData(
   BuildContext context,
   WidgetRef ref,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Delete all your data?'),
-      content: const Text(
+  final confirmed = await showAppDialog(
+    context,
+    title: 'Delete all your data?',
+    message:
         'This removes your exercise history, your set choices and your '
         'settings from this phone. It cannot be undone.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('confirm_delete_all'),
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+    confirmLabel: 'Delete',
   );
-  if (confirmed != true) return;
+  if (!confirmed) return;
   try {
     await ref.read(deleteAllDataProvider)();
   } catch (_) {

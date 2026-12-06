@@ -35,7 +35,7 @@ lib/                   # Flutter app
 
 - `coach_core` must stay pure Dart so it compiles and tests without a device. If a change needs Flutter or a plugin inside `coach_core`, stop and propose an alternative.
 - ML Kit types never cross into `coach_core`. The adapter in `lib/platform/` converts ML Kit poses into `PoseFrame`.
-- Storage sits behind repository interfaces (e.g. `SessionRepository`); providers depend on interfaces, never on a concrete database. v1 is local-only; cloud sync is future work.
+- Storage sits behind repository interfaces (e.g. `ExerciseHistoryRepository`); providers depend on interfaces, never on a concrete database. v1 is local-only; cloud sync is future work.
 - Exercises, form rules and cue text are data (versioned JSON assets), not code (RE-3).
 
 ## Pose pipeline conventions

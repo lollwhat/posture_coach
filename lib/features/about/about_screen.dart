@@ -2,14 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/accessible_layout.dart';
 
-/// The licence statement for public sector information used in the app (the
-/// red-flag questions adapt NHS website pages, docs/content/red-flag-research.md
-/// section 4). Shown only here; the app never attributes the questions to the
-/// NHS.
-const openGovernmentLicenceStatement =
-    'Contains public sector information licensed under the Open Government '
-    'Licence v3.0';
-
 /// The bundled fonts and their licence (visual design spec section 3). The
 /// licence texts ship in `assets/fonts/`.
 const fontLicenceStatement =
@@ -35,11 +27,6 @@ class AboutScreen extends StatelessWidget {
               container: true,
               header: true,
               child: Text('Credits', style: text.titleMedium),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              openGovernmentLicenceStatement,
-              key: const ValueKey('licence_statement'),
             ),
             const SizedBox(height: 8),
             Text(fontLicenceStatement, key: const ValueKey('font_licence')),

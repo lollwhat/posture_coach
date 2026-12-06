@@ -580,7 +580,7 @@ void main() {
         ],
       );
       expect(s.repCount, 3);
-      expect(s.flaggedRepCount, 2);
+      expect(s.reps.where((r) => r.flagged), hasLength(2));
       expect(s.flaggedRepsByRule, {'a': 2, 'b': 1});
     });
   });

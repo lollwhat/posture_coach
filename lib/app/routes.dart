@@ -17,7 +17,7 @@ abstract final class Routes {
   /// Exercise history and "Delete all my data" (HE-1, HE-3).
   static const history = '/history';
 
-  /// About and credits, including the Open Government Licence statement.
+  /// About and credits (bundled font licences).
   static const about = '/about';
 
   /// Live coaching for one exercise: [coach] gives the path for an

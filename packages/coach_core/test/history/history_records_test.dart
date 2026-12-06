@@ -47,7 +47,7 @@ void main() {
       final back = CompletedSet.fromJson(_viaText(s.toJson()));
       expect(back.toJson(), s.toJson());
       expect(back.reps[1].flaggedRules, ['trunk_lean', 'elbow_drop']);
-      expect(back.summary.flaggedRepCount, 2);
+      expect(back.reps.where((r) => r.flagged), hasLength(2));
     });
 
     test('the self-reported side round-trips apart from the measured reps '
@@ -70,7 +70,7 @@ void main() {
         );
         // The measured reps are the coached side's, unchanged.
         expect(back.reps, hasLength(2));
-        expect(back.summary.flaggedRepCount, 1);
+        expect(back.reps.where((r) => r.flagged), hasLength(1));
       }
       final pending = _set(
         'split_squat',
@@ -150,27 +150,4 @@ void main() {
       throwsArgumentError,
     );
   });
-
-  test(
-    'a set whose other side is reported afterwards counts in full (D29)',
-    () {
-      final t = DateTime(2026, 11, 20, 10);
-      final unreported = _set('b', t, coachedSide: Side.left);
-      expect(unreported.countsAsFullSet, isFalse);
-      expect(
-        unreported
-            .withOtherSide(const SelfReportedSide(side: Side.right, done: true))
-            .countsAsFullSet,
-        isTrue,
-      );
-      expect(
-        unreported
-            .withOtherSide(
-              const SelfReportedSide(side: Side.right, done: false),
-            )
-            .countsAsFullSet,
-        isFalse,
-      );
-    },
-  );
 }

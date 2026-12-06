@@ -91,14 +91,6 @@ void main() {
       final c = RepCounter(cycle());
       expect(run(c, [160, 90, 160]), [2]);
     });
-
-    test('reset', () {
-      final c = RepCounter(cycle());
-      run(c, [160, 90, 160]);
-      c.reset();
-      expect(c.count, 0);
-      expect(c.phase, MovementPhase.waiting);
-    });
   });
 
   group('RepCounter, increasing driver', () {

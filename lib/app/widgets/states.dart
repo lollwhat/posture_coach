@@ -52,20 +52,14 @@ class _StateBody extends StatelessWidget {
 
 /// Nothing to show yet, for example History before the first session.
 class EmptyState extends StatelessWidget {
-  const EmptyState({
-    super.key,
-    required this.message,
-    this.title,
-    this.icon = Icons.inbox_outlined,
-  });
+  const EmptyState({super.key, required this.message, this.title});
 
   final String message;
   final String? title;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) => _StateBody(
-    icon: icon,
+    icon: Icons.inbox_outlined,
     iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
     message: message,
     title: title,
@@ -79,13 +73,11 @@ class ErrorState extends StatelessWidget {
     super.key,
     required this.message,
     this.title,
-    this.retryLabel,
     this.onRetry,
   });
 
   final String message;
   final String? title;
-  final String? retryLabel;
   final VoidCallback? onRetry;
 
   @override
@@ -97,7 +89,7 @@ class ErrorState extends StatelessWidget {
     action: onRetry == null
         ? null
         : SecondaryButton(
-            label: retryLabel ?? 'Try again',
+            label: 'Try again',
             onPressed: onRetry,
             outlined: true,
             expand: false,

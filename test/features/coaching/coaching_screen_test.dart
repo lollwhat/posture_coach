@@ -11,7 +11,7 @@ import 'package:posture_coach/features/coaching/coaching_controller.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/coaching/debug_thresholds.dart';
-import 'package:posture_coach/features/coaching/pose_spike/skeleton_painter.dart';
+import 'package:posture_coach/features/coaching/skeleton_painter.dart';
 import 'package:posture_coach/features/coaching/target_guide_painter.dart';
 import 'package:posture_coach/features/onboarding/onboarding_controller.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';

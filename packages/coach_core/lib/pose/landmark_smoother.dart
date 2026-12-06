@@ -100,9 +100,6 @@ final class LandmarkSmoother {
     if (timeConstant == Duration.zero) return 1;
     return 1 - math.exp(-dt.inMicroseconds / timeConstant.inMicroseconds);
   }
-
-  /// Forgets all state, e.g. when a new set starts.
-  void reset() => _state.clear();
 }
 
 final class _JointState {

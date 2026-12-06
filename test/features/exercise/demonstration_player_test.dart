@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:posture_coach/app/content_assets.dart';
 import 'package:posture_coach/app/routes.dart';
-import 'package:posture_coach/features/coaching/pose_spike/skeleton_painter.dart';
+import 'package:posture_coach/features/coaching/skeleton_painter.dart';
 import 'package:posture_coach/features/exercise/demonstration.dart';
 import 'package:posture_coach/features/exercise/demonstration_player.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';

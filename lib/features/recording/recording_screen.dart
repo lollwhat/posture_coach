@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../platform/pose/live_pose_source.dart';
-import '../coaching/pose_spike/skeleton_painter.dart';
+import '../coaching/skeleton_painter.dart';
 import 'recording_controller.dart';
 
 /// Recording mode (D10): records raw landmark fixtures (D11) following a

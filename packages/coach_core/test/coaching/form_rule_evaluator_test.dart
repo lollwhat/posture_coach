@@ -520,13 +520,6 @@ void main() {
       expect(doRep(e, bad), [(CueKind.correction, 'Wait, C.')]);
     });
 
-    test('reset starts a new set: the next fault gets the full form', () {
-      final e = perRep();
-      doRep(e, bad);
-      e.reset();
-      expect(doRep(e, bad), [(CueKind.correction, 'Wait, C.')]);
-    });
-
     test('with two faults, only the higher priority one is spoken, on every '
         'rep (D38)', () {
       final e = FormRuleEvaluator(

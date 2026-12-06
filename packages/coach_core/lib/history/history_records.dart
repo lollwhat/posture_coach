@@ -85,7 +85,6 @@ final class CompletedSet {
     required DateTime startedAt,
     required DateTime finishedAt,
     Side? coachedSide,
-    SelfReportedSide? selfReported,
   }) => CompletedSet(
     exerciseId: summary.exerciseId,
     exerciseName: exerciseName,
@@ -95,7 +94,6 @@ final class CompletedSet {
     reps: summary.reps,
     held: summary.held,
     coachedSide: coachedSide,
-    selfReported: selfReported,
   );
 
   /// Reads what [toJson] wrote. Throws [FormatException] if malformed.
@@ -167,14 +165,6 @@ final class CompletedSet {
   /// exercises. Never measured: it adds no reps or form events above.
   final SelfReportedSide? selfReported;
 
-  /// Counts as one of the exercise's prescribed sets: a per-side set only
-  /// once the other side is reported done (D29: Skip, or closing the app
-  /// before Done, keeps the coached side's work without crediting the set).
-  bool get countsAsFullSet => switch (selfReported) {
-    final other? => other.done,
-    null => coachedSide == null,
-  };
-
   /// This set with the other side as the user reported it (D29).
   CompletedSet withOtherSide(SelfReportedSide other) => CompletedSet(
     exerciseId: exerciseId,
@@ -216,21 +206,6 @@ final class CompletedSet {
     'coachedSide': coachedSide?.name,
     'selfReported': selfReported?.toJson(),
   };
-}
-
-/// What the user reported for the uncoached side of a per-side set (D29).
-enum OtherSide {
-  /// Not a per-side set.
-  notPerSide,
-
-  /// The user tapped Done: the set counts in full.
-  done,
-
-  /// The user tapped Skip.
-  skipped,
-
-  /// Neither, yet: the app closed or the user left before answering.
-  notReported,
 }
 
 /// One exercise as the user did it from its exercise screen: one History
@@ -306,17 +281,6 @@ final class ExerciseEntry {
   /// Reps across all sets with no form rule flagged.
   int get cleanReps =>
       sets.fold(0, (n, s) => n + s.reps.where((r) => !r.flagged).length);
-
-  /// What the user reported for the uncoached side of each set, in set
-  /// order (D29).
-  List<OtherSide> get otherSides => [
-    for (final s in sets)
-      switch ((s.coachedSide, s.selfReported)) {
-        (null, null) => OtherSide.notPerSide,
-        (_, null) => OtherSide.notReported,
-        (_, final r?) => r.done ? OtherSide.done : OtherSide.skipped,
-      },
-  ];
 
   ExerciseEntry copyWith({
     int? id,

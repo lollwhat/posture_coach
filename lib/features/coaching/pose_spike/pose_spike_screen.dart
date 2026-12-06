@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../platform/pose/live_pose_source.dart';
 import '../coaching_debug_entry.dart';
+import '../skeleton_painter.dart';
 import 'pose_spike_controller.dart';
-import 'skeleton_painter.dart';
 import 'spike_setup.dart';
 
 /// Increment 1 pose spike: live preview with skeleton overlay, camera

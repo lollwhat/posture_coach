@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/app/widgets/cue_banner.dart';
 import 'package:posture_coach/features/coaching/coaching_controller.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
@@ -17,6 +18,10 @@ import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import 'package:posture_coach/features/onboarding/settings_repository.dart';
 
 import '../../support/coaching_fakes.dart';
+
+/// [text] inside the cue banner keyed [key] (M11 PR 2).
+Finder inBanner(String key, String text) =>
+    find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
 
 void main() {
   final wallSlide = PoseFixture.decode(
@@ -323,6 +328,8 @@ void main() {
       // M11: shown and spoken, not "Hold still, starting…".
       const prompt = 'Turn the phone so the camera is at the top.';
       expect(find.text(prompt), findsOneWidget);
+      // M11 PR 2: in the cue banner.
+      expect(inBanner('framing-prompt', prompt), findsOneWidget);
       expect(find.textContaining('Hold still'), findsNothing);
       expect(speaker.said, contains(prompt));
       expect(tester.widget<Text>(find.byKey(const Key('count'))).data, '0');
@@ -364,6 +371,7 @@ void main() {
       // M11: the prompt shows and is spoken while paused.
       const prompt = 'Paused. Turn the phone so the camera is at the top.';
       expect(find.text(prompt), findsOneWidget);
+      expect(inBanner('framing-prompt', prompt), findsOneWidget);
       expect(speaker.said, contains(prompt));
     });
   });
@@ -518,7 +526,7 @@ void main() {
       ],
     );
 
-    await tester.tap(find.text('Finish'));
+    await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
     expect(source.running, isFalse);
     expect(find.text('$expected reps'), findsOneWidget);
@@ -574,6 +582,12 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('count'))).data, '1');
     expect(speaker.said.last, cue);
     expect(find.text(cue), findsOneWidget);
+    // M11 PR 2: in the cue banner, as a form cue.
+    expect(inBanner('form-cue', cue), findsOneWidget);
+    expect(
+      tester.widget<CueBanner>(find.byKey(const Key('form-cue'))).kind,
+      CueBannerKind.formCue,
+    );
 
     await play(tester, liveTake.skip(firstRepEnd));
     final expected = wallSlide.labels.script.expectedRepCount;
@@ -612,7 +626,7 @@ void main() {
         at(last, last.timestamp + Duration(milliseconds: ms)),
     ]);
     expect(find.text(cue), findsNothing);
-    await tester.tap(find.text('Finish'));
+    await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
     expect(
       // The rep row's total line (D44, M9).
@@ -753,7 +767,7 @@ void main() {
       await play(tester, splitSquatLive);
       await tester.pumpAndSettle();
       if (targetReps == null) {
-        await tester.tap(find.text('Finish'));
+        await tester.tap(find.text('Stop'));
         await tester.pumpAndSettle();
       }
       return finished;
@@ -874,7 +888,7 @@ void main() {
       );
       await tester.tap(find.text("I'm set up"));
       await tester.pump();
-      await tester.tap(find.text('Finish'));
+      await tester.tap(find.text('Stop'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('other-side-prompt')), findsNothing);
       expect(find.byKey(const Key('summary-other-side')), findsNothing);

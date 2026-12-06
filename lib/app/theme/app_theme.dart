@@ -69,13 +69,17 @@ class CoachColors extends ThemeExtension<CoachColors> {
     onCameraMuted: B3.onCameraMuted,
     overlayLine: B3.overlayLine,
     overlayReached: B3.overlayReached,
+    // B3 look (developer's decision, 6 Dec, M11 PR 2): white bones, teal
+    // landmarks on a dark fill, and the FC-4 ring in amber, the form-cue
+    // colour; the ring is larger than a landmark, so it differs in shape
+    // as well.
     skeleton: SkeletonPalette(
-      left: DevColors.skeletonLeft,
-      right: DevColors.skeletonRight,
-      midline: DevColors.skeletonMid,
-      // Not amber: the left limbs are orange until M11 restyles the
-      // skeleton (developer's decision, 5 Dec).
-      highlight: B3.overlayLine,
+      left: B3.onCamera,
+      right: B3.onCamera,
+      midline: B3.onCamera,
+      landmark: B3.overlayLine,
+      landmarkFill: B3.camera,
+      highlight: B3.cueMarker,
     ),
     dev: DevPalette(),
   );
@@ -93,8 +97,9 @@ class CoachColors extends ThemeExtension<CoachColors> {
       t < 0.5 || other == null ? this : other;
 }
 
-/// Skeleton colours on the camera screen. The side colours are dev colours
-/// kept until M11 restyles the skeleton (mirroring check on device).
+/// Skeleton colours on the camera screen. Coaching uses B3's (one bone
+/// colour, teal landmarks); the dev screens use [DevPalette.skeleton], with
+/// a colour per side for checking mirroring.
 @immutable
 class SkeletonPalette {
   const SkeletonPalette({
@@ -102,11 +107,22 @@ class SkeletonPalette {
     required this.right,
     required this.midline,
     required this.highlight,
+    this.landmark,
+    this.landmarkFill,
   });
 
+  /// Bones and, when [landmark] is null, landmarks: the user's anatomical
+  /// left, right, and bones that join the two sides.
   final Color left;
   final Color right;
   final Color midline;
+
+  /// One colour for every landmark's outline, or null to colour landmarks
+  /// by side.
+  final Color? landmark;
+
+  /// Inside of a landmark drawn with [landmark]; null for a filled dot.
+  final Color? landmarkFill;
 
   /// Ring on joints a form cue points at (FC-4).
   final Color highlight;
@@ -127,6 +143,15 @@ class DevPalette {
   Color get recordingOk => DevColors.recordingOk;
   Color get panel => DevColors.panel;
   Color get panelDark => DevColors.panelDark;
+
+  /// Skeleton for the pose spike and recording mode: a colour per side, so
+  /// mirroring can be checked (raising the left arm moves an orange limb).
+  SkeletonPalette get skeleton => const SkeletonPalette(
+    left: DevColors.skeletonLeft,
+    right: DevColors.skeletonRight,
+    midline: DevColors.skeletonMid,
+    highlight: B3.overlayLine,
+  );
 }
 
 const _colorScheme = ColorScheme(

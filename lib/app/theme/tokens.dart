@@ -68,10 +68,10 @@ abstract final class B3 {
 }
 
 /// Dev-only colours: the pose spike, the debug-thresholds banner and the
-/// build-flag recording mode (D10). Never used by normal-build screens,
-/// except the skeleton side colours, which stay until M11 restyles the
-/// skeleton so mirroring can still be checked on device (raising the left
-/// arm must move an orange limb).
+/// build-flag recording mode (D10). Never used by normal-build screens. The
+/// skeleton side colours stay on the dev screens so mirroring can still be
+/// checked there (raising the left arm must move an orange limb); the live
+/// coaching skeleton is B3's white and teal (M11 PR 2).
 abstract final class DevColors {
   static const skeletonLeft = Color(0xFFFF9800);
   static const skeletonRight = Color(0xFF40C4FF);
@@ -190,6 +190,14 @@ const contrastPairs = <ContrastPair>[
   ContrastPair('cueMarkerLine/surface', B3.cueMarkerLine, B3.surface, _graphic),
   ContrastPair('primary/surface (rings)', B3.primary, B3.surface, _graphic),
   ContrastPair('overlayLine/camera', B3.overlayLine, B3.camera, _graphic),
+  // Live skeleton (M11 PR 2): white bones; FC-4 joint ring in amber.
+  ContrastPair('onCamera/camera (skeleton)', B3.onCamera, B3.camera, _graphic),
+  ContrastPair(
+    'cueMarker/camera (FC-4 ring)',
+    B3.cueMarker,
+    B3.camera,
+    _graphic,
+  ),
   ContrastPair('outlineStrong/surface', B3.outlineStrong, B3.surface, _graphic),
   ContrastPair('outlineStrong/ground', B3.outlineStrong, B3.ground, _graphic),
   // Dev-only screens, text on their banners.

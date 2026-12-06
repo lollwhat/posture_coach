@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_theme.dart';
 
-/// Colour for a joint's side. The user's anatomical left is orange, used to
-/// check mirroring on device: raising the left arm must move an orange limb.
+/// Colour for a joint's side. In the dev palette the user's anatomical left
+/// is orange, used to check mirroring on device: raising the left arm must
+/// move an orange limb. The coaching palette uses one colour for both.
 Color sideColor(Joint joint, SkeletonPalette palette) =>
     joint.name.startsWith('left')
     ? palette.left
@@ -72,7 +73,7 @@ const _bones = <(Joint, Joint)>[
 /// [PoseFrame.defaultMinLikelihood] are drawn faint so dropouts are visible.
 ///
 /// Joints in [highlight] are ringed in the palette's highlight colour
-/// (FC-4).
+/// (FC-4), a ring three times a landmark's size.
 class SkeletonPainter extends CustomPainter {
   SkeletonPainter(
     this.frame, {
@@ -124,14 +125,32 @@ class SkeletonPainter extends CustomPainter {
       );
     }
     for (final MapEntry(key: joint, value: l) in f.landmarks.entries) {
+      final alpha = strong(l) ? 1.0 : 0.3;
+      final outline = palette.landmark;
+      if (outline == null) {
+        canvas.drawCircle(
+          at(l),
+          strong(l) ? 5 : 3,
+          Paint()..color = sideColor(joint, palette).withValues(alpha: alpha),
+        );
+        continue;
+      }
+      // B3: a teal ring on a dark fill (M11 PR 2).
+      final radius = strong(l) ? 6.0 : 4.0;
+      if (palette.landmarkFill case final fill?) {
+        canvas.drawCircle(
+          at(l),
+          radius,
+          Paint()..color = fill.withValues(alpha: alpha),
+        );
+      }
       canvas.drawCircle(
         at(l),
-        strong(l) ? 5 : 3,
+        radius,
         Paint()
-          ..color = sideColor(
-            joint,
-            palette,
-          ).withValues(alpha: strong(l) ? 1 : 0.3),
+          ..color = outline.withValues(alpha: alpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
       );
     }
     for (final joint in highlight?.value ?? const <Joint>{}) {

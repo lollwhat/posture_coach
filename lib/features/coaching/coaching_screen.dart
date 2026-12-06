@@ -9,11 +9,14 @@ import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/widgets/buttons.dart';
 import '../../app/widgets/choice_group.dart';
+import '../../app/widgets/cue_banner.dart';
+import '../../app/widgets/rep_counter.dart';
 import '../../app/widgets/rep_row.dart';
 import '../../app/widgets/safety_note.dart';
 import 'camera_privacy_note.dart';
 import 'coaching_controller.dart';
 import 'debug_thresholds.dart';
+import 'live_top_bar.dart';
 import 'pose_spike/skeleton_painter.dart';
 import 'privacy_mode.dart';
 import 'target_guide_painter.dart';
@@ -257,7 +260,8 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
       CoachingStep.live => _LiveStep(
         state: state,
         controller: _controller,
-        nearSide: state.nearSide,
+        args: widget.args,
+        totalSets: widget.totalSets,
       ),
       CoachingStep.otherSide => _OtherSideStep(
         exercise: exercise,
@@ -457,21 +461,41 @@ class _LiveStep extends ConsumerWidget {
   const _LiveStep({
     required this.state,
     required this.controller,
-    required this.nearSide,
+    required this.args,
+    required this.totalSets,
   });
 
   final CoachingState state;
   final CoachingController controller;
-  final Side? nearSide;
+  final CoachingArgs args;
+  final int totalSets;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final exercise = state.exercise!;
+    final nearSide = state.nearSide;
     final privacy = privacyCoverShown(ref.watch(privacyModeProvider));
     final isHold = exercise.movement is HoldDefinition;
     final coaching = state.stage == CoachStage.coaching;
     final colors = CoachColors.of(context);
-    final scheme = Theme.of(context).colorScheme;
+    final captionStyle = Theme.of(
+      context,
+    ).textTheme.labelMedium?.copyWith(color: colors.onCameraMuted);
+    final setLine = [
+      if (args.perSide && nearSide != null) '${_cap(nearSide.name)} side',
+      if (totalSets > 1) 'Set ${args.setNumber} of $totalSets',
+    ].join(' · ');
+    final topBar = LiveTopBar(
+      onStop: controller.finish,
+      privacyOn: privacy,
+      onPrivacyChanged: (on) =>
+          ref.read(privacyModeProvider.notifier).set(on: on),
+    );
+    const gap = SizedBox(height: Spacing.s);
+    // At the accessibility text sizes the top bar scrolls with the rest, as
+    // other screens' buttons do: pinned, it would leave little room for the
+    // cue (NF-8).
+    final topBarScrolls = actionsScrollWithContent(context);
     return Scaffold(
       backgroundColor: colors.camera,
       body: Stack(
@@ -515,7 +539,7 @@ class _LiveStep extends ConsumerWidget {
           ),
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(Spacing.m),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -525,102 +549,127 @@ class _LiveStep extends ConsumerWidget {
                       textColor: colors.dev.onWarning,
                       text: 'DEBUG THRESHOLDS: made-up test values',
                     ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: PrivacyToggle(
-                      on: privacy,
-                      onChanged: (on) =>
-                          ref.read(privacyModeProvider.notifier).set(on: on),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _Panel(
+                  if (!topBarScrolls) ...[topBar, gap],
+                  // Cue card at the top, phase and set captions at the
+                  // bottom, above the count. When large text does not fit
+                  // on a small phone, this part scrolls (NF-8, M11 PR 2).
+                  Expanded(
+                    child: CustomScrollView(
+                      key: const Key('live-body'),
+                      slivers: [
+                        SliverFillRemaining(
+                          hasScrollBody: false,
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text(
-                                exercise.name,
-                                style: TextStyle(
-                                  color: colors.onCamera,
-                                  fontSize: 18,
-                                ),
+                              // The exercise's name, for screen readers
+                              // only: the live step shows no title.
+                              Semantics(
+                                header: true,
+                                label: exercise.name,
+                                child: const SizedBox.shrink(),
                               ),
-                              Text(
-                                switch (state.stage) {
-                                  CoachStage.framing => 'Getting ready',
-                                  CoachStage.paused => 'Paused',
-                                  CoachStage.coaching => _phaseLabel(
-                                    state.phase,
+                              if (topBarScrolls) ...[topBar, gap],
+                              if (!coaching)
+                                // Framing, paused and upside-down prompts;
+                                // the wording ("Paused. ...") tells them
+                                // apart.
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: Spacing.s,
                                   ),
-                                },
-                                key: const Key('phase'),
-                                style: TextStyle(color: colors.onCameraMuted),
-                              ),
-                              if (!kReleaseMode)
-                                Text(
-                                  '${state.processedFps ?? '-'} fps',
-                                  style: TextStyle(
-                                    color: colors.onCameraMuted,
-                                    fontSize: 12,
+                                  child: CueBanner(
+                                    key: const Key('framing-prompt'),
+                                    kind: CueBannerKind.prompt,
+                                    text: _framingText(state, nearSide),
                                   ),
                                 ),
+                              if (state.cueText case final cue?)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: Spacing.s,
+                                  ),
+                                  child: CueBanner(
+                                    key: const Key('form-cue'),
+                                    kind: CueBannerKind.formCue,
+                                    text: cue,
+                                  ),
+                                ),
+                              const Spacer(),
+                              Center(
+                                child: DecoratedBox(
+                                  // Opaque, so the caption keeps its
+                                  // contrast over a bright picture.
+                                  decoration: BoxDecoration(
+                                    color: colors.camera,
+                                    borderRadius: BorderRadius.circular(
+                                      Radii.tile,
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: Spacing.m,
+                                      vertical: Spacing.xs,
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Text(
+                                          switch (state.stage) {
+                                            CoachStage.framing =>
+                                              'Getting ready',
+                                            CoachStage.paused => 'Paused',
+                                            CoachStage.coaching => _phaseLabel(
+                                              state.phase,
+                                            ),
+                                          },
+                                          key: const Key('phase'),
+                                          textAlign: TextAlign.center,
+                                          style: captionStyle?.copyWith(
+                                            color: colors.onCamera,
+                                          ),
+                                        ),
+                                        if (setLine.isNotEmpty)
+                                          Text(
+                                            setLine,
+                                            key: const Key('live-set'),
+                                            textAlign: TextAlign.center,
+                                            style: captionStyle,
+                                          ),
+                                        if (!kReleaseMode)
+                                          Text(
+                                            '${state.processedFps ?? '-'} fps',
+                                            style: captionStyle,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      _Panel(
-                        child: Column(
-                          children: [
-                            Text(
-                              isHold
-                                  ? _clock(state.heldSeconds)
-                                  : '${state.repCount}',
-                              key: const Key('count'),
-                              style: TextStyle(
-                                color: coaching
-                                    ? colors.onCamera
-                                    : colors.onCameraMuted,
-                                fontSize: 64,
-                                fontWeight: FontWeight.bold,
-                                height: 1,
-                              ),
-                            ),
-                            Text(
-                              isHold ? 'held' : 'reps',
-                              style: TextStyle(color: colors.onCameraMuted),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  if (!coaching)
-                    // Framing and paused prompts: a white card; the wording
-                    // ("Paused. ...") tells them apart, not a colour.
-                    _Banner(
-                      color: scheme.surface,
-                      textColor: scheme.onSurface,
-                      text: _framingText(state, nearSide),
-                    ),
-                  const Spacer(),
-                  if (state.cueText case final cue?)
-                    // Form cue: the neutral cue-marker colour, never red
-                    // (no grading colours, principle 1).
-                    _Banner(
-                      color: colors.cueMarker,
-                      textColor: colors.onCueMarker,
-                      text: cue,
-                    ),
-                  const SizedBox(height: 8),
-                  FilledButton.tonal(
-                    onPressed: controller.finish,
-                    child: const Text('Finish'),
+                  // The count stays pinned at the bottom: at large text the
+                  // part above it scrolls, so a long cue cannot push it off
+                  // the screen of someone standing 2 m away (developer's
+                  // decision, 6 Dec).
+                  gap,
+                  Center(
+                    child: isHold
+                        ? RepCounterView.hold(
+                            seconds: state.heldSeconds,
+                            targetSeconds: args.targetHoldSeconds,
+                            active: coaching,
+                            valueKey: const Key('count'),
+                          )
+                        : RepCounterView.reps(
+                            count: state.repCount,
+                            target: args.targetReps,
+                            active: coaching,
+                            valueKey: const Key('count'),
+                          ),
                   ),
                 ],
               ),
@@ -653,24 +702,7 @@ String _phaseLabel(MovementPhase phase) => switch (phase) {
   MovementPhase.holding => 'Holding',
 };
 
-String _clock(int seconds) =>
-    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(
-      color: CoachColors.of(context).camera.withValues(alpha: 0.54),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: child,
-  );
-}
+String _clock(int seconds) => RepCounterView.clock(seconds);
 
 class _Banner extends StatelessWidget {
   const _Banner({

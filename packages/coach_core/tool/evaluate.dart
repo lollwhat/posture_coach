@@ -2,6 +2,13 @@
 // (O3, D26), angle accuracy (O1) and frame rate (O2). Prints Markdown that
 // can be pasted into docs/.
 //
+// Split squat figures: since M14 (7 Dec 2026) CoachingSession repairs ML Kit
+// leg label swaps in split stances, so every split squat run here is
+// repaired. The 28 Nov O3 figures (docs/evaluation/o3-split-squat.md) came
+// from the unrepaired code: check out the tag split-squat-pre-repair to
+// reproduce them. The repaired figures are in
+// docs/evaluation/o3-split-squat-swap-repair.md.
+//
 // Run from packages/coach_core. Fixture arguments may be files or
 // directories (every *.json inside, except *.relabel.json sidecars).
 //

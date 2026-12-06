@@ -2,7 +2,7 @@
 
 Found while closing M5. The split squat demonstration clip picked in #44 (28 Nov take 5 rep 5) had the left and right legs swapping in the stick figure. M5's tracking check (#45) keeps such clips out of the app. This note looks at the wider question: do the same swaps change what live coaching counts and cues on the recorded split squat takes?
 
-Status: **finding only.** Nothing in the coaching pipeline was changed. What to do about it is the developer's decision (see the end).
+Status: **finding, written before the repair.** When this note was written, nothing in the coaching pipeline had been changed. The developer chose option 2 (see the end), built as M14 (7 Dec); this note's figures are reproducible from the tag `split-squat-pre-repair`.
 
 ## Method
 
@@ -115,6 +115,6 @@ This note ran the held-out takes (2, 4, 6) through candidate repairs and reporte
 - **Live coaching:** the side-view plausibility check does not catch these swaps. Where they fall mid-rep, as on take 6, reps can be missed or the depth reading changed. On the obvious takes they did not change any count or cue, and they did not shift the rep levels or the threshold.
 - **Options:**
   1. **Record only.** State it as a limitation in the report, next to the take 6 result.
-  2. **Repair swaps in `coach_core`** before smoothing, with the stance rule [above](#a-repair-that-could-run-live). It relies on the stance the app already asks for (left side near, left foot forward, D15, D29), and swaps the hips with the legs (see [Hips](#hips)). **The developer chose this option (4 Dec);** it is built as module M14 in `docs/implementation-spec-v0.4.md`.
+  2. **Repair swaps in `coach_core`** before smoothing, with the stance rule [above](#a-repair-that-could-run-live). It relies on the stance the app already asks for (left side near, left foot forward, D15, D29), and swaps the hips with the legs (see [Hips](#hips)). **The developer chose this option (4 Dec); it is built (M14, 7 Dec):** `repairLegSwap` in `coach_core`, with the re-evaluation in [`o3-split-squat-swap-repair.md`](o3-split-squat-swap-repair.md). The figures in this note come from the code before the repair (tag `split-squat-pre-repair`).
   3. **Reject frames whose leg order flips** in the plausibility check (they become not measurable). The "dropped" copy is close to this, and it lost a real rep on 17 Nov 073602Z. On take 1 it would remove a quarter of the frames.
 - **Options 2 and 3 change the coaching pipeline** after the held-out takes were scored once (D26). Either one would need the split squat rep counts and cue figures re-run and reported as a new evaluation, not as a correction of the old one, and with the caveat above.

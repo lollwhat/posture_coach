@@ -6,6 +6,7 @@ export 'coaching/exercise.dart';
 export 'coaching/form_rule.dart';
 export 'coaching/form_rule_evaluator.dart';
 export 'coaching/learn_notes.dart';
+export 'coaching/leg_swap_repair.dart';
 export 'coaching/live_coach.dart';
 export 'coaching/measurement.dart';
 export 'coaching/movement.dart';

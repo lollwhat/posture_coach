@@ -3,6 +3,14 @@
 // the per-rep rule statistic. Used for
 // docs/evaluation/split-squat-leg-swaps.md (M5 close-out, 4 Dec 2026).
 //
+// Since M14 (7 Dec 2026) CoachingSession runs the stance repair itself
+// (repairLegSwap), so every copy below is repaired again inside the session:
+// "original" now gives the "stance" figures, and the other copies are those
+// repairs with the stance repair on top. The note's "original" column, and
+// the other copies as published, come from the tag split-squat-pre-repair
+// (the last main commit without the repair); check it out to reproduce
+// them. _stanceSwaps below is the prototype of repairLegSwap.
+//
 // A frame is "swapped" when the left and right ankles, or the left and right
 // knees, are in the opposite left-to-right image order from the take's
 // majority (both landmarks at the session's minimum likelihood). In a split

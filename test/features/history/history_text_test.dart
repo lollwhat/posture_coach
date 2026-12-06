@@ -9,7 +9,8 @@ void main() {
     flaggedRules: flagged ? const ['r'] : const [],
   );
 
-  test('set text reports reps, form cues and hold time (FC-7)', () {
+  test('set text reports reps or hold time; form cues are left to the rep '
+      'row (FC-7, D44)', () {
     expect(
       setText(
         ExerciseSummary(
@@ -19,7 +20,7 @@ void main() {
           held: Duration.zero,
         ),
       ),
-      '2 reps, 1 with a form cue',
+      '2 reps',
     );
     expect(
       setText(
@@ -50,5 +51,19 @@ void main() {
       [for (final r in FeelRating.values) feelRatingText(r)],
       ['Too easy', 'About right', 'Too hard'],
     );
+  });
+
+  test('the chart text says "no reps counted" for an entry with no reps, '
+      'never "0 of 0" (M10)', () {
+    final text = chartSemantics([
+      HistoryChartPoint(
+        entryId: 1,
+        startedAt: DateTime(2026, 11, 20, 9),
+        withoutCue: 0,
+        total: 0,
+        finished: true,
+      ),
+    ]);
+    expect(text, 'Last run. Fri 20 Nov 2026, 09:00: no reps counted.');
   });
 }

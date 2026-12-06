@@ -125,13 +125,43 @@ final _screens = <String, _Screen>{
     },
     controls: [],
   ),
-  'history': (
+  'history (empty)': (
     open: (tester) async {
       final container = await pumpApp(tester);
       unawaited(routerOf(container).push<void>(Routes.history));
       await tester.pumpAndSettle();
     },
-    controls: [_key('delete_all'), _key('about_credits')],
+    controls: [_key('delete_all')],
+  ),
+  'history (two exercises, chart and rep rows, M10)': (
+    open: (tester) async {
+      final store = InMemoryUserDataStore();
+      final history = store.exerciseHistory;
+      for (final id in ['wall_slide', 'split_squat']) {
+        final entry = await history.startEntry(
+          testSet(
+            id,
+            name: id == 'wall_slide' ? 'Wall slide' : 'Split squat',
+            at: DateTime(2026, 11, 20, 9),
+            flags: [
+              [],
+              ['uneven_elbow_height'],
+            ],
+            coachedSide: id == 'split_squat' ? Side.left : null,
+          ),
+        );
+        await history.finishEntry(entry, DateTime(2026, 11, 20, 9, 5));
+        await history.rateEntry(entry, FeelRating.aboutRight);
+      }
+      final container = await pumpApp(tester, store: store);
+      unawaited(routerOf(container).push<void>(Routes.history));
+      await tester.pumpAndSettle();
+    },
+    controls: [
+      _key('history_chart_wall_slide'),
+      _key('history_chart_split_squat'),
+      _key('delete_all'),
+    ],
   ),
   'about': (
     open: (tester) async {
@@ -207,6 +237,10 @@ void main() {
       'content not ready': ['Content not ready'],
       'content load failed': ["The app can't continue"],
       'about': ['About and credits', 'Credits'],
+      'history (two exercises, chart and rep rows, M10)': [
+        'Wall slide',
+        'Split squat',
+      ],
     };
     for (final MapEntry(key: name, value: titles) in headings.entries) {
       testWidgets('$name: titles are headings', (tester) async {

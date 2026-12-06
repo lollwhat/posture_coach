@@ -163,7 +163,7 @@ What each screen module takes from this spec, on top of its own "Do" list:
 
 **Needs.** Nothing (direction chosen: B3, D45). Build before M8 so M8 to M12 use it.
 
-**Read first.** This spec, `lib/app/app.dart` (today: `ColorScheme.fromSeed(Colors.teal)`), `lib/app/accessible_layout.dart`, `test/support/accessibility.dart`, `lib/features/coaching/pose_spike/skeleton_painter.dart`.
+**Read first.** This spec, `lib/app/app.dart` (today: `ColorScheme.fromSeed(Colors.teal)`), `lib/app/accessible_layout.dart`, `test/support/accessibility.dart`, `lib/features/coaching/skeleton_painter.dart`.
 
 **Do.**
 1. `lib/app/theme/tokens.dart` (colour roles, type scale, spacing, radii) and `lib/app/theme/app_theme.dart` (`ThemeData` for light, and dark if the direction has it, plus a `ThemeExtension` for roles Material lacks: `cueMarker`, `camera`, `overlayLine`, `overlayReached`). `MaterialApp.router` uses it; `themeMode` follows the system if both themes exist.

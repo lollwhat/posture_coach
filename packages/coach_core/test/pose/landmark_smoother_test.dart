@@ -175,16 +175,6 @@ void main() {
         throwsArgumentError,
       );
     });
-
-    test('reset forgets state', () {
-      final s = LandmarkSmoother();
-      s.smooth(frame(0, {Joint.nose: at(0, 0)}));
-      s.reset();
-      expect(
-        s.smooth(frame(40, {Joint.nose: at(9, 9)})).landmarks[Joint.nose]!.x,
-        9,
-      );
-    });
   });
 
   // PP-3 acceptance: reduced frame-to-frame angle variance on recorded

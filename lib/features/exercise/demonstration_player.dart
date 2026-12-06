@@ -4,7 +4,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
-import '../coaching/pose_spike/skeleton_painter.dart';
+import '../coaching/skeleton_painter.dart';
 
 /// The tallest the figure is drawn, in logical points. A display choice:
 /// the cropped clips are tall and narrow, and at full width they would push

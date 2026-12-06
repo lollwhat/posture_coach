@@ -113,6 +113,12 @@ CompletedSet _hold(String exerciseId, DateTime end) => CompletedSet(
 CompletedSet _leftCoached(DateTime end) =>
     _set('split_squat', end, coachedSide: Side.left);
 
+/// Per set: the coached side (null if not per-side) and whether the other
+/// side was reported done (true), skipped (false) or not reported (null).
+List<(Side?, bool?)> _reported(ExerciseEntry e) => [
+  for (final s in e.sets) (s.coachedSide, s.selfReported?.done),
+];
+
 const _done = SelfReportedSide(side: Side.right, done: true);
 const _skip = SelfReportedSide(side: Side.right, done: false);
 
@@ -256,14 +262,13 @@ void _contract(_Factory create) {
       final id = await history.startEntry(_leftCoached(_t0));
       await history.addOtherSide(id, _done);
       await history.addSet(id, _leftCoached(_t0.add(_min(3))));
-      expect((await history.entries()).single.otherSides, [
-        OtherSide.done,
-        OtherSide.notReported,
+      expect(_reported((await history.entries()).single), [
+        (Side.left, true),
+        (Side.left, null),
       ]);
       await history.addOtherSide(id, _skip);
       final entry = (await history.entries()).single;
-      expect(entry.otherSides, [OtherSide.done, OtherSide.skipped]);
-      expect([for (final s in entry.sets) s.countsAsFullSet], [true, false]);
+      expect(_reported(entry), [(Side.left, true), (Side.left, false)]);
       // The other side adds no measured reps.
       expect(entry.totalReps, 6);
     });
@@ -273,7 +278,7 @@ void _contract(_Factory create) {
       final id = await history.startEntry(_leftCoached(_t0));
       await history.finishEntry(id, _t0);
       await history.addOtherSide(id, _done);
-      expect((await history.entries()).single.otherSides, [OtherSide.done]);
+      expect(_reported((await history.entries()).single), [(Side.left, true)]);
     });
 
     test('a per-side set may be stored with its other side already '
@@ -281,7 +286,7 @@ void _contract(_Factory create) {
       await history.startEntry(
         _set('split_squat', _t0, coachedSide: Side.left, selfReported: _skip),
       );
-      expect((await history.entries()).single.otherSides, [OtherSide.skipped]);
+      expect(_reported((await history.entries()).single), [(Side.left, false)]);
     });
 
     test('a set that is not per-side, the coached side itself, a second '
@@ -300,8 +305,8 @@ void _contract(_Factory create) {
       await expectLater(history.addOtherSide(perSide, _done), _argError);
       await expectLater(history.addOtherSide(perSide + 99, _done), _argError);
       final byId = {for (final e in await history.entries()) e.id: e};
-      expect(byId[plain]!.otherSides, [OtherSide.notPerSide]);
-      expect(byId[perSide]!.otherSides, [OtherSide.skipped]);
+      expect(_reported(byId[plain]!), [(null, null)]);
+      expect(_reported(byId[perSide]!), [(Side.left, false)]);
     });
   });
 

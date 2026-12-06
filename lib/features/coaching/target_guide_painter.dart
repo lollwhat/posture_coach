@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/tokens.dart';
-import 'pose_spike/skeleton_painter.dart';
+import 'skeleton_painter.dart';
 
 /// Draws the good-rep target (D42, M4, M11) over the skeleton, with the
 /// skeleton's display transform ([toPreviewXY], front camera mirrored).

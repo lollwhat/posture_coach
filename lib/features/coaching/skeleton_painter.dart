@@ -2,7 +2,7 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../../app/theme/app_theme.dart';
+import '../../app/theme/app_theme.dart';
 
 /// Colour for a joint's side. In the dev palette the user's anatomical left
 /// is orange, used to check mirroring on device: raising the left arm must

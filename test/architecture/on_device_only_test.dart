@@ -17,7 +17,6 @@ import 'package:flutter_test/flutter_test.dart';
 const _allowedDependencies = {
   'camera',
   'coach_core',
-  'cupertino_icons',
   'device_info_plus',
   'flutter',
   'flutter_riverpod',

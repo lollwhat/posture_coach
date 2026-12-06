@@ -302,11 +302,6 @@ final class RepCounter {
     _phase = MovementPhase.waiting;
     _topPeak = _deepest = _pending = null;
   }
-
-  void reset() {
-    breakContinuity();
-    _count = 0;
-  }
 }
 
 /// Times a hold (FC-6): accumulates time between consecutive frames that are

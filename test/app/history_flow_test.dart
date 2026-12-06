@@ -355,7 +355,7 @@ void main() {
         await container.read(exerciseEntriesProvider.future),
         hasLength(1),
       );
-      await tapKey(tester, 'confirm_delete_all');
+      await tapText(tester, 'Delete');
 
       expect(await store.exerciseHistory.entries(), isEmpty);
       // What the app holds is emptied too, so History reads empty (M10).
@@ -379,7 +379,7 @@ void main() {
     testWidgets('a failed delete keeps everything and says so', (tester) async {
       store = _FailingDelete();
       final container = await withData(tester);
-      await tapKey(tester, 'confirm_delete_all');
+      await tapText(tester, 'Delete');
       expect(
         find.text("Your data couldn't be deleted. Please try again."),
         findsOneWidget,

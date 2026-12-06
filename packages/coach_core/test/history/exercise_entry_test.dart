@@ -6,8 +6,6 @@ final _start = DateTime.utc(2026, 12, 4, 9);
 CompletedSet _set({
   String id = 'split_squat',
   List<List<String>> flags = const [[], []],
-  Side? coachedSide,
-  SelfReportedSide? selfReported,
 }) => CompletedSet(
   exerciseId: id,
   exerciseName: 'Name of $id',
@@ -15,8 +13,6 @@ CompletedSet _set({
   finishedAt: _start.add(const Duration(minutes: 1)),
   isHold: false,
   held: Duration.zero,
-  coachedSide: coachedSide,
-  selfReported: selfReported,
   reps: [
     for (final (i, f) in flags.indexed)
       RepResult(
@@ -155,40 +151,6 @@ void main() {
       final e = _entry(sets: [_set(flags: [])]);
       expect(e.totalReps, 0);
       expect(e.cleanReps, 0);
-    });
-  });
-
-  group('ExerciseEntry other side (D29)', () {
-    test('per set: not per side, done, skipped, not reported', () {
-      final e = _entry(
-        sets: [
-          _set(
-            coachedSide: Side.left,
-            selfReported: const SelfReportedSide(side: Side.right, done: true),
-          ),
-          _set(
-            coachedSide: Side.left,
-            selfReported: const SelfReportedSide(side: Side.right, done: false),
-          ),
-        ],
-      );
-      expect(e.otherSides, [OtherSide.done, OtherSide.skipped]);
-      expect(_entry().otherSides, [OtherSide.notPerSide]);
-      expect(_entry(sets: [_set(coachedSide: Side.left)]).otherSides, [
-        OtherSide.notReported,
-      ]);
-    });
-
-    test('CompletedSet credit is unchanged (D29)', () {
-      expect(
-        _set(
-          coachedSide: Side.left,
-          selfReported: const SelfReportedSide(side: Side.right, done: false),
-        ).countsAsFullSet,
-        isFalse,
-      );
-      expect(_set(coachedSide: Side.left).countsAsFullSet, isFalse);
-      expect(_set().countsAsFullSet, isTrue);
     });
   });
 }

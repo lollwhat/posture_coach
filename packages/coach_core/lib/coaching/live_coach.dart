@@ -301,9 +301,6 @@ final class ExerciseSummary {
 
   int get repCount => reps.length;
 
-  /// Reps with at least one form flag.
-  int get flaggedRepCount => reps.where((r) => r.flagged).length;
-
   /// Number of reps each rule flagged, by rule id; rules that flagged no
   /// rep are absent.
   Map<String, int> get flaggedRepsByRule {

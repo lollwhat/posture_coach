@@ -11,7 +11,6 @@ Future<bool> showAppDialog(
   required String title,
   required String message,
   required String confirmLabel,
-  String cancelLabel = 'Cancel',
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
@@ -19,7 +18,6 @@ Future<bool> showAppDialog(
       title: title,
       message: message,
       confirmLabel: confirmLabel,
-      cancelLabel: cancelLabel,
       onConfirm: () => Navigator.of(context).pop(true),
       onCancel: () => Navigator.of(context).pop(false),
     ),
@@ -35,13 +33,11 @@ class AppDialog extends StatelessWidget {
     required this.confirmLabel,
     required this.onConfirm,
     required this.onCancel,
-    this.cancelLabel = 'Cancel',
   });
 
   final String title;
   final String message;
   final String confirmLabel;
-  final String cancelLabel;
   final VoidCallback onConfirm;
   final VoidCallback onCancel;
 
@@ -68,7 +64,7 @@ class AppDialog extends StatelessWidget {
             SecondaryButton(label: confirmLabel, onPressed: onConfirm),
             const SizedBox(height: Spacing.s),
             SecondaryButton(
-              label: cancelLabel,
+              label: 'Cancel',
               onPressed: onCancel,
               outlined: true,
             ),

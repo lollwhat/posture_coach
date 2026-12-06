@@ -446,7 +446,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Needs.** M4, M9. (M1 for the upside-down state.)
 
-**Read first.** `lib/features/coaching/coaching_screen.dart` (`_LiveStep`), `lib/features/coaching/pose_spike/skeleton_painter.dart` (mirroring for display), `lib/platform/pose/live_pose_source.dart` (`buildPreview`, line 255), `camera_privacy_note.dart`.
+**Read first.** `lib/features/coaching/coaching_screen.dart` (`_LiveStep`), `lib/features/coaching/skeleton_painter.dart` (mirroring for display), `lib/platform/pose/live_pose_source.dart` (`buildPreview`, line 255), `camera_privacy_note.dart`.
 
 **Do.**
 1. **Privacy mode** (D42, D43(h)): a toggle in the live step's top area (chip or icon button with a text label, for example "Skeleton only"). On: a solid dark cover (`Color(0xFF121212)`) between the camera preview and the skeleton overlay, so only the skeleton shows; off: the preview as now. Off by default; the choice is read from and saved to the settings repository (M6). The camera and pose detection run the same either way. Any text describing it says it hides the camera picture on screen; it must not claim extra data protection.

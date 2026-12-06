@@ -2,7 +2,7 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/theme/app_theme.dart';
-import 'package:posture_coach/features/coaching/pose_spike/skeleton_painter.dart';
+import 'package:posture_coach/features/coaching/skeleton_painter.dart';
 
 void main() {
   const l = Landmark(x: 120, y: 160, likelihood: 1);

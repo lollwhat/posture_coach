@@ -17,7 +17,7 @@ import 'camera_privacy_note.dart';
 import 'coaching_controller.dart';
 import 'debug_thresholds.dart';
 import 'live_top_bar.dart';
-import 'pose_spike/skeleton_painter.dart';
+import 'skeleton_painter.dart';
 import 'privacy_mode.dart';
 import 'target_guide_painter.dart';
 

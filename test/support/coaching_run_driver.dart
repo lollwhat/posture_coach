@@ -1,0 +1,154 @@
+/// Drives a coaching run through the whole app (M9): opens an exercise
+/// from home, starts it, plays the recorded wall slide take, rests and
+/// starts the next set.
+library;
+
+import 'dart:io';
+
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/features/coaching/coaching_providers.dart';
+import 'package:posture_coach/features/coaching/coaching_run_screen.dart';
+import 'package:posture_coach/features/exercise/exercise_screen.dart';
+import 'package:posture_coach/features/history/user_data_store.dart';
+import 'package:posture_coach/features/onboarding/onboarding_record.dart';
+
+import 'coaching_fakes.dart';
+import 'test_content.dart';
+
+PoseFrame _at(PoseFrame f, Duration t) => PoseFrame(
+  timestamp: t,
+  imageWidth: f.imageWidth,
+  imageHeight: f.imageHeight,
+  landmarks: f.landmarks,
+);
+
+final _wallSlide = PoseFixture.decode(
+  File(
+    'packages/coach_core/test/fixtures/recorded/'
+    'wall_slide_front_v1_front_developer_20261128T085543Z.json',
+  ).readAsStringSync(),
+);
+
+/// Standing still until "Start", then the recorded wall slide take (11
+/// reps; the catalogue's 10 end the set). Reps 7, 8 and 9 have the uneven
+/// elbow cue (recorded_wall_slide_28nov_test).
+final List<PoseFrame> wallSlideLiveTake = () {
+  const leadIn = Duration(milliseconds: 1500);
+  return [
+    for (var ms = 0; ms < leadIn.inMilliseconds; ms += 40)
+      _at(_wallSlide.frames.first, Duration(milliseconds: ms)),
+    for (final f in _wallSlide.frames) _at(f, f.timestamp + leadIn),
+  ];
+}();
+
+/// The app with fake camera sources and speech, for coaching runs.
+class CoachingRunDriver {
+  CoachingRunDriver(this.tester);
+
+  final WidgetTester tester;
+
+  /// The camera source of the latest set: the app makes a new one for each.
+  FakePoseSource source = FakePoseSource();
+
+  /// Every camera source made, in order.
+  final sources = <FakePoseSource>[];
+
+  final speaker = FakeSpeaker();
+
+  late ProviderContainer container;
+
+  /// Onboarded app on the exercise screen of [exerciseId], opened from
+  /// home.
+  Future<ProviderContainer> openExercise({
+    OnboardingRecord onboarding = completedOnboarding,
+    String exerciseId = 'wall_slide',
+    UserDataStore? store,
+    List<Override> overrides = const [],
+  }) async {
+    rootBundle.clear();
+    container = await pumpApp(
+      tester,
+      onboarding: onboarding,
+      store: store,
+      overrides: [
+        ...overrides,
+        poseSourceFactoryProvider.overrideWithValue(() {
+          source = FakePoseSource();
+          sources.add(source);
+          return source;
+        }),
+        speakerFactoryProvider.overrideWithValue(() => speaker),
+      ],
+    );
+    await openExerciseFromHome(
+      tester,
+      bodyPartLabel: exerciseId == 'wall_slide'
+          ? 'Shoulders and upper back'
+          : 'Hips and legs',
+      exerciseId: exerciseId,
+    );
+    expect(find.byType(ExerciseScreen), findsOneWidget);
+    return container;
+  }
+
+  /// Lets real async work (loading the exercise data) finish.
+  Future<void> settleLoad() async {
+    for (var i = 0; i < 50; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+      if (find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
+    }
+    await tester.pumpAndSettle();
+  }
+
+  /// Taps Start and waits for the exercise data to load.
+  Future<void> start() async {
+    final start = find.byKey(const ValueKey('start_exercise'));
+    // Large text: Start scrolls with the page, built only once in view.
+    if (start.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(start, 200);
+    }
+    await tester.ensureVisible(start);
+    await tester.pumpAndSettle();
+    await tester.tap(start);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await settleLoad();
+  }
+
+  /// "I'm set up", then the recorded take: set 1 of the wall slide.
+  Future<void> setUpAndPlay() async {
+    final setUp = find.text("I'm set up");
+    await tester.ensureVisible(setUp);
+    await tester.tap(setUp);
+    await tester.pump();
+    await play();
+  }
+
+  /// Plays the recorded take into the current camera source.
+  Future<void> play() async {
+    expect(source.running, isTrue);
+    for (final f in wallSlideLiveTake) {
+      source.emit(f.timestamp, f);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  /// Taps the summary's main button.
+  Future<void> leaveSummary() => tapKey(tester, 'summary-done');
+
+  /// Start now on the rest step, then waits for set 2's camera.
+  Future<void> startNow() async {
+    // Start now ignores taps just after the rest opens.
+    await tester.pump(RestStep.tapGuard);
+    await tapKey(tester, 'rest-start-now');
+    await settleLoad();
+  }
+}

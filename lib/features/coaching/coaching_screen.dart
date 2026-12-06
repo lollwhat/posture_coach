@@ -4,7 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/accessible_layout.dart';
 import '../../app/theme/app_theme.dart';
+import '../../app/theme/tokens.dart';
+import '../../app/widgets/buttons.dart';
+import '../../app/widgets/choice_group.dart';
+import '../../app/widgets/rep_row.dart';
+import '../../app/widgets/safety_note.dart';
 import 'camera_privacy_note.dart';
 import 'coaching_controller.dart';
 import 'debug_thresholds.dart';
@@ -33,7 +39,37 @@ class CoachingScreen extends StatelessWidget {
     this.onCoachedSideDone,
     this.onOtherSide,
     this.onFinished,
+    this.setNumber = 1,
+    this.totalSets = 1,
+    this.onSetStarted,
+    this.onSetEnded,
+    this.rating,
+    this.onRate,
+    this.saveFailed = false,
   });
+
+  /// Which set of the run this screen coaches, from 1, of [totalSets]
+  /// (M9). A set after the first skips the setup step.
+  final int setNumber;
+  final int totalSets;
+
+  /// Called once when this set's screen opens.
+  final VoidCallback? onSetStarted;
+
+  /// Called when the coached part of the set ends, with its summary and,
+  /// for a per-side exercise, the coached side (D29). For a per-side
+  /// exercise this is before the other side's prompt, so the set can be
+  /// saved even if the app closes during the other side.
+  final void Function(ExerciseSummary summary, Side? coachedSide)? onSetEnded;
+
+  /// The answer to "How did that feel?" (D30), asked on the last set's
+  /// summary when [onRate] is given.
+  final FeelRating? rating;
+  final ValueChanged<FeelRating>? onRate;
+
+  /// Saving part of the run failed: the summary says so and still shows
+  /// the results.
+  final bool saveFailed;
 
   /// An id from `assets/exercises/`, e.g. `wall_slide`.
   final String exerciseId;
@@ -78,10 +114,17 @@ class CoachingScreen extends StatelessWidget {
         targetReps: targetReps,
         targetHoldSeconds: targetHoldSeconds,
         perSide: perSide,
+        setNumber: setNumber,
       ),
+      totalSets: totalSets,
       onCoachedSideDone: onCoachedSideDone,
       onOtherSide: onOtherSide,
       onFinished: onFinished,
+      onSetStarted: onSetStarted,
+      onSetEnded: onSetEnded,
+      rating: rating,
+      onRate: onRate,
+      saveFailed: saveFailed,
     ),
   );
 }
@@ -94,12 +137,24 @@ typedef CoachingFinished =
 class _CoachingView extends ConsumerStatefulWidget {
   const _CoachingView({
     required this.args,
+    required this.totalSets,
     this.onCoachedSideDone,
     this.onOtherSide,
     this.onFinished,
+    this.onSetStarted,
+    this.onSetEnded,
+    this.rating,
+    this.onRate,
+    this.saveFailed = false,
   });
 
   final CoachingArgs args;
+  final int totalSets;
+  final VoidCallback? onSetStarted;
+  final void Function(ExerciseSummary summary, Side? coachedSide)? onSetEnded;
+  final FeelRating? rating;
+  final ValueChanged<FeelRating>? onRate;
+  final bool saveFailed;
   final void Function(ExerciseSummary summary, Side coachedSide)?
   onCoachedSideDone;
   final void Function(SelfReportedSide other)? onOtherSide;
@@ -118,6 +173,7 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.onSetStarted?.call();
     // FrameGeometry assumes a portrait-up UI (D23).
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   }
@@ -149,6 +205,16 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
           next.step == CoachingStep.otherSide) {
         if ((next.summary, next.nearSide) case (final s?, final side?)) {
           widget.onCoachedSideDone?.call(s, side);
+        }
+      }
+      // M9: every set is reported when its coached part ends.
+      if (previous?.step == CoachingStep.live &&
+          next.step != CoachingStep.live) {
+        if (next.summary case final s?) {
+          widget.onSetEnded?.call(
+            s,
+            next.step == CoachingStep.otherSide ? next.nearSide : null,
+          );
         }
       }
       if (previous?.otherSide == null) {
@@ -197,6 +263,11 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
       CoachingStep.summary => _SummaryStep(
         exercise: exercise,
         state: state,
+        setNumber: widget.args.setNumber,
+        totalSets: widget.totalSets,
+        rating: widget.rating,
+        onRate: widget.onRate,
+        saveFailed: widget.saveFailed,
         onDone: () {
           final summary = state.summary!;
           if (widget.onFinished case final f?) {
@@ -676,19 +747,53 @@ String otherSideText(SelfReportedSide other) =>
     '${_cap(other.side.name)} side: '
     '${other.done ? 'done at your own pace, not tracked' : 'skipped'}';
 
-/// FC-7: reps (or hold time) and the reps each rule flagged, and the
-/// self-reported other side of a per-side exercise (D29). Back does what
-/// Done does: the set is kept (developer's decision, 28 Nov).
+/// The pain note on the last set's summary (D30). It gives no reason for
+/// the pain (NF-6).
+const painNoteText =
+    'If an exercise caused pain, stop doing it and speak to a health '
+    'professional.';
+
+/// "Too easy", "About right", "Too hard" (D30).
+String feelRatingLabel(FeelRating rating) => switch (rating) {
+  FeelRating.tooEasy => 'Too easy',
+  FeelRating.aboutRight => 'About right',
+  FeelRating.tooHard => 'Too hard',
+};
+
+/// FC-7: the set summary (M9). Reps (or hold time); the self-reported other
+/// side of a per-side exercise (D29); the rep row (D44): one marker per rep
+/// saying whether it had a form cue, "N of M reps without a form cue" and
+/// the cued reps with their history labels; then the cues given. After the
+/// last set only: "How did that feel?" (D30) and the pain note.
+///
+/// Back does what the main button does: the set is kept (developer's
+/// decision, 28 Nov).
+///
+/// Known limitation (D44): the wall slide cannot detect half reps
+/// (`partial_range` is disabled), so a half rep shows as having no form
+/// cue.
 class _SummaryStep extends StatelessWidget {
   const _SummaryStep({
     required this.exercise,
     required this.state,
     required this.onDone,
+    this.setNumber = 1,
+    this.totalSets = 1,
+    this.rating,
+    this.onRate,
+    this.saveFailed = false,
   });
 
   final ExerciseDefinition exercise;
   final CoachingState state;
   final VoidCallback onDone;
+  final int setNumber;
+  final int totalSets;
+  final FeelRating? rating;
+  final ValueChanged<FeelRating>? onRate;
+  final bool saveFailed;
+
+  bool get _last => setNumber >= totalSets;
 
   @override
   Widget build(BuildContext context) {
@@ -696,6 +801,16 @@ class _SummaryStep extends StatelessWidget {
     final summary = state.summary!;
     final byRule = summary.flaggedRepsByRule;
     final rulesById = {for (final r in exercise.rules) r.id: r};
+    final row = RepRow.of(
+      summary.reps,
+      (ruleId) => exercise.historyLabels[ruleId] ?? fallbackHistoryLabel,
+    );
+    final scrollActions = actionsScrollWithContent(context);
+    final done = PrimaryButton(
+      key: const Key('summary-done'),
+      label: _last ? 'Done' : 'Rest before set ${setNumber + 1}',
+      onPressed: onDone,
+    );
     // System Back (Android) counts as Done, so the set is kept for every
     // exercise, as a per-side set already is from the moment its coached
     // side ends (D29). On iOS, canPop: false turns the edge swipe off here,
@@ -707,12 +822,12 @@ class _SummaryStep extends StatelessWidget {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(exercise.name),
+          title: AppBarTitle(exercise.name),
           automaticallyImplyLeading: false,
         ),
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(Spacing.screen),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -722,51 +837,114 @@ class _SummaryStep extends StatelessWidget {
                     textColor: CoachColors.of(context).dev.onWarning,
                     text: 'DEBUG THRESHOLDS: made-up test values',
                   ),
-                Text(
-                  summary.isHold
-                      ? 'Held for ${_clock(summary.held.inSeconds)}'
-                      : '${summary.repCount} reps',
-                  key: const Key('summary-count'),
-                  style: theme.textTheme.displaySmall,
-                ),
-                if (state.otherSide case final other?) ...[
-                  Text(
-                    '${_cap(other.side.other.name)} side, tracked',
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    otherSideText(other),
-                    key: const Key('summary-other-side'),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ],
-                const SizedBox(height: 8),
-                if (!summary.isHold)
-                  Text(
-                    summary.flaggedRepCount == 0
-                        ? 'No form cues were given.'
-                        : '${summary.flaggedRepCount} of ${summary.repCount} '
-                              'reps had a form cue:',
-                    style: theme.textTheme.titleMedium,
-                  ),
                 Expanded(
                   child: ListView(
                     children: [
-                      for (final MapEntry(key: id, value: n) in byRule.entries)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            exercise.cues[rulesById[id]?.cueId] ?? id,
+                      if (totalSets > 1)
+                        Text(
+                          'Set $setNumber of $totalSets',
+                          key: const Key('summary-set'),
+                          style: theme.textTheme.labelLarge,
+                        ),
+                      ScreenHeading(
+                        summary.isHold
+                            ? 'Held for ${_clock(summary.held.inSeconds)}'
+                            : '${summary.repCount} '
+                                  '${summary.repCount == 1 ? 'rep' : 'reps'}',
+                        key: const Key('summary-count'),
+                        style: theme.textTheme.displaySmall,
+                      ),
+                      if (state.otherSide case final other?) ...[
+                        Text(
+                          '${_cap(other.side.other.name)} side, tracked',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: Spacing.s),
+                        Text(
+                          otherSideText(other),
+                          key: const Key('summary-other-side'),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ],
+                      if (saveFailed) ...[
+                        const SizedBox(height: Spacing.m),
+                        const _SaveFailedNote(),
+                      ],
+                      if (!summary.isHold && row.total > 0) ...[
+                        const SizedBox(height: Spacing.l),
+                        RepRowView(key: const Key('rep-row'), row: row),
+                        const SizedBox(height: Spacing.m),
+                        Text(
+                          repRowTotalText(row),
+                          key: const Key('rep-row-total'),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        for (final group in row.cued)
+                          Padding(
+                            padding: const EdgeInsets.only(top: Spacing.xs),
+                            child: Text(
+                              cuedRepsText(group),
+                              key: ValueKey('cued-${group.label}'),
+                              style: theme.textTheme.bodyLarge,
+                            ),
                           ),
-                          trailing: Text(
-                            '$n ${n == 1 ? 'rep' : 'reps'}',
-                            style: theme.textTheme.titleMedium,
+                      ],
+                      if (byRule.isNotEmpty) ...[
+                        const SizedBox(height: Spacing.l),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Cues given',
+                            style: theme.textTheme.titleSmall,
                           ),
                         ),
+                        for (final MapEntry(key: id, value: n)
+                            in byRule.entries)
+                          _CueGivenRow(
+                            cue: exercise.cues[rulesById[id]?.cueId] ?? id,
+                            count: '$n ${n == 1 ? 'rep' : 'reps'}',
+                            stacked: scrollActions,
+                          ),
+                      ],
+                      if (_last) ...[
+                        if (onRate case final rate?) ...[
+                          const SizedBox(height: Spacing.xl),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'How did that feel?',
+                              key: const Key('feel-question'),
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                          const SizedBox(height: Spacing.s),
+                          ChoiceGroup<FeelRating>(
+                            choices: [
+                              for (final r in FeelRating.values)
+                                Choice(r, feelRatingLabel(r)),
+                            ],
+                            selected: rating,
+                            onSelected: rate,
+                          ),
+                          if (rating != null) ...[
+                            const SizedBox(height: Spacing.s),
+                            Text(
+                              'Thanks. You can change your answer before '
+                              'you leave.',
+                              key: const Key('feel-thanks'),
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                          ],
+                        ],
+                        const SizedBox(height: Spacing.l),
+                        const SafetyNote(
+                          key: Key('pain-note'),
+                          text: painNoteText,
+                        ),
+                      ],
                       if (!kReleaseMode && state.performance != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 16),
+                          padding: const EdgeInsets.only(top: Spacing.l),
                           child: SelectableText(
                             state.performance!,
                             style: const TextStyle(
@@ -775,15 +953,87 @@ class _SummaryStep extends StatelessWidget {
                             ),
                           ),
                         ),
+                      if (scrollActions) ...[
+                        const SizedBox(height: Spacing.l),
+                        done,
+                      ],
                     ],
                   ),
                 ),
-                FilledButton(onPressed: onDone, child: const Text('Done')),
+                if (!scrollActions) ...[
+                  const SizedBox(height: Spacing.m),
+                  done,
+                ],
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One cue of the summary's "Cues given" list and how many reps it was
+/// given on. Side by side, or stacked at large text (NF-8), so neither
+/// text is squeezed out.
+class _CueGivenRow extends StatelessWidget {
+  const _CueGivenRow({
+    required this.cue,
+    required this.count,
+    required this.stacked,
+  });
+
+  final String cue;
+  final String count;
+  final bool stacked;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final cueText = Text(cue, style: text.bodyLarge);
+    final countText = Text(count, style: text.titleMedium);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Spacing.s),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [cueText, countText],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: cueText),
+                const SizedBox(width: Spacing.m),
+                countText,
+              ],
+            ),
+    );
+  }
+}
+
+/// Saving failed (error role: near-black with an icon, never red). The
+/// results stay on screen.
+class _SaveFailedNote extends StatelessWidget {
+  const _SaveFailedNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.error;
+    return Row(
+      key: const Key('summary-save-failed'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(child: Icon(Icons.error_outline, color: color)),
+        const SizedBox(width: Spacing.s),
+        Expanded(
+          child: Text(
+            "Part of this run couldn't be saved, so History may not have "
+            'all of it. Your results are still shown here.',
+            style: theme.textTheme.bodyLarge?.copyWith(color: color),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,200 +1,586 @@
-import 'dart:io';
-
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
-import 'package:posture_coach/features/coaching/coaching_providers.dart';
+import 'package:posture_coach/app/widgets/rep_row.dart';
+import 'package:posture_coach/features/coaching/coaching_run_screen.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
-import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
+import 'package:posture_coach/features/history/exercise_history_repository.dart';
+import 'package:posture_coach/features/history/history_providers.dart';
+import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 
-import '../support/coaching_fakes.dart';
+import '../support/coaching_run_driver.dart';
 import '../support/test_content.dart';
 
-/// The exercise screen starts live coaching for its exercise at the
-/// catalogue dosage, and coaching returns to it (M8). Sets, rest, the set
-/// summary and saving are M9: nothing is saved yet (developer's decision,
-/// M8).
+/// A coaching run from the exercise screen (M9): its sets at the catalogue
+/// dosage and the stored set level, the set summary with its rep row
+/// (D44), the rest between sets, "How did that feel?" and the pain note
+/// after the last set (D30), saving to History as one entry (HE-1,
+/// D43(e)), and the way back to the exercise screen.
 void main() {
-  final wallSlide = PoseFixture.decode(
-    File(
-      'packages/coach_core/test/fixtures/recorded/'
-      'wall_slide_front_v1_front_developer_20261128T085543Z.json',
-    ).readAsStringSync(),
-  );
-  PoseFrame at(PoseFrame f, Duration t) => PoseFrame(
-    timestamp: t,
-    imageWidth: f.imageWidth,
-    imageHeight: f.imageHeight,
-    landmarks: f.landmarks,
-  );
-  // Standing still until "Start", then the recorded take (11 reps).
-  const leadIn = Duration(milliseconds: 1500);
-  final liveTake = [
-    for (var ms = 0; ms < leadIn.inMilliseconds; ms += 40)
-      at(wallSlide.frames.first, Duration(milliseconds: ms)),
-    for (final f in wallSlide.frames) at(f, f.timestamp + leadIn),
+  /// A store whose wall slide set level is 2 sets (an accepted offer).
+  Future<InMemoryUserDataStore> twoSetStore() async {
+    final store = InMemoryUserDataStore();
+    final id = await storeRun(
+      store,
+      'wall_slide',
+      at: DateTime(2026, 12, 1),
+      rating: FeelRating.aboutRight,
+    );
+    await store.exerciseHistory.saveSetLevel(
+      'wall_slide',
+      SetLevel(sets: 2, offerAnsweredAfter: id),
+    );
+    return store;
+  }
+
+  /// The entries of [exerciseId] stored by this run (not [before]).
+  Future<List<ExerciseEntry>> runEntries(
+    UserDataStore store,
+    String exerciseId, {
+    int before = 0,
+  }) async => [
+    for (final e in await store.exerciseHistory.entries())
+      if (e.exerciseId == exerciseId && e.id > before) e,
   ];
 
-  late FakePoseSource source;
-  late FakeSpeaker speaker;
-
-  /// Onboarded app on the exercise screen of [exerciseId], opened from
-  /// home.
-  Future<ProviderContainer> openExercise(
-    WidgetTester tester, {
-    OnboardingRecord onboarding = completedOnboarding,
-    String exerciseId = 'wall_slide',
-    String bodyPart = 'Shoulders and upper back',
-  }) async {
-    source = FakePoseSource();
-    speaker = FakeSpeaker();
-    rootBundle.clear();
-    final container = await pumpApp(
-      tester,
-      onboarding: onboarding,
-      overrides: [
-        // A new camera source per coaching run, as the app makes.
-        poseSourceFactoryProvider.overrideWithValue(
-          () => source = FakePoseSource(),
-        ),
-        speakerFactoryProvider.overrideWithValue(() => speaker),
-      ],
-    );
-    await openExerciseFromHome(
-      tester,
-      bodyPartLabel: bodyPart,
-      exerciseId: exerciseId,
-    );
-    expect(find.byType(ExerciseScreen), findsOneWidget);
-    return container;
-  }
-
-  /// Taps Start and waits for the exercise data to load (real async).
-  Future<void> start(WidgetTester tester) async {
-    await tester.tap(find.byKey(const ValueKey('start_exercise')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    for (var i = 0; i < 50; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump();
-      if (find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
-    }
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('Start coaches the exercise to its catalogue reps, then Done '
-      'returns to the exercise screen and saves nothing yet (M8)', (
-    tester,
-  ) async {
-    final container = await openExercise(tester);
-    await start(tester);
+  testWidgets('a 1-set run saves one finished entry with one set, then Done '
+      'returns to the exercise screen (M9, HE-1)', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(store: store);
+    await run.start();
 
     expect(find.byType(CoachingScreen), findsOneWidget);
     expect(locationOf(container), Routes.coach('wall_slide'));
     expect(find.text('Set up'), findsOneWidget);
     // Camera access is asked for when the camera is first needed (ON-4).
-    expect(source.starts, 0);
+    expect(run.sources.every((s) => s.starts == 0), isTrue);
 
-    await tester.tap(find.text("I'm set up"));
-    await tester.pump();
-    expect(source.running, isTrue);
-    for (final f in liveTake) {
-      source.emit(f.timestamp, f);
-    }
-    await tester.pumpAndSettle();
+    await run.setUpAndPlay();
     // Ended by itself at the catalogue's 10 reps (the take has 11).
     expect(find.text('10 reps'), findsOneWidget);
+    // One set: no "Set 1 of 1", no rest, and the last-set extras.
+    expect(find.byKey(const Key('summary-set')), findsNothing);
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.byKey(const Key('feel-question')), findsOneWidget);
+    expect(find.byKey(const Key('pain-note')), findsOneWidget);
+    expect(find.text(painNoteText), findsOneWidget);
 
-    await tapText(tester, 'Done');
+    // Stored when the set ended, not yet finished.
+    var entries = await store.exerciseHistory.entries();
+    expect(entries, hasLength(1));
+    expect(entries.single.sets, hasLength(1));
+    expect(entries.single.sets.single.reps.length, 10);
+    expect(entries.single.finishedAt, isNull);
+
+    await run.leaveSummary();
     expect(locationOf(container), Routes.exercise('wall_slide'));
     expect(find.byType(ExerciseScreen), findsOneWidget);
     expect(find.byType(CoachingScreen), findsNothing);
-    // Saving is M9.
-    expect(
-      await container.read(exerciseHistoryRepositoryProvider).entries(),
-      isEmpty,
-    );
+    entries = await store.exerciseHistory.entries();
+    expect(entries.single.finishedAt, isNotNull);
+    expect(entries.single.sets, hasLength(1));
+    expect(entries.single.feelRating, isNull);
     // Leaving the screen disposed the camera source.
-    expect(source.disposed, isTrue);
+    expect(run.source.disposed, isTrue);
   });
 
-  testWidgets('the first Start shows the camera-privacy explanation before '
-      'the setup step and the camera request; later Starts do not (ON-3, '
-      'ON-4, D28)', (tester) async {
-    await openExercise(
-      tester,
-      onboarding: const OnboardingRecord(disclaimerAccepted: true),
+  testWidgets('the set summary shows one marker per rep, the cued reps '
+      'marked and listed with their History labels, and the total line '
+      '(D44)', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openExercise();
+    await run.start();
+    await run.setUpAndPlay();
+
+    expect(find.byKey(const Key('rep-row')), findsOneWidget);
+    final pills = tester
+        .widgetList<RepMarkerPill>(find.byType(RepMarkerPill))
+        .toList();
+    expect(
+      [for (final p in pills) p.marker.number],
+      [for (var i = 1; i <= 10; i++) i],
     );
-    await start(tester);
-    expect(find.text('Your camera stays private'), findsOneWidget);
-    expect(find.text('Set up'), findsNothing);
-    expect(source.starts, 0);
-    await tapText(tester, 'Continue');
-    expect(find.text('Set up'), findsOneWidget);
-    expect(source.starts, 0);
-
-    // Leave before the camera starts, then start again.
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(find.byType(ExerciseScreen), findsOneWidget);
-    await start(tester);
-    expect(find.text('Your camera stays private'), findsNothing);
-    expect(find.text('Set up'), findsOneWidget);
+    expect(
+      [
+        for (final p in pills)
+          if (p.marker.cued) p.marker.number,
+      ],
+      [7, 8, 9],
+    );
+    // Their shape is checked in test/app/widgets/rep_row_test.dart.
+    expect(find.text('7 of 10 reps without a form cue'), findsOneWidget);
+    expect(find.text('7, 8, 9: Elbows uneven'), findsOneWidget);
+    // One text alternative for the whole row.
+    expect(
+      find.bySemanticsLabel('10 reps. Form cue on reps 7, 8 and 9.'),
+      findsOneWidget,
+    );
+    // No grading words anywhere on it.
+    for (final word in ['good', 'bad', 'correct', 'wrong']) {
+      expect(find.textContaining(word, findRichText: true), findsNothing);
+    }
   });
 
-  testWidgets('split squat: the left side is coached, then Done or Skip on '
-      'the right side returns to the exercise screen (D29)', (tester) async {
-    for (final key in ['other-side-done', 'other-side-skip']) {
-      final container = await openExercise(
-        tester,
+  testWidgets('a 2-set run: set summary → rest with the camera off → '
+      'Start now → set 2 with the framing check, no setup step → final '
+      'summary; one entry with two sets (M9)', (tester) async {
+    final store = await twoSetStore();
+    final before = (await store.exerciseHistory.entries()).single.id;
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(store: store);
+    await run.start();
+    await run.setUpAndPlay();
+
+    // Set 1's summary: no rating or pain note yet.
+    expect(find.text('Set 1 of 2'), findsOneWidget);
+    expect(find.byKey(const Key('feel-question')), findsNothing);
+    expect(find.byKey(const Key('pain-note')), findsNothing);
+    var entries = await runEntries(store, 'wall_slide', before: before);
+    expect(entries.single.sets, hasLength(1));
+
+    await tapText(tester, 'Rest before set 2');
+    expect(find.byType(RestStep), findsOneWidget);
+    expect(find.text('0:30'), findsOneWidget);
+    expect(find.bySemanticsLabel('Rest timer, 0:30 left'), findsOneWidget);
+    // Camera off during the rest (developer's decision, 6 Dec).
+    expect(run.sources, hasLength(1));
+    expect(run.sources.single.running, isFalse);
+    expect(run.sources.single.disposed, isTrue);
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('0:25'), findsOneWidget);
+
+    await run.startNow();
+    expect(find.byType(RestStep), findsNothing);
+    // A new camera source, started without the setup step; the framing
+    // check runs again.
+    expect(find.text('Set up'), findsNothing);
+    expect(run.sources, hasLength(2));
+    expect(run.source.running, isTrue);
+    expect(find.byKey(const Key('phase')), findsOneWidget);
+    expect(find.text('Getting ready'), findsOneWidget);
+    expect(locationOf(container), Routes.coach('wall_slide'));
+
+    await run.play();
+    expect(find.text('Set 2 of 2'), findsOneWidget);
+    expect(find.text('10 reps'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.byKey(const Key('feel-question')), findsOneWidget);
+    expect(find.byKey(const Key('pain-note')), findsOneWidget);
+    entries = await runEntries(store, 'wall_slide', before: before);
+    expect(entries.single.sets, hasLength(2));
+    expect(entries.single.finishedAt, isNull);
+
+    await run.leaveSummary();
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    entries = await runEntries(store, 'wall_slide', before: before);
+    expect(entries, hasLength(1));
+    expect(entries.single.sets, hasLength(2));
+    expect(entries.single.finishedAt, isNotNull);
+  });
+
+  testWidgets('the rest ends by itself after 30 s and set 2 starts', (
+    tester,
+  ) async {
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(store: await twoSetStore());
+    await run.start();
+    await run.setUpAndPlay();
+    await tapText(tester, 'Rest before set 2');
+    for (var s = 0; s < 29; s++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('0:01'), findsOneWidget);
+    expect(run.sources, hasLength(1));
+    await tester.pump(const Duration(seconds: 1));
+    await run.settleLoad();
+    expect(find.byType(RestStep), findsNothing);
+    expect(run.sources, hasLength(2));
+    expect(run.source.running, isTrue);
+  });
+
+  testWidgets('"How did that feel?" is stored, can be changed, and the '
+      'finished, rated entry brings the set offer to the exercise screen '
+      '(D30, RE-6)', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(store: store);
+    await run.start();
+    await run.setUpAndPlay();
+
+    await tapKey(tester, 'choice-Too hard');
+    expect(find.byKey(const Key('feel-thanks')), findsOneWidget);
+    var entry = (await store.exerciseHistory.entries()).single;
+    expect(entry.feelRating, FeelRating.tooHard);
+    // Rated before it is finished (M3).
+    expect(entry.finishedAt, isNull);
+
+    await tapKey(tester, 'choice-About right');
+    entry = (await store.exerciseHistory.entries()).single;
+    expect(entry.feelRating, FeelRating.aboutRight);
+
+    expect(find.text('Do 2 sets'), findsNothing);
+    await run.leaveSummary();
+    expect(find.byType(ExerciseScreen), findsOneWidget);
+    entry = (await store.exerciseHistory.entries()).single;
+    expect(entry.feelRating, FeelRating.aboutRight);
+    expect(entry.finishedAt, isNotNull);
+    // The offer belongs to the next run (M3).
+    expect(find.text('Do 2 sets'), findsOneWidget);
+  });
+
+  testWidgets('split squat: the left side is stored when it ends; Done on '
+      'the right side is stored with it, Skip stores nothing, as before M9 '
+      '(D29)', (tester) async {
+    for (final (key, done) in [
+      ('other-side-done', true),
+      ('other-side-skip', false),
+    ]) {
+      final store = InMemoryUserDataStore();
+      final run = CoachingRunDriver(tester);
+      final container = await run.openExercise(
         exerciseId: 'split_squat',
-        bodyPart: 'Hips and legs',
+        store: store,
       );
-      await start(tester);
+      await run.start();
       await tester.tap(find.text("I'm set up"));
       await tester.pump();
       await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('other-side-prompt')), findsOneWidget);
+      // The coached side is stored before the prompt is answered.
+      var set = (await store.exerciseHistory.entries()).single.sets.single;
+      expect(set.coachedSide, Side.left, reason: key);
+      expect(set.selfReported, isNull, reason: key);
+
       await tester.tap(find.byKey(Key(key)));
       await tester.pumpAndSettle();
-      await tapText(tester, 'Done');
+      set = (await store.exerciseHistory.entries()).single.sets.single;
+      expect(
+        set.selfReported,
+        done ? const SelfReportedSide(side: Side.right, done: true) : isNull,
+        reason: key,
+      );
+      expect(find.byKey(const Key('summary-other-side')), findsOneWidget);
+
+      await run.leaveSummary();
       expect(
         locationOf(container),
         Routes.exercise('split_squat'),
+        reason: key,
+      );
+      expect(
+        (await store.exerciseHistory.entries()).single.finishedAt,
+        isNotNull,
         reason: key,
       );
       await tester.pumpWidget(const SizedBox());
     }
   });
 
-  testWidgets('Android Back on the summary step returns to the exercise '
-      'screen', (tester) async {
-    final container = await openExercise(tester);
-    await start(tester);
+  testWidgets('a failed save keeps the summary on screen and says so; '
+      'leaving says the run was not saved', (tester) async {
+    final history = _FailingHistory()..failStart = true;
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(
+      overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(history)],
+    );
+    await run.start();
+    await run.setUpAndPlay();
+
+    expect(find.text('10 reps'), findsOneWidget);
+    expect(find.byKey(const Key('rep-row')), findsOneWidget);
+    expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
+    // The rating can still be given; nothing is stored.
+    await tapKey(tester, 'choice-Too easy');
+    expect(history.calls, ['startEntry']);
+
+    await run.leaveSummary();
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    expect(
+      find.text("Part of this run couldn't be saved to History."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a failed second set keeps set 2 on screen, and the entry '
+      'keeps set 1', (tester) async {
+    final store = await twoSetStore();
+    final history = _FailingHistory(store.exerciseHistory)..failAddSet = true;
+    final before = (await store.exerciseHistory.entries()).single.id;
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(
+      store: store,
+      overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(history)],
+    );
+    await run.start();
+    await run.setUpAndPlay();
+    expect(find.byKey(const Key('summary-save-failed')), findsNothing);
+    await tapText(tester, 'Rest before set 2');
+    await run.startNow();
+    await run.play();
+    expect(find.text('Set 2 of 2'), findsOneWidget);
+    expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
+    final entries = await runEntries(store, 'wall_slide', before: before);
+    expect(entries.single.sets, hasLength(1));
+  });
+
+  testWidgets('a quick second tap on "Rest before set 2" does not skip the '
+      'rest', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(store: await twoSetStore());
+    await run.start();
+    await run.setUpAndPlay();
+    final button = find.byKey(const Key('summary-done'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    final at = tester.getCenter(button);
+    await tester.tapAt(at);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('rest-start-now')), findsOneWidget);
+    // Start now sits where the summary's button was.
+    await tester.tap(find.byKey(const Key('rest-start-now')));
+    await tester.pumpAndSettle();
+    expect(find.byType(RestStep), findsOneWidget);
+    expect(run.sources, hasLength(1));
+  });
+
+  testWidgets('a double tap on Start now starts set 2 once', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(store: await twoSetStore());
+    await run.start();
+    await run.setUpAndPlay();
+    await tapText(tester, 'Rest before set 2');
+    await tester.pump(RestStep.tapGuard);
+    final startNow = find.byKey(const Key('rest-start-now'));
+    await tester.tap(startNow);
+    await tester.tap(startNow, warnIfMissed: false);
+    await run.settleLoad();
+    expect(find.byType(RestStep), findsNothing);
+    expect(run.sources, hasLength(2));
+    expect(find.text('Getting ready'), findsOneWidget);
+  });
+
+  testWidgets('a double tap on the final Done finishes the entry once', (
+    tester,
+  ) async {
+    final history = _FailingHistory();
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(
+      overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(history)],
+    );
+    await run.start();
+    await run.setUpAndPlay();
+    final done = find.byKey(const Key('summary-done'));
+    await tester.ensureVisible(done);
+    await tester.pumpAndSettle();
+    await tester.tap(done);
+    await tester.tap(done, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    expect(history.calls.where((c) => c == 'finishEntry'), hasLength(1));
+  });
+
+  testWidgets('a 2-set split squat: the right side of set 2 is stored with '
+      'set 2 (D29)', (tester) async {
+    final store = InMemoryUserDataStore();
+    final first = await storeRun(
+      store,
+      'split_squat',
+      at: DateTime(2026, 12, 1),
+      rating: FeelRating.aboutRight,
+    );
+    await store.exerciseHistory.saveSetLevel(
+      'split_squat',
+      SetLevel(sets: 2, offerAnsweredAfter: first),
+    );
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(exerciseId: 'split_squat', store: store);
+    await run.start();
     await tester.tap(find.text("I'm set up"));
     await tester.pump();
-    for (final f in liveTake) {
-      source.emit(f.timestamp, f);
-    }
+    await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('other-side-skip')));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Rest before set 2');
+    await run.startNow();
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('other-side-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('Set 2 of 2'), findsOneWidget);
+    final entry = (await runEntries(
+      store,
+      'split_squat',
+      before: first,
+    )).single;
+    expect(entry.sets, hasLength(2));
+    expect(entry.sets[0].coachedSide, Side.left);
+    expect(entry.sets[0].selfReported, isNull);
+    expect(entry.sets[1].coachedSide, Side.left);
+    expect(
+      entry.sets[1].selfReported,
+      const SelfReportedSide(side: Side.right, done: true),
+    );
+  });
+
+  testWidgets('when the first set could not be stored, a 2-set run stores '
+      'nothing later and still leaves', (tester) async {
+    final store = await twoSetStore();
+    final history = _FailingHistory(store.exerciseHistory)..failStart = true;
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(
+      store: store,
+      overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(history)],
+    );
+    await run.start();
+    await run.setUpAndPlay();
+    expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
+    await tapText(tester, 'Rest before set 2');
+    await run.startNow();
+    await run.play();
+    await tapKey(tester, 'choice-Too easy');
+    await run.leaveSummary();
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    expect(history.calls, ['startEntry']);
+    expect(
+      find.text("Part of this run couldn't be saved to History."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('an unexpected error while saving is reported, and the user '
+      'can still leave; later saves still run', (tester) async {
+    final history = _FailingHistory()..rateThrowsError = true;
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(
+      overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(history)],
+    );
+    await run.start();
+    await run.setUpAndPlay();
+    await tapKey(tester, 'choice-Too hard');
+    expect(tester.takeException(), isA<StateError>());
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('summary-save-failed')),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
+    await run.leaveSummary();
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    expect(history.calls, ['startEntry', 'rateEntry', 'finishEntry']);
+  });
+
+  testWidgets('History is read again after a run left during the rest', (
+    tester,
+  ) async {
+    final store = await twoSetStore();
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(store: store);
+    expect(await container.read(exerciseEntriesProvider.future), hasLength(1));
+    await run.start();
+    await run.setUpAndPlay();
+    await tapText(tester, 'Rest before set 2');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(await container.read(exerciseEntriesProvider.future), hasLength(2));
+  });
+
+  testWidgets('a run left during its first set leaves no entry (M6)', (
+    tester,
+  ) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(store: store);
+    await run.start();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    expect(await store.exerciseHistory.entries(), isEmpty);
+  });
+
+  testWidgets('a run left during the rest keeps set 1 in an unfinished '
+      'entry', (tester) async {
+    final store = await twoSetStore();
+    final before = (await store.exerciseHistory.entries()).single.id;
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(store: store);
+    await run.start();
+    await run.setUpAndPlay();
+    await tapText(tester, 'Rest before set 2');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    final entries = await runEntries(store, 'wall_slide', before: before);
+    expect(entries.single.sets, hasLength(1));
+    expect(entries.single.finishedAt, isNull);
+  });
+
+  testWidgets('the first Start shows the camera-privacy explanation before '
+      'the setup step and the camera request; later Starts do not (ON-3, '
+      'ON-4, D28)', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(
+      onboarding: const OnboardingRecord(disclaimerAccepted: true),
+    );
+    await run.start();
+    expect(find.text('Your camera stays private'), findsOneWidget);
+    expect(find.text('Set up'), findsNothing);
+    expect(run.sources.every((s) => s.starts == 0), isTrue);
+    await tapText(tester, 'Continue');
+    expect(find.text('Set up'), findsOneWidget);
+    expect(run.sources.every((s) => s.starts == 0), isTrue);
+
+    // Leave before the camera starts, then start again.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExerciseScreen), findsOneWidget);
+    await run.start();
+    expect(find.text('Your camera stays private'), findsNothing);
+    expect(find.text('Set up'), findsOneWidget);
+  });
+
+  testWidgets('Android Back on the final summary finishes the run and '
+      'returns to the exercise screen', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(store: store);
+    await run.start();
+    await run.setUpAndPlay();
     expect(find.byKey(const Key('summary-count')), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(locationOf(container), Routes.exercise('wall_slide'));
+    expect(
+      (await store.exerciseHistory.entries()).single.finishedAt,
+      isNotNull,
+    );
+  });
+
+  testWidgets('Android Back on a set summary that is not the last goes to '
+      'the rest', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(store: await twoSetStore());
+    await run.start();
+    await run.setUpAndPlay();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(RestStep), findsOneWidget);
   });
 
   testWidgets('a quick double tap on Start opens coaching once', (
     tester,
   ) async {
-    final container = await openExercise(tester);
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise();
     final startButton = find.byKey(const ValueKey('start_exercise'));
     await tester.tap(startButton);
     await tester.tap(startButton, warnIfMissed: false);
@@ -211,10 +597,75 @@ void main() {
   testWidgets('leaving from the setup step returns to the exercise screen', (
     tester,
   ) async {
-    final container = await openExercise(tester);
-    await start(tester);
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise();
+    await run.start();
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(locationOf(container), Routes.exercise('wall_slide'));
   });
+}
+
+/// [InMemoryExerciseHistory] (or another store's history) whose writes can
+/// be made to fail.
+class _FailingHistory implements ExerciseHistoryRepository {
+  _FailingHistory([ExerciseHistoryRepository? inner])
+    : _inner = inner ?? InMemoryExerciseHistory();
+
+  final ExerciseHistoryRepository _inner;
+  bool failStart = false;
+  bool failAddSet = false;
+
+  /// [rateEntry] throws an [Error] (a bug), not an [Exception].
+  bool rateThrowsError = false;
+
+  /// Write calls made, in order.
+  final calls = <String>[];
+
+  @override
+  Future<int> startEntry(CompletedSet firstSet) async {
+    calls.add('startEntry');
+    if (failStart) throw Exception('disk full');
+    return _inner.startEntry(firstSet);
+  }
+
+  @override
+  Future<void> addSet(int entryId, CompletedSet set) async {
+    calls.add('addSet');
+    if (failAddSet) throw Exception('disk full');
+    return _inner.addSet(entryId, set);
+  }
+
+  @override
+  Future<void> addOtherSide(int entryId, SelfReportedSide other) {
+    calls.add('addOtherSide');
+    return _inner.addOtherSide(entryId, other);
+  }
+
+  @override
+  Future<void> finishEntry(int entryId, DateTime at) {
+    calls.add('finishEntry');
+    return _inner.finishEntry(entryId, at);
+  }
+
+  @override
+  Future<void> rateEntry(int entryId, FeelRating rating) {
+    calls.add('rateEntry');
+    if (rateThrowsError) throw StateError('bug');
+    return _inner.rateEntry(entryId, rating);
+  }
+
+  @override
+  Future<List<ExerciseEntry>> entries() => _inner.entries();
+
+  @override
+  Future<ExerciseEntry?> latestFinishedEntry(String exerciseId) =>
+      _inner.latestFinishedEntry(exerciseId);
+
+  @override
+  Future<SetLevel> setLevel(String exerciseId) => _inner.setLevel(exerciseId);
+
+  @override
+  Future<void> saveSetLevel(String exerciseId, SetLevel level) =>
+      _inner.saveSetLevel(exerciseId, level);
 }

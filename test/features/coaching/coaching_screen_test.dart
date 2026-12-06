@@ -213,6 +213,7 @@ void main() {
               targetReps: null,
               targetHoldSeconds: null,
               perSide: false,
+              setNumber: 1,
             )).notifier,
           )
           .startLive();
@@ -393,7 +394,12 @@ void main() {
     expect(source.running, isFalse);
     expect(find.text('$expected reps'), findsOneWidget);
     // Reps 7, 8 and 9 of take 1 are flagged (recorded_wall_slide_28nov_test).
-    expect(find.text('3 of $expected reps had a form cue:'), findsOneWidget);
+    // The rep row's total line (D44, M9) replaced "3 of N reps had a form
+    // cue:".
+    expect(
+      find.text('${expected - 3} of $expected reps without a form cue'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('pauses when the person leaves the frame and resumes when '
@@ -480,7 +486,8 @@ void main() {
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
     expect(
-      find.text('$expected of $expected reps had a form cue:'),
+      // The rep row's total line (D44, M9).
+      find.text('0 of $expected reps without a form cue'),
       findsOneWidget,
     );
     expect(find.text(cue), findsOneWidget);

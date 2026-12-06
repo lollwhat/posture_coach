@@ -16,13 +16,18 @@ import 'coaching_providers.dart';
 /// only; `null` uses the side the exercise data names), optionally the reps
 /// or held seconds after which the exercise ends by itself, and whether
 /// the dosage is per side ([perSide]: the other side follows, self-paced
-/// and not tracked, D29).
+/// and not tracked, D29), and which set of the run this is ([setNumber],
+/// from 1; M9). Each set has its own controller and camera source. A set
+/// after the first skips the setup step and turns the camera on as soon as
+/// the exercise data has loaded: the user set up for set 1, and the framing
+/// check runs again.
 typedef CoachingArgs = ({
   String exerciseId,
   Side? nearSide,
   int? targetReps,
   int? targetHoldSeconds,
   bool perSide,
+  int setNumber,
 });
 
 /// The steps of one coached exercise.
@@ -359,6 +364,7 @@ class CoachingController extends Notifier<CoachingState> {
         throw ArgumentError('${exercise.id} needs the side facing the camera');
       }
       state = state.copyWith(exercise: exercise, nearSide: nearSide);
+      if (args.setNumber > 1) unawaited(startLive());
     } on Object catch (e) {
       if (ref.mounted) {
         state = state.copyWith(error: () => 'Could not load the exercise: $e');

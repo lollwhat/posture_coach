@@ -249,7 +249,7 @@ void main() {
       await run.start();
       await tester.tap(find.text("I'm set up"));
       await tester.pump();
-      await tester.tap(find.text('Finish'));
+      await tester.tap(find.text('Stop'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('other-side-prompt')), findsOneWidget);
       // The coached side is stored before the prompt is answered.
@@ -404,13 +404,13 @@ void main() {
     await run.start();
     await tester.tap(find.text("I'm set up"));
     await tester.pump();
-    await tester.tap(find.text('Finish'));
+    await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('other-side-skip')));
     await tester.pumpAndSettle();
     await tapText(tester, 'Rest before set 2');
     await run.startNow();
-    await tester.tap(find.text('Finish'));
+    await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('other-side-done')));
     await tester.pumpAndSettle();

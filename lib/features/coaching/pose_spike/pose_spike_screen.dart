@@ -124,7 +124,7 @@ class LivePreview extends StatelessWidget {
       painter: SkeletonPainter(
         controller.latestFrame,
         mirrorDisplay: controller.previewMirrored,
-        palette: CoachColors.of(context).skeleton,
+        palette: CoachColors.of(context).dev.skeleton,
       ),
     ),
   );
@@ -181,7 +181,7 @@ class _Readout extends StatelessWidget {
                     '${joint.name} '
                     '${frame?.landmarks[joint]?.likelihood.toStringAsFixed(2) ?? '--'}',
                     style: style.copyWith(
-                      color: sideColor(joint, colors.skeleton),
+                      color: sideColor(joint, colors.dev.skeleton),
                     ),
                   ),
               ],

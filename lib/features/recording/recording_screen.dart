@@ -76,7 +76,7 @@ class _RecordingScreenState extends State<RecordingScreen>
                           painter: SkeletonPainter(
                             c.latestFrame,
                             mirrorDisplay: c.previewMirrored,
-                            palette: colors.skeleton,
+                            palette: colors.dev.skeleton,
                           ),
                         ),
                       ),

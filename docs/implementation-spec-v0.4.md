@@ -352,12 +352,14 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 - Shared widgets changed: `BodyPartCard` keeps its expanded state in `PageStorage` (give it a `PageStorageKey`); `ExerciseCard` hides its decorative arrow at accessibility text sizes.
 - The demonstration slot (M12) is a comment in `exercise_screen.dart` between the setup steps and the learn note; nothing is drawn there yet.
 - Home says so when the database could not be opened (`StoredAtStart.notSaved`); `main.dart` no longer reads the old programme or session.
+- Back on the coaching summary does what Done does (O2 timing PR, developer's decision 28 Nov: save, don't ask), and the iOS edge swipe is off there. Coaching saves nothing in M8, so **M9** must keep that: Back on a summary saves the set as Done would.
 
 **Built in PR 2 (notes for M9 to M12).**
 - `UserDataStore` is `exerciseHistory` plus `deleteAll`; the repository methods stay on `ExerciseHistoryRepository` (`exerciseHistoryRepositoryProvider`). There is no programme or session storage left in the app.
 - Schema 8 (`SqliteUserDataStore.schemaVersion`): migration 8 drops the old tables; `SqliteUserDataStore.tables` lists the exercise tables only. A new table needs a migration 9 and an entry in `tables` (the schema test compares them).
 - `storedAtStartProvider` is a plain `Provider<StoredAtStart>` (only `notSaved`); delete-all no longer touches it.
 - `coach_core` still has `SavedProgramme`, `SessionRecord` and `sessionSetsToOffer`/`sessionAnswerOffer`, unused by the app; they stay while the rule engine does (D43(c)).
+- Device: `flutter install` uninstalls first and deletes the app's data; to check an upgrade on the iPhone, install over the old build (`docs/progress.md`, known issues).
 
 ---
 
@@ -367,7 +369,7 @@ M2 was dropped on 4 Dec (D44), so M3 no longer waits for it.
 
 **Why.** Developer's choices 3 Dec: at 2 sets, a rest countdown then set 2, both saved as one History entry; the set summary shows a rep row of form cues (D44, 4 Dec); "How did that feel?" per exercise.
 
-**Read first.** `lib/features/coaching/coaching_screen.dart` (steps, `_SummaryStep`, `_OtherSideStep`), `coaching_controller.dart`, `lib/features/programme/programme_run.dart` (how sets were saved, D29 other side), `test/app/coaching_flow_test.dart`, `test/support/coaching_fakes.dart`.
+**Read first.** `lib/features/coaching/coaching_screen.dart` (steps, `_SummaryStep`, `_OtherSideStep`), `coaching_controller.dart`, `lib/features/programme/programme_run.dart` (deleted in M8; read it with `git show 89dcaeb^:lib/features/programme/programme_run.dart`) (how sets were saved, D29 other side), `test/app/coaching_flow_test.dart`, `test/support/coaching_fakes.dart`.
 
 **Do.**
 1. The coaching route takes the exercise id, reads name, reps or hold time and `perSide` from the catalogue, and the number of sets from the exercise's `SetLevel` (M3, M6).

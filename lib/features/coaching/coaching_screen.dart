@@ -15,6 +15,8 @@ import 'camera_privacy_note.dart';
 import 'coaching_controller.dart';
 import 'debug_thresholds.dart';
 import 'pose_spike/skeleton_painter.dart';
+import 'privacy_mode.dart';
+import 'target_guide_painter.dart';
 
 /// Coaches one exercise live: setup guidance (PP-1), framing check (PP-2),
 /// skeleton overlay with reps or hold time (FC-1, FC-6), cues (FC-4, FC-5),
@@ -174,6 +176,9 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.onSetStarted?.call();
+    // Start reading the stored privacy-mode choice now, so it is known by
+    // the time the camera picture shows.
+    ref.read(privacyModeProvider);
     // FrameGeometry assumes a portrait-up UI (D23).
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   }
@@ -314,26 +319,28 @@ class _SetupStep extends StatelessWidget {
       (Icons.stay_current_portrait, 'Phone upright, front camera'),
     ];
     return Scaffold(
-      appBar: AppBar(title: Text(exercise.name)),
+      appBar: AppBar(title: AppBarTitle(exercise.name)),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Set up', style: theme.textTheme.headlineSmall),
-              const SizedBox(height: 12),
-              for (final (icon, text) in facts)
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(icon, color: theme.colorScheme.primary),
-                  title: Text(text, style: theme.textTheme.titleMedium),
-                ),
-              const Divider(),
+              // Everything above the button scrolls, so large text fits on a
+              // small phone (NF-8, M11).
               Expanded(
                 child: ListView(
                   children: [
+                    Text('Set up', style: theme.textTheme.headlineSmall),
+                    const SizedBox(height: 12),
+                    for (final (icon, text) in facts)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(icon, color: theme.colorScheme.primary),
+                        title: Text(text, style: theme.textTheme.titleMedium),
+                      ),
+                    const Divider(),
                     for (final (i, step)
                         in exercise.setup.stepsFor(nearSide).indexed)
                       Padding(
@@ -352,6 +359,7 @@ class _SetupStep extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 8),
               FilledButton(onPressed: onStart, child: const Text("I'm set up")),
             ],
           ),
@@ -445,7 +453,7 @@ String jointLabel(Joint joint) => joint.name.replaceAllMapped(
   (m) => ' ${m[0]!.toLowerCase()}',
 );
 
-class _LiveStep extends StatelessWidget {
+class _LiveStep extends ConsumerWidget {
   const _LiveStep({
     required this.state,
     required this.controller,
@@ -457,8 +465,9 @@ class _LiveStep extends StatelessWidget {
   final Side? nearSide;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final exercise = state.exercise!;
+    final privacy = privacyCoverShown(ref.watch(privacyModeProvider));
     final isHold = exercise.movement is HoldDefinition;
     final coaching = state.stage == CoachStage.coaching;
     final colors = CoachColors.of(context);
@@ -470,13 +479,37 @@ class _LiveStep extends StatelessWidget {
         children: [
           Center(
             child: controller.buildPreview(
-              overlay: CustomPaint(
-                painter: SkeletonPainter(
-                  controller.latestFrame,
-                  mirrorDisplay: controller.previewMirrored,
-                  palette: colors.skeleton,
-                  highlight: controller.highlight,
-                ),
+              overlay: Stack(
+                key: const Key('live-overlay'),
+                fit: StackFit.expand,
+                children: [
+                  // Privacy mode (D42, D43(h)): a solid cover between the
+                  // camera picture and the skeleton. Detection runs the same.
+                  if (privacy)
+                    ColoredBox(
+                      key: const Key('privacy-cover'),
+                      color: colors.camera,
+                    ),
+                  CustomPaint(
+                    painter: SkeletonPainter(
+                      controller.latestFrame,
+                      mirrorDisplay: controller.previewMirrored,
+                      palette: colors.skeleton,
+                      highlight: controller.highlight,
+                    ),
+                  ),
+                  CustomPaint(
+                    key: const Key('target-guide'),
+                    painter: TargetGuidePainter(
+                      controller.targetOverlay,
+                      controller.latestFrame,
+                      mirrorDisplay: controller.previewMirrored,
+                      nearSide: nearSide,
+                      color: colors.overlayLine,
+                      reachedColor: colors.overlayReached,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -492,6 +525,15 @@ class _LiveStep extends StatelessWidget {
                       textColor: colors.dev.onWarning,
                       text: 'DEBUG THRESHOLDS: made-up test values',
                     ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: PrivacyToggle(
+                      on: privacy,
+                      onChanged: (on) =>
+                          ref.read(privacyModeProvider.notifier).set(on: on),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -594,7 +636,7 @@ String _framingText(CoachingState state, Side? nearSide) {
   final lead = state.stage == CoachStage.paused ? 'Paused. ' : '';
   return switch (state.problem) {
     FramingProblem.none => '${lead}Hold still, starting…',
-    FramingProblem.wrongSide =>
+    FramingProblem.wrongSide || FramingProblem.upsideDown =>
       '$lead${framingPrompt(state.problem, nearSide)}',
     FramingProblem.notInFrame =>
       '$lead${framingPrompt(state.problem, nearSide)}'

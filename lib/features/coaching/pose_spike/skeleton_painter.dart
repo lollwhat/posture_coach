@@ -25,10 +25,28 @@ Offset toPreview(
   required int imageHeight,
   required Size box,
   required bool mirrorDisplay,
+}) => toPreviewXY(
+  l.x,
+  l.y,
+  imageWidth: imageWidth,
+  imageHeight: imageHeight,
+  box: box,
+  mirrorDisplay: mirrorDisplay,
+);
+
+/// [toPreview] for a bare image point ([x], [y] in upright image pixels),
+/// e.g. a target guide's (M11).
+Offset toPreviewXY(
+  double x,
+  double y, {
+  required int imageWidth,
+  required int imageHeight,
+  required Size box,
+  required bool mirrorDisplay,
 }) {
-  final x = l.x * box.width / imageWidth;
-  final y = l.y * box.height / imageHeight;
-  return Offset(mirrorDisplay ? box.width - x : x, y);
+  final px = x * box.width / imageWidth;
+  final py = y * box.height / imageHeight;
+  return Offset(mirrorDisplay ? box.width - px : px, py);
 }
 
 const _bones = <(Joint, Joint)>[

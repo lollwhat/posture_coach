@@ -10,6 +10,8 @@ import 'package:posture_coach/features/coaching/coaching_controller.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/coaching/debug_thresholds.dart';
+import 'package:posture_coach/features/coaching/pose_spike/skeleton_painter.dart';
+import 'package:posture_coach/features/coaching/target_guide_painter.dart';
 import 'package:posture_coach/features/onboarding/onboarding_controller.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import 'package:posture_coach/features/onboarding/settings_repository.dart';
@@ -75,12 +77,14 @@ void main() {
     bool denyAccess = false,
     bool privacySeen = true,
     bool perSide = false,
+    bool privacyMode = false,
     void Function(ExerciseSummary, Side)? onCoachedSideDone,
     void Function(SelfReportedSide)? onOtherSide,
     CoachingFinished? onFinished,
   }) async {
     source = FakePoseSource()..denyAccess = denyAccess;
     settings = InMemorySettingsRepository();
+    if (privacyMode) await settings.savePrivacyMode(true);
     speaker = FakeSpeaker();
     // Asset futures cached by an earlier test never complete in this one.
     rootBundle.clear();
@@ -316,6 +320,11 @@ void main() {
       await play(tester, liveTake.map(flipY));
       expect(find.text('Getting ready'), findsOneWidget);
       expect(speaker.said, isNot(contains('Start')));
+      // M11: shown and spoken, not "Hold still, starting…".
+      const prompt = 'Turn the phone so the camera is at the top.';
+      expect(find.text(prompt), findsOneWidget);
+      expect(find.textContaining('Hold still'), findsNothing);
+      expect(speaker.said, contains(prompt));
       expect(tester.widget<Text>(find.byKey(const Key('count'))).data, '0');
 
       // The same take upright, later on the clock: coaching starts.
@@ -352,7 +361,127 @@ void main() {
       );
       expect(find.text('Paused'), findsOneWidget);
       expect(tester.widget<Text>(find.byKey(const Key('count'))).data, before);
+      // M11: the prompt shows and is spoken while paused.
+      const prompt = 'Paused. Turn the phone so the camera is at the top.';
+      expect(find.text(prompt), findsOneWidget);
+      expect(speaker.said, contains(prompt));
     });
+  });
+
+  group('privacy mode (D42, D43(h), M11)', () {
+    Finder cover() => find.byKey(const Key('privacy-cover'));
+
+    Future<void> goLive(WidgetTester tester, {bool privacyMode = false}) async {
+      await pumpScreen(tester, privacyMode: privacyMode);
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+
+    testWidgets('off by default; the toggle shows and hides the cover and '
+        'stores the choice', (tester) async {
+      await goLive(tester);
+      expect(cover(), findsNothing);
+      await tester.tap(find.text('Skeleton only'));
+      await tester.pump();
+      expect(cover(), findsOneWidget);
+      expect(await settings.loadPrivacyMode(), isTrue);
+      await tester.tap(find.text('Skeleton only'));
+      await tester.pump();
+      expect(cover(), findsNothing);
+      expect(await settings.loadPrivacyMode(), isFalse);
+    });
+
+    testWidgets('the cover lies under the skeleton and the target guide', (
+      tester,
+    ) async {
+      await goLive(tester, privacyMode: true);
+      final layers = tester
+          .widget<Stack>(find.byKey(const Key('live-overlay')))
+          .children;
+      expect(layers.first.key, const Key('privacy-cover'));
+      expect(
+        layers.skip(1).map((w) => (w as CustomPaint).painter.runtimeType),
+        [SkeletonPainter, TargetGuidePainter],
+      );
+    });
+
+    testWidgets('a stored choice covers the picture; the camera and '
+        'coaching run the same', (tester) async {
+      await goLive(tester, privacyMode: true);
+      expect(cover(), findsOneWidget);
+      expect(source.running, isTrue);
+      await play(tester, liveTake);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('count'))).data,
+        '${wallSlide.labels.script.expectedRepCount}',
+      );
+    });
+
+    testWidgets(
+      'a screen reader reads the toggle as a labelled on/off control',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await goLive(tester);
+        expect(
+          tester.getSemantics(find.text('Skeleton only')),
+          matchesSemantics(
+            label: 'Skeleton only',
+            hint: 'Hides the camera picture on screen',
+            hasToggledState: true,
+            isToggled: false,
+            isButton: false,
+            hasTapAction: true,
+            isFocusable: true,
+            hasFocusAction: true,
+          ),
+        );
+        handle.dispose();
+      },
+    );
+  });
+
+  group('target overlay (D42, M4, M11)', () {
+    TargetGuidePainter painter(WidgetTester tester) =>
+        tester
+                .widget<CustomPaint>(find.byKey(const Key('target-guide')))
+                .painter!
+            as TargetGuidePainter;
+
+    testWidgets('the painter gets no guide while getting ready, and the '
+        'wall slide line once coaching', (tester) async {
+      await pumpScreen(tester);
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      final half = liveTake.length ~/ 2;
+      await play(tester, liveTake.take(20));
+      expect(find.text('Getting ready'), findsOneWidget);
+      expect(painter(tester).guide.value, isNull);
+      await play(tester, liveTake.skip(20).take(half));
+      expect(painter(tester).mirrorDisplay, isTrue, reason: 'front camera');
+      final guide = painter(tester).guide.value;
+      expect(guide, isA<TargetLine>());
+      expect(guide!.target, 1.35);
+    });
+
+    testWidgets(
+      'the line is reached during reps and not at the start position',
+      (tester) async {
+        await pumpScreen(tester);
+        await tester.tap(find.text("I'm set up"));
+        await tester.pump();
+        final reached = <bool>[];
+        for (final f in liveTake) {
+          source.emit(f.timestamp, f);
+          if (painter(tester).guide.value case final g?) reached.add(g.reached);
+        }
+        await tester.pump();
+        // The take has full reps that reach the target.
+        expect(reached, contains(true));
+        expect(reached, contains(false));
+      },
+    );
   });
 
   testWidgets('counts the recorded wall slide take live and shows the '

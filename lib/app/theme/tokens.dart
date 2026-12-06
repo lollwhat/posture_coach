@@ -181,6 +181,8 @@ const contrastPairs = <ContrastPair>[
   ContrastPair('cueMarkerText/ground', B3.cueMarkerText, B3.ground, _text),
   ContrastPair('onCamera/camera', B3.onCamera, B3.camera, _text),
   ContrastPair('onCameraMuted/camera', B3.onCameraMuted, B3.camera, _text),
+  // Privacy toggle on (M11): camera-colour label on the teal fill.
+  ContrastPair('camera/overlayLine', B3.camera, B3.overlayLine, _text),
   ContrastPair('onError/error', B3.onError, B3.error, _text),
   ContrastPair('error/ground', B3.error, B3.ground, _text),
   ContrastPair('error/surface', B3.error, B3.surface, _text),

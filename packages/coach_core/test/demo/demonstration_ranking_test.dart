@@ -194,9 +194,22 @@ void main() {
     });
 
     test('leaves out a rep whose clip has a tracking glitch', () async {
-      // Split squat take 5 (tuning): every normal rep has a foot index
-      // (toe) jump of 15.3 to 18.5 body sizes per second.
+      // Split squat take 5 (tuning), as recorded: every normal rep has a
+      // foot index (toe) jump of 15.3 to 18.5 body sizes per second. The
+      // leg-swap repair (M14) removes those jumps, so the take runs without
+      // it here to keep a real recorded glitch (developer's choice, 7 Dec).
       const take5 = 'split_squat_side_v2_front_developer_20261128T095831Z.json';
+      expect(
+        demonstrationCandidates(
+          take: take5,
+          exercise: unrepairedSplitSquat(),
+          fixture: _load(take5),
+          nearSide: Side.left,
+        ),
+        isEmpty,
+      );
+      // With the repair, all five normal reps (script reps 1-5) are
+      // candidates.
       final splitSquat = (await loadShipped()).exercises['split_squat']!;
       expect(
         demonstrationCandidates(
@@ -205,7 +218,7 @@ void main() {
           fixture: _load(take5),
           nearSide: Side.left,
         ),
-        isEmpty,
+        hasLength(5),
       );
       // Wall slide take 1: every candidate's speed is within the limit.
       final c = demonstrationCandidates(

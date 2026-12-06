@@ -439,19 +439,48 @@ void main() {
       ).readAsStringSync(),
     );
 
-    test('every frame passes the framing check with the left side near', () {
+    test('every frame passes the framing check with the left side near '
+        '(after the leg-swap repair, as LiveCoach checks it)', () {
       final context = MeasureContext(
         view: CameraView.side,
         nearSide: Side.left,
       );
+      final session = CoachingSession(
+        exercise: splitSquat,
+        nearSide: Side.left,
+      );
       for (final f in take.frames) {
         final check = FramingCheck.of(
-          f,
+          session.repair(f),
           exercise: splitSquat,
           context: context,
         );
         expect(check.ok, isTrue, reason: 'at ${f.timestamp}');
       }
+    });
+
+    test('the framing check sees the repaired frame (M14): 28 Nov take 5 '
+        'starts with a swap whose repair makes it implausible', () {
+      final take5 = PoseFixture.decode(
+        File(
+          'test/fixtures/recorded/'
+          'split_squat_side_v2_front_developer_20261128T095831Z.json',
+        ).readAsStringSync(),
+      );
+      final first = take5.frames.first;
+      final context = MeasureContext(
+        view: CameraView.side,
+        nearSide: Side.left,
+      );
+      // As detected, the first frame passes; repaired, it does not.
+      expect(
+        FramingCheck.of(first, exercise: splitSquat, context: context).ok,
+        isTrue,
+      );
+      final c = LiveCoach(exercise: splitSquat, nearSide: Side.left);
+      expect(c.session.repair(first), isNot(same(first)));
+      final u = c.addFrame(first.timestamp, first);
+      expect(u.framing.wrongSide, isTrue);
     });
 
     // The two counting runs use 28 Nov 2026 take 1 (tuning; about 23 s

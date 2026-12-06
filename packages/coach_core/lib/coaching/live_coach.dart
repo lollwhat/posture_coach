@@ -194,9 +194,13 @@ final class LiveCoach {
     return n > _orientation.length - n;
   }
 
-  /// Processes the detector result captured at [at]; [raw] is `null` when
-  /// no pose was found. Call in capture order.
-  CoachUpdate addFrame(Duration at, PoseFrame? raw) {
+  /// Processes the detector result captured at [at]; [detected] is `null`
+  /// when no pose was found. Call in capture order.
+  CoachUpdate addFrame(Duration at, PoseFrame? detected) {
+    // Repaired once here so the framing check and the session judge the
+    // same frame (M14): the repair swaps the hips, which the side-view
+    // plausibility check reads.
+    final raw = detected == null ? null : session.repair(detected);
     final below = raw == null
         ? null
         : headBelowHips(raw, minLikelihood: session.context.minLikelihood);

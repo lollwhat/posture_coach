@@ -179,22 +179,35 @@ void main() {
       // takes where the developer stood at 133.7 degrees or more between
       // reps, so partial-depth reps (to 118.9) still count. On 17 Nov take 1
       // the developer stood at about 127.5 to 132 degrees between reps,
-      // around the new top level, so reps merge; the 26 Oct take (back knee
-      // nearest the camera, retired setup, D15) counts 10 too
-      // (docs/evaluation/o3-split-squat.md, Rep counting). 17 Nov take 2
+      // around the new top level, so reps merge. The 26 Oct take (back knee
+      // nearest the camera, retired setup, D15) has the far foot forward, so
+      // the leg-swap repair (M14), which expects the near foot in front,
+      // relabels the legs in 492 of its 515 frames and it counts 9 (10
+      // before the repair; docs/evaluation/o3-split-squat.md, Rep counting;
+      // docs/evaluation/o3-split-squat-swap-repair.md). 17 Nov take 2
       // counted 12 with the levels alone (a bounce after rep 1, 9.1 degrees
       // down); with the 29 Nov minimum excursion of 30 degrees it counts 11.
       const oldSplitSquatCounts = {
-        'split_squat_side_v1_front_developer_20261026T094146Z.json': 10,
-        'split_squat_side_v2_front_developer_20261117T073602Z.json': 10,
+        'split_squat_side_v1_front_developer_20261026T094146Z.json': (
+          9,
+          'far foot forward (retired setup), legs relabelled by the '
+              'leg-swap repair',
+        ),
+        'split_squat_side_v2_front_developer_20261117T073602Z.json': (
+          10,
+          'stood about 127.5 to 132 degrees between reps, around the '
+              '28 Nov top level of 129',
+        ),
       };
       // Known miscounts, kept as found, not tuned away: asserted at their
       // actual count so any change is noticed. 28 Nov take 6 (held out,
-      // mild): two reps merged, one real dip under the minimum excursion and
-      // one walk-to-phone frame counted. See docs/evaluation/o3-split-squat.md,
-      // Rep counting and Phantom reps.
+      // mild): with the leg-swap repair (M14) it counts 11, 10 real dips (two
+      // scripted reps merged) plus one walk-to-phone frame, so it matches the
+      // script's 11 by coincidence and stays a miscount (9 before the
+      // repair). See docs/evaluation/o3-split-squat-swap-repair.md and
+      // docs/evaluation/o3-split-squat.md, Rep counting and Phantom reps.
       const knownMiscounts = {
-        'split_squat_side_v2_front_developer_20261128T095253Z.json': 9,
+        'split_squat_side_v2_front_developer_20261128T095253Z.json': 11,
       };
       final oldSplitSquatCount = oldSplitSquatCounts[name];
 
@@ -214,21 +227,25 @@ void main() {
         // pose in 46 frames and fails the depth plausibility check (or
         // misses a shoulder or hip) in 28 more, and its landmarks drift while
         // standing (docs/spikes/increment-1-pose-spike.md, fixture
-        // follow-up), so reps are missed: 8 of 11 are counted with the
-        // 28 Nov 2026 levels and minimum excursion (9 of 11 with the 17 Nov
-        // levels, 8 of 11 with the earlier 118/108). The rear camera is not
+        // follow-up), so reps are missed: 5 of 11 are counted with the
+        // 28 Nov 2026 levels, minimum excursion and the leg-swap repair
+        // (M14; it has the far foot forward, so the repair relabels most of
+        // its legs); 8 of 11 before the repair, 9 of 11 with the 17 Nov
+        // levels, 8 of 11 with the earlier 118/108. The rear camera is not
         // used in v1 (D14).
         skip: isRearSplitSquat
-            ? 'rear take: pose lost or implausible at top (counts 8 of 11)'
+            ? 'rear take: pose lost or implausible at top, far foot forward '
+                  '(counts 5 of 11)'
             : isOldStartWallSlide
             ? 'other start position (hands at shoulder height): counts 0 of '
                   '11 with the 28 Nov levels'
             : oldSplitSquatCount != null
-            ? 'stood about 127.5 to 132 degrees between reps, around the '
-                  '28 Nov top level of 129: counts $oldSplitSquatCount of 11'
+            ? '${oldSplitSquatCount.$2}: counts ${oldSplitSquatCount.$1} of 11'
             : knownMiscounts.containsKey(name)
-            ? 'held-out take 6 counts ${knownMiscounts[name]} of 11 '
-                  '(asserted below, docs/evaluation/o3-split-squat.md)'
+            ? 'held-out take 6 counts ${knownMiscounts[name]}: 10 real dips '
+                  'plus the walk to the phone, matching the script by '
+                  'coincidence (asserted below, '
+                  'docs/evaluation/o3-split-squat-swap-repair.md)'
             : false,
       );
 

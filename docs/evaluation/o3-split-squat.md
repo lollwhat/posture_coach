@@ -10,6 +10,8 @@ The second D26 result: how well the split squat's one cue (`partial_depth`, "Low
 
 **Update, 4 Dec: leg label swaps.** ML Kit sometimes swaps the left and right leg labels on these takes. With the swaps fixed, the rep levels and the threshold below rest on the same figures, but the deepest good tuning rep (75.0°, take 5 rep 5) was a swap artifact: it is 80.6°, and the good-rep range becomes 76.4° to 92.2°. Take 6 still cannot be scored. See [`split-squat-leg-swaps.md`](split-squat-leg-swaps.md). The sections below are unchanged.
 
+**Update, 7 Dec: leg-swap repair built (M14).** The app now repairs those swaps frame by frame. Re-run as a new result in [`o3-split-squat-swap-repair.md`](o3-split-squat-swap-repair.md): takes 2 and 4 give the same counts and cue figures; take 6 counts 11 (10 dips plus the walk to the phone) and still cannot be scored. This document's figures are reproducible from the tag `split-squat-pre-repair`.
+
 ## Method
 
 ### Recordings

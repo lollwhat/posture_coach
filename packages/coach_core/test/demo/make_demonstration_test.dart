@@ -256,14 +256,19 @@ void main() {
 
   group('tracking check (developer choice, 4 Dec)', () {
     // 28 Nov split squat take 5 (tuning): rep 5 has no form cue but ML Kit
-    // swaps the legs at its end; the left foot index moves 18.5 body sizes
-    // per second at 1.83 s into the clip.
+    // swaps the legs at its end; as recorded, the left foot index moves
+    // 18.5 body sizes per second at 1.83 s into the clip. The leg-swap
+    // repair (M14) removes that glitch, so these tests run the take without
+    // it (unrepairedSplitSquat) to keep a real recorded jump as the failing
+    // case (developer's choice, 7 Dec).
     const take5 = 'split_squat_side_v2_front_developer_20261128T095831Z.json';
+    late ExerciseDefinition unrepaired;
+    setUpAll(() => unrepaired = unrepairedSplitSquat());
 
     test('refuses a rep whose clip jumps faster than the limit', () {
       expect(
         () => makeDemonstration(
-          exercise: splitSquat,
+          exercise: unrepaired,
           fixture: _load(take5),
           sourceFixture: take5,
           rep: 5,
@@ -281,7 +286,7 @@ void main() {
 
     test('the same rep is made with a higher limit', () {
       final clip = makeDemonstration(
-        exercise: splitSquat,
+        exercise: unrepaired,
         fixture: _load(take5),
         sourceFixture: take5,
         rep: 5,
@@ -295,6 +300,21 @@ void main() {
       expect(move.joint, Joint.leftFootIndex);
       expect(move.speed, closeTo(18.5, 0.05));
       expect(move.speed, greaterThan(demonstrationMaxSpeed));
+    });
+
+    test('with the leg-swap repair (M14) the same rep passes', () {
+      final clip = makeDemonstration(
+        exercise: splitSquat,
+        fixture: _load(take5),
+        sourceFixture: take5,
+        rep: 5,
+        nearSide: Side.left,
+      );
+      final move = fastestMove(
+        clip,
+        MeasureContext(view: CameraView.side, nearSide: Side.left),
+      )!;
+      expect(move.speed, closeTo(9.0, 0.05));
     });
 
     test('the shipped clips move no faster than the limit', () {

@@ -2,6 +2,7 @@ import '../pose/landmark_smoother.dart';
 import '../pose/pose_frame.dart';
 import 'exercise.dart';
 import 'form_rule_evaluator.dart';
+import 'leg_swap_repair.dart';
 import 'measurement.dart';
 import 'movement.dart';
 import 'plausibility.dart';
@@ -12,10 +13,13 @@ import 'plausibility.dart';
 /// once per rep, at its end ([CueMode.perRep], D34); holds cue as rules fire
 /// ([CueMode.timed]).
 ///
-/// Frames go in raw, in capture order, straight from the adapter. A side-view
-/// frame that fails the plausibility check (its depth order disagrees with
-/// [nearSide], e.g. a left/right swap) is not measurable and is kept out of
-/// the smoother, so it never leaks into the smoothed positions.
+/// Frames go in raw, in capture order, straight from the adapter. In a split
+/// stance (the setup has a leading foot, side views only) each frame first
+/// has any left/right leg label swap repaired ([repairLegSwap], M14), so
+/// everything after it sees the repaired frame. A side-view frame that
+/// fails the plausibility check (its depth order disagrees with [nearSide],
+/// e.g. a left/right swap) is not measurable and is kept out of the
+/// smoother, so it never leaks into the smoothed positions.
 final class CoachingSession {
   CoachingSession({
     required ExerciseDefinition exercise,
@@ -73,8 +77,27 @@ final class CoachingSession {
 
   MovementPhase get phase => _reps?.phase ?? _hold!.phase;
 
+  /// [raw] with a left/right leg label swap repaired ([repairLegSwap]) when
+  /// the exercise is a split stance seen from the side (its setup has a
+  /// leading foot and the session has a near side); otherwise [raw] itself.
+  /// [addFrame] calls this first; repairing a frame twice changes nothing,
+  /// so a caller that needs the repaired frame too (the framing check in
+  /// [LiveCoach]) can repair before passing it in.
+  PoseFrame repair(PoseFrame raw) {
+    final lead = exercise.setup.leadingFoot;
+    final near = context.nearSide;
+    if (lead == null || near == null) return raw;
+    return repairLegSwap(
+      raw,
+      nearSide: near,
+      leadingFoot: lead,
+      minLikelihood: context.minLikelihood,
+    );
+  }
+
   /// Processes the next raw frame.
-  FrameResult addFrame(PoseFrame raw) {
+  FrameResult addFrame(PoseFrame frame) {
+    final raw = repair(frame);
     final plausible =
         raw.landmarks.isNotEmpty &&
         (context.nearSide == null ||

@@ -19,16 +19,17 @@ import '../coaching/shipped_exercises.dart';
 /// those figures to the shipped data, so a change to the levels, the rule or
 /// the smoother that moves them fails here.
 ///
-/// Take 6 (held out, mild) is a known miscount, kept as found: the app counts
-/// 9 (12 with the rep levels alone, before the 29 Nov minimum excursion).
-/// Between good reps 1 and 2 the knee rose only to 122 degrees, below the
-/// top level, so those two reps count as one. After the first trunk-lean
-/// rep, small wobbles at 122 to 143 degrees no longer count (they moved
-/// 13.2 and 9.7 degrees down, under the 30 degree minimum), but nor does one
-/// real dip at 10.47 s (29.1 degrees down). One 41 degree frame among
-/// implausible ones, while walking to the phone, counts as rep 9. The trace
-/// shows 10 clear reps; one more shallow scripted rep may be hidden in the
-/// wobbles.
+/// Take 6 (held out, mild) is a known miscount, kept as found: with the
+/// leg-swap repair (M14, docs/evaluation/o3-split-squat-swap-repair.md) the
+/// app counts 11, which matches the script by coincidence. Between good reps
+/// 1 and 2 the knee rose only to 122 degrees, below the top level, so those
+/// two reps count as one; the 10 clear dips of the trace are reps 1 to 10
+/// (2.38 s to 14.54 s), and one 41 degree frame among implausible ones,
+/// while walking to the phone, counts as rep 11 (17.79 s). Which scripted
+/// rep each dip is cannot be told, so the take is not scored. Before the
+/// repair (tag split-squat-pre-repair) it counted 9 with flags on reps 6 to
+/// 8: ML Kit leg label swaps hid 2 of the dips
+/// (docs/evaluation/split-squat-leg-swaps.md).
 const _takes = {
   '20261128T093940Z': (
     take: 1,
@@ -69,13 +70,13 @@ const _takes = {
     take: 6,
     set: TakeSet.heldOut,
     handReps: 10,
-    appReps: 9,
-    flagged: [6, 7, 8],
+    appReps: 11,
+    flagged: [7, 8, 9, 10],
   ),
 };
 
-/// Take 6's rep 9 is the walk to the phone, not a scripted rep.
-const _tailReps = {'20261128T095253Z': 9};
+/// Take 6's rep 11 is the walk to the phone, not a scripted rep.
+const _tailReps = {'20261128T095253Z': 11};
 
 void main() {
   late ExerciseDefinition splitSquat;

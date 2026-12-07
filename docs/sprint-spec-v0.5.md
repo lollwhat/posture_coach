@@ -37,8 +37,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | ---- | --- | ---------------------------------------------------------------------- | ------------------ | --- | --------- | ------------------------------ |
 | 0    | R0  | Decisions, requirements, `CLAUDE.md` and pre-registration              | –                  | P0  | docs      | ✅                              |
 | 0    | D1  | Dataset and Python environment (dev machine only)                      | –                  | P0  | data      | 🟡 Zenodo record metadata only |
-| 1    | R1  | Routine model and run rules in `coach_core`                            | R0                 | P0  | routines  | ⬜                              |
-| 1    | U1  | Theme v2, fonts, shared widgets, pose figures                          | R0 (D54)           | P0  | UI        | ⬜                              |
+| 1    | R1  | Routine model and run rules in `coach_core`                            | R0                 | P0  | routines  | ✅ #62                          |
+| 1    | U1  | Theme v2, fonts, shared widgets, pose figures                          | R0 (D54)           | P0  | UI        | 🟡 #63 merged, iPhone check due |
 | 1    | D3  | Dataset converter                                                      | R0, D1             | P0  | data      | ⬜                              |
 | 2    | R2  | Routine storage (schema 9)                                             | R1                 | P0  | routines  | ⬜                              |
 | 2    | U2  | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1                 | P0  | UI        | ⬜                              |
@@ -250,6 +250,8 @@ Paste this, with the module ID:
 - `lib/features/history/exercise_history_repository.dart`, `user_data_store.dart`, `delete_all_data.dart`
 - the contract tests for both stores
 
+**From R1 (8 Dec, PR #62).** Storage still caps an entry at `SetProgression.maxSets` (2): `sqlite_exercise_history.dart`, `exercise_history_repository.dart` and the contract test. Lift it to `DoseLimits.maxSets` (5). `RoutineRun` (`coach_core/lib/routines/routine_run.dart`) gives each step one outcome: done, partly done, skipped or not reached; store those.
+
 **Do.**
 1. **Schema 9 migration** (append only; never edit an earlier entry):
    - `routines` (id, name, created, updated);
@@ -281,6 +283,12 @@ Paste this, with the module ID:
 - `coaching_run_screen.dart`, `coaching_screen.dart`, `live_top_bar.dart`
 - `lib/app/router.dart` (`coachPattern`)
 - the D29 other-side flow (`otherSide`)
+
+**From R1 and U1 (8 Dec, PRs #62, #63).**
+- Every `RoutineRun` opens at `ChangeOver(0)`. For a single exercise the runner sends `StartStep` at once, so no change-over shows (RO-1, requirements section 4).
+- `SkipStep` is allowed at a change-over, and while exercising only before any set is stored. The machine cannot see stored sets: the runner must enforce this, with a test.
+- `EndEarly(entryId)` while exercising makes the step partly done; at a change-over the step is not reached. Open for the developer: should `EndEarly` with an entry id at a change-over throw instead of being ignored?
+- Rep rows and rep bars sit on white (or a white inset on a grey panel): the amber dashed line is 3:1 on white but 2.9:1 on the grey row. `labelMedium` stays 13 pt (the live screen's large-text test). Widget APIs: `docs/visual-design-spec.md` section 8.
 
 **Do.**
 1. **`RoutineRunController`** (Riverpod) drives R1's state machine and chains one `CoachingRunController` per step at that step's dose. It stores each step through R2. A single exercise uses the same controller with a one-step routine.
@@ -329,6 +337,11 @@ Paste this, with the module ID:
 
 **Mockups.** `Main.html`, `RoutineBuilder.html`, `DoseSheet.html`.
 
+**From R1 and U1 (8 Dec, PRs #62, #63).**
+- `PresetCatalogue.available` leaves a preset out if an exercise is unknown, not in the home catalogue, or its dose kind (reps or hold) does not match the exercise. The last rule is R1's addition.
+- Default dose: sets from the catalogue's optional `dosage.sets` (1 if missing); rest from the global `timing.restSecondsBetweenSets` (30 s). There is no per-exercise rest in the catalogue.
+- Use U1's widgets (`docs/visual-design-spec.md` section 8): `ValueStepper` takes its limits from `DoseLimits`; `FigureListRow` has a 56 pt tile, so pass a `PoseFigure` of about 44 pt. Old cards keep a thin edge until the screen using them is restyled.
+
 **Do.**
 1. **Home tab.**
    - **Title:** today's weekday, the date, and "n sessions this week" (finished runs this week). The About button sits in the top right.
@@ -368,6 +381,8 @@ Paste this, with the module ID:
 **Priority.** P1 (cut 4th). **Needs.** R2, R3, U1. **Lane.** routines.
 
 **Mockup.** `History.html`.
+
+**From U1 (8 Dec, PR #63).** Rep rows and rep bars sit on white, or a white inset on a grey panel, as the History mockup draws them (the amber dashed line is below 3:1 on the grey row). `muted` text only on the white page; on grey rows use the secondary colour. Old cards keep a thin edge until restyled here.
 
 **Do.**
 1. A Routines / Exercises segmented toggle that remembers the last choice. The choice is a display setting only.
@@ -450,6 +465,8 @@ Paste this, with the module ID:
 
 **Mockups.** `Exercises.html`, `ExerciseDetail.html`, `DoseSheet.html`.
 
+**From R1 and U1 (8 Dec, PRs #62, #63).** The dose sheet's steppers take their limits from `DoseLimits`; the default comes from `Dose.defaultFor` (catalogue `dosage.sets`, 1 if missing, and the global rest). `FloatingTabBar` adds its own 24 pt inset and the bottom safe area. `muted` text only on the white page. Widget APIs: `docs/visual-design-spec.md` section 8.
+
 **Do.**
 1. **Shell.** go_router `StatefulShellRoute` with three tabs: Home, Exercises and History. Each tab keeps its own stack. Until R4 and R5 land, Home and History show today's screens inside the shell. Coaching, the change-over and the summaries open full screen above the shell, with no tab bar.
 2. **Exercises tab.**
@@ -478,6 +495,8 @@ Paste this, with the module ID:
 ## U3 Restyle the remaining screens
 
 **Priority.** P2 (cut last). **Needs.** U2. **Lane.** UI.
+
+**From U1 (8 Dec, PR #63).** U1 already changed About's font credit (and its test) to Newsreader, since Space Grotesk is gone. The delete-all confirm dialog kept its quiet buttons rather than a black main button (reviewer's call in U1); restyle it here if wanted.
 
 **Do.** Restyle the disclaimer, About (keeping the REHAB24-6 credit if an E module has added it), the camera-privacy note and the setup step to D54, using U1's widgets. The safety advice text is unchanged (`CLAUDE.md` hard rule). The live coaching screen keeps its dark look; only shared widgets it already uses change.
 
@@ -635,6 +654,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 **Needs.** R0 (pre-registration), D5 and D6 (go or stop), and the exercise before it in the table; E4 also needs R6. E modules do not need the routines lane: an exercise is in the library as soon as it is in the catalogue and home content. Presets pick it up where R4 marks it.
 
 **Read first.** `assets/exercises/wall_slide.json` and `split_squat.json`, `docs/evaluation/o3-split-squat.md` (how levels were set from takes), `docs/recording-mode.md`, `docs/content/cue-wording-research.md`, `docs/content/exercise-evidence.md`, `docs/content/dosage-research.md`, `packages/coach_core/tool/make_demo.dart`, `assets/programme/`.
+
+**From R1 and U1 (8 Dec, PRs #62, #63).** A catalogue entry may set `dosage.sets` (1 if missing); rest is the global catalogue value. The figure frame (step 8) is the optional `figureFrame` (0-based frame index) in `assets/demos/<id>.json`; without it, `figureFrameIndex` picks the frame where the rep driver is furthest from its top level (the middle frame for holds).
 
 **Do (each exercise).**
 1. **Developer's takes.** Write a recording script in `assets/recording_scripts/<id>_<view>_v1.json` (ordinary reps and the cue's mistake on purpose, named tuning and held-out takes as pre-registered). The developer records them on the iPhone in recording mode (D10).

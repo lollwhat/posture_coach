@@ -256,7 +256,7 @@ RE-1, RE-2, RE-4 and RE-5 (generated programme, reasons, session-time trimming, 
 | --- | --- | --- | --- |
 | HE-1 | *(Amended by D43(e), M8.)* Save each exercise done as its own entry: exercise, date, sets, reps, holds, form errors, the self-reported other side (D29) and, for entries stored before D52, the feel rating | M | A finished exercise entry appears in history after app restart |
 | HE-2 | Show instructions and a "why this exercise" note for every exercise | M | Each exercise in content has both fields filled |
-| HE-3 | Let the user delete all their data | M | *(Amended by D40, M8.)* After deletion, history, set levels (until R2 removes them, D52) and settings are empty, and the disclaimer shows again. Whether custom routines are deleted too is open (11.3) |
+| HE-3 | Let the user delete all their data | M | *(Amended by D40, M8.)* After deletion, history, set levels (until R2 removes them, D52) and settings are empty, and the disclaimer shows again. Since the sprint, routines and routine runs are cleared too (sprint spec R2) |
 
 HE-4 (export) was cut by D23 and HE-5 (posture check) by D39 and D43.
 
@@ -422,7 +422,6 @@ Current status per stage and per requirement: [`progress.md`](progress.md). What
 
 - [ ] Update IR problem statements and objectives to match this spec. D39 removes the posture check, so IR objective 1 (movement screening) is replaced, not stood in for; D47 removes the last of objective 2 (personalised recommendation); real-time form coaching becomes an objective. A "Changes since the proposal" section explains each change with its evidence
 - [ ] Tell the supervisor about D31, the O6 result and D39–D54, in particular D39 (posture check out), D41 (no red-flag questions), D47 (no recommendation) and D51 (the change of target user to people who already have a plan)
-- [ ] Whether "Delete all my data" also deletes custom routines (HE-3, RO-2, RO-6); decide before sprint module R2
 - [ ] Recruit 3 UAT participants for stage 5 (D35); check with the supervisor whether a second rater labelling video of the developer (O3) needs any approval
 - [ ] Requirement IDs for the D42 coaching features (privacy mode, target overlay, demonstrations, rep row); built, and tracked for now in the notes of FC-7, HO-2 and NF-8 in progress.md
 - [ ] *(On hold, developer's decision 7 Dec: the right side stays self-reported, D29.)* Right-leg split squat coachability test (about 30 minutes on the iPhone, D43): a few takes with the right side nearest the camera, run through the existing rep levels and depth cue; coach the right leg only if counts and cues hold

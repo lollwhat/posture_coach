@@ -84,7 +84,7 @@ _RecordingCanvas _paintArm(SkeletonPalette palette, {Set<Joint>? ringed}) {
 }
 
 void _groupB3() {
-  final b3 = CoachColors.b3;
+  final b3 = CoachColors.d54;
 
   test('coaching skeleton is B3: white bones, teal landmark rings on a dark '
       'fill (M11 PR 2)', () {

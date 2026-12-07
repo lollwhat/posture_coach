@@ -91,6 +91,7 @@ extension DemonstrationPlayback on DemonstrationClip {
       sourceFixture: sourceFixture,
       sourceRep: sourceRep,
       minLikelihood: minLikelihood,
+      figureFrame: figureFrame,
       frames: [
         for (final f in frames)
           DemonstrationFrame(

@@ -14,7 +14,7 @@ void main() {
 
     expect(find.text(fontLicenceStatement), findsOneWidget);
     expect(fontLicenceStatement, contains('Inter'));
-    expect(fontLicenceStatement, contains('Space Grotesk'));
+    expect(fontLicenceStatement, contains('Newsreader'));
     expect(fontLicenceStatement, contains('SIL Open Font License 1.1'));
   });
 }

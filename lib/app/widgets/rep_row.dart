@@ -9,7 +9,7 @@ import '../theme/tokens.dart';
 /// The set summary's rep row (D44), also for History (M10): one marker per
 /// rep, in order, each with its rep number.
 ///
-/// A rep with no form cue is a filled near-black pill; a rep with a form
+/// A rep with no form cue is a filled blue pill (D54); a rep with a form
 /// cue is a dashed amber outline with an amber number. Fill versus dashed
 /// outline is the shape cue, so colour is not the only difference
 /// (principle 2). Neither style means good or bad: the row only says
@@ -45,10 +45,9 @@ class RepMarkerPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final colors = CoachColors.of(context);
     final style = Theme.of(context).textTheme.labelLarge?.copyWith(
-      color: marker.cued ? colors.cueMarkerText : scheme.surface,
+      color: marker.cued ? colors.cueMarkerText : colors.onAccent,
       fontWeight: FontWeight.w600,
     );
     final label = Padding(
@@ -70,7 +69,7 @@ class RepMarkerPill extends StatelessWidget {
     }
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: scheme.onSurface,
+        color: colors.accent,
         shape: const StadiumBorder(),
       ),
       child: ConstrainedBox(
@@ -82,34 +81,121 @@ class RepMarkerPill extends StatelessWidget {
 }
 
 class _DashedPillPainter extends CustomPainter {
-  const _DashedPillPainter(this.color);
+  const _DashedPillPainter(
+    this.color, {
+    this.stroke = 2,
+    this.dash = 4,
+    this.gap = 3,
+  });
 
   final Color color;
-
-  static const _dash = 4.0;
-  static const _gap = 3.0;
-  static const _stroke = 2.0;
+  final double dash;
+  final double gap;
+  final double stroke;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(_stroke / 2);
+    if (size.shortestSide <= stroke) return;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
     final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(rect.height)));
+      ..addRRect(
+        RRect.fromRectAndRadius(rect, Radius.circular(rect.shortestSide / 2)),
+      );
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = _stroke;
+      ..strokeWidth = stroke;
     for (final PathMetric metric in path.computeMetrics()) {
       var d = 0.0;
       while (d < metric.length) {
-        canvas.drawPath(metric.extractPath(d, d + _dash), paint);
-        d += _dash + _gap;
+        canvas.drawPath(metric.extractPath(d, d + dash), paint);
+        d += dash + gap;
       }
     }
   }
 
   @override
-  bool shouldRepaint(_DashedPillPainter old) => old.color != color;
+  bool shouldRepaint(_DashedPillPainter old) =>
+      old.color != color ||
+      old.stroke != stroke ||
+      old.dash != dash ||
+      old.gap != gap;
+}
+
+/// The compact rep bar of the summaries and History (D54 mockups): one
+/// solid blue part for reps without a form cue and one dashed amber outline
+/// for reps with one, each as wide as its share of the reps. Solid against
+/// dashed is the shape cue.
+///
+/// Draw it on white: the amber outline reaches 3:1 on white but not on the
+/// grey row. One text alternative for the bar ([repBarSemantics]).
+class RepBar extends StatelessWidget {
+  const RepBar({
+    super.key,
+    required this.withoutCue,
+    required this.withCue,
+    this.height = 6,
+  }) : assert(withoutCue >= 0 && withCue >= 0);
+
+  final int withoutCue;
+  final int withCue;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CoachColors.of(context);
+    final radius = BorderRadius.circular(height / 2);
+    return Semantics(
+      container: true,
+      image: true,
+      label: repBarSemantics(withoutCue: withoutCue, withCue: withCue),
+      child: SizedBox(
+        height: height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (withoutCue > 0)
+              Expanded(
+                flex: withoutCue,
+                child: DecoratedBox(
+                  key: const ValueKey('rep-bar-without-cue'),
+                  decoration: BoxDecoration(
+                    color: colors.accent,
+                    borderRadius: radius,
+                  ),
+                ),
+              ),
+            if (withoutCue > 0 && withCue > 0) const SizedBox(width: 2),
+            if (withCue > 0)
+              Expanded(
+                flex: withCue,
+                child: CustomPaint(
+                  key: const ValueKey('rep-bar-with-cue'),
+                  painter: _DashedPillPainter(
+                    colors.cueMarkerLine,
+                    stroke: Strokes.cueDash,
+                    dash: 3,
+                    gap: 2,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "22 reps without a form cue, 2 with one" (D54 mockups). Counts only.
+String repBarSemantics({required int withoutCue, required int withCue}) {
+  if (withoutCue + withCue == 0) return 'No reps';
+  final without =
+      '$withoutCue ${withoutCue == 1 ? 'rep' : 'reps'} without a form cue';
+  if (withCue == 0) return without;
+  if (withoutCue == 0) {
+    return '$withCue ${withCue == 1 ? 'rep' : 'reps'} with a form cue';
+  }
+  return '$without, $withCue with one';
 }
 
 /// One sentence for the whole row: how many reps, and which had a form

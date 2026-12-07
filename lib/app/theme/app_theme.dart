@@ -1,4 +1,5 @@
-/// The app's [ThemeData] for direction B3 (D45). Light only for now.
+/// The app's [ThemeData] for visual design v2 (D54), which replaced B3
+/// (D45). Light only; the live coaching screen keeps its dark colours.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,22 @@ import 'tokens.dart';
 @immutable
 class CoachColors extends ThemeExtension<CoachColors> {
   const CoachColors({
+    required this.detailPage,
+    required this.row,
+    required this.accent,
+    required this.onAccent,
+    required this.accentTint,
+    required this.line,
+    required this.divider,
+    required this.dividerStrong,
+    required this.muted,
+    required this.action,
+    required this.onAction,
+    required this.tabBar,
+    required this.onTabBar,
+    required this.figure,
+    required this.figureFar,
+    required this.scrim,
     required this.surfaceMuted,
     required this.inkSecondary,
     required this.outlineStrong,
@@ -28,9 +45,54 @@ class CoachColors extends ThemeExtension<CoachColors> {
     required this.dev,
   });
 
+  /// Ground of a detail page (the exercise screen).
+  final Color detailPage;
+
+  /// Borderless grey rows and the secondary button.
+  final Color row;
+
+  /// Progress, selection and today, with [onAccent] on top.
+  final Color accent;
+  final Color onAccent;
+
+  /// Behind the one large figure on a screen, and the hero panel.
+  final Color accentTint;
+
+  /// Decorative lines (chevron circles, sheet handle).
+  final Color line;
+
+  /// Dividers inside a white card, and on a grey panel.
+  final Color divider;
+  final Color dividerStrong;
+
+  /// Third-level text, on the page ground only.
+  final Color muted;
+
+  /// The black main button, with [onAction] on top.
+  final Color action;
+  final Color onAction;
+
+  /// The floating tab bar and its unselected labels.
+  final Color tabBar;
+  final Color onTabBar;
+
+  /// Pose figure limbs, and the far limb of a side view.
+  final Color figure;
+  final Color figureFar;
+
+  /// Behind a bottom sheet.
+  final Color scrim;
+
+  /// Older role names, kept for screens not yet restyled: [row].
   final Color surfaceMuted;
+
+  /// Second-level text (B3 name): [D54.secondary].
   final Color inkSecondary;
+
+  /// Borders of tappable controls (B3 name): [D54.controlLine].
   final Color outlineStrong;
+
+  /// A selected choice: the accent, always with a tick.
   final Color choiceSelected;
   final Color onChoiceSelected;
 
@@ -54,40 +116,56 @@ class CoachColors extends ThemeExtension<CoachColors> {
   final SkeletonPalette skeleton;
   final DevPalette dev;
 
-  static const b3 = CoachColors(
-    surfaceMuted: B3.surfaceMuted,
-    inkSecondary: B3.inkSecondary,
-    outlineStrong: B3.outlineStrong,
-    choiceSelected: B3.choiceSelected,
-    onChoiceSelected: B3.onChoiceSelected,
-    cueMarker: B3.cueMarker,
-    onCueMarker: B3.onCueMarker,
-    cueMarkerLine: B3.cueMarkerLine,
-    cueMarkerText: B3.cueMarkerText,
-    camera: B3.camera,
-    onCamera: B3.onCamera,
-    onCameraMuted: B3.onCameraMuted,
-    overlayLine: B3.overlayLine,
-    overlayReached: B3.overlayReached,
-    // B3 look (developer's decision, 6 Dec, M11 PR 2): white bones, teal
+  static const d54 = CoachColors(
+    detailPage: D54.detailPage,
+    row: D54.row,
+    accent: D54.accent,
+    onAccent: D54.onAccent,
+    accentTint: D54.accentTint,
+    line: D54.line,
+    divider: D54.divider,
+    dividerStrong: D54.dividerStrong,
+    muted: D54.muted,
+    action: D54.action,
+    onAction: D54.onAction,
+    tabBar: D54.tabBar,
+    onTabBar: D54.onTabBar,
+    figure: D54.figure,
+    figureFar: D54.figureFar,
+    scrim: D54.scrim,
+    surfaceMuted: D54.row,
+    inkSecondary: D54.secondary,
+    outlineStrong: D54.controlLine,
+    choiceSelected: D54.accent,
+    onChoiceSelected: D54.onAccent,
+    cueMarker: D54.cueMarker,
+    onCueMarker: D54.onCueMarker,
+    cueMarkerLine: D54.cueMarkerLine,
+    cueMarkerText: D54.cueMarkerText,
+    camera: D54.camera,
+    onCamera: D54.onCamera,
+    onCameraMuted: D54.onCameraMuted,
+    overlayLine: D54.overlayLine,
+    overlayReached: D54.overlayReached,
+    // Live skeleton (developer's decision, 6 Dec, M11 PR 2): white bones, teal
     // landmarks on a dark fill, and the FC-4 ring in amber, the form-cue
     // colour; the ring is larger than a landmark, so it differs in shape
     // as well.
     skeleton: SkeletonPalette(
-      left: B3.onCamera,
-      right: B3.onCamera,
-      midline: B3.onCamera,
-      landmark: B3.overlayLine,
-      landmarkFill: B3.camera,
-      highlight: B3.cueMarker,
+      left: D54.onCamera,
+      right: D54.onCamera,
+      midline: D54.onCamera,
+      landmark: D54.overlayLine,
+      landmarkFill: D54.camera,
+      highlight: D54.cueMarker,
     ),
     dev: DevPalette(),
   );
 
-  /// The theme's roles, or B3's when no theme carries them (e.g. a widget
+  /// The theme's roles, or D54's when no theme carries them (e.g. a widget
   /// test that pumps a bare [MaterialApp]).
   static CoachColors of(BuildContext context) =>
-      Theme.of(context).extension<CoachColors>() ?? b3;
+      Theme.of(context).extension<CoachColors>() ?? d54;
 
   @override
   CoachColors copyWith() => this;
@@ -97,7 +175,7 @@ class CoachColors extends ThemeExtension<CoachColors> {
       t < 0.5 || other == null ? this : other;
 }
 
-/// Skeleton colours on the camera screen. Coaching uses B3's (one bone
+/// Skeleton colours on the camera screen. Coaching uses one bone
 /// colour, teal landmarks); the dev screens use [DevPalette.skeleton], with
 /// a colour per side for checking mirroring.
 @immutable
@@ -150,106 +228,175 @@ class DevPalette {
     left: DevColors.skeletonLeft,
     right: DevColors.skeletonRight,
     midline: DevColors.skeletonMid,
-    highlight: B3.overlayLine,
+    highlight: D54.overlayLine,
   );
 }
 
 const _colorScheme = ColorScheme(
   brightness: Brightness.light,
-  primary: B3.primary,
-  onPrimary: B3.onPrimary,
-  // Set-offer card: B3 draws it as a white card with an outline.
-  primaryContainer: B3.surface,
-  onPrimaryContainer: B3.ink,
-  secondary: B3.choiceSelected,
-  onSecondary: B3.onChoiceSelected,
-  secondaryContainer: B3.outline,
-  onSecondaryContainer: B3.ink,
-  tertiary: B3.choiceSelected,
-  onTertiary: B3.onChoiceSelected,
-  error: B3.error,
-  onError: B3.onError,
-  errorContainer: B3.surface,
-  onErrorContainer: B3.ink,
-  surface: B3.surface,
-  onSurface: B3.ink,
-  onSurfaceVariant: B3.inkMuted,
-  surfaceDim: B3.ground,
-  surfaceBright: B3.surface,
-  surfaceContainerLowest: B3.surface,
-  surfaceContainerLow: B3.surface,
-  surfaceContainer: B3.surface,
-  surfaceContainerHigh: B3.surface,
-  surfaceContainerHighest: B3.surfaceMuted,
-  outline: B3.outlineStrong,
-  outlineVariant: B3.outline,
-  shadow: B3.ink,
-  scrim: B3.ink,
-  inverseSurface: B3.ink,
-  onInverseSurface: B3.surface,
-  inversePrimary: B3.overlayLine,
-  surfaceTint: B3.surface,
+  // Blue for progress and selection (rings, bars, switches). The black main
+  // button is set on the button themes, not through primary.
+  primary: D54.accent,
+  onPrimary: D54.onAccent,
+  primaryContainer: D54.accentTint,
+  onPrimaryContainer: D54.ink,
+  secondary: D54.action,
+  onSecondary: D54.onAction,
+  secondaryContainer: D54.row,
+  onSecondaryContainer: D54.ink,
+  tertiary: D54.action,
+  onTertiary: D54.onAction,
+  error: D54.error,
+  onError: D54.onError,
+  errorContainer: D54.row,
+  onErrorContainer: D54.ink,
+  surface: D54.page,
+  onSurface: D54.ink,
+  onSurfaceVariant: D54.secondary,
+  surfaceDim: D54.detailPage,
+  surfaceBright: D54.page,
+  surfaceContainerLowest: D54.surface,
+  surfaceContainerLow: D54.surface,
+  surfaceContainer: D54.surface,
+  surfaceContainerHigh: D54.surface,
+  surfaceContainerHighest: D54.row,
+  outline: D54.controlLine,
+  outlineVariant: D54.dividerStrong,
+  shadow: D54.ink,
+  scrim: D54.scrim,
+  inverseSurface: D54.ink,
+  onInverseSurface: D54.page,
+  inversePrimary: D54.accentTint,
+  surfaceTint: D54.page,
 );
+
+/// Tabular figures on every style, so counts, doses and clocks line up and
+/// do not jump as they change (D54).
+const _tabular = [FontFeature.tabularFigures()];
 
 TextStyle _style(
   double size,
   FontWeight weight, {
   double tracking = 0,
   double? height,
+  Color color = D54.ink,
 }) => TextStyle(
   fontFamily: Fonts.inter,
   fontSize: size,
   fontWeight: weight,
   letterSpacing: tracking * size,
   height: height,
-  color: B3.ink,
+  color: color,
+  fontFeatures: _tabular,
 );
 
-/// Type scale (spec section 3). Headings at weight 500 with tight letter
-/// spacing; no uppercase headings.
+/// Inter type scale (D54 mockups). Headings at weight 500; no uppercase
+/// headings. Names and notes use [SerifText].
 final _textTheme = TextTheme(
-  // Live rep count: Space Grotesk 400.
-  displayLarge: const TextStyle(
-    fontFamily: Fonts.spaceGrotesk,
-    fontSize: 72,
-    fontWeight: FontWeight.w400,
-    height: 1,
-    color: B3.ink,
-  ),
-  displayMedium: const TextStyle(
-    fontFamily: Fonts.spaceGrotesk,
-    fontSize: 56,
-    fontWeight: FontWeight.w400,
-    height: 1,
-    color: B3.ink,
-  ),
-  displaySmall: _style(36, FontWeight.w500, tracking: -0.03),
-  headlineLarge: _style(32, FontWeight.w500, tracking: -0.03, height: 1.15),
-  headlineMedium: _style(28, FontWeight.w500, tracking: -0.03, height: 1.15),
-  headlineSmall: _style(24, FontWeight.w500, tracking: -0.02, height: 1.2),
-  titleLarge: _style(20, FontWeight.w500, tracking: -0.02),
-  titleMedium: _style(18, FontWeight.w500, tracking: -0.01),
+  // Live rep count and big clocks.
+  displayLarge: _style(72, FontWeight.w400, height: 1),
+  displayMedium: _style(56, FontWeight.w400, height: 1),
+  displaySmall: _style(36, FontWeight.w400, tracking: -0.02),
+  headlineLarge: _style(32, FontWeight.w400, height: 36 / 32),
+  // Tab page titles: "Thursday", "Exercises", "History".
+  headlineMedium: _style(28, FontWeight.w500, tracking: -0.01, height: 36 / 28),
+  headlineSmall: _style(24, FontWeight.w500, tracking: -0.01, height: 1.25),
+  titleLarge: _style(20, FontWeight.w500),
+  // The dose line: "1 × 10 · 30 s rest".
+  titleMedium: _style(17, FontWeight.w500),
+  // Section headings: "Presets", "My routines".
   titleSmall: _style(15, FontWeight.w500),
-  bodyLarge: _style(17, FontWeight.w500, height: 1.4),
+  bodyLarge: _style(16, FontWeight.w400, height: 1.4),
   bodyMedium: _style(15, FontWeight.w400, height: 1.4),
-  bodySmall: _style(
-    13,
-    FontWeight.w400,
-    height: 1.4,
-  ).copyWith(color: B3.inkMuted),
-  labelLarge: _style(15, FontWeight.w600),
+  bodySmall: _style(13, FontWeight.w400, height: 1.35, color: D54.secondary),
+  // Buttons.
+  labelLarge: _style(15, FontWeight.w500),
+  // Chips, toggles, small buttons (mockups 14; 13 keeps the live screen's
+  // large-text layout, which uses it, as it was).
   labelMedium: _style(13, FontWeight.w500),
-  // Overlines such as "Wall slide · Set 1 of 2" (uppercase allowed).
-  labelSmall: _style(
-    12,
-    FontWeight.w600,
-    tracking: 0.08,
-  ).copyWith(color: B3.inkMuted),
+  // Tab bar labels and small captions.
+  labelSmall: _style(12, FontWeight.w400, color: D54.secondary),
 );
+
+/// A Newsreader style. Newsreader is a variable font, so the weight and the
+/// optical size (the font size, within the font's 6 to 72 range, as a
+/// browser's automatic optical sizing does) are set on its axes.
+TextStyle serifStyle(
+  double size, {
+  double? height,
+  FontWeight weight = FontWeight.w400,
+}) => TextStyle(
+  fontFamily: Fonts.newsreader,
+  fontSize: size,
+  fontWeight: weight,
+  height: height,
+  color: D54.ink,
+  fontFeatures: _tabular,
+  fontVariations: [
+    FontVariation.weight(weight.value.toDouble()),
+    FontVariation.opticalSize(size.clamp(6, 72).toDouble()),
+  ],
+);
+
+/// Serif styles for exercise and routine names and for notes (D54). Read
+/// with `SerifText.of(context)`.
+@immutable
+class SerifText extends ThemeExtension<SerifText> {
+  const SerifText({
+    required this.nameDisplay,
+    required this.nameLarge,
+    required this.nameMedium,
+    required this.nameSmall,
+    required this.item,
+    required this.itemSmall,
+    required this.note,
+  });
+
+  /// The change-over's "Up next" name (36).
+  final TextStyle nameDisplay;
+
+  /// A screen's own name: exercise screen, routine summary (32).
+  final TextStyle nameLarge;
+
+  /// The routine card on Home (26).
+  final TextStyle nameMedium;
+
+  /// Sheet titles: "Squat dose" (24).
+  final TextStyle nameSmall;
+
+  /// Names in list rows (17).
+  final TextStyle item;
+
+  /// Names in rows inside a card (15).
+  final TextStyle itemSmall;
+
+  /// Notes, such as the stop note (16).
+  final TextStyle note;
+
+  static final d54 = SerifText(
+    nameDisplay: serifStyle(36, height: 40 / 36),
+    nameLarge: serifStyle(32, height: 36 / 32),
+    nameMedium: serifStyle(26, height: 30 / 26),
+    nameSmall: serifStyle(24, height: 30 / 24),
+    item: serifStyle(17, height: 22 / 17),
+    itemSmall: serifStyle(15, height: 20 / 15),
+    note: serifStyle(16, height: 22 / 16),
+  );
+
+  static SerifText of(BuildContext context) =>
+      Theme.of(context).extension<SerifText>() ?? d54;
+
+  @override
+  SerifText copyWith() => this;
+
+  @override
+  SerifText lerp(SerifText? other, double t) =>
+      t < 0.5 || other == null ? this : other;
+}
 
 const _pill = StadiumBorder();
 
-/// B3 · Day Session, cleaner.
+/// Visual design v2 (D54).
 ThemeData buildAppTheme() {
   final text = _textTheme;
   return ThemeData(
@@ -257,85 +404,101 @@ ThemeData buildAppTheme() {
     colorScheme: _colorScheme,
     fontFamily: Fonts.inter,
     textTheme: text,
-    scaffoldBackgroundColor: B3.ground,
-    canvasColor: B3.ground,
-    dividerColor: B3.outline,
-    extensions: const [CoachColors.b3],
+    scaffoldBackgroundColor: D54.page,
+    canvasColor: D54.page,
+    dividerColor: D54.dividerStrong,
+    extensions: [CoachColors.d54, SerifText.d54],
     appBarTheme: AppBarTheme(
-      backgroundColor: B3.ground,
-      foregroundColor: B3.ink,
+      backgroundColor: D54.page,
+      foregroundColor: D54.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
-      surfaceTintColor: B3.ground,
+      surfaceTintColor: D54.page,
       centerTitle: false,
       titleTextStyle: text.titleMedium,
     ),
+    iconTheme: const IconThemeData(color: D54.ink, size: Sizes.icon),
+    // The black main button.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        backgroundColor: D54.action,
+        foregroundColor: D54.onAction,
         shape: _pill,
         minimumSize: const Size(Sizes.minTapTarget, Sizes.minTapTarget),
         padding: const EdgeInsets.symmetric(
-          horizontal: Spacing.xl,
+          horizontal: Spacing.screen,
           vertical: Spacing.m,
         ),
         textStyle: text.labelLarge,
+        iconSize: Sizes.icon,
         elevation: 0,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         shape: _pill,
-        foregroundColor: B3.ink,
-        side: const BorderSide(color: B3.outlineStrong),
+        foregroundColor: D54.ink,
+        backgroundColor: D54.surface,
+        side: const BorderSide(color: D54.controlLine),
         minimumSize: const Size(Sizes.minTapTarget, Sizes.minTapTarget),
         padding: const EdgeInsets.symmetric(
-          horizontal: Spacing.xl,
+          horizontal: Spacing.l,
           vertical: Spacing.m,
         ),
-        textStyle: text.labelLarge,
+        textStyle: text.labelMedium,
+        iconSize: Sizes.icon,
       ),
     ),
+    // Quiet text actions: Reset, See all.
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         shape: _pill,
-        foregroundColor: B3.primary,
+        foregroundColor: D54.secondary,
         minimumSize: const Size(Sizes.minTapTarget, Sizes.minTapTarget),
-        textStyle: text.labelLarge,
+        textStyle: text.labelMedium?.copyWith(fontWeight: FontWeight.w400),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         shape: _pill,
         elevation: 0,
+        backgroundColor: D54.row,
+        foregroundColor: D54.ink,
         minimumSize: const Size(Sizes.minTapTarget, Sizes.minTapTarget),
         textStyle: text.labelLarge,
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
-        foregroundColor: B3.ink,
+        foregroundColor: D54.ink,
+        iconSize: Sizes.icon,
         minimumSize: const Size(Sizes.minTapTarget, Sizes.minTapTarget),
       ),
     ),
     cardTheme: const CardThemeData(
-      color: B3.surface,
-      surfaceTintColor: B3.surface,
+      color: D54.surface,
+      surfaceTintColor: D54.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
+      // A thin edge until U2, R4 and R5 restyle the screens that still use
+      // Card on the white page; D54's own cards sit on the detail page.
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(Radii.card)),
-        side: BorderSide(color: B3.outline),
+        side: BorderSide(color: D54.dividerStrong),
       ),
     ),
     chipTheme: ChipThemeData(
       shape: _pill,
-      side: const BorderSide(color: B3.outlineStrong),
-      backgroundColor: B3.surface,
-      labelStyle: text.labelMedium?.copyWith(color: B3.inkSecondary),
+      side: BorderSide.none,
+      backgroundColor: D54.row,
+      selectedColor: D54.accent,
+      checkmarkColor: D54.onAccent,
+      labelStyle: text.labelMedium?.copyWith(fontWeight: FontWeight.w400),
+      secondaryLabelStyle: text.labelMedium?.copyWith(color: D54.onAccent),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: B3.surface,
-      surfaceTintColor: B3.surface,
+      backgroundColor: D54.surface,
+      surfaceTintColor: D54.surface,
       elevation: 0,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(Radii.large)),
@@ -343,34 +506,46 @@ ThemeData buildAppTheme() {
       titleTextStyle: text.headlineSmall,
       contentTextStyle: text.bodyMedium,
     ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: D54.surface,
+      surfaceTintColor: D54.surface,
+      modalBackgroundColor: D54.surface,
+      modalBarrierColor: D54.scrim,
+      elevation: 0,
+      modalElevation: 0,
+      showDragHandle: false,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.large)),
+      ),
+    ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: B3.ink,
-      contentTextStyle: text.bodyMedium?.copyWith(color: B3.surface),
+      backgroundColor: D54.ink,
+      contentTextStyle: text.bodyMedium?.copyWith(color: D54.page),
       behavior: SnackBarBehavior.floating,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(Radii.tile)),
+        borderRadius: BorderRadius.all(Radius.circular(Radii.row)),
       ),
     ),
     dividerTheme: const DividerThemeData(
-      color: B3.outline,
+      color: D54.dividerStrong,
       thickness: Strokes.outline,
       space: Strokes.outline,
     ),
     listTileTheme: ListTileThemeData(
-      iconColor: B3.ink,
-      textColor: B3.ink,
+      iconColor: D54.ink,
+      textColor: D54.ink,
       titleTextStyle: text.bodyLarge,
-      subtitleTextStyle: text.bodyMedium?.copyWith(color: B3.inkMuted),
+      subtitleTextStyle: text.bodySmall,
       minVerticalPadding: Spacing.m,
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: B3.primary,
-      linearTrackColor: B3.outline,
-      circularTrackColor: B3.outline,
+      color: D54.accent,
+      linearTrackColor: D54.dividerStrong,
+      circularTrackColor: D54.dividerStrong,
     ),
     inputDecorationTheme: const InputDecorationTheme(
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(Radii.tile)),
+        borderRadius: BorderRadius.all(Radius.circular(Radii.row)),
       ),
     ),
   );

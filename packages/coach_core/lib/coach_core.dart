@@ -17,6 +17,7 @@ export 'content/exercise_catalogue.dart';
 export 'content/home_content.dart';
 export 'demo/demonstration_clip.dart';
 export 'demo/demonstration_playback.dart';
+export 'demo/figure_frame.dart';
 export 'demo/make_demonstration.dart';
 export 'fixtures/fixture_recorder.dart';
 export 'fixtures/pose_fixture.dart';

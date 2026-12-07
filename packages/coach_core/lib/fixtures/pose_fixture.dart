@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../pose/pose_frame.dart';
+import 'dataset_source.dart';
 import 'recording_script.dart';
 
 /// A recorded landmark stream with its header and labels, in the fixture
@@ -103,13 +104,22 @@ final class PoseFixture {
   ///
   /// Only for removing movement after the script ended (e.g. walking to the
   /// phone), never frames from the middle of a take. Throws [ArgumentError]
-  /// if [end] is negative or not before [duration].
+  /// if [end] is negative, not before [duration], or before the end of a
+  /// labelled rep.
   PoseFixture trimmedAt(Duration end, {required String reason}) {
     if (end < Duration.zero || end >= duration) {
       throw ArgumentError.value(
         end,
         'end',
         'must be >= 0 and before the fixture duration $duration',
+      );
+    }
+    if (labels.reps.any((r) => r.end > end)) {
+      throw ArgumentError.value(
+        end,
+        'end',
+        'must not cut a labelled rep; trimming removes movement after the '
+            'last rep only',
       );
     }
     String s(Duration d) => (d.inMilliseconds / 1000).toStringAsFixed(2);
@@ -127,10 +137,12 @@ final class PoseFixture {
         imageWidth: h.imageWidth,
         imageHeight: h.imageHeight,
         notes: [h.notes, note].where((n) => n.isNotEmpty).join(' '),
+        dataset: h.dataset,
       ),
       labels: FixtureLabels(
         script: labels.script,
         markers: [...labels.markers.where((m) => m <= end)],
+        reps: labels.reps,
       ),
       frames: [...frames.where((f) => f.timestamp <= end)],
     );
@@ -167,6 +179,19 @@ final class PoseFixture {
   };
 
   void _validate() {
+    if (labels.reps.isNotEmpty &&
+        labels.reps.length != labels.script.expectedRepCount) {
+      throw FormatException(
+        'PoseFixture: ${labels.reps.length} labelled reps but the script has '
+        '${labels.script.expectedRepCount}',
+      );
+    }
+    if (labels.reps.isNotEmpty && labels.reps.last.end > duration) {
+      throw FormatException(
+        'PoseFixture: labelled rep ${labels.reps.last.repetition} ends at '
+        '${labels.reps.last.end}, after the last frame at $duration',
+      );
+    }
     final script = labels.script;
     if (script.exercise != header.exercise) {
       throw FormatException(
@@ -204,7 +229,11 @@ final class PoseFixture {
 /// Which physical camera recorded the fixture.
 enum FixtureCamera {
   front,
-  rear;
+  rear,
+
+  /// A fixed camera that is not a phone's, e.g. a public dataset's room
+  /// camera (D50). Only with a [DatasetSource] in the header.
+  external;
 
   /// Throws [FormatException] for an unknown name.
   static FixtureCamera fromName(String name) =>
@@ -225,12 +254,23 @@ final class FixtureHeader {
     required this.imageWidth,
     required this.imageHeight,
     this.notes = '',
+    this.dataset,
   }) : recordedAt = recordedAt.toUtc() {
     if (!subjectPattern.hasMatch(subject)) {
       throw FormatException(
-        'FixtureHeader: "subject" must be "developer" or an anonymous '
-        'participant code like P01, never a name',
+        'FixtureHeader: "subject" must be "developer", an anonymous '
+        'participant code like P01, or a dataset person id like '
+        'rehab24-6:3, never a name',
         subject,
+      );
+    }
+    final fromDataset = datasetSubjectPattern.hasMatch(subject);
+    if (fromDataset != (dataset != null) ||
+        (camera == FixtureCamera.external) != (dataset != null)) {
+      throw FormatException(
+        'FixtureHeader: a dataset subject, the "external" camera and the '
+        '"dataset" block go together (subject "$subject", camera '
+        '${camera.name}, dataset ${dataset == null ? 'absent' : 'present'})',
       );
     }
     if (imageWidth <= 0 || imageHeight <= 0) {
@@ -268,12 +308,25 @@ final class FixtureHeader {
       imageWidth: readInt('imageWidth'),
       imageHeight: readInt('imageHeight'),
       notes: json.containsKey('notes') ? readString('notes') : '',
+      dataset: switch (json['dataset']) {
+        null => null,
+        final Map<String, Object?> m => DatasetSource.fromJson(m),
+        _ => throw const FormatException(
+          'FixtureHeader: "dataset" must be a map',
+        ),
+      },
     );
   }
 
-  /// `developer`, or an anonymous participant code (letters then digits,
-  /// e.g. `P01`). Names are rejected.
-  static final subjectPattern = RegExp(r'^(developer|[A-Z]{1,3}[0-9]{1,4})$');
+  /// `developer`, an anonymous participant code (letters then digits,
+  /// e.g. `P01`), or a public dataset's person id ([datasetSubjectPattern]).
+  /// Names are rejected.
+  static final subjectPattern = RegExp(
+    r'^(developer|[A-Z]{1,3}[0-9]{1,4}|rehab24-6:[0-9]{1,4})$',
+  );
+
+  /// A public dataset's anonymous person id, e.g. `rehab24-6:3` (D50).
+  static final datasetSubjectPattern = RegExp(r'^rehab24-6:[0-9]{1,4}$');
 
   /// Exercise identifier, e.g. `wall_slide`.
   final String exercise;
@@ -299,6 +352,10 @@ final class FixtureHeader {
   /// Free text: lighting, distance, anything that departed from the script.
   final String notes;
 
+  /// Source, licence and evaluation set of a fixture converted from a
+  /// public dataset (D50); `null` for the developer's own recordings.
+  final DatasetSource? dataset;
+
   Map<String, Object?> toJson() => {
     'exercise': exercise,
     'cameraView': cameraView.name,
@@ -310,13 +367,29 @@ final class FixtureHeader {
     'imageWidth': imageWidth,
     'imageHeight': imageHeight,
     'notes': notes,
+    if (dataset case final d?) 'dataset': d.toJson(),
   };
 }
 
 /// What happened in the recording, as known at recording time (D11 labels).
 final class FixtureLabels {
-  FixtureLabels({required this.script, required List<Duration> markers})
-    : markers = List.unmodifiable(markers) {
+  FixtureLabels({
+    required this.script,
+    required List<Duration> markers,
+    List<LabelledRep> reps = const [],
+  }) : markers = List.unmodifiable(markers),
+       reps = List.unmodifiable(reps) {
+    LabelledRep? before;
+    for (final r in this.reps) {
+      if (before != null &&
+          (r.repetition <= before.repetition || r.start <= before.end)) {
+        throw FormatException(
+          'FixtureLabels: labelled reps must be in order and not overlap '
+          '(rep ${r.repetition} after rep ${before.repetition})',
+        );
+      }
+      before = r;
+    }
     var previous = Duration.zero;
     for (final m in this.markers) {
       if (m < previous) {
@@ -348,6 +421,19 @@ final class FixtureLabels {
         'FixtureLabels: "markerTimestampsUs" must be a list',
       ),
     },
+    reps: switch (json['reps']) {
+      null => const [],
+      final List<Object?> l => [
+        for (final r in l)
+          switch (r) {
+            final Map<String, Object?> m => LabelledRep.fromJson(m),
+            _ => throw const FormatException(
+              'FixtureLabels: each labelled rep must be a map',
+            ),
+          },
+      ],
+      _ => throw const FormatException('FixtureLabels: "reps" must be a list'),
+    },
   );
 
   /// The script the person followed. Its [RecordingScript.expectedRepCount]
@@ -360,8 +446,14 @@ final class FixtureLabels {
   /// exactly. May be empty if nobody could tap.
   final List<Duration> markers;
 
+  /// Reps labelled by a source dataset, with their times and labels, in
+  /// order (D50). Empty for the developer's own recordings, whose labels are
+  /// the [script].
+  final List<LabelledRep> reps;
+
   Map<String, Object?> toJson() => {
     'script': script.toJson(),
     'markerTimestampsUs': [for (final m in markers) m.inMicroseconds],
+    if (reps.isNotEmpty) 'reps': [for (final r in reps) r.toJson()],
   };
 }

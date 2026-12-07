@@ -5,8 +5,8 @@ import '../../app/accessible_layout.dart';
 /// The bundled fonts and their licence (visual design spec section 3). The
 /// licence texts ship in `assets/fonts/`.
 const fontLicenceStatement =
-    'Fonts: Inter (The Inter Project Authors) and Space Grotesk (The Space '
-    'Grotesk Project Authors), both under the SIL Open Font License 1.1';
+    'Fonts: Inter (The Inter Project Authors) and Newsreader (The '
+    'Newsreader Project Authors), both under the SIL Open Font License 1.1';
 
 /// About and credits. Reached from the history screen.
 class AboutScreen extends StatelessWidget {

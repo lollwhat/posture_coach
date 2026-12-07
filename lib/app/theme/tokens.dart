@@ -1,5 +1,5 @@
-/// Design tokens for direction B3 · Day Session, cleaner (D45,
-/// `docs/visual-design-spec.md` section 3).
+/// Design tokens for visual design v2 (D54, `docs/visual-design-spec.md`
+/// section 8), which replaced B3 · Day Session (D45).
 ///
 /// This is the only file in the app that writes colour values. Widgets read
 /// them through `Theme.of(context)` ([ColorScheme]) and the [CoachColors]
@@ -10,43 +10,82 @@ library;
 
 import 'package:flutter/animation.dart';
 
-/// B3 colour values. Light mode only for now (D45); the B2 dark theme may
-/// follow later (spec section 7).
-abstract final class B3 {
+/// D54 colour values: monochrome with one blue accent. Light only; the live
+/// coaching screen keeps its dark camera colours.
+abstract final class D54 {
   // Surfaces.
-  static const ground = Color(0xFFF4F4F5);
+  /// Page ground: tab pages, summaries, sheets.
+  static const page = Color(0xFFFFFFFF);
+
+  /// Ground of a detail page (the exercise screen), with white cards on it.
+  static const detailPage = Color(0xFFF4F5F7);
+
+  /// Borderless grey rows, the secondary button and figure tiles' rows.
+  static const row = Color(0xFFF3F4F6);
+
+  /// Cards on [detailPage], figure tiles on [row], sheets.
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceMuted = Color(0xFFF4F4F5);
 
-  /// Card borders and dividers (decorative).
-  static const outline = Color(0xFFE4E4E7);
+  // Lines.
+  /// Decorative lines: chevron circles, the sheet handle.
+  static const line = Color(0xFFD5D8DD);
 
-  /// Borders of tappable controls (outlined buttons, unselected choices,
-  /// chips). B3 drew `#D4D4D8` (1.5:1 on white); darkened so control
-  /// boundaries reach 3:1 on white and the ground (WCAG 1.4.11, the NF-8
-  /// test), developer's decision for V1.
-  static const outlineStrong = Color(0xFF8A8A92);
+  /// Dividers between rows inside a card.
+  static const divider = Color(0xFFEDEEF0);
+
+  /// Dividers between rows on a grey panel.
+  static const dividerStrong = Color(0xFFE3E5E8);
+
+  /// Borders of tappable controls (stepper buttons, outlined buttons). The
+  /// mockups draw `#C9CDD3` and `#D5D8DD` (about 1.5:1 on white); darkened
+  /// so control boundaries reach 3:1 on every ground (WCAG 1.4.11, NF-8),
+  /// developer's decision for U1, 8 Dec.
+  static const controlLine = Color(0xFF868B94);
 
   // Text.
-  static const ink = Color(0xFF18181B);
-  static const inkMuted = Color(0xFF52525B);
-  static const inkSecondary = Color(0xFF3F3F46);
+  static const ink = Color(0xFF0C0D10);
+  static const secondary = Color(0xFF5B616B);
 
-  // Main action: Start, Done, summary ring, History bars.
-  static const primary = Color(0xFF0E7490);
-  static const onPrimary = Color(0xFFFFFFFF);
+  /// Third-level text. Reaches 4.5:1 on [page] only; on grey rows and the
+  /// detail page use [secondary].
+  static const muted = Color(0xFF6E747D);
 
-  // Selected choice and secondary pill buttons.
-  static const choiceSelected = Color(0xFF18181B);
-  static const onChoiceSelected = Color(0xFFFFFFFF);
+  // Accent: progress, selection and today.
+  static const accent = Color(0xFF2B59D6);
+  static const onAccent = Color(0xFFFFFFFF);
 
-  // Form-cue marker: never an error or a grade (principle 1).
+  /// Tint behind the one large figure on a screen and the hero panel.
+  static const accentTint = Color(0xFFEAF0FD);
+
+  // Main action: black button.
+  static const action = Color(0xFF0C0D10);
+  static const onAction = Color(0xFFFFFFFF);
+
+  // Floating tab bar.
+  static const tabBar = Color(0xFF0C0D10);
+
+  /// Unselected tab label and icon on [tabBar].
+  static const onTabBar = Color(0xFF9CA1A9);
+
+  // Pose figure (U1).
+  static const figure = Color(0xFF0C0D10);
+
+  /// The far limb of a side-view figure. Decorative: the figure is an
+  /// image with a text label, so this grey needs no contrast minimum.
+  static const figureFar = Color(0xFFB9BEC5);
+
+  /// Behind a bottom sheet: ink at 40 % (mockup `rgba(12,13,16,.4)`).
+  static const scrim = Color(0x660C0D10);
+
+  // Form-cue marker: never an error or a grade (principle 1). Kept from B3.
   static const cueMarker = Color(0xFFF5A524); // fills
   static const onCueMarker = Color(0xFF0D0D0F);
-  static const cueMarkerLine = Color(0xFFD97706); // dashed outlines, charts
+
+  /// Dashed outlines and charts. On white only (3:1 there, 2.9:1 on [row]).
+  static const cueMarkerLine = Color(0xFFD97706);
   static const cueMarkerText = Color(0xFFB45309); // text on white
 
-  // Live camera screen and privacy cover (M11).
+  // Live camera screen and privacy cover (M11). Kept from B3.
   static const camera = Color(0xFF121212);
   static const onCamera = Color(0xFFFFFFFF);
   static const onCameraMuted = Color(0xFFA1A1AA);
@@ -60,9 +99,10 @@ abstract final class B3 {
   /// by colour alone (developer's decision for V1).
   static const overlayReached = overlayLine;
 
-  /// Saving or loading failures only, never the user's form. Near-black:
-  /// an error is told apart by its icon and wording, not by a hue, so the
-  /// app has no red anywhere (developer's decision for V1).
+  /// Saving or loading failures only, never the user's form. Near-black
+  /// (B3's value, a neutral grey-black): an error is told apart by its icon
+  /// and wording, not by a hue, so the app has no red anywhere (developer's
+  /// decision for V1).
   static const error = Color(0xFF18181B);
   static const onError = Color(0xFFFFFFFF);
 }
@@ -71,7 +111,7 @@ abstract final class B3 {
 /// build-flag recording mode (D10). Never used by normal-build screens. The
 /// skeleton side colours stay on the dev screens so mirroring can still be
 /// checked there (raising the left arm must move an orange limb); the live
-/// coaching skeleton is B3's white and teal (M11 PR 2).
+/// coaching skeleton is white and teal (M11 PR 2).
 abstract final class DevColors {
   static const skeletonLeft = Color(0xFFFF9800);
   static const skeletonRight = Color(0xFF40C4FF);
@@ -94,11 +134,12 @@ abstract final class DevColors {
 
 /// Font families bundled under `assets/fonts/` (SIL Open Font License).
 abstract final class Fonts {
-  /// All text.
+  /// Screens, labels and numbers (with tabular figures).
   static const inter = 'Inter';
 
-  /// The big numbers only: live rep count, summary ring.
-  static const spaceGrotesk = 'Space Grotesk';
+  /// Exercise and routine names, and notes (D54). A variable font: styles
+  /// set its weight and optical size axes.
+  static const newsreader = 'Newsreader';
 }
 
 /// 4 pt grid.
@@ -113,21 +154,45 @@ abstract final class Spacing {
   static const screen = 20.0;
 }
 
+/// Corner radii (D54). Buttons and chips are fully round ([StadiumBorder]).
 abstract final class Radii {
-  static const tile = 18.0;
-  static const card = 24.0;
+  /// Figure tiles inside a row.
+  static const tile = 12.0;
+
+  /// Grey list rows.
+  static const row = 16.0;
+
+  /// Cards and grey panels.
+  static const card = 20.0;
+
+  /// Bottom sheets' top corners, the demonstration frame and dialogs.
   static const large = 28.0;
 }
 
 abstract final class Strokes {
   static const outline = 1.0;
 
+  /// Icon stroke in the mockups (1.5 px at 18 px). Material Icons are
+  /// filled glyphs; this is the weight to use with a stroked icon set.
+  static const icon = 1.5;
+
+  /// Dashed outline of a rep with a form cue.
+  static const cueDash = 1.5;
+
   static const overlay = 5.0;
   static const overlayReached = 8.0;
 }
 
 abstract final class Sizes {
-  static const primaryButtonHeight = 56.0;
+  /// Main and secondary buttons (mockups: 52).
+  static const primaryButtonHeight = 52.0;
+
+  /// Icons in rows, buttons and the tab bar (D54).
+  static const icon = 18.0;
+
+  /// Floating tab bar height and its gap from the screen edges.
+  static const tabBarHeight = 64.0;
+  static const tabBarInset = 24.0;
 
   /// 44 pt for iOS, 48 for Android (NF-12): the larger of the two.
   static const minTapTarget = 48.0;
@@ -160,46 +225,77 @@ const _graphic = 3.0;
 /// carry meaning. Add a pair here when a widget puts a new combination on
 /// screen.
 const contrastPairs = <ContrastPair>[
-  ContrastPair('ink/ground', B3.ink, B3.ground, _text),
-  ContrastPair('ink/surface', B3.ink, B3.surface, _text),
-  ContrastPair('ink/surfaceMuted', B3.ink, B3.surfaceMuted, _text),
-  ContrastPair('inkMuted/surface', B3.inkMuted, B3.surface, _text),
-  ContrastPair('inkMuted/ground', B3.inkMuted, B3.ground, _text),
-  ContrastPair('inkSecondary/surface', B3.inkSecondary, B3.surface, _text),
-  ContrastPair('inkSecondary/ground', B3.inkSecondary, B3.ground, _text),
-  ContrastPair('onPrimary/primary', B3.onPrimary, B3.primary, _text),
-  ContrastPair('primary/ground (text buttons)', B3.primary, B3.ground, _text),
-  ContrastPair('primary/surface (text buttons)', B3.primary, B3.surface, _text),
+  // Text on every ground (NF-14).
+  ContrastPair('ink/page', D54.ink, D54.page, _text),
+  ContrastPair('ink/detailPage', D54.ink, D54.detailPage, _text),
+  ContrastPair('ink/row', D54.ink, D54.row, _text),
+  ContrastPair('ink/accentTint', D54.ink, D54.accentTint, _text),
+  ContrastPair('secondary/page', D54.secondary, D54.page, _text),
+  ContrastPair('secondary/detailPage', D54.secondary, D54.detailPage, _text),
+  ContrastPair('secondary/row', D54.secondary, D54.row, _text),
+  ContrastPair('secondary/accentTint', D54.secondary, D54.accentTint, _text),
+  // Muted text is used on the page ground only.
+  ContrastPair('muted/page', D54.muted, D54.page, _text),
+  ContrastPair('onAccent/accent', D54.onAccent, D54.accent, _text),
+  // Blue labels: the Change and New chips, today in the week strip.
+  ContrastPair('accent/page', D54.accent, D54.page, _text),
+  ContrastPair('accent/accentTint', D54.accent, D54.accentTint, _text),
+  ContrastPair('accent/surface', D54.accent, D54.surface, _text),
+  ContrastPair('onAction/action', D54.onAction, D54.action, _text),
+  ContrastPair('onTabBar/tabBar', D54.onTabBar, D54.tabBar, _text),
+  ContrastPair('onCueMarker/cueMarker', D54.onCueMarker, D54.cueMarker, _text),
+  ContrastPair('cueMarkerText/page', D54.cueMarkerText, D54.page, _text),
+  ContrastPair('cueMarkerText/row', D54.cueMarkerText, D54.row, _text),
   ContrastPair(
-    'onChoiceSelected/choiceSelected',
-    B3.onChoiceSelected,
-    B3.choiceSelected,
+    'cueMarkerText/detailPage',
+    D54.cueMarkerText,
+    D54.detailPage,
     _text,
   ),
-  ContrastPair('onCueMarker/cueMarker', B3.onCueMarker, B3.cueMarker, _text),
-  ContrastPair('cueMarkerText/surface', B3.cueMarkerText, B3.surface, _text),
-  ContrastPair('cueMarkerText/ground', B3.cueMarkerText, B3.ground, _text),
-  ContrastPair('onCamera/camera', B3.onCamera, B3.camera, _text),
-  ContrastPair('onCameraMuted/camera', B3.onCameraMuted, B3.camera, _text),
+  ContrastPair('onCamera/camera', D54.onCamera, D54.camera, _text),
+  ContrastPair('onCameraMuted/camera', D54.onCameraMuted, D54.camera, _text),
   // Privacy toggle on (M11): camera-colour label on the teal fill.
-  ContrastPair('camera/overlayLine', B3.camera, B3.overlayLine, _text),
-  ContrastPair('onError/error', B3.onError, B3.error, _text),
-  ContrastPair('error/ground', B3.error, B3.ground, _text),
-  ContrastPair('error/surface', B3.error, B3.surface, _text),
-  // Graphics that carry meaning.
-  ContrastPair('cueMarkerLine/surface', B3.cueMarkerLine, B3.surface, _graphic),
-  ContrastPair('primary/surface (rings)', B3.primary, B3.surface, _graphic),
-  ContrastPair('overlayLine/camera', B3.overlayLine, B3.camera, _graphic),
-  // Live skeleton (M11 PR 2): white bones; FC-4 joint ring in amber.
-  ContrastPair('onCamera/camera (skeleton)', B3.onCamera, B3.camera, _graphic),
+  ContrastPair('camera/overlayLine', D54.camera, D54.overlayLine, _text),
+  ContrastPair('onError/error', D54.onError, D54.error, _text),
+  ContrastPair('error/page', D54.error, D54.page, _text),
+  ContrastPair('error/detailPage', D54.error, D54.detailPage, _text),
+  // Graphics that carry meaning (3:1).
+  ContrastPair('accent/page (progress, reps)', D54.accent, D54.page, _graphic),
+  ContrastPair('accent/row (progress, reps)', D54.accent, D54.row, _graphic),
+  ContrastPair('cueMarkerLine/page', D54.cueMarkerLine, D54.page, _graphic),
+  // Not on grey rows: #D97706 on #F3F4F6 is 2.9:1. Dashed cue outlines sit
+  // on white (a white inset on a grey panel, as History's mockup draws).
+  ContrastPair('figure/accentTint', D54.figure, D54.accentTint, _graphic),
+  ContrastPair('figure/surface', D54.figure, D54.surface, _graphic),
   ContrastPair(
-    'cueMarker/camera (FC-4 ring)',
-    B3.cueMarker,
-    B3.camera,
+    'accent/tabBar (selected tab)',
+    D54.accent,
+    D54.tabBar,
     _graphic,
   ),
-  ContrastPair('outlineStrong/surface', B3.outlineStrong, B3.surface, _graphic),
-  ContrastPair('outlineStrong/ground', B3.outlineStrong, B3.ground, _graphic),
+  ContrastPair('overlayLine/camera', D54.overlayLine, D54.camera, _graphic),
+  // Live skeleton (M11 PR 2): white bones; FC-4 joint ring in amber.
+  ContrastPair(
+    'onCamera/camera (skeleton)',
+    D54.onCamera,
+    D54.camera,
+    _graphic,
+  ),
+  ContrastPair(
+    'cueMarker/camera (FC-4 ring)',
+    D54.cueMarker,
+    D54.camera,
+    _graphic,
+  ),
+  // Borders of tappable controls.
+  ContrastPair('controlLine/page', D54.controlLine, D54.page, _graphic),
+  ContrastPair(
+    'controlLine/detailPage',
+    D54.controlLine,
+    D54.detailPage,
+    _graphic,
+  ),
+  ContrastPair('controlLine/row', D54.controlLine, D54.row, _graphic),
   // Dev-only screens, text on their banners.
   ContrastPair(
     'dev onWarning/warning',
@@ -225,23 +321,23 @@ const contrastPairs = <ContrastPair>[
     DevColors.recordingIdleStrong,
     _text,
   ),
-  ContrastPair('dev onCamera/panel', B3.onCamera, DevColors.panel, _text),
+  ContrastPair('dev onCamera/panel', D54.onCamera, DevColors.panel, _text),
   ContrastPair(
     'dev onCamera/panelDark',
-    B3.onCamera,
+    D54.onCamera,
     DevColors.panelDark,
     _text,
   ),
   ContrastPair(
     'dev recordingOk/camera',
     DevColors.recordingOk,
-    B3.camera,
+    D54.camera,
     _text,
   ),
   ContrastPair(
     'dev recordingIdle/camera',
     DevColors.recordingIdle,
-    B3.camera,
+    D54.camera,
     _text,
   ),
 ];

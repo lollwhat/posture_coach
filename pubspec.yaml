@@ -77,9 +77,10 @@ flutter:
     - assets/programme/
     - assets/recording_scripts/
 
-  # Bundled fonts (visual design spec, D45): SIL Open Font License 1.1, the
-  # licence texts are next to them. Bundled, never fetched: no network use
-  # (NF-4).
+  # Bundled fonts (visual design spec v2, D54): SIL Open Font License 1.1,
+  # the licence texts are next to them. Bundled, never fetched: no network
+  # use (NF-4). Newsreader is Google Fonts' variable font (weight and
+  # optical size axes); the theme sets both axes on every serif style.
   fonts:
     - family: Inter
       fonts:
@@ -88,9 +89,9 @@ flutter:
           weight: 500
         - asset: assets/fonts/Inter-SemiBold.ttf
           weight: 600
-    - family: Space Grotesk
+    - family: Newsreader
       fonts:
-        - asset: assets/fonts/SpaceGrotesk-Regular.ttf
+        - asset: assets/fonts/Newsreader-Variable.ttf
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

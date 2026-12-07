@@ -10,6 +10,7 @@ import '../features/recording/timing_log_file.dart';
 import 'build_flags.dart';
 import 'routes.dart';
 import 'theme/app_theme.dart';
+import 'widgets/widget_gallery.dart';
 
 /// Whether the developer screens exist in this build: debug builds, and
 /// builds made with the recording flag (which run in profile mode, D10).
@@ -39,8 +40,8 @@ class DevToolsButton extends ConsumerWidget {
   }
 }
 
-/// Developer screens: the Increment 1 pose spike and, in recording builds,
-/// fixture recording.
+/// Developer screens: the Increment 1 pose spike, the U1 widget gallery and,
+/// in recording builds, fixture recording.
 class DevHomeScreen extends StatelessWidget {
   const DevHomeScreen({super.key});
 
@@ -60,6 +61,15 @@ class DevHomeScreen extends StatelessWidget {
                 ),
               ),
               child: const Text('Pose spike'),
+            ),
+            FilledButton(
+              key: const ValueKey('dev_widget_gallery'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const WidgetGalleryScreen(),
+                ),
+              ),
+              child: const Text('Widget gallery'),
             ),
             // Compile-time constant: absent from normal builds (D10, NF-4).
             if (kRecordingMode)

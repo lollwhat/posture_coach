@@ -15,7 +15,7 @@ Future<void> _pump(WidgetTester tester, Widget child) => tester.pumpWidget(
   MaterialApp(
     theme: buildAppTheme(),
     home: Scaffold(
-      backgroundColor: CoachColors.b3.camera,
+      backgroundColor: CoachColors.d54.camera,
       body: Padding(padding: const EdgeInsets.all(12), child: child),
     ),
   ),
@@ -241,7 +241,7 @@ void main() {
     testWidgets('muted while not counting', (tester) async {
       await _pump(tester, RepCounterView.reps(count: 0, active: false));
       final style = tester.widget<Text>(find.text('0')).style!;
-      expect(style.color, CoachColors.b3.onCameraMuted);
+      expect(style.color, CoachColors.d54.onCameraMuted);
     });
   });
 

@@ -26,6 +26,10 @@ import '../pose/pose_frame.dart';
 /// - `frames`: each has `timeUs`, microseconds from the first frame (the
 ///   first is 0, then strictly increasing), and `points`, x and y per
 ///   landmark as `[x, y]`, rounded to 0.1 px. No z and no likelihood.
+/// - `figureFrame` (optional): the 0-based index of the frame drawn as the
+///   exercise's still pose figure (U1, D54). When absent, the figure uses
+///   the default frame ([figureFrameIndex]). Older files without it stay
+///   valid version 1 files.
 ///
 /// Landmark positions only, never image pixels (NF-4).
 final class DemonstrationClip {
@@ -38,6 +42,7 @@ final class DemonstrationClip {
     required this.sourceRep,
     required this.minLikelihood,
     required List<DemonstrationFrame> frames,
+    this.figureFrame,
   }) : frames = List.unmodifiable(frames) {
     _validate();
   }
@@ -124,6 +129,13 @@ final class DemonstrationClip {
         ),
       },
       frames: frames,
+      figureFrame: switch (json['figureFrame']) {
+        null => null,
+        final int v => v,
+        _ => throw const FormatException(
+          'DemonstrationClip: "figureFrame" must be an int',
+        ),
+      },
     );
   }
 
@@ -147,6 +159,10 @@ final class DemonstrationClip {
   /// Frames in time order. Unmodifiable; never empty.
   final List<DemonstrationFrame> frames;
 
+  /// Index into [frames] of the still pose figure, or `null` for the
+  /// default frame (see `figureFrameIndex`).
+  final int? figureFrame;
+
   /// Time of the last frame, i.e. the length of one loop.
   Duration get duration => frames.last.time;
 
@@ -162,8 +178,9 @@ final class DemonstrationClip {
       ..writeln(
         '  "source": ${jsonEncode({'fixture': sourceFixture, 'rep': sourceRep})},',
       )
-      ..writeln('  "minLikelihood": ${jsonEncode(minLikelihood)},')
-      ..write('  "frames": [');
+      ..writeln('  "minLikelihood": ${jsonEncode(minLikelihood)},');
+    if (figureFrame case final f?) b.writeln('  "figureFrame": $f,');
+    b.write('  "frames": [');
     for (final (i, f) in frames.indexed) {
       b
         ..write(i == 0 ? '\n' : ',\n')
@@ -183,6 +200,7 @@ final class DemonstrationClip {
     'imageHeight': imageHeight,
     'source': {'fixture': sourceFixture, 'rep': sourceRep},
     'minLikelihood': minLikelihood,
+    'figureFrame': ?figureFrame,
     'frames': [for (final f in frames) f.toJson()],
   };
 
@@ -209,6 +227,12 @@ final class DemonstrationClip {
     }
     if (frames.isEmpty) {
       throw const FormatException('DemonstrationClip: no frames');
+    }
+    if (figureFrame case final f? when f < 0 || f >= frames.length) {
+      throw FormatException(
+        'DemonstrationClip: figureFrame must be a frame index from 0 to '
+        '${frames.length - 1}, was $f',
+      );
     }
     if (frames.first.time != Duration.zero) {
       throw FormatException(

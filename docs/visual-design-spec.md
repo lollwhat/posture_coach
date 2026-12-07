@@ -2,7 +2,7 @@
 
 Draft, 4 Dec 2026. The implementation spec (`docs/implementation-spec-v0.4.md`) has no screen section of its own: what each screen shows and does is in the "Do" list of the module that builds it (M8: disclaimer, home, exercise screen; M9: coaching run, rest, set summary; M10: History; M11: privacy mode, target overlay, upside-down prompt; M12: demonstration player). This spec covers how the app looks: the theme, the shared components and the visual rules every screen follows. Without it, M8 to M12 would each style their own screens and drift apart.
 
-**Status.** Direction chosen 4 Dec: **B3 · Day Session, cleaner** (light mode, D45). The mockups of all directions are on the design canvas "Posture Coach visual design directions" (claude.ai artifact, private to the developer); B3 is the reference for V1 and M8 to M12. Section 2 keeps the other directions for the record.
+**Status.** **B3 is replaced by visual design v2 (D54, mockups approved 7 Dec, built in sprint module U1): see section 8.** Sections 2 to 6 are kept for the record and for the principles; where they disagree with section 8, section 8 wins. Earlier status: direction chosen 4 Dec: **B3 · Day Session, cleaner** (light mode, D45). The mockups of all directions are on the design canvas "Posture Coach visual design directions" (claude.ai artifact, private to the developer); B3 is the reference for V1 and M8 to M12. Section 2 keeps the other directions for the record.
 
 ---
 
@@ -72,6 +72,8 @@ If B3 is chosen, the dark theme (B2) can follow later as an option that follows 
 **Chosen: B3 (D45, developer's decision, 4 Dec).** Light mode only for now; B2 stays on the canvas as a possible dark theme later (section 7).
 
 ## 3. Design tokens
+
+**Replaced by section 8 (D54).** The B3 values below are no longer in the code.
 
 Tokens live in one Dart file and nowhere else; widgets read them through `Theme.of(context)` and a `ThemeExtension`, never as literal colours.
 
@@ -210,3 +212,46 @@ What each screen module takes from this spec, on top of its own "Do" list:
 - ~~App name~~ Decided: Formly (D48, 7 Dec). The icon is still open.
 - Whether V1 includes the live and summary widgets or leaves them to M9.
 - ~~Requirement ID for the visual design~~ Decided: NF-14 in `docs/requirements.md` (D46, 5 Dec).
+
+## 8. Visual design v2 (D54, sprint module U1)
+
+Approved by the developer on 7 Dec 2026; mockups in [`design/v0.5-mockups/`](design/v0.5-mockups/index.html) (`Style.html` for the tokens). Replaces B3 (D45). Monochrome with one blue accent; the live coaching screen stays dark (camera, skeleton and recording colours unchanged). Principles 1 to 7 (section 1) still apply: amber marks a rep with a form cue by shape as well as colour, there is no red or green for form (NF-6, NF-8), and every text pair reaches 4.5:1 (NF-14).
+
+**Tokens** (`lib/app/theme/tokens.dart`, class `D54`; checked by `test/app/theme/contrast_test.dart`):
+
+| Role | Value | Notes |
+| --- | --- | --- |
+| Page | `#FFFFFF` | Tab pages, summaries, sheets |
+| Detail page | `#F4F5F7` | The exercise screen, with white cards |
+| Row | `#F3F4F6` | Borderless grey rows, secondary button |
+| Ink, main action, tab bar | `#0C0D10` | Black main button |
+| Secondary text | `#5B616B` | 4.5:1 or more on every ground |
+| Muted text | `#6E747D` | On the white page only (below 4.5:1 on the grey row and detail page) |
+| Line | `#D5D8DD` | Decorative: chevron circles, sheet handle |
+| Dividers | `#EDEEF0` in white cards, `#E3E5E8` on grey panels | |
+| Control border | `#868B94` | Stepper buttons and outlined buttons. The mockups draw `#C9CDD3` and `#D5D8DD` (about 1.5:1); darkened to reach 3:1 on every ground (WCAG 1.4.11), developer's decision 8 Dec |
+| Accent | `#2B59D6`, white text on it | Progress, selection, today, reps without a form cue |
+| Accent tint | `#EAF0FD` | Behind the one large figure on a screen, the hero panel |
+| Unselected tab label | `#9CA1A9` on the tab bar | |
+| Figure, far limb | `#0C0D10`, `#B9BEC5` | The far limb is decorative |
+| Form cue | `#F5A524` fill, `#D97706` dashed line, `#B45309` text | Kept from B3. The dashed line reaches 3:1 on white only (2.9:1 on the grey row), so rep rows and bars sit on white; on a grey panel use a white inset, as the History mockup does |
+| Error | `#18181B` | Near-black, never red; told apart by icon and wording |
+| Scrim | ink at 40 % | Behind a sheet |
+
+**Shape.** Rows 16, cards 20, figure tiles 12, sheets 28 at the top; buttons and chips fully round. Icons 18 pt (Material icons are filled glyphs; the mockups' 1.5 px stroke is noted as `Strokes.icon` for a stroked set). Main and secondary buttons 52 pt tall; tap targets 48 pt.
+
+**Type.** Inter (400, 500, 600) for screens, labels and numbers, with tabular figures on every style. Newsreader (Google Fonts' variable font, OFL) for exercise and routine names and notes, through the `SerifText` theme extension: 36, 32, 26, 24, 17, 15 and a 16 pt note; each style sets the weight axis and the optical-size axis to its font size, as a browser's automatic optical sizing does. Space Grotesk is removed; the big live numbers use Inter. `labelMedium` stays 13 (mockups 14) so the live screen's large-text layout is unchanged.
+
+**Shared widgets** (`lib/app/widgets/`):
+- `PrimaryButton` (black) and `SecondaryButton` (grey, or `outlined` white with a control border); both take an optional icon.
+- `FigureListRow`: grey row, white figure tile, serif name, one or two secondary lines, a chevron circle; one button for screen readers.
+- `SegmentedToggle`: grey track, the selected segment white with a tick and a heavier label; each half of the 48 pt track is its tap area.
+- `ValueStepper`: label, − value +, limits and step from the caller (D52's limits); a button at a limit is disabled and greyed; one adjustable value for screen readers.
+- `AppSheet` and `showAppSheet`: handle, serif title with a quiet action (Reset), the body, a black main button; the whole sheet scrolls when it does not fit. `DividedRows` for the rows inside.
+- `RepMarkerPill` / `RepRowView` (blue pill or dashed amber outline, with the rep number) and `RepBar` (the summaries' bar: a solid blue part and a dashed amber part by share).
+- `FloatingTabBar`: black pill 64 pt tall, inset 24; the selected tab is a blue pill with a white 600-weight label, the others 400-weight grey; it grows with large text.
+- `PoseFigure`: below.
+- A widget gallery on the developer screen (dev tools only) shows all of these, the type and the colours, for the on-device check.
+
+**Pose figures.** Drawn from one frame of an exercise's demonstration clip, not hand-drawn: ink limbs with round ends, the head as a filled circle (centred between the ears, radius 0.3 of the torso length), shoulders, spine and hips, and the far limbs of a side view in grey (the side away from the phone at setup; a front view is all ink). Fitted to its square with one scale for both axes and an 8 % margin; mirrored like the front camera's preview. The frame is the clip's optional `figureFrame` (0-based index, demonstration clip format version 1), or by default the frame where the rep driver is furthest from its top level (`figureFrameIndex` in `coach_core`); a hold or an unmeasurable clip falls back to the middle frame. A frame missing any of the nose, shoulders, elbows, wrists, hips, knees or ankles draws nothing (an empty box of the same size). A display choice only, not a threshold.
+

@@ -1,11 +1,13 @@
 import '../coaching/json_read.dart';
 import '../rules/content_status.dart';
 
-/// How much of an exercise one set holds: reps, or a timed hold. How many
-/// sets the user does comes from the exercise's set level (D30), not from
-/// here.
+/// An exercise's default dose (D52): sets, and how much one set holds
+/// (reps, or a timed hold). The user can change it within the dose limits.
 final class Dosage {
-  Dosage({this.reps, this.holdSeconds, this.perSide = false}) {
+  Dosage({this.sets = 1, this.reps, this.holdSeconds, this.perSide = false}) {
+    if (sets <= 0) {
+      throw const FormatException('Dosage: sets must be above zero');
+    }
     if ((reps == null) == (holdSeconds == null)) {
       throw const FormatException(
         'Dosage: give either "reps" or "holdSeconds"',
@@ -19,6 +21,7 @@ final class Dosage {
   }
 
   factory Dosage.fromJson(Map<String, Object?> json) => Dosage(
+    sets: readOptionalInt(json, 'sets', 'Dosage') ?? 1,
     reps: readOptionalInt(json, 'reps', 'Dosage'),
     holdSeconds: readOptionalInt(json, 'holdSeconds', 'Dosage'),
     perSide: switch (json['perSide']) {
@@ -27,6 +30,9 @@ final class Dosage {
       _ => throw const FormatException('Dosage: "perSide" must be true/false'),
     },
   );
+
+  /// Default sets; 1 when the file gives none.
+  final int sets;
 
   /// Reps per set; null for a hold.
   final int? reps;

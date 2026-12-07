@@ -48,14 +48,17 @@ void main() {
       expect(e.feelRating, isNull);
     });
 
-    test('takes 1 to maxSets sets', () {
+    test('takes 1 to DoseLimits.maxSets sets (D52)', () {
       expect(_entry(sets: [_set()]).sets, hasLength(1));
       expect(_entry(sets: [_set(), _set()]).sets, hasLength(2));
+      expect(
+        _entry(sets: List.generate(DoseLimits.maxSets, (_) => _set())).sets,
+        hasLength(5),
+      );
       expect(() => _entry(sets: []), throwsArgumentError);
       expect(
-        () => _entry(
-          sets: List.generate(SetProgression.maxSets + 1, (_) => _set()),
-        ),
+        () =>
+            _entry(sets: List.generate(DoseLimits.maxSets + 1, (_) => _set())),
         throwsArgumentError,
       );
     });

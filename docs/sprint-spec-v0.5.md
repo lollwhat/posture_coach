@@ -287,7 +287,7 @@ Paste this, with the module ID:
 **From R1 and U1 (8 Dec, PRs #62, #63).**
 - Every `RoutineRun` opens at `ChangeOver(0)`. For a single exercise the runner sends `StartStep` at once, so no change-over shows (RO-1, requirements section 4).
 - `SkipStep` is allowed at a change-over, and while exercising only before any set is stored. The machine cannot see stored sets: the runner must enforce this, with a test.
-- `EndEarly(entryId)` while exercising makes the step partly done; at a change-over the step is not reached. Open for the developer: should `EndEarly` with an entry id at a change-over throw instead of being ignored?
+- `EndEarly(entryId)` while exercising makes the step partly done; at a change-over the step is not reached. `EndEarly` with an entry id at a change-over (or a paused change-over) must **throw a `StateError`**, not be ignored (developer's decision, 8 Dec): it can only come from a runner bug, so it should fail loudly in tests. Change `routine_run.dart` and its tests (shown failing on a planted bug) as part of R3.
 - Rep rows and rep bars sit on white (or a white inset on a grey panel): the amber dashed line is 3:1 on white but 2.9:1 on the grey row. `labelMedium` stays 13 pt (the live screen's large-text test). Widget APIs: `docs/visual-design-spec.md` section 8.
 
 **Do.**

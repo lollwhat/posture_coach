@@ -2,6 +2,7 @@ import '../coaching/coaching_session.dart';
 import '../coaching/json_read.dart';
 import '../coaching/live_coach.dart';
 import '../coaching/measurement.dart';
+import '../routines/dose.dart';
 import '../rules/set_progression.dart';
 
 /// The side of a per-side exercise that the camera does not coach (D29):
@@ -209,12 +210,12 @@ final class CompletedSet {
 }
 
 /// One exercise as the user did it from its exercise screen: one History
-/// entry with 1 to [SetProgression.maxSets] sets (D40, D43(e)).
+/// entry with 1 to [DoseLimits.maxSets] sets (D40, D43(e), D52).
 ///
 /// Holds no landmarks or frames (NF-4).
 final class ExerciseEntry {
   /// Throws [ArgumentError] if [id] is negative, [sets] has fewer than 1 or
-  /// more than [SetProgression.maxSets] sets or a set of another exercise,
+  /// more than [DoseLimits.maxSets] sets or a set of another exercise,
   /// or [finishedAt] is before [startedAt].
   ExerciseEntry({
     this.id = 0,
@@ -229,11 +230,11 @@ final class ExerciseEntry {
     if (exerciseId.isEmpty) {
       throw ArgumentError.value(exerciseId, 'exerciseId', 'must not be empty');
     }
-    if (this.sets.isEmpty || this.sets.length > SetProgression.maxSets) {
+    if (this.sets.isEmpty || this.sets.length > DoseLimits.maxSets) {
       throw ArgumentError.value(
         sets.length,
         'sets',
-        'must have 1 to ${SetProgression.maxSets} sets',
+        'must have 1 to ${DoseLimits.maxSets} sets',
       );
     }
     for (final s in this.sets) {

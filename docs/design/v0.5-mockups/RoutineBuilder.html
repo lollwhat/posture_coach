@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Routine builder</title>
+</head>
+<body style="margin:0">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap">
+<style>
+body{margin:0}
+.i{width:18px;height:18px;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.k{stroke:#0C0D10;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;fill:none}.kh{fill:#0C0D10}.kb{stroke:#B9BEC5;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.sf{font-family:Newsreader,Georgia,serif;font-weight:400}
+.tn{font-variant-numeric:tabular-nums}
+.it{background:#F3F4F6;border-radius:16px}
+.st{display:flex;align-items:center;gap:8px;min-height:64px;padding:0 4px 0 0}
+.gr{width:36px;height:44px;border:none;background:none;color:#8A9099;display:flex;align-items:center;justify-content:center}
+.tl{width:44px;height:44px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ib{width:44px;height:44px;border:none;background:none;color:#5B616B;display:flex;align-items:center;justify-content:center}
+.nm{margin:0;font-size:17px}.ds{margin:2px 0 0;font-size:13px;color:#5B616B}
+.lab{margin:28px 0 12px;font-size:13px;color:#5B616B;display:flex;align-items:center;gap:8px}
+.sb{width:40px;height:40px;border-radius:20px;border:1px solid #C9CDD3;background:#fff;color:#0C0D10;display:flex;align-items:center;justify-content:center}
+.num{font-size:17px;min-width:56px;text-align:center;font-variant-numeric:tabular-nums}
+.sr{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:4px 0}
+</style>
+
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#fff;font-family:Inter,system-ui,sans-serif;color:#0C0D10;box-sizing:border-box;padding:48px 20px 0">
+<div style="display:grid;grid-template-columns:80px 1fr 80px;align-items:center;height:44px">
+<a href="Main.html" style="color:#5B616B;font-size:15px;text-decoration:none;height:44px;display:flex;align-items:center">Cancel</a>
+<span style="font-size:15px;font-weight:500;text-align:center">New routine</span><span></span>
+</div>
+
+<label for="rname" style="display:block;margin-top:24px;font-size:13px;color:#5B616B">Name</label>
+<input id="rname" class="sf" value="Physio plan, morning" style="margin-top:4px;width:100%;box-sizing:border-box;height:48px;border:none;border-bottom:1px solid #8A9099;padding:0;font-size:24px;color:#0C0D10;background:transparent;border-radius:0">
+
+<p class="lab" style="justify-content:space-between"><span>Facing the phone</span><span class="tn" style="color:#6E747D">4 exercises · 7 sets</span></p>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div class="it st"><button class="gr" aria-label="Reorder wall slide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><span class="tl"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle class="kh" cx="50" cy="17" r="7"/><path class="k" d="M50 28 L50 58 M38 30 L62 30 M44 58 L56 58 M38 30 L27 34 L28 18 M62 30 L73 34 L72 18 M44 58 L43 77 L42 95 M56 58 L57 77 L58 95"/></svg></span><div style="flex:1;min-width:0;margin-left:4px"><p class="sf nm">Wall slide</p><p class="ds tn">2 × 12 · 45 s rest</p></div><button class="ib" aria-label="Change wall slide dose"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+<div class="it st"><button class="gr" aria-label="Reorder arm raise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><span class="tl"><svg width="34" height="34" viewBox="0 -4 100 104" aria-hidden="true"><circle class="kh" cx="50" cy="17" r="7"/><path class="k" d="M50 28 L50 58 M38 30 L62 30 M44 58 L56 58 M38 30 L31 17 L25 4 M62 30 L69 17 L75 4 M44 58 L43 77 L42 95 M56 58 L57 77 L58 95"/></svg></span><div style="flex:1;min-width:0;margin-left:4px"><p class="sf nm">Arm raise, W to V</p><p class="ds tn">2 × 10 · 30 s rest</p></div><button class="ib" aria-label="Change arm raise dose"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+</div>
+
+<p class="lab"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:#2B59D6"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></svg>Then turn side-on</p>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div class="it st"><button class="gr" aria-label="Reorder squat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><span class="tl"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle class="kh" cx="60" cy="28" r="8"/><path class="k" d="M54 39 L38 62 M54 41 L78 47 M38 62 L62 66 L56 90 M54 92 L68 92"/></svg></span><div style="flex:1;min-width:0;margin-left:4px"><p class="sf nm">Squat</p><p class="ds tn">2 × 10 · 30 s rest</p></div><button class="ib" aria-label="Change squat dose"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+<div class="it st"><button class="gr" aria-label="Reorder split squat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg></button><span class="tl"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle class="kh" cx="50" cy="22" r="7"/><path class="kb" d="M50 58 L40 82 L26 80"/><path class="k" d="M50 32 L50 58 M50 34 L54 54 M50 58 L68 60 L68 86 M66 88 L78 88"/></svg></span><div style="flex:1;min-width:0;margin-left:4px"><p class="sf nm">Split squat</p><p class="ds tn">1 × 10 each leg · 30 s rest</p></div><button class="ib" aria-label="Change split squat dose"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+<a href="Exercises.html" style="display:flex;align-items:center;gap:12px;height:64px;padding:0 12px;border:1px dashed #2B59D6;border-radius:16px;color:#2B59D6;text-decoration:none;font-size:15px;font-weight:500"><span class="tl" style="background:#EAF0FD"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></span>Add exercise</a>
+</div>
+
+<div style="position:absolute;left:0;right:0;bottom:0;padding:12px 20px 32px;background:#fff">
+<p style="margin:0 0 12px;text-align:center;font-size:13px;color:#5B616B">Tap an exercise to change its sets, reps and rest</p>
+<a href="Main.html" style="height:52px;border-radius:26px;background:#0C0D10;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:500;text-decoration:none">Save routine</a>
+</div>
+</div>
+</body>
+</html>

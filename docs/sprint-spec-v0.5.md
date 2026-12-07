@@ -1,24 +1,33 @@
-# Sprint spec: v0.5 final sprint (D49, D50, D51)
+# Sprint spec: v0.5 final sprint, routines (D49–D54)
 
-Written 7 Dec 2026. The final sprint runs until **13 Dec 2026**; submission is **16 Dec 2026** (D49). This spec turns the sprint scope agreed with the developer on 7 Dec into modules that sessions can build one at a time, in the style of `docs/implementation-spec-v0.4.md`. It adds three things to Formly:
+Written 7 Dec 2026, replacing the earlier v0.5 spec of the same day (levels, REHAB24-6, new exercises; in the git history at `6e07994`). The developer dropped that direction after starting it. The final sprint runs until **13 Dec 2026**; submission is **16 Dec 2026** (D49).
 
-1. **Levels** in place of the 1-set start and 2-set offer (D51).
-2. **External data**: the REHAB24-6 dataset (10 adults, labelled reps) run through MediaPipe Pose offline, to test the existing cues on other people, to measure angle accuracy (O1), and to build new exercises without the developer recording them (D50).
-3. **New exercises** tuned and tested on that dataset: squat, arm raise from a W to a V, standing hip abduction, incline push-up with hands on a table.
+**The new direction (agreed with the developer, 7 Dec).** Formly is for **people who already know which exercises they need to do**: a plan from a physiotherapist, a coach or themselves. The app keeps a library of exercises it can coach with the phone's camera. Each exercise can be used three ways:
 
-The developer's supervisor approved using REHAB24-6 (developer, 7 Dec).
+1. **Single exercise.** Pick one exercise and be coached on it.
+2. **Custom routine.** Build a routine from library exercises, set each one's dose, and be coached through it.
+3. **Preset routine.** Start one of 2–3 ready-made routines.
 
-**Order.** Modules are listed by what must come before what (the "Needs" column), then by priority. A module starts only when everything in its Needs is merged (or, for setup and gates, done and recorded). Modules in the same row can run at the same time in separate sessions, each in its own worktree.
+Under the hood everything is a routine: a single exercise is a one-step routine, and one runner coaches all three. The library grows with new exercises, tuned and held-out tested on the REHAB24-6 dataset and the developer's own iPhone takes. The UI is redone in the style the developer approved on the design canvas (D54, mockups in [`design/v0.5-mockups/`](design/v0.5-mockups/index.html)).
+
+**Three lanes.**
+- **Routines** (R modules): routine model, storage, runner, builder, presets, Home and History.
+- **UI** (U modules): theme, shared widgets, tab bar, restyled screens. They run partly in parallel with the routines lane: the theme and untouched screens can be done alongside it, while Home, History and the exercise screen are built by the routines lane using the UI lane's widgets.
+- **Data and exercises** (D and E modules): REHAB24-6 setup, evaluation, then one new exercise per PR, squat first.
+
+**Order.** A module starts only when everything in its Needs is merged (or, for setup and gates, done and recorded). Modules in the same row can run at the same time in separate sessions, each in its own worktree. There are no dates per module (D35); the only fixed dates are 13 and 16 Dec.
 
 **Priority.**
-- **P0** must ship: without it the sprint has failed. Never cut.
+- **P0** must ship. Never cut.
 - **P1** should ship.
 - **P2** could ship.
 - **P3** stretch: first to cut.
 
-**Cut order** if 13 Dec gets close: S14 → S13 → S12 → the weekly count in S4 → S11. S0, S1, S2, S3, S4 (levels), S5, S6, S7, S8 and S16 are never cut (evaluation is never cut, section 11.2 of `requirements.md`).
+**Cut order** if 13 Dec gets close (agreed with the developer): E4 → E3 → E2 (the last new exercises first) → R5 (History toggle) → R7 (reorder before start) → R6 (second side coached on camera) → U3. Never cut: R0–R4, U1, U2, D1, D3, D5–D8 and C1. Evaluation is never cut (`requirements.md` 11.2).
 
-**If anything here disagrees with the code, stop and ask the developer.** The spec was written from a read of the code at `f3ad72e`.
+**Scope warning.** This is more work than the dropped spec, in six days. The cut order is there to be used; cutting early is better than merging half-built modules on 13 Dec.
+
+**If anything here disagrees with the code, stop and ask the developer.** The spec was written from a read of the code at `6e07994`.
 
 ## Tracking
 
@@ -26,126 +35,477 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 
 | Row | ID | Module | Needs | Pri | Lane | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | S0 | Decisions and pre-registration | – | P0 | docs | ⬜ |
-| 0 | S1 | Dataset and Python environment (dev machine only) | – | P0 | data | ⬜ |
-| 1 | S2 | Levels in `coach_core` | S0 (D51) | P0 | levels | ⬜ |
-| 1 | S3 | Dataset converter | S0, S1 | P0 | data | ⬜ |
-| 1 | S9 | App support for more exercises and the dataset credit | S0 | P1 | app | ⬜ |
-| 2 | S4 | Levels in storage and the app | S2 | P0 | levels | ⬜ |
-| 2 | S5 | `evaluate.dart` for dataset labels | S3 | P0 | data | ⬜ |
-| 3 | S6 | Domain-gap check (gate for S10–S13) | S3, S5 | P0 | data | ⬜ |
-| 3 | S8 | O1 angle accuracy against motion capture | S3 | P0 | data | ⬜ |
-| 4 | S7 | Existing cues and rep levels tested on REHAB24-6 | S5, S6 | P0 | data | ⬜ |
-| 4 | S10 | New exercise: squat | S2, S5, S6 (go), S9 | P1 | exercises | ⬜ |
-| 5 | S11 | New exercise: arm raise from a W to a V | S10 | P1 | exercises | ⬜ |
-| 6 | S12 | New exercise: standing hip abduction | S11 (and S9 part 4 if both sides are coached) | P2 | exercises | ⬜ |
-| 7 | S13 | New exercise: incline push-up, hands on a table | S12 | P3 | exercises | ⬜ |
-| any | S14 | Tempo cue and minimum rep duration | S0 (its own decision) | P3 | core | ⬜ |
-| any | S15 | UI refactor | to be specced after the UI discussion | – | app | ⬜ |
-| last | S16 | Close-out: docs, iPhone smoke check, freeze on 13 Dec | everything shipped | P0 | all | ⬜ |
+| 0 | R0 | Decisions, requirements, `CLAUDE.md` and pre-registration | – | P0 | docs | ⬜ |
+| 0 | D1 | Dataset and Python environment (dev machine only) | – | P0 | data | 🟡 Zenodo record metadata only |
+| 1 | R1 | Routine model and run rules in `coach_core` | R0 | P0 | routines | ⬜ |
+| 1 | U1 | Theme v2, fonts, shared widgets, pose figures | R0 (D54) | P0 | UI | ⬜ |
+| 1 | D3 | Dataset converter | R0, D1 | P0 | data | ⬜ |
+| 2 | R2 | Routine storage (schema 9) | R1 | P0 | routines | ⬜ |
+| 2 | U2 | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1 | P0 | UI | ⬜ |
+| 2 | D5 | `evaluate.dart` for dataset labels | D3 | P0 | data | ⬜ |
+| 3 | R3 | Routine runner, change-over, pause, routine summary | R1, R2, U1 | P0 | routines | ⬜ |
+| 3 | D6 | Domain-gap check (gate for E1–E4 on dataset data) | D3, D5 | P0 | data | ⬜ |
+| 3 | D8 | O1 angle accuracy against motion capture | D3 | P0 | data | ⬜ |
+| 4 | R4 | Home, routine builder and presets | R2, R3, U2 | P0 | routines | ⬜ |
+| 4 | D7 | Existing cues and rep levels tested on REHAB24-6 | D5, D6 | P0 | data | ⬜ |
+| 4 | E1 | New exercise: squat | R0, D5, D6 | P1 | exercises | ⬜ |
+| 4 | U3 | Restyle the remaining screens | U2 | P2 | UI | ⬜ |
+| 5 | R5 | History: Routines and Exercises views | R2, R3, U1 | P1 | routines | ⬜ |
+| 5 | R6 | Second side of a per-side exercise coached on camera | R3 | P1 | routines | ⬜ |
+| 5 | R7 | Reorder before start | R4 | P1 | routines | ⬜ |
+| 5 | E2 | New exercise: arm raise from a W to a V | E1 | P1 | exercises | ⬜ |
+| 6 | E3 | New exercise: push-up, front view | E2 | P2 | exercises | ⬜ |
+| 7 | E4 | New exercise: standing hip abduction | E3, R6 | P2 | exercises | ⬜ |
+| last | C1 | Close-out: docs, iPhone routine run, freeze on 13 Dec | everything shipped | P0 | all | ⬜ |
 
-**Lanes** (one session per lane, each in its own worktree; two sessions never edit the same files):
-- **levels:** S2 → S4.
-- **data:** S1 → S3 → S5 → S6, S8 → S7. Most of this lane is offline analysis plus `packages/coach_core/tool/`.
-- **app:** S9, then S15 when specced.
-- **exercises:** S10 → S11 → S12 → S13, one exercise per PR, after the S6 gate says go. S10 to S13 run one after another because they all edit `assets/programme/` and the home catalogue.
+**Lanes** (one session per lane, each in its own worktree; two sessions never edit the same files at the same time):
+- **routines:** R1 → R2 → R3 → R4 → R5, R6, R7. R5, R6 and R7 touch different files and can run in parallel sessions once R4 is merged; R6 can start after R3.
+- **UI:** U1 → U2 → U3. U1 runs alongside R1 and R2. Screens the routines lane builds (Home, builder, change-over, routine summary, History) are not restyled by the UI lane; the routines lane builds them with U1's widgets.
+- **data:** D1 → D3 → D5 → D6, D8 → D7. Mostly offline analysis plus `packages/coach_core/tool/`.
+- **exercises:** E1 → E2 → E3 → E4, one exercise per PR, one after another, because they all edit `assets/programme/`, the presets and the home catalogue.
+
+**Who owns which files** (to keep parallel sessions apart):
+
+| Area | Owner |
+| --- | --- |
+| `lib/app/theme/`, `lib/app/widgets/`, `assets/fonts/`, font entries in `pubspec.yaml` | U1 |
+| `lib/app/router.dart`, the tab bar shell, `lib/features/exercise/`, the Exercises tab | U2 (R4 adds its routes after U2 merges) |
+| `packages/coach_core/lib/routines/`, `ExerciseEntry` set limit | R1 |
+| `lib/platform/storage/`, `lib/features/history/*repository*`, `user_data_store.dart` | R2 |
+| `lib/features/coaching/`, `lib/features/routines/run*` | R3, then R6 |
+| `lib/features/home/`, `lib/features/routines/builder*`, `assets/routines/` | R4, then R7 |
+| `lib/features/history/` screens | R5 |
+| `lib/features/onboarding/`, `lib/features/about/` | U3 (the first E module adds the REHAB24-6 credit to About; not at the same time as U3) |
+| `assets/exercises/`, `assets/demos/`, `assets/programme/`, new exercises' preset slots | E modules |
 
 ## How to hand a module to a session
 
 Paste this, with the module ID:
 
-> Read `CLAUDE.md`, then `docs/sprint-spec-v0.5.md` sections "Rules for every module" and "Module Sx". Implement Module Sx only. Ask me before deciding anything the module leaves open.
+> Read `CLAUDE.md`, then `docs/sprint-spec-v0.5.md` sections "Rules for every module" and "Module X". Implement Module X only. Ask me before deciding anything the module leaves open.
 
 ## Rules for every module
 
-- Everything in "Rules for every module" of `docs/implementation-spec-v0.4.md` still applies: `CLAUDE.md` workflow (branch → implement → tests → pre-commit hook → `fyp-reviewer` → commit → PR), `Verified:` line, business logic in `coach_core`, no test edited to pass, every new guard or test shown failing on a planted bug, no new package dependency in the app, NF-4, copy guard, device-only behaviour checked by the developer, `docs/progress.md` updated on merge.
+- Everything in "Rules for every module" of `docs/implementation-spec-v0.4.md` still applies:
+  - the `CLAUDE.md` workflow (branch → implement → tests → pre-commit hook → `fyp-reviewer` → commit → PR) and the `Verified:` line;
+  - business logic in `coach_core`; no test edited to pass; every new guard or test shown failing on a planted bug;
+  - no new package dependency in the app; NF-4; the copy guard;
+  - device-only behaviour checked by the developer; `docs/progress.md` updated on merge.
+- **Screens follow the mockups** in `docs/design/v0.5-mockups/` (D54), at 390 × 844 points. Only list pages scroll: Exercises, History, and Home's My routines list. Every other screen fits without scrolling on a 390 × 844 phone at the default text size. At larger text sizes and on a 375 × 667 phone it may scroll; it must never clip or overflow.
+- **The mockups' data and figures are placeholders.** Exercise names, doses and "Last time" lines come from the catalogue and History. Figures are drawn from the demonstration clips (U1), not the hand-drawn paths in the mockups.
+- **Doses come from the user, within limits (D52).** Form cues, clean reps and camera results never change a dose, a routine or anything shown as progress (NF-6). No XP, badges, streaks or scores.
 - **Dataset handling (D50).** The repository is public.
   - Dataset files (videos, joints, `Segmentation.csv`) and every landmark file derived from them stay in `~/Desktop/fyp-external-data/rehab24-6/`, outside the repository. Never commit them.
   - Commit only: scripts, summary numbers and tables, exercise files, and one demonstration clip per new exercise (a few seconds of stick-figure landmarks, credited in About).
   - Never put dataset video frames or anything that shows a face in the repository or the report. Use plotted landmarks or the app's skeleton instead.
   - Cite Černek, Sedmidubský, Budíková, *REHAB24-6: Physical Therapy Dataset for Analyzing Pose Estimation Methods*, SISAP 2024 (doi 10.1007/978-3-031-75823-2_2; data doi 10.5281/zenodo.13305826), CC BY-NC 4.0, wherever its data is used.
-- **MediaPipe is dev tooling.** It runs only in the offline Python script, never in the app. ML Kit stays the app's only ML component (`CLAUDE.md`). No Python step joins CI or the pre-commit hook.
-- **Held-out discipline (D26, D50).** Nothing is tuned on held-out subjects. Thresholds and rep levels are written into the exercise file and committed before any held-out subject is run, as with the developer's own takes (`docs/evaluation/analysis-tool.md`).
-- **Levels never depend on form (D51, NF-6).** Only the user's own rating and whether the dose was done move a level. No XP, badges, streaks or scores (visual design principle 3).
+- **MediaPipe is dev tooling.** It runs only in the offline Python script, never in the app. ML Kit stays the app's only ML component. No Python step joins CI or the pre-commit hook.
+- **Held-out discipline (D26, D50).** Nothing is tuned on held-out subjects or held-out takes. Thresholds and rep levels are written into the exercise file and committed before any held-out data is run (`docs/evaluation/analysis-tool.md`).
 
 ---
 
-## S0 Decisions and pre-registration
+## R0 Decisions, requirements, `CLAUDE.md` and pre-registration
 
 **Priority.** P0. **Needs.** Nothing. **Lane.** docs (straight to `main`, docs-only).
 
-**Why.** D50 and D51 change hard rules and agreed decisions, so they are recorded before code depends on them. The pre-registration fixes the subject split, the candidate measurements and the pass criteria before any held-out data is analysed (the same discipline as D26, D31 and D33).
+**Why.** D50–D54 change agreed decisions, the target user and hard rules, so they are recorded before code depends on them. The pre-registration fixes the data split and pass criteria before any held-out data is looked at (as D26, D31 and D33 did).
 
 **Do.**
-1. Add to the decision log in `docs/requirements.md` section 0:
-   - **D50: REHAB24-6 as a data source.** (a) Held-out test data for the existing cues and rep levels (all 10 subjects held out, since those were tuned on the developer). (b) Tuning and held-out data for new exercises, split by subject as the pre-registration says. (c) Landmarks come from MediaPipe Pose run offline on the dataset videos; mocap joints are used only as the O1 reference. (d) Labels are correct or incorrect per rep, so a cue's "positive" reps are the incorrect ones and its catch rate is a lower bound (some incorrect reps have a different mistake); its false-cue rate on correct reps is reported as it is. (e) The developer spot-checks about 10 flagged reps per exercise against the video. (f) Dataset files and derived landmark streams never enter the repository. Amends D21 and D26 (thresholds from the developer only) and D43(i) (demonstrations from the developer's own rep) for the new exercises; amends D26's two-exercise list.
-   - **D51: levels.** Replaces D30's 1-set start and 2-set offer and amends RE-6. Each exercise has a ladder of doses (sets × reps) from `docs/content/dosage-research.md`. A level-up is offered after two finished runs in a row at the current level, each with the full dose done and rated About right or Too easy (ACSM "2-for-2"); a step down is offered after two finished runs in a row rated Too hard. The user accepts or declines. Home shows how many days this week had a finished run, next to ACSM's 2–3 days a week. No XP, badges, streaks or scores; form cues never affect a level.
-2. Change the hard rule in `CLAUDE.md` ("No invented clinical thresholds") so a cited public dataset (D50) is an allowed source, and update its "Open decisions" lines on the final exercise list and thresholds. **Developer approval** of the exact wording before it is committed.
-3. Write `docs/evaluation/rehab24-6-plan.md`, committed before S6 looks at anything but metadata:
-   - **Subject split.** Proposed: tuning = 5 subjects, held-out = 5 subjects, chosen from `Segmentation.csv` metadata only (person id, exercise, camera orientation, leg, lighting), so that each exercise has enough reps in the needed camera view in both halves. Reading the metadata is allowed; reading landmarks or computing anything per rep is not.
-   - **Exclusions,** fixed now: recordings with `mocap_erroneous` (for S8 only), an extra person in the camera used, or no camera with the needed view.
-   - **Candidate measurements** per new exercise (table in S10–S13); at most two per exercise, chosen before data.
-   - **Pass criteria** for shipping a new exercise and for shipping its cue (developer's numbers; see "Ask").
-   - **S6 gate rule** (developer's numbers; see S6).
-4. Add rows 3a and D50/D51 references to `docs/progress.md`.
+1. **Decision log** (`docs/requirements.md` section 0). Add these, worded as below unless the developer changes them:
+   - **D50: REHAB24-6 and the developer's takes as data for new exercises.**
+     - (a) Held-out test data for the existing cues and rep levels: all 10 subjects are held out, since those cues were tuned on the developer.
+     - (b) Tuning and held-out data for new exercises, split by subject as the pre-registration says, together with the developer's own iPhone takes recorded in recording mode (D10).
+     - (c) Landmarks come from MediaPipe Pose run offline on the dataset videos. Mocap joints are used only as the O1 reference.
+     - (d) Labels are correct or incorrect per rep, so a cue's "positive" reps are the incorrect ones. Its catch rate is a lower bound, because some incorrect reps have a different mistake. Its false-cue rate on correct reps is reported as it is.
+     - (e) The developer spot-checks about 10 flagged reps per exercise against the video.
+     - (f) Dataset files and derived landmark streams never enter the repository.
+     - Amends D21 and D26 (thresholds from the developer only) and D43(i) (demonstrations from the developer's own rep) for the new exercises. The supervisor approved using REHAB24-6 (developer, 7 Dec).
+   - **D51: Formly is for people with a plan; everything is a routine.**
+     - **Target user:** an adult who already knows which exercises to do, from a physiotherapist, a coach or their own plan, and wants the app to coach their form. The app does not choose exercises for anyone.
+     - **Library:** coached exercises only, filterable by body part. There are no uncoached or self-paced items, apart from the split squat's right leg (D29, D53).
+     - **Three ways to use it:** a single exercise, a custom routine (built from library exercises, each with its own dose), or a preset routine (2–3, drafted by Claude and approved by the developer).
+     - **One runner:** a single exercise is run as a one-step routine.
+     - **During a run** the user can skip an exercise, end the routine early, and pause (a pause button, or leaving the app). Closing the app ends the run as unfinished. The order can be changed before starting.
+     - **Change-over:** a screen between exercises shows what is next, the rest countdown and, when the camera view changes, how to turn.
+     - **History** has two views with a toggle: routine runs, and exercises.
+     - **Navigation:** a bottom tab bar (Home, Exercises, History).
+     - Supersedes D40 and D43(b) (home by body part, the user picks one exercise at a time) and the target user in section 3. Trade-off for the report: the app now serves people who already have a plan, not people looking for what to do; this follows D47 (no recommendation). **The supervisor is told about the change of target user.**
+   - **D52: the user sets the dose; levels and the set offer are dropped.**
+     - **Dose:** each exercise in a routine has a dose set by the user: sets; reps per set, or hold time for a hold; and rest between sets. Defaults come from the catalogue.
+     - **Limits:** sets 1–5, reps 1–30, hold 5–60 s, rest 0–180 s in 15 s steps. These are input limits to stop mistakes, not clinical advice. They sit within the ranges in `docs/content/dosage-research.md` (ACSM 2009: 8–15 reps, 1–3 sets for novices). The developer approves the numbers.
+     - **Rest between exercises** in a routine is the next exercise's rest time.
+     - **Dropped:** D30's 1-set start and 2-set offer, RE-6, and the dropped spec's levels (old D51). The "How did that feel?" question is removed from the set summary, since nothing uses it any more; ratings already stored stay readable.
+     - **Kept:** the per-exercise stop note (D30).
+   - **D53: exercise scope.**
+     - New exercises are added if they can be coached from one camera view at 2–2.5 m with ML Kit landmarks, including floor exercises (for example a push-up from the front, using shoulder drop as the rep driver and a left–right shoulder-height difference for leaning). Equipment-based exercises stay out of scope.
+     - **Order:** squat first, then exercises from REHAB24-6 and other common coachable exercises as time allows (arm raise from a W to a V, push-up, standing hip abduction).
+     - Each new exercise is tuned and held-out tested (D50) before it ships.
+     - **Per-side exercises** are coached on camera on both sides, except the split squat's right leg, which stays self-paced (D29) until its coachability test passes (D43(k), M13).
+     - Amends D26 (two exercises only) and the out-of-scope line on floor exercises.
+   - **D54: visual design v2** (replaces D45's B3).
+     - **Palette:** monochrome (white pages, soft grey rows, near-black ink), with one blue accent (#2B59D6) for progress, selection and today, and a pale blue tint (#EAF0FD) behind the main figure and the Home routine card. Main buttons are black.
+     - **Type:** Inter for the interface; Newsreader (OFL) for exercise and routine names, notes and the safety text. Space Grotesk is dropped.
+     - **Layout:** a floating black tab bar; borderless grey rounded rows; stick figures drawn from the demonstration clips; phone-size screens where only lists scroll.
+     - **Kept from before:** amber still marks a rep with a form cue, by shape as well as colour; there is no red or green for form (NF-6, NF-8); the live coaching screen stays dark. NF-14 still applies (contrast at least 4.5:1, one theme).
+     - Mockups approved by the developer on 7 Dec (`docs/design/v0.5-mockups/`). Style reference: the Dribbble shot "Nutrition App UI – DailyMe", style only.
+2. **Requirements** (`docs/requirements.md`):
+   - Section 3: the new target user (D51).
+   - Section 4: a new flow diagram (tab bar → single exercise or routine → change-over → live coaching → set summary → routine summary → History).
+   - Section 2: the out-of-scope line on floor exercises (D53).
+   - HO-1 and HO-2: rewrite for the tab bar, the Exercises tab and the exercise screen with its dose.
+   - RE-6: mark it replaced by D52.
+   - Add a new section 5.1b, **Routines (RO)**, with this table:
+
+| ID | Requirement | Pri | Acceptance criterion |
+| --- | --- | --- | --- |
+| RO-1 | Any library exercise can be started on its own with a dose the user sets (D51, D52) | M | Start on the exercise screen coaches that exercise at the dose shown; the dose stays within the D52 limits |
+| RO-2 | The user can create, rename, edit and delete routines: add library exercises, set each one's dose, remove them and change their order | M | A saved routine reopens with the same exercises, order and doses; deleting it removes it and keeps its past runs in History |
+| RO-3 | 2–3 preset routines ship with the app as data (RE-3) and can be started like a custom routine | M | Each preset lists only exercises that ship; one with a missing exercise is not shown |
+| RO-4 | A routine run coaches each exercise in order at its dose, with a change-over screen between exercises (what is next, rest countdown, how to turn when the camera view changes); the user can skip an exercise, end the run early and pause; leaving the app pauses; closing the app ends the run as unfinished | M | Each case is reached in a widget test and on the iPhone; the run is stored with each exercise marked done, partly done or skipped |
+| RO-5 | A routine summary shows exercises done out of the total, sets and reps, the reps without a form cue per exercise, and the stop note | M | Counts match the stored run; no grade or score (NF-6) |
+| RO-6 | History shows routine runs and exercises, with a toggle between the two views | S | Both views show the same stored runs; "Delete all my data" empties both |
+| RO-7 | The order of a routine can be changed just before it starts | S | A changed order is used for that run and can be saved to the routine |
+
+3. **Objectives** (section 10).
+   - **O1:** the method becomes "against motion capture on REHAB24-6" (D8).
+   - **O3:** add "held-out dataset subjects and held-out takes" for new exercises (D50).
+   - **O4:** the UAT task list becomes: read the disclaimer, start a single exercise, build a routine and run it, run a preset, find the run in History. *Ask:* UAT is assumed to run after the 13 Dec freeze (stage 5); confirm with the developer.
+4. **Plan** (section 11.1 and `docs/progress.md`): row 3a points to this spec and D50–D54.
+5. **`CLAUDE.md`.** Proposed changes; the **developer approves the exact wording** before it is committed.
+   - *Project:* the flow line becomes "disclaimer with safety advice → tab bar (Home, Exercises, History) → a single exercise, a custom routine or a preset routine, each run as a routine → live on-device pose coaching → set summary → routine summary → History (routine runs and exercises)". The user picks the exercises and sets the dose; the app never chooses for them (D51, D52).
+   - *Hard rule "No invented clinical thresholds":* add "or a cited public dataset tuned and held-out tested (D50)".
+   - *Out of scope:* "equipment-based or heavily occluded floor exercises" becomes "equipment-based exercises, and any exercise that cannot be coached from one camera view (D53)".
+   - *Architecture:* add `lib/routines/` to `coach_core` and `routines/` to `lib/features/`.
+   - *Open decisions:* replace the "Final exercise list" and "Product flow" lines with D51–D53, and note the visual design is D54.
+   - Unchanged: no diagnosis or grading; safety advice always shown; on-device only; rule-based only.
+6. **Pre-registration** `docs/evaluation/rehab24-6-plan.md`, committed before D6 looks at anything but metadata:
+   - **Subject split.** Proposed: tuning = 5 subjects, held-out = 5. They are chosen from `Segmentation.csv` metadata only (person id, exercise, camera orientation, leg, lighting), so that each exercise has enough reps in the needed camera view in both halves. Reading the metadata is allowed; reading landmarks or computing anything per rep is not.
+   - **Developer's takes:** for each new exercise, tuning takes and held-out takes are named before recording, as in the 28 Nov protocol.
+   - **Exclusions,** fixed now: recordings with `mocap_erroneous` (for D8 only), an extra person in the camera used, or no camera with the needed view.
+   - **Candidate measurements:** at most two per new exercise (the table in E1–E4), fixed before data.
+   - **Pass criteria** for shipping a new exercise and for shipping its cue (the developer's numbers; see "Ask").
+   - **D6 gate rule** (the developer's numbers).
 
 **Ask, do not decide.**
-- The pass criteria. For example: an exercise ships if its rep levels count every held-out recording within ±1 rep on at least 8 of 10 recordings; its cue ships if it fires on at most 10% of held-out correct reps. The developer picks the numbers.
-- Standing hip abduction: coach both legs from the front (needs S9 part 4) or coach the left and self-report the right (D29 pattern).
-- The exact ladder for each exercise (S2 proposes them from `dosage-research.md`).
+- **Dose limits** in D52.
+- **Pass criteria.** For example: an exercise ships if its rep levels count every held-out recording within ±1 rep on at least 8 of 10 recordings, and its cue ships if it fires on at most 10% of held-out correct reps.
+- **UAT timing.**
+- **The `CLAUDE.md` wording.**
 
-**Done when.** D50, D51 and the pre-registration are on `main`; `CLAUDE.md` changed with the developer's approval.
+**Done when.** D50–D54, the requirement changes and the pre-registration are on `main`, and `CLAUDE.md` is changed with the developer's approval.
 
 ---
 
-## S1 Dataset and Python environment
+## R1 Routine model and run rules in `coach_core`
+
+**Priority.** P0. **Needs.** R0. **Lane.** routines.
+
+**Read first.**
+- `packages/coach_core/lib/content/exercise_catalogue.dart` (`Dosage`, `CatalogueExercise`)
+- `packages/coach_core/lib/rules/set_progression.dart` (`FeelRating`, `SetProgression.maxSets` = 2)
+- `packages/coach_core/lib/history/history_records.dart` (`CompletedSet`, `ExerciseEntry`, `SelfReportedSide`)
+- `CameraView` (used by `demonstration_clip.dart`) and `cameraView` in `assets/exercises/*.json`
+- `assets/programme/exercise_catalogue.json` and their tests
+
+**Do.**
+1. **`lib/routines/dose.dart`.**
+   - `Dose` holds sets, reps or hold seconds (never both), and rest seconds. It is built from the catalogue default.
+   - `DoseLimits` holds the D52 numbers in one place. Building a dose outside them throws `ArgumentError`. Steppers in the app use `DoseLimits` to grey out − and +.
+2. **`lib/routines/routine.dart`.**
+   - `Routine`: an id (0 until stored), a name (1–40 characters, trimmed), a preset flag, and an ordered list of `RoutineStep`.
+   - `RoutineStep`: an exercise id and a `Dose`.
+   - A routine has 1–12 steps. The same exercise may appear twice.
+   - `Routine.single(exercise, dose)` makes the one-step routine for a single exercise.
+3. **View changes.** `viewChanges(routine, viewOf)` returns the step indexes where the camera view differs from the step before. The builder uses it for its "Then turn side-on" dividers, and the runner for its turn card.
+4. **`lib/routines/presets.dart`.** Parses `assets/routines/presets.json` (id, name, steps with exercise id and dose). Exercises are checked against the catalogue and the home content gate. A preset with an unknown or gated exercise is left out, not shown broken. The content is written in R4.
+5. **`lib/routines/routine_run.dart`.** A pure state machine for one run:
+   - **States:** `changeOver(step)`, `exercising(step)`, `paused(previous)`, `finished`, `endedEarly`.
+   - **Events:** start step, step done (with its `ExerciseEntry` id), skip step, pause, resume, end early.
+   - **Outcome per step:** done (every set reached its target), partly done (stopped or ended during the step), skipped, or not reached.
+   - The first step opens with a change-over too, so its setup and turn card show.
+   - Pure: no timers. The app drives time.
+6. **Set limit.** `ExerciseEntry` and the coaching run accept up to `DoseLimits.maxSets` sets instead of `SetProgression.maxSets` (2). `SetProgression` and `setsToOffer`/`answerOffer` stay until R3 removes their last use in the app; say so in the PR.
+
+**Do not.** Use form cues or reps in any rule. Add XP, streaks or scores.
+
+**Tests.**
+- Unit tests:
+  - dose limits at each edge, both sides;
+  - routine validation (name, step count, duplicates allowed);
+  - `viewChanges`;
+  - preset parsing, including unknown and gated exercises;
+  - every state-machine transition, and every event that should be ignored in a state.
+- A property test: over seeded random event sequences the run always ends in `finished` or `endedEarly`, every step has exactly one outcome, and skipped steps have no entry. Show it failing on a planted bug.
+
+**Done when.** `dart test` passes.
+
+---
+
+## R2 Routine storage (schema 9)
+
+**Priority.** P0. **Needs.** R1. **Lane.** routines.
+
+**Read first.**
+- `lib/platform/storage/sqlite_user_data_store.dart` (schema 8, `migrations`)
+- `lib/features/history/exercise_history_repository.dart`, `user_data_store.dart`, `delete_all_data.dart`
+- the contract tests for both stores
+
+**Do.**
+1. **Schema 9 migration** (append only; never edit an earlier entry):
+   - `routines` (id, name, created, updated);
+   - `routine_steps` (routine id, position, exercise id, sets, reps or hold seconds, rest seconds);
+   - `routine_runs` (id, routine id nullable, preset id nullable, routine name at the time, started, finished nullable, ended early flag);
+   - `run_steps` (run id, position, exercise id, the dose used, outcome, entry id nullable).
+   - `exercise_set_levels` is dropped (D52). Old entries stay as they are.
+2. **Interfaces.**
+   - `RoutineRepository`: list, get, save, rename, delete. Deleting a routine keeps its runs, which still show its name.
+   - `RoutineRunRepository`: start a run, record a step outcome, finish, end early, list runs with their steps and entries.
+   - Providers depend on the interfaces only (the NF-4 guard). The in-memory fake follows.
+3. **Unfinished runs.** On app start, a run with no finished time and no ended-early flag is closed as unfinished (it was closed mid-run, D51). Its current step becomes partly done.
+4. **Clean-up.** `setLevel`/`saveSetLevel` are removed from `ExerciseHistoryRepository` once nothing calls them (coordinate with R3). "Delete all my data" clears routines and runs too.
+
+**Tests.** Contract tests on both stores: save and reload a routine, delete, runs with every outcome, an unfinished run closed on start, migration from schema 8 with data kept, and delete-all leaving nothing. Each new test is shown failing on a planted bug.
+
+**Done when.** `flutter test` passes.
+
+---
+
+## R3 Routine runner, change-over, pause, routine summary
+
+**Priority.** P0. **Needs.** R1, R2, U1. **Lane.** routines.
+
+**Mockups.** `ChangeOver.html`, `RoutineSummary.html`.
+
+**Read first.**
+- `lib/features/coaching/coaching_run.dart` (`CoachingRunController`: set → summary → rest → next set)
+- `coaching_run_screen.dart`, `coaching_screen.dart`, `live_top_bar.dart`
+- `lib/app/router.dart` (`coachPattern`)
+- the D29 other-side flow (`otherSide`)
+
+**Do.**
+1. **`RoutineRunController`** (Riverpod) drives R1's state machine and chains one `CoachingRunController` per step at that step's dose. It stores each step through R2. A single exercise uses the same controller with a one-step routine.
+2. **Change-over screen** (between steps, and before the first one):
+   - "Exercise n of N", progress segments and an End routine button.
+   - "Up next" with the exercise name, its dose and its figure inside the rest ring. The ring counts down the next exercise's rest (D52); before the first step there is no countdown.
+   - The turn card when the camera view changes (from `viewChanges`, with the side that should face the phone), and one "Then …" line naming the exercise after it.
+   - Skip and Start now. When the countdown ends, setup for the next exercise opens (the existing camera-setup guidance).
+3. **Pause.**
+   - A pause button on the live coaching screen opens a pause sheet: Resume, Skip this exercise, End routine. The camera stops while paused.
+   - Leaving the app (lifecycle paused) does the same.
+   - Resuming re-runs setup before counting again.
+4. **End early and skip.** End routine asks for confirmation, then goes to the routine summary with the remaining steps not reached. Skip marks the step skipped and opens the next change-over.
+5. **Set summary.** Remove "How did that feel?" (D52); keep the rep row and the stop note. After the last set of a step, continue to the next change-over, or to the routine summary after the last step. For a single exercise, the final set summary is the end of the run (no routine summary).
+6. **Routine summary:**
+   - the routine name and finish date;
+   - exercises done out of the total, sets and reps;
+   - per exercise, a rep row of reps without and with a form cue, or "Skipped";
+   - the most frequent cue (count only);
+   - the stop note;
+   - Done, which goes back to Home.
+
+   No grade, score or praise (NF-6). Copy guard.
+7. **Remove D30's set offer** from the app (`set_offer.dart` and its uses), then `SetProgression`'s offer functions in `coach_core`.
+
+**Tests.**
+- Widget tests for:
+  - a two-step routine end to end with a fake pose stream;
+  - skip, end early, pause and resume;
+  - leaving the app;
+  - a view change showing the turn card;
+  - a one-step routine ending on the set summary;
+  - text scale 2 and 3;
+  - accessibility guidelines.
+- Each new test is shown failing on a planted bug.
+
+**Device check (developer).** Run a 3-exercise routine with a view change. Skip once, pause once, and leave the app and come back. Then close the app mid-run and reopen it: the run shows as unfinished in History once R5 lands, or in the stored data before that.
+
+**Done when.** `flutter analyze` and `flutter test` pass and the device check is done.
+
+---
+
+## R4 Home, routine builder and presets
+
+**Priority.** P0. **Needs.** R2, R3, U2. **Lane.** routines.
+
+**Mockups.** `Main.html`, `RoutineBuilder.html`, `DoseSheet.html`.
+
+**Do.**
+1. **Home tab.**
+   - **Title:** today's weekday, the date, and "n sessions this week" (finished runs this week). The About button sits in the top right.
+   - **Week strip:** Monday to Sunday. A day with a finished run is a blue circle; today has a blue ring. It is a count only, with no streak, and nothing is lost when a week is missed.
+   - **Routine card:** the most recently run routine, with "Last done …", its exercise count and total sets, a figure of its first exercise, and Start. With no runs yet it shows the first preset.
+   - **Presets:** a row of cards that scrolls sideways.
+   - **My routines:** a list with a "+ New" button.
+   - Everything fits above the tab bar on a 390 × 844 phone with two saved routines; with more, the list scrolls.
+2. **Routine builder** (new and edit).
+   - **Name:** a serif underlined field.
+   - **Steps:** grouped by camera view, with "Then turn side-on" (or "Then face the phone") dividers from `viewChanges`. Each row has a drag handle, a figure tile, the name and the dose.
+   - Tapping a row opens the **dose sheet** (shared with U2), which has Remove from routine.
+   - **Add exercise** opens the Exercises tab in pick mode.
+   - **Save routine.**
+   - Editing a preset saves a copy as the user's own routine.
+   - Deleting a routine needs a confirmation.
+3. **Presets content** (`assets/routines/presets.json`). Claude drafts, the developer approves in the PR. A first draft, using only exercises that exist when R4 lands; each E module adds its exercise where marked:
+   - **Upper body:** wall slide 2 × 10 · 30 s; arm raise W to V 2 × 10 · 30 s (E2); push-up 2 × 8 · 45 s (E3).
+   - **Lower body:** squat 2 × 10 · 45 s (E1); split squat 1 × 10 each leg · 30 s; standing hip abduction 1 × 10 each leg · 30 s (E4).
+   - **Full routine:** every shipped exercise, front-view ones first, then side-view ones, 1 set each.
+   - Doses are taken from `docs/content/dosage-research.md` and are within D52's limits. Each preset's `source` says so.
+4. **Starting a routine** from Home or the builder goes to R3's first change-over.
+
+**Tests.**
+- Widget tests: Home with no runs, one run and many routines; the week strip across a week boundary; build, save, edit and delete a routine; a preset copy; the dose sheet limits.
+- Preset parsing against the real asset.
+- Layout at 390 × 844 with no overflow; text scale 2 and 3; accessibility guidelines.
+
+**Device check (developer).** Build a routine from scratch, run it, and see Home update.
+
+**Done when.** `flutter analyze` and `flutter test` pass and the device check is done.
+
+---
+
+## R5 History: Routines and Exercises views
+
+**Priority.** P1 (cut 4th). **Needs.** R2, R3, U1. **Lane.** routines.
+
+**Mockup.** `History.html`.
+
+**Do.**
+1. A Routines / Exercises segmented toggle that remembers the last choice. The choice is a display setting only.
+2. **Routines view:** grouped by week ("This week", "Last week", then by date range). Each run is a row with the routine name, the date, and "n of N done", "ended early" or "unfinished". Expanding a run shows its steps with dose and a rep row, or "Skipped". A single exercise run shows as its exercise name.
+3. **Exercises view:** today's History by exercise (M10), restyled.
+4. A legend for the rep row. "Delete all my data" at the end of the list.
+
+**Tests.** Widget tests for both views, with the same data, every outcome and empty states. Accessibility guidelines.
+
+**Done when.** `flutter test` passes and the developer has seen it on the iPhone.
+
+---
+
+## R6 Second side of a per-side exercise coached on camera
+
+**Priority.** P1 (cut 6th). **Needs.** R3. **Lane.** routines.
+
+**Why.** D53: per-side exercises are coached on both sides on camera. The split squat's right leg stays self-paced (D29) until M13 passes; this module is for new per-side exercises (standing hip abduction, E4) and any later one.
+
+**Do.**
+1. A per-side exercise's JSON says which sides are coached (`"coachedSides": ["left", "right"]`, default `["left"]` with a self-paced right side, as the split squat has today).
+2. With both sides coached, a set coaches the left side, shows a short "Switch to your right side" change-over (with a turn card if the camera view needs it), then coaches the right side. Each side has its own rep row; the set counts as done when both sides reach their target.
+3. Rules that name a side use the side being coached. Mirroring stays in the adapter (`CLAUDE.md`).
+
+**Tests.** `coach_core` unit tests for the side switch; a widget test with a fake two-sided exercise defined only in test data; the split squat unchanged (regression).
+
+**Done when.** `dart test` and `flutter test` pass.
+
+---
+
+## R7 Reorder before start
+
+**Priority.** P1 (cut 5th). **Needs.** R4. **Lane.** routines.
+
+**Do.** Starting a routine from Home opens a short "Ready" screen: the list with drag handles and Start. A changed order is used for this run; a "Save this order" switch, off by default, writes it back to the routine (presets are never changed). If cut, Start goes straight to the first change-over and order is changed in the builder only.
+
+**Tests.** Widget tests for reorder, run order and saving or not saving the order.
+
+**Done when.** `flutter test` passes.
+
+---
+
+## U1 Theme v2, fonts, shared widgets, pose figures
+
+**Priority.** P0. **Needs.** R0 (D54). **Lane.** UI.
+
+**Mockups.** `Style.html` for tokens; every board for components.
+
+**Read first.** `lib/app/theme/tokens.dart` and the theme, the colour-literal guard and the contrast test, `docs/visual-design-spec.md`, `packages/coach_core/lib/demo/demonstration_clip.dart`, `lib/features/exercise/demonstration_player.dart`.
+
+**Do.**
+1. **Tokens.** Replace B3's colours with D54's:
+   - page #FFFFFF, detail page #F4F5F7, row #F3F4F6, ink #0C0D10, secondary #5B616B, muted #6E747D;
+   - lines #D5D8DD, dividers #EDEEF0 and #E3E5E8;
+   - accent #2B59D6 and its tint #EAF0FD;
+   - amber kept for form cues (`cueMarkerLine` #D97706).
+
+   The camera, skeleton and recording colours stay as they are. Radii: rows 16, cards 20, buttons fully round. Icons 18 px, stroke 1.5.
+2. **Fonts.** Bundle Newsreader (OFL, regular and medium, with its licence) next to Inter; remove Space Grotesk and its licence. Add a text theme with a serif style for names and notes. Tabular figures for numbers.
+3. **Shared widgets** in `lib/app/widgets/`:
+   - the black main button and the grey secondary button;
+   - the grey list row with a figure tile and a chevron;
+   - the segmented toggle with a tick;
+   - the stepper (− value +, limits greyed);
+   - the bottom sheet frame;
+   - the rep row (blue for reps without a form cue, amber dashed for reps with one);
+   - the floating tab bar (selected tab is a blue pill with a white label; never colour alone: label weight changes too).
+4. **Pose figure.** A widget that draws a stick figure from one frame of an exercise's demonstration clip: ink limbs, the far limb grey, the head as a filled circle, fitted to its box. Each exercise names its figure frame in its demonstration source (default: the frame where the rep driver is furthest from its top level). Used for list tiles, the routine card, the exercise screen and the change-over.
+5. **Update `docs/visual-design-spec.md`:** a v2 section with the D54 tokens; B3 marked replaced.
+
+**Tests.** The contrast test covers every new text and background pair (at least 4.5:1, NF-14). The colour-literal guard still passes. Widget tests for each shared widget (states, limits, semantics) and size checks without golden images. The pose figure draws from a test clip and returns an empty box for a clip with missing joints.
+
+**Done when.** `flutter test` passes; the developer has looked at a widget gallery screen (dev tools) on the iPhone for fonts and colours.
+
+---
+
+## U2 App shell: tab bar, Exercises tab, exercise screen with the dose sheet
+
+**Priority.** P0. **Needs.** U1. **Lane.** UI.
+
+**Mockups.** `Exercises.html`, `ExerciseDetail.html`, `DoseSheet.html`.
+
+**Do.**
+1. **Shell.** go_router `StatefulShellRoute` with three tabs: Home, Exercises and History. Each tab keeps its own stack. Until R4 and R5 land, Home and History show today's screens inside the shell. Coaching, the change-over and the summaries open full screen above the shell, with no tab bar.
+2. **Exercises tab.**
+   - Title and "Coached with your phone's camera".
+   - Body-part filter chips from `assets/programme/home.json` (All, then each body part; the selected chip is blue with a tick).
+   - A list of every library exercise: figure tile, name, default dose, camera view and the "Last time" line (HO-1 wording).
+   - **Pick mode** (for R4's Add exercise) returns the chosen id instead of opening the exercise screen.
+3. **Exercise screen.**
+   - Back and pause-demonstration buttons.
+   - A card with the name, the view and body part, and the demonstration in a tinted circle.
+   - Phone, Works and Watches for rows.
+   - The dose line with Change, which opens the dose sheet.
+   - "Setup and how it's coached", which opens the setup steps and learn note.
+   - The stop note, visible without a tap (HO-2).
+   - Add to routine (choose a routine or a new one) and Start (RO-1).
+
+   The dose set here is used for this run; the sheet's Reset goes back to the catalogue default.
+4. **Dose sheet** (shared with R4): sets, reps or hold, rest, with steppers at D52's limits, plus Done and Reset.
+
+**Tests.** Widget tests: tab switching that keeps each stack; filter chips; pick mode; the dose sheet limits; Start with a changed dose reaching coaching at that dose; the stop note visible; the layout at 390 × 844 with no overflow; text scale 2 and 3; accessibility guidelines. The architecture guards still pass.
+
+**Done when.** `flutter test` passes; the developer has used the tabs on the iPhone.
+
+---
+
+## U3 Restyle the remaining screens
+
+**Priority.** P2 (cut last). **Needs.** U2. **Lane.** UI.
+
+**Do.** Restyle the disclaimer, About (keeping the REHAB24-6 credit if an E module has added it), the camera-privacy note and the setup step to D54, using U1's widgets. The safety advice text is unchanged (`CLAUDE.md` hard rule). The live coaching screen keeps its dark look; only shared widgets it already uses change.
+
+**Tests.** Existing widget tests pass; accessibility guidelines; copy guard.
+
+**Done when.** `flutter test` passes and the developer has seen each screen on the iPhone.
+
+---
+
+## D1 Dataset and Python environment
 
 **Priority.** P0. **Needs.** Nothing. **Lane.** data. **Nothing in this module enters the repository.**
 
+**State on 7 Dec.** `~/Desktop/fyp-external-data/rehab24-6/record.json` (Zenodo record metadata) is there; nothing else is downloaded yet.
+
 **Do.**
-1. Download into `~/Desktop/fyp-external-data/rehab24-6/raw/` from Zenodo record 13305826 and check each file's MD5 against the record: `Segmentation.csv`, `Segmentation.txt`, `joints_names.txt`, `2d_joints.zip`, `3d_joints.zip`, `videos.zip` (about 3.9 GB in all). Not needed: `2d_markers.zip`, `3d_markers.zip`. (Approved by the developer, 7 Dec.)
+1. Download into `~/Desktop/fyp-external-data/rehab24-6/raw/` from Zenodo record 13305826 and check each file's MD5 against the record: `Segmentation.csv`, `Segmentation.txt`, `joints_names.txt`, `2d_joints.zip`, `3d_joints.zip` and `videos.zip` (about 3.9 GB in all). Not needed: `2d_markers.zip`, `3d_markers.zip`. (Approved by the developer, 7 Dec.)
 2. Unzip next to `raw/`. Write `~/Desktop/fyp-external-data/rehab24-6/README.txt` with the citation, the licence and "do not copy into the repository".
-3. Python environment `~/Desktop/fyp-external-data/venv` with `mediapipe` and `opencv-python-headless`; download the MediaPipe Pose Landmarker model (**full** model; record the file name and version). Record the versions in the README.
+3. Set up a Python environment in `~/Desktop/fyp-external-data/venv` with `mediapipe` and `opencv-python-headless`. Download the MediaPipe Pose Landmarker **full** model and record its file name and version, together with the package versions, in the README.
 4. Smoke run: one video through MediaPipe, 33 landmarks per frame.
 
-**Done when.** Every MD5 matches, the smoke run works, and the README lists versions. Record the result in `docs/progress.md` (no paths to data in the repo other than the folder name).
+**Done when.** Every MD5 matches, the smoke run works, and the README lists versions. Record the result in `docs/progress.md` (no paths to data other than the folder name).
 
 ---
 
-## S2 Levels in `coach_core`
+## D3 Dataset converter
 
-**Priority.** P0. **Needs.** S0 (D51). **Lane.** levels.
-
-**Why.** D51. The set offer stops at 2 sets; levels give a real, sourced progression that depends only on the user's rating and the dose done.
-
-**Read first.** `packages/coach_core/lib/rules/set_progression.dart` (`SetProgression`, `SetLevel`, `setsToOffer`, `answerOffer`), `packages/coach_core/lib/content/exercise_catalogue.dart` (`Dosage`, `CatalogueExercise`), `packages/coach_core/lib/history/history_records.dart` (`ExerciseEntry`), `assets/programme/exercise_catalogue.json`, `docs/content/dosage-research.md` sections 2–3 and the progression rows of its table, and their tests.
-
-**Do.**
-1. **Ladder data.** Each catalogue exercise gets `levels`: an ordered list of doses (`sets`, and `reps` or `holdSeconds`; `perSide` stays on the exercise), with a `source`. Level 1 is today's start (1 × 10, D30). Proposed ladders, to be checked against `dosage-research.md` and approved by the developer:
-   - Wall slide: 1 × 10 → 2 × 10 → 2 × 12 → 2 × 15 → 3 × 15 (reps first, then a third set; ACSM 2009, NCT registration in the research note).
-   - Split squat, per leg: 1 × 10 → 2 × 10 → 2 × 12 → 3 × 12. The research note's next step (slower lowering) needs a tempo measure; it is not a level unless S14 ships.
-   - New exercises get theirs in S10–S13.
-   Parsing rejects an empty ladder, a level with no reps and no hold, and a level that is not more volume than the one before it. Bump `catalogueVersion`.
-2. **Level rule** (replaces `setsToOffer`/`answerOffer`): a `LevelState` per exercise (current level index, and the entry the last offer was answered after). `levelOffer(state, ladder, entries)` returns an up offer, a down offer or none:
-   - **Up:** the last two finished entries of this exercise were both at the current level, both had the full dose done (every set reached its target reps; for a per-side exercise, the coached side), and both were rated About right or Too easy, and the current level is not the top.
-   - **Down:** the last two finished entries were both at the current level and both rated Too hard, and the level is not the bottom.
-   - Never offered twice after the same entry. Unrated or unfinished entries break the run of two.
-   - `answerLevelOffer` moves the level (accept) or keeps it (decline) and records the entry.
-3. `ExerciseEntry` records the level it was done at (nullable for entries from before schema 9).
-4. **Weekly count:** `daysThisWeek(entries, now)`: the number of distinct local days in the current Monday-to-Sunday week with at least one finished entry, any exercise.
-5. Keep `SetProgression` and its functions until S4 removes their last app use (as M3 did), or land S2 and S4 together; say which in the PR.
-
-**Do not.** Use form cues, clean reps or any camera result in the rule. Add XP, scores or streak logic.
-
-**Tests.** Unit tests for every branch of the rule (up, down, top, bottom, unrated, unfinished, mixed levels, other exercises' entries, answered once). A property test against a small reference model over seeded random histories, shown failing on a planted bug. Ladder parsing tests (each rejection). `daysThisWeek` across week and day boundaries.
-
-**Done when.** `dart test` passes; the ladders are approved by the developer in the PR.
-
----
-
-## S3 Dataset converter
-
-**Priority.** P0. **Needs.** S0 (split, exclusions), S1. **Lane.** data.
+**Priority.** P0. **Needs.** R0 (split, exclusions), D1. **Lane.** data.
 
 **Why.** Turn the dataset videos into the same landmark fixtures the app's tools already read, so `evaluate.dart`, `make_demo.dart` and the analysis tools work on other people unchanged.
 
@@ -153,119 +513,107 @@ Paste this, with the module ID:
 
 **Do.**
 1. `tool/datasets/rehab24_6/convert.py` (in the repository; it only reads from and writes to `~/Desktop/fyp-external-data/`).
-2. For each kept recording of Ex2 (Arm VW), Ex3 (push-ups), Ex4 (leg abduction), Ex5 (lunge) and Ex6 (squat): choose the camera with the view the app uses (front or side, from `cam17_orientation` and the cam17/cam18 mapping in `Segmentation.txt`); run MediaPipe Pose in video mode with the real frame timestamps; write one fixture per recording.
-3. **Match the app's conventions exactly:** image pixels in upright orientation; the same joint names and order as `Joint`; anatomical left as the app's fixtures store it (check how the developer's front-camera fixtures are stored after the adapter and match them; the dataset videos are not mirrored); likelihood from MediaPipe's visibility, with the mapping written in the header; z kept only for the side-view plausibility check.
-4. **Header and labels (D11):** exercise (the app exercise id it stands in for), camera view, `subject` as `rehab24-6:<person id>`, `set` (`tuning` or `held-out` from the pre-registration), source and licence, the leg used (`exercise_subtype`), and per rep its first and last frame times and `correct` or `incorrect`.
-5. **Route A** for S8: the same recordings' mocap 2D joints (from `2d_joints.zip`) written as a second fixture with only the joints both skeletons share, and the mapping in the header.
-6. A run report (in the data folder, not the repo): per recording, frames, share of frames with a pose, mean likelihood.
+2. For each kept recording of Ex2 (Arm VW), Ex3 (push-ups), Ex4 (leg abduction), Ex5 (lunge) and Ex6 (squat), choose the camera with the view the app uses: front or side, from `cam17_orientation` and the cam17/cam18 mapping in `Segmentation.txt`. Push-ups need the **front** view (D53); if no camera films them from the front, record that and E3 uses the developer's takes only. Run MediaPipe Pose in video mode with the real frame timestamps, and write one fixture per recording.
+3. **Match the app's conventions exactly:**
+   - landmarks in image pixels, upright orientation;
+   - the same joint names and order as `Joint`;
+   - anatomical left as the app's fixtures store it: check how the developer's front-camera fixtures are stored after the adapter and match them (the dataset videos are not mirrored);
+   - likelihood from MediaPipe's visibility, with the mapping written in the header;
+   - z kept only for the side-view plausibility check.
+4. **Header and labels (D11):**
+   - the exercise (the app exercise id it stands in for) and the camera view;
+   - `subject` as `rehab24-6:<person id>`, and `set` (`tuning` or `held-out`, from the pre-registration);
+   - the source and the licence;
+   - the leg used (`exercise_subtype`);
+   - per rep, its first and last frame times and `correct` or `incorrect`.
+5. **Route A** for D8: the same recordings' mocap 2D joints (from `2d_joints.zip`), written as a second fixture with only the joints both skeletons share and the mapping in the header.
+6. A run report (in the data folder, not the repository): per recording, the number of frames, the share of frames with a pose, and the mean likelihood.
 
-**Tests.** Every output file loads with `coach_core`'s fixture reader (a small Dart command or test run locally against the data folder, not in CI). One hand-checked frame per exercise: landmark positions overlaid on that video frame and looked at by the session (stored outside the repo).
+**Tests.**
+- Every output file loads with `coach_core`'s fixture reader. Use a small Dart command or test run locally against the data folder, not in CI.
+- One hand-checked frame per exercise: the session overlays the landmark positions on that video frame and looks at them (stored outside the repository).
 
-**Done when.** All kept recordings are converted and load; the run report shows the pose found in most frames; the converter is merged.
-
----
-
-## S9 App support for more exercises and the dataset credit
-
-**Priority.** P1. **Needs.** S0. **Lane.** app.
-
-**Do.**
-1. Check home with 2–4 exercise cards per body part (expand, collapse, scroll, text scale 1–3 on 320 × 568), History with up to six sections, and the exercise screen with any exercise id from the catalogue. Fix what breaks; most of it should already work.
-2. About: a credit for REHAB24-6 (citation, CC BY-NC 4.0, and that the demonstrations of the named exercises are stick figures drawn from its landmarks). Copy guard.
-3. The demonstration loader and the content gate accept the new exercise ids without code changes (RE-3); prove it with a test that adds an exercise only in test data.
-4. **Only if S0 chose "both sides" for hip abduction:** a per-side front-view exercise coaches the left side, then the right side with the camera, instead of D29's self-reported side. Needs its own small spec section written with the developer before building.
-
-**Tests.** Widget tests for the cases in 1, the About credit, and 3. Accessibility checks from `test/support/accessibility.dart`.
-
-**Done when.** `flutter test` passes; the developer has seen About on the iPhone.
+**Done when.** All kept recordings are converted and load, the run report shows a pose in most frames, and the converter is merged.
 
 ---
 
-## S4 Levels in storage and the app
+## D5 `evaluate.dart` for dataset labels
 
-**Priority.** P0 (the weekly count is the last thing in the cut order before S11). **Needs.** S2. **Lane.** levels.
-
-**Read first.** `lib/platform/storage/sqlite_user_data_store.dart` (schema 8), `lib/features/history/exercise_history_repository.dart`, `user_data_store.dart`, `lib/features/exercise/exercise_screen.dart` and `set_offer.dart`, `lib/features/home/`, `lib/features/coaching/coaching_run.dart`, the contract tests.
-
-**Do.**
-1. **Schema 9:** `exercise_levels` (exercise id, level index, offer answered after) replaces `exercise_set_levels`; existing rows carry over (1 set → the ladder's 1-set level, 2 sets → its first 2-set level). `exercise_entries` gets a nullable `level` column. The in-memory fake follows. "Delete all my data" clears both.
-2. The repository interfaces and providers move from set level to level; the coaching run uses the current level's dose (sets and reps).
-3. **Exercise screen:** the set offer becomes the level offer, up or down, for example "Ready for level 3: 2 × 12?" and "Go back to level 1: 1 × 10?". Wording approved by the developer and passing the copy guard; no praise, no grading.
-4. **Home card** dosage line: "Level 2 of 5 · 2 × 10". Its screen-reader label includes it.
-5. **Weekly count** on home: the number of days this week with a finished run, next to the ACSM aim of 2–3 days (wording approved by the developer). It is a count: no streak, nothing lost when a week is missed.
-6. Update RE-6 and HO-1 in `docs/requirements.md`; mark D30's set offer as replaced by D51.
-
-**Tests.** Contract tests on both stores (levels, migration from schema 8, delete-all leaves nothing), widget tests (offer up, offer down, accept and decline stored, no offer twice, the card label, the weekly count across a week boundary, text scale 2 and 3, accessibility guidelines), each new test shown failing on a planted bug.
-
-**Device check (developer).** Two runs rated About right at full dose → the up offer; accept → the next run uses the new dose; the card and weekly count update; an install with existing data keeps its level after the upgrade (install over the old build, do not uninstall).
-
-**Done when.** `flutter analyze` and `flutter test` pass and the device check is done.
-
----
-
-## S5 `evaluate.dart` for dataset labels
-
-**Priority.** P0. **Needs.** S3. **Lane.** data.
+**Priority.** P0. **Needs.** D3. **Lane.** data.
 
 **Read first.** `packages/coach_core/tool/evaluate.dart`, `screen_candidates.dart`, `docs/evaluation/analysis-tool.md`, `packages/coach_core/lib/evaluation/`.
 
 **Do.**
-1. Read the dataset fixtures' labels: reps as time ranges with correct or incorrect.
-2. Match the app's counted reps to labelled reps by time overlap (not by script position); report reps missed, extra reps, and recordings where matching fails (listed, not guessed).
-3. `tune` refuses held-out subjects and `evaluate` refuses tuning subjects, from the header's `set` (as today with take notes).
-4. Positives for a cue are the incorrect reps (D50); report catch rate (as a lower bound), false-cue rate on correct reps, Cohen's kappa with a CI, per subject and pooled.
-5. Rep counting per recording: counted vs labelled.
-6. `screen` (candidate measurements) runs on tuning subjects only.
+1. Read the dataset fixtures' labels: reps as time ranges, each correct or incorrect.
+2. Match the app's counted reps to labelled reps by time overlap, not by script position. Report reps missed, extra reps, and recordings where matching fails (listed, not guessed).
+3. `tune` refuses held-out subjects and takes, and `evaluate` refuses tuning ones, using the header's `set` (as today with take notes).
+4. For a cue, the positives are the incorrect reps (D50). Report the catch rate (as a lower bound), the false-cue rate on correct reps, and Cohen's kappa with a CI, per subject and pooled.
+5. Rep counting per recording: counted against labelled.
+6. `screen` (candidate measurements) runs on tuning data only.
 
-**Tests.** Hand-made fixtures for each new path (overlap matching, refusal of the wrong set, positives from `incorrect`), each shown failing on a planted bug. The developer's own takes still give the same numbers as before (regression).
+**Tests.** Hand-made fixtures for each new path (overlap matching, refusing the wrong set, positives from `incorrect`), each shown failing on a planted bug. The developer's own takes still give the same numbers as before (regression).
 
-**Done when.** `dart test` passes; the tool runs on the dataset fixtures.
+**Done when.** `dart test` passes and the tool runs on the dataset fixtures.
 
 ---
 
-## S6 Domain-gap check (gate)
+## D6 Domain-gap check (gate)
 
-**Priority.** P0. **Needs.** S3, S5. **Lane.** data.
+**Priority.** P0. **Needs.** D3, D5. **Lane.** data.
 
-**Why.** The dataset was filmed by fixed cameras in room corners, further away than a phone at 2–2.5 m, with people in mocap suits, and MediaPipe is not identical to ML Kit. New exercises are tuned on this data but run on ML Kit on a phone, so the gap is measured before building on it.
+**Why.** The dataset differs from the app's setting:
+- it was filmed by fixed cameras in room corners, further away than a phone at 2–2.5 m;
+- the people wear mocap suits;
+- MediaPipe is not identical to ML Kit.
+
+New exercises are tuned partly on this data but run on ML Kit on a phone, so the gap is measured before building on it.
 
 **Do.**
-1. **MediaPipe vs mocap** on lunge (side view) and Arm VW (front view): differences in knee and elbow angle and in the app's shoulder-width measures (shares its numbers with S8).
-2. **Dataset vs the developer** using **tuning subjects only**: standing and bottom knee angles of correct lunges against the developer's 28 Nov split squat fixtures; wrist and elbow heights of Arm VW against the developer's wall slide fixtures.
-3. **Pipeline behaviour:** share of frames below the app's likelihood threshold, and what the side-view plausibility check does with MediaPipe's z.
+1. **MediaPipe against mocap** on lunge (side view) and Arm VW (front view): differences in knee and elbow angle and in the app's shoulder-width measures. This shares its numbers with D8.
+2. **Dataset against the developer,** on tuning subjects only:
+   - standing and bottom knee angles of correct lunges against the developer's 28 Nov split squat fixtures;
+   - wrist and elbow heights of Arm VW against the developer's wall slide fixtures.
+3. **Pipeline behaviour:** the share of frames below the app's likelihood threshold, and what the side-view plausibility check does with MediaPipe's z.
 4. Write `docs/evaluation/rehab24-6-domain-gap.md`.
 
-**Gate (rule in the pre-registration, developer's numbers).** Go for S10–S13 if the pipeline keeps most frames and the angle differences are small enough that rep levels tuned on the dataset should transfer; the developer's iPhone check in each new exercise is the final word. Stop otherwise: S10–S13 are cut, and the time goes to S7, S8, S14 and S15.
+**Gate** (the rule is in the pre-registration; the numbers are the developer's).
+- **Go:** E1–E4 tune on dataset subjects plus the developer's takes.
+- **Stop:** E1–E4 tune and test on the developer's own takes only, as the wall slide and split squat were. The dataset still serves D7 and D8.
+
+Either way, the developer's iPhone check in each E module is the final word.
 
 **Done when.** The note is on `main` and the developer has recorded go or stop in it.
 
 ---
 
-## S8 O1 angle accuracy against motion capture
+## D8 O1 angle accuracy against motion capture
 
-**Priority.** P0. **Needs.** S3. **Lane.** data.
+**Priority.** P0. **Needs.** D3. **Lane.** data.
 
 **Why.** O1 (NF-3) has not started. Motion capture is a stronger reference than a goniometer.
 
 **Do.**
-1. Per joint, mean absolute error and its spread of MediaPipe 2D angles against mocap joints projected into the same camera: knee (lunge, squat; side view) and elbow (Arm VW, push-up; front or side view).
-2. The same against 3D mocap angles, to show the out-of-plane error of a 2D camera view.
-3. Write `docs/evaluation/o1-rehab24-6.md`. Limitations: MediaPipe, not ML Kit; mocap joint centres sit inside the body while landmarks are estimated from its surface; dataset camera distance.
+1. Per joint, compute the mean absolute error and its spread of MediaPipe 2D angles against mocap joints projected into the same camera: the knee (lunge and squat, side view) and the elbow (Arm VW and push-up, front or side view).
+2. Do the same against 3D mocap angles, to show the out-of-plane error of a 2D camera view.
+3. Write `docs/evaluation/o1-rehab24-6.md`. Limitations to state:
+   - the landmarks come from MediaPipe, not ML Kit;
+   - mocap joint centres sit inside the body, while landmarks are estimated from its surface;
+   - the dataset's camera distance differs from a phone's.
 4. Update NF-3 and O1 in `docs/progress.md`.
 
 **Done when.** The note and the progress rows are on `main`.
 
 ---
 
-## S7 Existing cues and rep levels tested on REHAB24-6
+## D7 Existing cues and rep levels tested on REHAB24-6
 
-**Priority.** P0. **Needs.** S5, S6. **Lane.** data.
+**Priority.** P0. **Needs.** D5, D6. **Lane.** data.
 
 **Do.**
-1. **Split squat** (`assets/exercises/split_squat.json` unchanged) on the Ex5 lunges, side view, all 10 subjects held out: rep counting per recording, and `partial_depth` catch rate on incorrect reps (lower bound) and false-cue rate on correct reps.
+1. **Split squat** (`assets/exercises/split_squat.json` unchanged) on the Ex5 lunges, side view, all 10 subjects held out: rep counting per recording, the `partial_depth` catch rate on incorrect reps (a lower bound), and the false-cue rate on correct reps.
 2. Report separately the recordings where the leading leg is nearest the camera (the app's setup, D15) and where it is not, and the left and right leading leg. This is outside evidence for the right-leg question (M13) without new recordings; it does not change D29 by itself.
-3. **Wall slide's elbow measure** on Ex2 Arm VW correct reps: how often `uneven_elbow_height` (0.19 shoulder widths, 200 ms) would fire. A similar movement, not the same exercise; the report says so.
-4. Write `docs/evaluation/o3-rehab24-6.md`; update O3 and FC-2/FC-6 notes in `docs/progress.md`.
+3. **The wall slide's elbow measure** on Ex2 Arm VW correct reps: how often `uneven_elbow_height` (0.19 shoulder widths, 200 ms) would fire. This is a similar movement, not the same exercise, and the report says so.
+4. Write `docs/evaluation/o3-rehab24-6.md`, and update O3 and the FC-2/FC-6 notes in `docs/progress.md`.
 
 **Do not.** Change any threshold or rep level of the existing exercises because of these results. Any change is a separate decision for the developer, made after the sprint's evaluation is written.
 
@@ -273,63 +621,71 @@ Paste this, with the module ID:
 
 ---
 
-## S10–S13 New exercises
+## E1–E4 New exercises
 
 One module per exercise, one PR each, in this order. Each follows the same steps; the table gives what differs.
 
-| ID | Exercise (app id) | From | Body part | View | Rep driver (proposed) | Candidate cues (proposed, at most two, fixed in S0) | Per side | Pri |
+| ID | Exercise (app id) | Data | Body part | View | Rep driver (proposed) | Candidate cues (proposed, at most two, fixed in R0) | Per side | Pri |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| S10 | Squat (`squat`) | Ex6 | Hips and legs | Side | Near-side knee angle (hip–knee–ankle) | Partial depth: the rep's lowest knee angle (`repMinimum`); trunk lean at the bottom (torso tilt from vertical). D26 found trunk lean unusable in the split squat; S6 data decides here | No | P1 |
-| S11 | Arm raise from a W to a V (`w_to_v_raise`) | Ex2 | Shoulders and upper back | Front | Wrists above the shoulders in shoulder widths (the wall slide's driver, new levels) | Uneven elbow height (the wall slide's measurement, new threshold); bent elbows at the top (the rep's largest elbow angle, `repMaximum`) | No | P1 |
-| S12 | Standing hip abduction (`hip_abduction`) | Ex4 | Hips and legs | Front | Tilt of the moving leg (hip–ankle segment) from vertical | Trunk leaning sideways (shoulder-midpoint to hip-midpoint tilt); bent knee on the moving leg (knee angle) | Yes (S0 decides how) | P2 |
-| S13 | Incline push-up, hands on a table (`incline_push_up`) | Ex3 | Shoulders and upper back | Side | Near-side elbow angle | Hips sagging or piking (shoulder–hip–ankle angle); partial depth (the rep's lowest elbow angle). About 50 reps per class only | No | P3 |
+| E1 | Squat (`squat`) | Ex6 and the developer's takes | Hips and legs | Side | Near-side knee angle (hip–knee–ankle) | Partial depth: the rep's lowest knee angle (`repMinimum`); trunk lean at the bottom (torso tilt from vertical). D26 found trunk lean unusable in the split squat; the data decides here | No | P1 |
+| E2 | Arm raise from a W to a V (`w_to_v_raise`) | Ex2 and the developer's takes | Shoulders and upper back | Front | Wrists above the shoulders in shoulder widths (the wall slide's driver, new levels) | Uneven elbow height (the wall slide's measurement, new threshold); bent elbows at the top (the rep's largest elbow angle, `repMaximum`) | No | P1 |
+| E3 | Push-up (`push_up`) | Ex3 if filmed from the front, and the developer's takes | Shoulders and upper back | Front | Shoulder drop: shoulder midpoint height relative to the wrists, in shoulder widths (D53) | Leaning to one side (left–right shoulder-height difference); partial depth (the rep's lowest shoulder drop). The elbow angle is foreshortened from the front, so it is not used | No | P2 |
+| E4 | Standing hip abduction (`hip_abduction`) | Ex4 and the developer's takes | Hips and legs | Front | Tilt of the moving leg (hip–ankle segment) from vertical | Trunk leaning sideways (shoulder-midpoint to hip-midpoint tilt); bent knee on the moving leg (knee angle) | Yes, both sides on camera (R6) | P2 |
 
-**Needs.** S2 (ladder format), S5, S6 (go), S9; and the exercise before it in the table.
+**Needs.** R0 (pre-registration), D5 and D6 (go or stop), and the exercise before it in the table; E4 also needs R6. E modules do not need the routines lane: an exercise is in the library as soon as it is in the catalogue and home content. Presets pick it up where R4 marks it.
 
-**Read first.** `assets/exercises/wall_slide.json` and `split_squat.json`, `docs/evaluation/o3-split-squat.md` (how levels were set from takes), `docs/content/cue-wording-research.md`, `docs/content/exercise-evidence.md`, `docs/content/dosage-research.md`, `packages/coach_core/tool/make_demo.dart`, `assets/programme/`.
+**Read first.** `assets/exercises/wall_slide.json` and `split_squat.json`, `docs/evaluation/o3-split-squat.md` (how levels were set from takes), `docs/recording-mode.md`, `docs/content/cue-wording-research.md`, `docs/content/exercise-evidence.md`, `docs/content/dosage-research.md`, `packages/coach_core/tool/make_demo.dart`, `assets/programme/`.
 
 **Do (each exercise).**
-1. **Screen** the candidate measurements on tuning subjects only (`screen`). If a measurement type is missing from `coach_core`'s fixed set (joint angle, segment tilt, vertical offset, left–right difference), stop and ask: a new type needs code and tests.
-2. **Rep definition** (driver, top and bottom levels, `minExcursion` if needed) from the tuning subjects' reps, with margins stated as in the existing files; rep counting checked on the tuning subjects.
-3. **Cue threshold** by Youden's J (D33, positives = incorrect reps, D50) on tuning subjects; minimum duration and cool-down fixed before tuning for frame rules. Write them into the exercise file with the tuning subjects named in `source`, and **commit before running held-out subjects**.
-4. **Held-out** run (`evaluate`). The exercise ships if it meets the pre-registered criteria; its cue ships if the cue meets them, otherwise the rule stays with `threshold: null` and its note says why. If the exercise misses its criteria, it does not ship: stop and tell the developer.
-5. **Developer spot-check:** about 10 reps the cue flagged and 10 it did not, watched against the video by the developer (outside the repo); record agreement in the evaluation note.
-6. **Content:** setup steps for a phone upright at 2–2.5 m (which side faces the phone, what must be in the picture); cue texts in the house style ("Wait, …" full form, a short repeat, "That's it."); History labels; a learn note (what it works, from EMG studies found via Europe PMC and added to `docs/content/exercise-evidence.md`; the mistakes the enabled cues watch for; the stop note, D30); catalogue entry with level 1 at 1 set and a ladder from the literature (added to `dosage-research.md`); its place on the body part's home card; status `provisional`. Copy guard.
-7. **Demonstration:** the cleanest correct tuning rep that passes the exercise's own rules, through `make_demo.dart`, into `assets/demos/<id>.json` with the dataset credit in its source; mirrored like the others (M12).
-8. **Evidence note:** `docs/evaluation/o3-<id>-rehab24-6.md` with tuning and held-out numbers.
-9. **Requirements:** add the exercise to section 7.1 of `docs/requirements.md`; progress rows.
+1. **Developer's takes.** Write a recording script in `assets/recording_scripts/<id>_<view>_v1.json` (ordinary reps and the cue's mistake on purpose, named tuning and held-out takes as pre-registered). The developer records them on the iPhone in recording mode (D10).
+2. **Screen** the candidate measurements on tuning data only (`screen`). If a measurement type is missing from `coach_core`'s fixed set (joint angle, segment tilt, vertical offset, left–right difference), stop and ask: a new type needs code and tests.
+3. **Rep definition** (driver, top and bottom levels, `minExcursion` if needed) from the tuning reps, with margins stated as in the existing files. Check rep counting on the tuning data.
+4. **Cue threshold** by Youden's J (D33, positives = incorrect or mistake-on-purpose reps) on tuning data, with the minimum duration and cool-down fixed before tuning. Write them into the exercise file with the tuning subjects and takes named in `source`, and **commit before running held-out data**.
+5. **Held-out run** (`evaluate`) on held-out subjects and takes.
+   - The exercise ships if it meets the pre-registered criteria.
+   - Its cue ships if the cue meets them. Otherwise the rule stays with `threshold: null` and its note says why.
+   - If the exercise misses its criteria, it does not ship: stop and tell the developer.
+6. **Developer spot-check** on dataset data: about 10 reps the cue flagged and 10 it did not, watched against the video by the developer (outside the repository). Record the agreement in the evaluation note.
+7. **Content:**
+   - setup steps for a phone upright at 2–2.5 m (which side faces the phone, what must be in the picture);
+   - cue texts in the house style ("Wait, …" full form, a short repeat, "That's it.");
+   - History labels;
+   - a learn note: what it works (from EMG studies found via Europe PMC, added to `docs/content/exercise-evidence.md`), the mistakes the enabled cues watch for, and the stop note (D30);
+   - a catalogue entry with a default dose from the literature (added to `dosage-research.md`);
+   - its place in the body part's list in `home.json` and its preset slot (R4), with status `provisional`.
 
-**Tests.** The exercise file parses and passes the content checks; copy guard; rep counting on a short synthetic fixture built in the test (not dataset frames); home shows the card; the demonstration loads.
+   Copy guard.
+8. **Demonstration and figure:** the cleanest correct tuning rep that passes the exercise's own rules, through `make_demo.dart` into `assets/demos/<id>.json`, with the source credited (dataset or developer) and mirrored like the others (M12). Name the figure frame (U1).
+9. **Credit:** the first E module to ship dataset-derived content adds the REHAB24-6 credit to About (citation, CC BY-NC 4.0, and which demonstrations are drawn from its landmarks).
+10. **Evidence note:** `docs/evaluation/o3-<id>.md` with tuning and held-out numbers.
+11. **Requirements:** add the exercise to section 7.1 of `docs/requirements.md`, plus progress rows.
 
-**Device check (developer, about 10 minutes).** Set up as the steps say; 10 ordinary reps count 10; doing the cue's mistake on purpose gets the cue; the demonstration matches the movement. A wrong count or a cue on ordinary reps stops the exercise from shipping until it is understood.
+**Tests.** The exercise file parses and passes the content checks; copy guard; rep counting on a short synthetic fixture built in the test (not dataset frames); the Exercises tab shows the exercise; the demonstration and figure load; the preset that names it parses.
 
-**Done when.** Merged, held-out numbers written, device check passed.
+**Device check (developer, about 10 minutes).** Set up as the steps say. 10 ordinary reps count 10, doing the cue's mistake on purpose gets the cue, and the demonstration matches the movement. A wrong count or a cue on ordinary reps stops the exercise from shipping until it is understood.
 
----
-
-## S14 Tempo cue and minimum rep duration (stretch)
-
-**Priority.** P3. **Needs.** Its own decision in the decision log first (developer). **Lane.** core.
-
-**Do.** (1) A minimum rep duration as a rep-detection setting, from the developer's shortest real rep in the 28 Nov takes, aimed at the phantom split squat reps (0.1–0.9 s apart); check that no recorded fixture loses a real rep. (2) A per-rep tempo measure (time from top to top) and, if a source is confirmed (ACSM 2009 on movement speed for novices; check the paper), a "slow down" cue. (3) If (2) ships, the split squat ladder's "slower lowering" step can become a level.
-
-**Done when.** Merged with fixture regression results, or cut.
-
----
-
-## S15 UI refactor
-
-To be specced after the UI discussion with the developer. It must not edit files another running lane is editing (S4: home card, exercise screen; S9: home, History, About) without coordinating, and it lands before S16.
+**Done when.** Merged, held-out numbers written, and the device check passed.
 
 ---
 
-## S16 Close-out
+## C1 Close-out
 
 **Priority.** P0. **Needs.** Everything that ships. **Lane.** all.
 
 **Do.**
-1. Docs: `docs/requirements.md` (7.1, HO-1, RE-6, D-log entries made during the sprint), `docs/progress.md` (every row the sprint touched, stage 3a), `CLAUDE.md` (exercise list, open decisions), this spec's tracking table.
-2. iPhone smoke check (release build, installed over the previous one with data kept): every exercise end to end, levels, weekly count, History, About, delete-all, large text. Record the result in `docs/progress.md`.
-3. Freeze on 13 Dec. Ask the developer whether to tag the frozen commit (for example `sprint-final`).
+1. **Docs:**
+   - `docs/requirements.md`: 7.1, HO, RE, RO, the flow diagram, D-log entries made during the sprint;
+   - `docs/progress.md`: every row the sprint touched, and stage 3a;
+   - `CLAUDE.md`: exercise list and open decisions;
+   - this spec's tracking table.
+2. **iPhone smoke check** (release build, installed over the previous one with data kept):
+   - every exercise run single;
+   - a custom routine with a view change, a skip, a pause and leaving the app;
+   - a preset;
+   - ending early, and closing the app mid-run;
+   - History in both views, About, delete-all, and large text.
+
+   Record the result in `docs/progress.md`.
+3. **Freeze on 13 Dec.** Ask the developer whether to tag the frozen commit (for example `sprint-final`).
 
 **Done when.** All shipped modules are ✅ in the tracking table and the smoke check is recorded.

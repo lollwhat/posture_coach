@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Style: tokens and figures</title>
+</head>
+<body style="margin:0">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap">
+<style>
+body{margin:0}
+.i{width:16px;height:16px;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.k{stroke:#0C0D10;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;fill:none}.kh{fill:#0C0D10}.kb{stroke:#B9BEC5;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.sf{font-family:Newsreader,Georgia,serif;font-weight:400}
+.h{margin:32px 0 12px;font-size:13px;color:#5B616B}
+.sw{display:flex;align-items:center;gap:12px}
+.c{width:32px;height:32px;border-radius:16px;border:1px solid #E3E5E8;flex-shrink:0}
+.sn{margin:0;font-size:13px;font-weight:500}.sv{margin:0;font-size:12px;color:#5B616B}
+.b{height:40px;padding:0 16px;border-radius:20px;font-size:14px;font-weight:500;display:flex;align-items:center;gap:4px}
+</style>
+
+<div style="width:390px;height:1160px;position:relative;overflow:hidden;background:#fff;font-family:Inter,system-ui,sans-serif;color:#0C0D10;box-sizing:border-box;padding:40px 20px">
+<h1 class="sf" style="margin:0;font-size:32px;line-height:36px">Formly style</h1>
+<p style="margin:8px 0 0;font-size:14px;line-height:20px;color:#5B616B">Black, white and soft greys, with blue for progress, selection and today. Sans for the interface, a serif for exercise names and notes. Amber only marks a rep with a form cue.</p>
+
+<p class="h">Colour</p>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<div class="sw"><span class="c" style="background:#fff"></span><div><p class="sn">Page</p><p class="sv">#FFFFFF</p></div></div>
+<div class="sw"><span class="c" style="background:#F4F5F7"></span><div><p class="sn">Detail page</p><p class="sv">#F4F5F7</p></div></div>
+<div class="sw"><span class="c" style="background:#F3F4F6"></span><div><p class="sn">Row</p><p class="sv">#F3F4F6, no border</p></div></div>
+<div class="sw"><span class="c" style="background:#0C0D10"></span><div><p class="sn">Ink, main action</p><p class="sv">#0C0D10</p></div></div>
+<div class="sw"><span class="c" style="background:#2B59D6"></span><div><p class="sn">Accent</p><p class="sv">#2B59D6, progress, selection</p></div></div>
+<div class="sw"><span class="c" style="background:#EAF0FD"></span><div><p class="sn">Accent tint</p><p class="sv">#EAF0FD, hero panel, figures</p></div></div>
+<div class="sw"><span class="c" style="background:#5B616B"></span><div><p class="sn">Secondary</p><p class="sv">#5B616B</p></div></div>
+<div class="sw"><span class="c" style="background:#D5D8DD"></span><div><p class="sn">Line</p><p class="sv">#D5D8DD</p></div></div>
+<div class="sw"><span class="c" style="background:#fff;border:1.5px dashed #D97706"></span><div><p class="sn">Form cue</p><p class="sv">amber, never red</p></div></div>
+</div>
+
+<p class="h">Type</p>
+<p style="margin:0;font-size:28px;line-height:36px;font-weight:500">Thursday</p>
+<p class="sf" style="margin:8px 0 0;font-size:26px;line-height:30px">Physio plan, morning</p>
+<p class="sf" style="margin:8px 0 0;font-size:17px">Wall slide</p>
+<p style="margin:4px 0 0;font-size:13px;color:#5B616B;font-variant-numeric:tabular-nums">2 × 12 · 45 s rest</p>
+<p style="margin:12px 0 0;font-size:12px;color:#6E747D">Inter for screens and labels, Newsreader for names and notes</p>
+
+<p class="h">Figures</p>
+<div style="display:flex;gap:12px;align-items:center">
+<div style="width:112px;height:112px;border-radius:56px;background:#EAF0FD;display:flex;align-items:center;justify-content:center"><svg width="76" height="76" viewBox="0 0 100 100" aria-hidden="true"><circle class="kh" cx="60" cy="28" r="8"/><path class="k" d="M54 39 L38 62 M54 41 L78 47 M38 62 L62 66 L56 90 M54 92 L68 92"/></svg></div>
+<div style="width:56px;height:56px;border-radius:12px;background:#F3F4F6;display:flex;align-items:center;justify-content:center"><svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true"><circle class="kh" cx="50" cy="22" r="7"/><path class="kb" d="M50 58 L40 82 L26 80"/><path class="k" d="M50 32 L50 58 M50 34 L54 54 M50 58 L68 60 L68 86 M66 88 L78 88"/></svg></div>
+<p style="margin:0;font-size:12px;line-height:16px;color:#6E747D;flex:1">Ink figure on a blue tint for the one large figure on a screen; small tiles in lists</p>
+</div>
+
+<p class="h">Controls</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<span class="b" style="background:#0C0D10;color:#fff">Start</span>
+<span class="b" style="background:#F3F4F6">Skip</span>
+<span class="b" style="background:#2B59D6;color:#fff"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Selected</span>
+<span class="b" style="border:1px solid #D5D8DD">End routine</span>
+</div>
+<div style="margin-top:16px;height:56px;border-radius:28px;background:#0C0D10;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;text-align:center;font-size:11px;color:#9CA1A9"><span style="color:#fff;font-weight:600;background:#2B59D6;border-radius:20px;margin:6px;height:44px;display:flex;align-items:center;justify-content:center">Home</span><span>Exercises</span><span>History</span></div>
+<p style="margin:12px 0 0;font-size:12px;line-height:16px;color:#6E747D">Rows 16, cards 20, buttons fully round. Icons 18 px, stroke 1.5. Selection always has a tick or a fill, never colour alone.</p>
+</div>
+</body>
+</html>

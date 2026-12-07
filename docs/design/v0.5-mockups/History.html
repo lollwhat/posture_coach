@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>History tab (list, scrolls)</title>
+</head>
+<body style="margin:0">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap">
+<style>
+body{margin:0}
+.i{width:18px;height:18px;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.sf{font-family:Newsreader,Georgia,serif;font-weight:400}
+.tn{font-variant-numeric:tabular-nums}
+.lab{margin:28px 0 12px;font-size:13px;color:#5B616B}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 12px 12px 16px;min-height:64px;background:#F3F4F6;border-radius:16px;box-sizing:border-box}
+.t{margin:0;font-size:17px}.s{margin:2px 0 0;font-size:13px;color:#5B616B}
+.cv{width:32px;height:32px;border-radius:16px;border:1px solid #D5D8DD;display:flex;align-items:center;justify-content:center;color:#5B616B;flex-shrink:0}
+.er{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:12px;align-items:center;padding:12px 0}
+.er+.er{border-top:1px solid #E3E5E8}
+.en{margin:0;font-size:15px}.es{margin:2px 0 0;font-size:12px;color:#5B616B}
+.bar{display:flex;gap:2px;height:6px}.ok{background:#2B59D6;border-radius:3px}.cu{border:1.5px dashed #D97706;border-radius:3px;box-sizing:border-box}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#9CA1A9;font-size:11px;text-decoration:none}
+</style>
+
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#fff;font-family:Inter,system-ui,sans-serif;color:#0C0D10;box-sizing:border-box;padding:56px 20px 0">
+<h1 style="margin:0 0 20px;font-size:28px;line-height:36px;font-weight:500">History</h1>
+<div role="group" aria-label="Show" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#F3F4F6;border-radius:22px;padding:4px">
+<button aria-pressed="true" style="height:36px;border:none;border-radius:18px;background:#fff;color:#0C0D10;font-family:inherit;font-size:14px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:4px;box-shadow:0 1px 2px rgba(0,0,0,.06)"><svg class="i" style="width:16px;height:16px;color:#2B59D6" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Routines</button>
+<button aria-pressed="false" style="height:36px;border:none;border-radius:18px;background:transparent;color:#5B616B;font-family:inherit;font-size:14px">Exercises</button>
+</div>
+
+<p class="lab">This week</p>
+<div style="background:#F3F4F6;border-radius:20px;padding:16px">
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+<div><p class="sf t">Physio plan, morning</p><p class="s">Tue 8 Dec · 3 of 4 done, 1 skipped</p></div>
+<button aria-label="Collapse" aria-expanded="true" class="cv" style="background:#fff"><svg class="i" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+</div>
+<div style="background:#fff;border-radius:12px;padding:0 12px;margin-top:12px">
+<div class="er"><div><p class="sf en">Wall slide</p><p class="es tn">2 × 12 · 22 of 24 without a form cue</p></div><div class="bar" role="img" aria-label="22 reps without a form cue, 2 with one"><span class="ok" style="flex:22"></span><span class="cu" style="flex:2"></span></div></div>
+<div class="er"><div><p class="sf en">Squat</p><p class="es tn">2 × 10 · 20 of 20 without a form cue</p></div><div class="bar" role="img" aria-label="20 reps without a form cue"><span class="ok" style="flex:20"></span></div></div>
+<div class="er"><div><p class="sf en">Arm raise, W to V</p><p class="es">Skipped</p></div><span></span></div>
+<div class="er"><div><p class="sf en">Split squat</p><p class="es tn">1 × 10 each leg · left 8 of 10 without a form cue</p></div><div class="bar" role="img" aria-label="8 reps without a form cue, 2 with one"><span class="ok" style="flex:8"></span><span class="cu" style="flex:2"></span></div></div>
+</div>
+</div>
+<div class="row" style="margin-top:8px"><div><p class="sf t">Squat</p><p class="s">Mon 7 Dec · 10 of 10 without a form cue</p></div><span class="cv"><svg class="i" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div>
+
+<p class="lab">Last week</p>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div class="row"><div><p class="sf t">Evening legs</p><p class="s">Thu 3 Dec · 2 of 2 done</p></div><span class="cv"><svg class="i" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div>
+<div class="row"><div><p class="sf t">Upper body</p><p class="s">Tue 1 Dec · ended early, 2 of 3 done</p></div><span class="cv"><svg class="i" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div>
+</div>
+
+<div style="display:flex;gap:16px;margin-top:20px;font-size:12px;color:#5B616B">
+<span style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:6px;background:#2B59D6;border-radius:3px"></span>Without a form cue</span>
+<span style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:6px;border:1.5px dashed #D97706;border-radius:3px;box-sizing:border-box"></span>With a form cue</span>
+</div>
+<button style="margin-top:12px;height:44px;padding:0;border:none;background:none;color:#5B616B;font-family:inherit;font-size:14px;text-decoration:underline;text-underline-offset:4px">Delete all my data</button>
+
+<nav aria-label="Main" style="position:absolute;left:24px;right:24px;bottom:24px;height:64px;border-radius:32px;background:#0C0D10;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))">
+<a href="Main.html" class="tab"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Home</a>
+<a href="Exercises.html" class="tab"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><path d="m9 20 3-6 3 6M6 8l6 2 6-2M12 10v4"/></svg>Exercises</a>
+<a href="History.html" class="tab" aria-current="page" style="color:#fff;font-weight:600;background:#2B59D6;border-radius:24px;margin:8px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg>History</a>
+</nav>
+</div>
+</body>
+</html>

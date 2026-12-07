@@ -2,6 +2,8 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'exercise_history_repository.dart';
+import 'routine_repository.dart';
+import 'routine_run_repository.dart';
 import 'user_data_store.dart';
 
 /// Where the user's exercise history is stored. Overridden at start-up with
@@ -14,6 +16,16 @@ final userDataStoreProvider = Provider<UserDataStore>(
 /// D43(e)).
 final exerciseHistoryRepositoryProvider = Provider<ExerciseHistoryRepository>(
   (ref) => ref.watch(userDataStoreProvider).exerciseHistory,
+);
+
+/// The user's own routines (D51, RO-2).
+final routineRepositoryProvider = Provider<RoutineRepository>(
+  (ref) => ref.watch(userDataStoreProvider).routines,
+);
+
+/// Routine runs with their step outcomes (D51, RO-4).
+final routineRunRepositoryProvider = Provider<RoutineRunRepository>(
+  (ref) => ref.watch(userDataStoreProvider).routineRuns,
 );
 
 /// The current time. Overridden in tests.

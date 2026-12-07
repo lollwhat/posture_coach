@@ -179,26 +179,34 @@ void _contract(_Factory create) {
       );
     });
 
-    test('a second set follows the first, and an entry takes no more than '
-        '${SetProgression.maxSets}', () async {
-      final id = await history.startEntry(_set('wall_slide', _t0));
-      final second = _set(
-        'wall_slide',
-        _t0.add(_min(2)),
-        flags: [
-          ['x'],
-        ],
-      );
-      await history.addSet(id, second);
+    test('sets follow in order, and an entry takes no more than '
+        '${DoseLimits.maxSets} (D52)', () async {
+      final sets = [
+        for (var i = 0; i < DoseLimits.maxSets; i++)
+          _set(
+            'wall_slide',
+            _t0.add(_min(2 * i)),
+            flags: [
+              ['x$i'],
+            ],
+          ),
+      ];
+      final id = await history.startEntry(sets.first);
+      for (final s in sets.skip(1)) {
+        await history.addSet(id, s);
+      }
       expect(
         [for (final s in (await history.entries()).single.sets) s.toJson()],
-        [_set('wall_slide', _t0).toJson(), second.toJson()],
+        [for (final s in sets) s.toJson()],
       );
       await expectLater(
-        history.addSet(id, _set('wall_slide', _t0.add(_min(4)))),
+        history.addSet(id, _set('wall_slide', _t0.add(_min(20)))),
         _argError,
       );
-      expect((await history.entries()).single.sets, hasLength(2));
+      expect(
+        (await history.entries()).single.sets,
+        hasLength(DoseLimits.maxSets),
+      );
     });
 
     test('sets go to their own entry only', () async {
@@ -642,7 +650,7 @@ void _sqliteOnly() {
     await rejects(
       db.insert('entry_sets', {
         'entry_id': id,
-        'position': 3,
+        'position': DoseLimits.maxSets + 1,
         'exercise_name': 'x',
         'started_at_us': 0,
         'finished_at_us': 0,

@@ -256,7 +256,13 @@ void _sqliteOnly() {
       ))
         i['name'],
     };
-    expect(indexes, {'entries_by_start', 'entries_by_exercise'});
+    expect(indexes, {
+      'entries_by_start',
+      'entries_by_exercise',
+      'runs_by_start',
+      'runs_by_routine',
+      'run_steps_by_entry',
+    });
     await db.close();
   });
 }

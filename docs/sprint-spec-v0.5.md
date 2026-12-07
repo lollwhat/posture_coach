@@ -33,30 +33,30 @@ Under the hood everything is a routine: a single exercise is a one-step routine,
 
 Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iPhone where the module says so) · ✂️ cut.
 
-| Row | ID | Module | Needs | Pri | Lane | Status |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0 | R0 | Decisions, requirements, `CLAUDE.md` and pre-registration | – | P0 | docs | ⬜ |
-| 0 | D1 | Dataset and Python environment (dev machine only) | – | P0 | data | 🟡 Zenodo record metadata only |
-| 1 | R1 | Routine model and run rules in `coach_core` | R0 | P0 | routines | ⬜ |
-| 1 | U1 | Theme v2, fonts, shared widgets, pose figures | R0 (D54) | P0 | UI | ⬜ |
-| 1 | D3 | Dataset converter | R0, D1 | P0 | data | ⬜ |
-| 2 | R2 | Routine storage (schema 9) | R1 | P0 | routines | ⬜ |
-| 2 | U2 | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1 | P0 | UI | ⬜ |
-| 2 | D5 | `evaluate.dart` for dataset labels | D3 | P0 | data | ⬜ |
-| 3 | R3 | Routine runner, change-over, pause, routine summary | R1, R2, U1 | P0 | routines | ⬜ |
-| 3 | D6 | Domain-gap check (gate for E1–E4 on dataset data) | D3, D5 | P0 | data | ⬜ |
-| 3 | D8 | O1 angle accuracy against motion capture | D3 | P0 | data | ⬜ |
-| 4 | R4 | Home, routine builder and presets | R2, R3, U2 | P0 | routines | ⬜ |
-| 4 | D7 | Existing cues and rep levels tested on REHAB24-6 | D5, D6 | P0 | data | ⬜ |
-| 4 | E1 | New exercise: squat | R0, D5, D6 | P1 | exercises | ⬜ |
-| 4 | U3 | Restyle the remaining screens | U2 | P2 | UI | ⬜ |
-| 5 | R5 | History: Routines and Exercises views | R2, R3, U1 | P1 | routines | ⬜ |
-| 5 | R6 | Second side of a per-side exercise coached on camera | R3 | P1 | routines | ⬜ |
-| 5 | R7 | Reorder before start | R4 | P1 | routines | ⬜ |
-| 5 | E2 | New exercise: arm raise from a W to a V | E1 | P1 | exercises | ⬜ |
-| 6 | E3 | New exercise: push-up, front view | E2 | P2 | exercises | ⬜ |
-| 7 | E4 | New exercise: standing hip abduction | E3, R6 | P2 | exercises | ⬜ |
-| last | C1 | Close-out: docs, iPhone routine run, freeze on 13 Dec | everything shipped | P0 | all | ⬜ |
+| Row  | ID  | Module                                                                 | Needs              | Pri | Lane      | Status                         |
+| ---- | --- | ---------------------------------------------------------------------- | ------------------ | --- | --------- | ------------------------------ |
+| 0    | R0  | Decisions, requirements, `CLAUDE.md` and pre-registration              | –                  | P0  | docs      | ⬜                              |
+| 0    | D1  | Dataset and Python environment (dev machine only)                      | –                  | P0  | data      | 🟡 Zenodo record metadata only |
+| 1    | R1  | Routine model and run rules in `coach_core`                            | R0                 | P0  | routines  | ⬜                              |
+| 1    | U1  | Theme v2, fonts, shared widgets, pose figures                          | R0 (D54)           | P0  | UI        | ⬜                              |
+| 1    | D3  | Dataset converter                                                      | R0, D1             | P0  | data      | ⬜                              |
+| 2    | R2  | Routine storage (schema 9)                                             | R1                 | P0  | routines  | ⬜                              |
+| 2    | U2  | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1                 | P0  | UI        | ⬜                              |
+| 2    | D5  | `evaluate.dart` for dataset labels                                     | D3                 | P0  | data      | ⬜                              |
+| 3    | R3  | Routine runner, change-over, pause, routine summary                    | R1, R2, U1         | P0  | routines  | ⬜                              |
+| 3    | D6  | Domain-gap check (gate for E1–E4 on dataset data)                      | D3, D5             | P0  | data      | ⬜                              |
+| 3    | D8  | O1 angle accuracy against motion capture                               | D3                 | P0  | data      | ⬜                              |
+| 4    | R4  | Home, routine builder and presets                                      | R2, R3, U2         | P0  | routines  | ⬜                              |
+| 4    | D7  | Existing cues and rep levels tested on REHAB24-6                       | D5, D6             | P0  | data      | ⬜                              |
+| 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | ⬜                              |
+| 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ⬜                              |
+| 5    | R5  | History: Routines and Exercises views                                  | R2, R3, U1         | P1  | routines  | ⬜                              |
+| 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | ⬜                              |
+| 5    | R7  | Reorder before start                                                   | R4                 | P1  | routines  | ⬜                              |
+| 5    | E2  | New exercise: arm raise from a W to a V                                | E1                 | P1  | exercises | ⬜                              |
+| 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ⬜                              |
+| 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ⬜                              |
+| last | C1  | Close-out: docs, iPhone routine run, freeze on 13 Dec                  | everything shipped | P0  | all       | ⬜                              |
 
 **Lanes** (one session per lane, each in its own worktree; two sessions never edit the same files at the same time):
 - **routines:** R1 → R2 → R3 → R4 → R5, R6, R7. R5, R6 and R7 touch different files and can run in parallel sessions once R4 is merged; R6 can start after R3.

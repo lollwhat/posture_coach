@@ -14,6 +14,8 @@ v0.4 (3 Dec 2026): the app becomes an exercise coach the user steers (D39–D42)
 
 v0.5 (7 Dec 2026): text that still described the old flow (intake, red-flag routing, the generated programme, the posture check, the age check) is removed from the body of this spec. Requirements removed by D23 and D39–D47 are listed by ID only; their wording is in the git history (and the code at tags `posture-check-final` and `programme-engine-final`). The decision log below is kept as written. Submission is 16 Dec 2026 and the final sprint ends 13 Dec (D49).
 
+v0.5 sprint (7 Dec 2026, later): Formly becomes a coach for people who already have a plan, and everything the user runs is a routine (D50–D54, `docs/sprint-spec-v0.5.md`). Sections 1–4, HO-1, HO-2, RE-6, the new section 5.1b (RO) and objectives O1, O3 and O4 are updated to match.
+
 | # | Decision | Status | Note |
 | --- | --- | --- | --- |
 | D1 | Pivot from FMS screening and root-cause diagnosis to exercise coaching | Agreed; supervisor approved (reported 16 Nov) | IR problem statement 1, section 2.2.7 and the IR's Increment 3 (old numbering) need updating |
@@ -65,10 +67,15 @@ v0.5 (7 Dec 2026): text that still described the old flow (intake, red-flag rout
 | D47 | **"Not sure where to start?" is dropped; the programme rule engine, intake parsing and red-flag content are removed** (developer's decision, 7 Dec). Removed from `coach_core/lib/rules/`: the rule engine, rule table, base programmes and emphasis rules, the intake questionnaire and response types, the red-flag gate and the generated programme; also `OrientationTally`, the stored-programme and session types in `history_records.dart`, the session-keyed set progression, `assets/programme/intake_questions.json` (the last shipped red-flag questions) and their tests, including the property tests of PR #12. What stays: per-exercise set progression (D30), `ContentStatus`, and the exercise catalogue, now `ExerciseCatalogue` read from `assets/programme/exercise_catalogue.json` (name, dosage and rest only). The code before removal is tagged `programme-engine-final` so the report can cite the evidence behind O5 and NF-7 (PRs #6, #12). Supersedes D43(c); amends D40 | Agreed 7 Dec (developer's decision) | The shipped codebase holds only what the app uses, so a reader does not find a feature that is not there, and no shipped asset carries red-flag questions that D41 removed. Trade-off for the report: **the IR's personalised-recommendation objective is no longer met in any form**; D40 had kept it in small form through "Not sure where to start?", and the app now offers no recommendation of what to do. Stated as a limitation, with IR objective 2 restated again |
 | D48 | **The app is named Formly** (developer's decision, 7 Dec). Display name only: the home app bar, the app title, the iOS display name, the Android label, the developer tools title and the camera-permission help text. Code identifiers stay: the Dart package `posture_coach`, the iOS bundle id and `CFBundleName`, the Android `applicationId`, the repository and the database file `posture_coach.db` (changing them breaks signing or loses stored data). Historical mentions of "Posture Coach" (decision log, design canvas name, spikes) stay as written | Agreed 7 Dec (developer's decision) | Since the posture check was removed (D39, D43) the app never measures posture, and the copy guard blocks posture-improvement claims (D32), so a name promising posture coaching came close to that claim. "Formly" names what the app does: exercise form coaching |
 | D49 | **Dates for the end of the project** (developer's decision, 7 Dec): submission is **16 Dec 2026** (was about 18 Dec), and a **final sprint**, a refactor of the UI and of selected core logic agreed with the developer item by item, ends on **13 Dec 2026**. Amends D35: these are the only two fixed dates; the stages in 11.1 keep their order, and UAT (O4) still runs last, on the app as it stands after the sprint | Agreed 7 Dec (developer's decision) | The submission date changed. Trade-off: 3 days remain after the sprint for device checks (stage 4), UAT (stage 5) and the report (stage 6), unless those run alongside the sprint |
+| D50 | **REHAB24-6 and the developer's takes as data for new exercises.** (a) Held-out test data for the existing cues and rep levels: all 10 subjects are held out, since those cues were tuned on the developer. (b) Tuning and held-out data for new exercises, split by subject as the pre-registration says (`docs/evaluation/rehab24-6-plan.md`), together with the developer's own iPhone takes recorded in recording mode (D10). (c) Landmarks come from MediaPipe Pose run offline on the dataset videos. Mocap joints are used only as the O1 reference. (d) Labels are correct or incorrect per rep, so a cue's "positive" reps are the incorrect ones. Its catch rate is a lower bound, because some incorrect reps have a different mistake. Its false-cue rate on correct reps is reported as it is. (e) The developer spot-checks about 10 flagged reps per exercise against the video. (f) Dataset files and derived landmark streams never enter the repository. Amends D21 and D26 (thresholds from the developer only) and D43(i) (demonstrations from the developer's own rep) for the new exercises | Agreed 7 Dec (developer's decision); the supervisor approved using REHAB24-6 (developer, 7 Dec) | Ten subjects with per-rep labels and motion capture give new exercises more than one body to tune on, and give O1 a stronger reference than a goniometer. Dataset: Černek, Sedmidubský, Budíková, *REHAB24-6: Physical Therapy Dataset for Analyzing Pose Estimation Methods*, SISAP 2024 (doi 10.1007/978-3-031-75823-2_2; data doi 10.5281/zenodo.13305826), CC BY-NC 4.0. Limitations for the report: MediaPipe is not ML Kit, and the dataset's cameras, distance and mocap suits differ from the app's setting (measured by the D6 gate) |
+| D51 | **Formly is for people with a plan; everything is a routine.** **Target user:** an adult who already knows which exercises to do, from a physiotherapist, a coach or their own plan, and wants the app to coach their form. The app does not choose exercises for anyone. **Library:** coached exercises only, filterable by body part. There are no uncoached or self-paced items, apart from the split squat's right leg (D29, D53). **Three ways to use it:** a single exercise, a custom routine (built from library exercises, each with its own dose), or a preset routine (2–3, drafted by Claude and approved by the developer). **One runner:** a single exercise is run as a one-step routine. **During a run** the user can skip an exercise, end the routine early, and pause (a pause button, or leaving the app). Closing the app ends the run as unfinished. The order can be changed before starting. **Change-over:** a screen between exercises shows what is next, the rest countdown and, when the camera view changes, how to turn. **History** has two views with a toggle: routine runs, and exercises. **Navigation:** a bottom tab bar (Home, Exercises, History). Supersedes D40 and D43(b) (home by body part, the user picks one exercise at a time) and the target user in section 3 | Agreed 7 Dec (developer's decision). **The supervisor is told about the change of target user** | Trade-off for the report: the app now serves people who already have a plan, not people looking for what to do; this follows D47 (no recommendation). Routines let a user run the plan they were given in one go instead of one exercise at a time |
+| D52 | **The user sets the dose; levels and the set offer are dropped.** **Dose:** each exercise in a routine has a dose set by the user: sets; reps per set, or hold time for a hold; and rest between sets. Defaults come from the catalogue. **Limits:** sets 1–5, reps 1–30, hold 5–60 s, rest 0–180 s in 15 s steps. These are input limits to stop mistakes, not clinical advice. They contain the ranges in `docs/content/dosage-research.md` (ACSM 2009: 8–15 reps and 1–3 sets for novices, rest under 1 min for endurance sets; Garber et al. 2011: 10–30 s holds, 30–60 s for older adults, 2–3 min rest for loaded strength sets), so any dose from those sources can be entered; the catalogue defaults stay inside them. **Rest between exercises** in a routine is the next exercise's rest time. **Dropped:** D30's 1-set start and 2-set offer, RE-6, and the dropped spec's levels (the earlier v0.5 spec's D51, never added to this log). The "How did that feel?" question is removed from the set summary, since nothing uses it any more; ratings already stored stay readable. **Kept:** the per-exercise stop note (D30) | Agreed 7 Dec (developer's decision; limits approved by the developer, 7 Dec) | A user with a plan already has a dose; the app's job is to coach it, not to set it. Form cues, clean reps and camera results never change a dose (NF-6). Trade-off: the limits are wider than the published novice ranges, so a user can enter a dose outside them; the stop note and disclaimer still apply |
+| D53 | **Exercise scope.** New exercises are added if they can be coached from one camera view at 2–2.5 m with ML Kit landmarks, including floor exercises (for example a push-up from the front, using shoulder drop as the rep driver and a left–right shoulder-height difference for leaning). Equipment-based exercises stay out of scope. **Order:** squat first, then exercises from REHAB24-6 and other common coachable exercises as time allows (arm raise from a W to a V, push-up, standing hip abduction). Each new exercise is tuned and held-out tested (D50) before it ships. **Per-side exercises** are coached on camera on both sides, except the split squat's right leg, which stays self-paced (D29) until its coachability test passes (D43(k), M13). Amends D26 (two exercises only) and the out-of-scope line on floor exercises | Agreed 7 Dec (developer's decision) | A library of two exercises cannot hold a plan. The rule is "coachable from one view", not "standing", so a push-up from the front qualifies and an occluded side-on floor exercise does not |
+| D54 | **Visual design v2** (replaces D45's B3). **Palette:** monochrome (white pages, soft grey rows, near-black ink), with one blue accent (#2B59D6) for progress, selection and today, and a pale blue tint (#EAF0FD) behind the main figure and the Home routine card. Main buttons are black. **Type:** Inter for the interface; Newsreader (OFL) for exercise and routine names, notes and the safety text. Space Grotesk is dropped. **Layout:** a floating black tab bar; borderless grey rounded rows; stick figures drawn from the demonstration clips; phone-size screens where only lists scroll. **Kept from before:** amber still marks a rep with a form cue, by shape as well as colour; there is no red or green for form (NF-6, NF-8); the live coaching screen stays dark. NF-14 still applies (contrast at least 4.5:1, one theme) | Agreed 7 Dec (developer's decision; mockups approved in `docs/design/v0.5-mockups/`) | The routine flow needs new screens (tab bar, builder, change-over, routine summary), so the theme is redone once for all of them. Style reference: the Dribbble shot "Nutrition App UI – DailyMe", style only; no layouts or assets copied |
 
 ## 1. Introduction
 
-Formly (D48) helps sedentary adults who already notice a minor postural concern do corrective exercises with correct form at home. The user picks an exercise from a home screen of body-part cards; the app coaches it live on the phone with a skeleton overlay, voice cues and rep counting, and saves each run to an on-device history.
+Formly (D48) coaches the form of people who already know which exercises they need to do, from a physiotherapist, a coach or their own plan (D51). The user runs a single exercise, a routine they built, or a preset routine, each at a dose they set (D52); the app coaches it live on the phone with a skeleton overlay, voice cues and rep counting, and saves each run to an on-device history. It never chooses exercises or doses for the user.
 
 **Positioning.** The app is a preventative self-management tool. It does not diagnose, treat or replace a health professional, and it never grades the user's posture or body. It does not screen users: the disclaimer advises checking with a doctor or physiotherapist before starting any new exercise programme and stopping if an exercise causes pain, dizziness or feels wrong (D41, D43(g)), and every exercise repeats the stop note (D30).
 
@@ -78,9 +85,11 @@ Formly (D48) helps sedentary adults who already notice a minor postural concern 
 
 | Term | Meaning |
 | --- | --- |
-| Body part | A home card that groups exercises: "Shoulders and upper back" or "Hips and legs" (D43(b)) |
-| Exercise entry | One run of one exercise (its sets, reps, form cues, feel rating and any self-reported side), saved as its own History entry (D43(e)) |
-| Set level | How many sets an exercise runs: 1, or 2 after an accepted offer (D30, RE-6) |
+| Body part | A group of exercises, used as a filter on the Exercises tab: "Shoulders and upper back" or "Hips and legs" (D43(b), D51) |
+| Exercise entry | One run of one exercise (its sets, reps, form cues, any self-reported side, and a feel rating on entries stored before D52), saved as its own History entry (D43(e)) |
+| Routine | An ordered list of library exercises, each with a dose; a single exercise is run as a one-step routine (D51) |
+| Dose | Sets; reps per set, or hold time for a hold; and rest between sets, set by the user within the D52 limits |
+| Routine run | One run of a routine, with each exercise marked done, partly done or skipped (RO-4) |
 | Form rule | A deterministic condition on joint angles or landmark positions that flags a form error |
 | Cue | The visual highlight and spoken message triggered by a form rule |
 | Landmark | One of the 33 body points returned by the pose model |
@@ -88,16 +97,17 @@ Formly (D48) helps sedentary adults who already notice a minor postural concern 
 
 ## 2. Scope
 
-Version 1 covers two body parts with one coached exercise each (wall slide; split squat, D26), chosen by the user (D40).
+Version 1 covers a library of coached exercises grouped by body part: the wall slide and split squat (D26), plus new exercises that pass their held-out test (D50, D53). The user chooses the exercises and their doses (D51, D52).
 
 **In scope**
 
 - Disclaimer with safety advice (ON-1) and a camera-privacy note before the first camera use (ON-3)
-- Home with one expanding card per body part and its exercises (HO-1); an exercise screen with setup steps, a learn note, a demonstration and Start (HO-2)
+- A bottom tab bar (Home, Exercises, History); the Exercises tab lists the library, filterable by body part (HO-1); an exercise screen with setup steps, a learn note, a demonstration, its dose and Start (HO-2)
+- Custom routines, 2–3 preset routines, a routine runner with change-over, skip, end early and pause, and a routine summary (RO)
 - Camera setup guidance and framing checks before and during each set (PP)
 - Live pose-based form coaching: skeleton overlay with an optional skeleton-only privacy mode, target guide, joint highlight, spoken cues and rep counting (FC)
-- Sets with a rest between them, a set summary, and a 1-set start with an offer of 2 sets (RE-6)
-- History stored on the device, one entry per exercise run, and "Delete all my data" (HE-1, HE-3)
+- Sets with a rest between them and a set summary, at the dose the user sets (D52)
+- History stored on the device, with routine runs and exercises as two views, and "Delete all my data" (HE-1, HE-3, RO-6)
 
 **Out of scope**
 
@@ -106,7 +116,7 @@ Version 1 covers two body parts with one coached exercise each (wall slide; spli
 - Intake questionnaires, red-flag screening, generated programmes and recommending what to do (D40, D41, D47)
 - Camera-based screening (FMS or similar) as a decision input
 - Users with red flags, acute injury or post-surgical rehabilitation (the disclaimer advises them to see a professional; the app does not screen, D41)
-- Exercises needing equipment (bands, weights, benches); floor exercises with heavy self-occlusion
+- Exercises needing equipment (bands, weights, benches), and any exercise that cannot be coached from one camera view at 2–2.5 m (D53)
 - Machine-learning recommendation or adaptation
 - Accounts, cloud sync, clinician dashboard, multi-language, wearables
 
@@ -114,18 +124,19 @@ Version 1 covers two body parts with one coached exercise each (wall slide; spli
 
 - Physiotherapist dashboard that assigns programmes and reviews sessions
 - Optional cloud sync (Supabase)
-- More regions and exercises; two-way voice interaction
+- More exercises beyond the sprint's; two-way voice interaction
 - Coaching the split squat's right leg (on hold, D43(k)); the rear camera (D14)
 - Adaptive progression from exercise history
 
 ## 3. Users and operating environment
 
-The primary user is a sedentary adult with a minor, self-noticed postural concern and no current pain red flags.
+The primary user is an adult who already knows which exercises to do, from a physiotherapist, a coach or their own plan, and wants the app to coach their form (D51). The app does not choose exercises for anyone. This replaces the earlier target user, a sedentary adult with a self-noticed postural concern looking for what to do (D40).
 
 | User | Description | Served in v1? |
 | --- | --- | --- |
-| Desk-bound adult | 18+, sits for long periods, notices rounded shoulders or stiff hips; can do basic bodyweight movements | Yes, primary |
-| Self-trained gym-goer | Trains without a coach, wants correct form on corrective work | Yes, secondary |
+| Adult with a plan | 18+, has a list of exercises and doses from a physiotherapist or coach, or their own plan; can do basic bodyweight movements | Yes, primary |
+| Self-trained gym-goer | Trains without a coach and has their own routine; wants correct form | Yes, secondary |
+| Adult looking for what to do | Has no plan and wants the app to choose exercises | No: the app does not recommend (D47, D51) |
 | Person with pain red flags, acute injury or post-surgery | Needs professional assessment | No: the disclaimer advises seeing a professional first; the app does not screen (D41) |
 | Under 18 | Outside the ethics-approved population | Not targeted; there is no age check (D43(d)) |
 
@@ -133,27 +144,37 @@ The primary user is a sedentary adult with a minor, self-noticed postural concer
 
 - iOS and Android phones from one codebase (checked on an iPhone; Android deferred, D36); reference floor of a 720p, 30 fps camera and about 4 GB RAM
 - Indoors, phone propped upright about 2 to 2.5 metres away, front camera only (D14); each exercise's setup steps say what must be in the picture
-- Camera view per exercise, shown before starting: front for the wall slide, side for the split squat with the leading foot nearest the camera (D15)
+- Camera view per exercise, shown before starting (for example front for the wall slide, side for the split squat with the leading foot nearest the camera, D15); in a routine, the change-over says how to turn when the view changes (D51)
 - Works fully offline after installation
 
 ## 4. User flow
 
 ```mermaid
 flowchart TD
-    A[Disclaimer with safety advice, first use only] --> B[Home: one card per body part]
-    B --> C[Card expands: that body part's exercise cards]
-    C --> D[Exercise screen: setup steps, learn note, demonstration, set offer]
-    D --> E[Camera-privacy note on the first Start, then camera setup guidance]
-    E --> F{Required landmarks in frame?}
-    F -- No --> E
-    F -- Yes --> G[Live coaching: skeleton, target guide, cues, reps]
-    G --> H[Set summary: rep row and cued reps; after the last set, how did that feel? and the pain note]
+    A[Disclaimer with safety advice, first use only] --> T[Tab bar: Home, Exercises, History]
+    T --> X[Exercises tab: library by body part]
+    X --> E1[Exercise screen: setup steps, learn note, demonstration, dose, Start]
+    E1 -- single exercise, a one-step routine --> O
+    T --> HM[Home: my routines and presets]
+    HM --> B[Routine builder: add exercises, set doses, order]
+    B --> HM
+    HM --> O[Routine run starts; order can be changed first]
+    O --> S[Camera-privacy note on the first Start, then camera setup guidance]
+    S --> F{Required landmarks in frame?}
+    F -- No --> S
+    F -- Yes --> G[Live coaching: skeleton, target guide, cues, reps; pause, skip, end]
+    G --> H[Set summary: rep row and cued reps, stop note]
     H --> J{More sets?}
     J -- Yes --> R[Rest: camera off, Start now] --> F
-    J -- No --> D
+    J -- No --> K{More exercises?}
+    K -- Yes --> C[Change-over: what is next, rest countdown, how to turn] --> S
+    K -- No, single exercise --> Z[Run ends on the set summary]
+    K -- No, routine --> M[Routine summary: exercises done, sets, reps, reps without a form cue, stop note]
+    M --> HI[History: routine runs and exercises]
+    T --> HI
 ```
 
-The user picks each exercise (D40). For the split squat, the coached left side is followed by a self-paced right side the user confirms with Done or Skip (D29). The run is saved to History as one entry while its sets end (HE-1); after the final summary the app returns to the exercise screen, which shows any set offer the run earned.
+The user picks every exercise and dose (D51, D52); a single exercise runs as a one-step routine with no change-over, and its run ends on the final set summary, with no routine summary (RO-1). During a run the user can pause (a button, or leaving the app), skip an exercise or end the routine early; closing the app ends the run as unfinished (RO-4). For the split squat, the coached left side is followed by a self-paced right side the user confirms with Done or Skip (D29); other per-side exercises are coached on both sides (D53, R6 in the sprint spec). The run is saved to History as it goes (HE-1, RO-4).
 
 ## 5. Functional requirements
 
@@ -171,25 +192,39 @@ ON-2 (age check) was removed by D43(d).
 
 ### 5.1a Home and exercise screen (HO)
 
-Added with M8 (D40, D43(b), D42; IDs agreed with the developer, 5 Dec).
+Added with M8 (D40, D43(b), D42; IDs agreed with the developer, 5 Dec); rewritten for the tab bar and doses (D51, D52).
 
 | ID | Requirement | Pri | Acceptance criterion |
 | --- | --- | --- | --- |
-| HO-1 | Home shows one card per body part from the home catalogue, in its order; tapping a card expands it to that body part's exercise cards (name, dosage at the exercise's current set level, camera view, and a "Last time" line), and tapping it again collapses it. The "Last time" line reads the exercise's latest stored entry, finished or not: the date it started and its coached reps with no form cue out of all coached reps, for example "Last time: 6 Dec · 9 of 10 reps without a form cue" ("no reps counted" if it had none; the self-reported side of a per-side exercise has no reps and is not counted, D29); "Not done yet" if the exercise has no entry. Counts only, never a grade (NF-6, D44). App bar opens History and About | M | Every exercise in the home catalogue is reachable from home; an exercise not on a card, or without coaching data (D16), cannot be opened. The "Last time" line follows the latest entry, updates after a run is saved, reads "Not done yet" after "Delete all my data", and is part of the card's screen-reader label |
-| HO-2 | The exercise screen shows the exercise's setup steps, its learn note (what it works, what the cues watch for, the stop note, D30), the set offer when there is one (D30), and Start, which opens coaching for that exercise | M | Start reaches coaching for that exercise; the stop note is visible without any tap; an offer answered here is stored per exercise |
+| HO-1 | *(Rewritten for D51.)* A bottom tab bar (Home, Exercises, History) is on every screen outside a run; each tab keeps its own stack. Home shows the user's routines and the presets (RO-2, RO-3) and opens About. The Exercises tab lists every library exercise, with filter chips for All and each body part from the home catalogue, in its order. Each row shows the name, default dose, camera view, a figure and a "Last time" line. The "Last time" line reads the exercise's latest stored entry, finished or not: the date it started and its coached reps with no form cue out of all coached reps, for example "Last time: 6 Dec · 9 of 10 reps without a form cue" ("no reps counted" if it had none; the self-reported side of a per-side exercise has no reps and is not counted, D29); "Not done yet" if the exercise has no entry. Counts only, never a grade (NF-6, D44) | M | Every exercise in the home catalogue is reachable from the Exercises tab, under All and under its body part; an exercise not in the catalogue, or without coaching data (D16), cannot be opened. Switching tabs keeps each tab's stack. The "Last time" line follows the latest entry, updates after a run is saved, reads "Not done yet" after "Delete all my data", and is part of the row's screen-reader label |
+| HO-2 | *(Rewritten for D51, D52.)* The exercise screen shows the exercise's name, camera view and body part, its demonstration, its setup steps and learn note (what it works, what the cues watch for), the stop note (D30), its dose with Change (a dose sheet within the D52 limits, with Reset to the catalogue default), Add to routine, and Start, which runs that exercise at the dose shown (RO-1) | M | Start reaches coaching for that exercise at the dose shown; the dose sheet cannot go outside the D52 limits; the stop note is visible without any tap; Add to routine adds the exercise with that dose to a chosen or new routine |
+
+### 5.1b Routines (RO)
+
+Added for the final sprint (D51, D52; `docs/sprint-spec-v0.5.md`).
+
+| ID | Requirement | Pri | Acceptance criterion |
+| --- | --- | --- | --- |
+| RO-1 | Any library exercise can be started on its own with a dose the user sets (D51, D52) | M | Start on the exercise screen coaches that exercise at the dose shown; the dose stays within the D52 limits |
+| RO-2 | The user can create, rename, edit and delete routines: add library exercises, set each one's dose, remove them and change their order | M | A saved routine reopens with the same exercises, order and doses; deleting it removes it and keeps its past runs in History |
+| RO-3 | 2–3 preset routines ship with the app as data (RE-3) and can be started like a custom routine | M | Each preset lists only exercises that ship; one with a missing exercise is not shown |
+| RO-4 | A routine run coaches each exercise in order at its dose, with a change-over screen between exercises (what is next, rest countdown, how to turn when the camera view changes); the user can skip an exercise, end the run early and pause; leaving the app pauses; closing the app ends the run as unfinished | M | Each case is reached in a widget test and on the iPhone; the run is stored with each exercise marked done, partly done or skipped |
+| RO-5 | A routine summary shows exercises done out of the total, sets and reps, the reps without a form cue per exercise, and the stop note | M | Counts match the stored run; no grade or score (NF-6) |
+| RO-6 | History shows routine runs and exercises, with a toggle between the two views | S | Both views show the same stored runs; "Delete all my data" empties both |
+| RO-7 | The order of a routine can be changed just before it starts | S | A changed order is used for that run and can be saved to the routine |
 
 ### 5.2 Intake questionnaire (IQ): removed
 
 IQ-1 to IQ-5 (concern regions, red-flag questions, session time, emphasis questions, retaking intake) were removed by D40, D41 and D47: the user picks exercises, and the safety advice is in the disclaimer. The code is at tag `programme-engine-final`.
 
-### 5.3 Content and set progression (RE)
+### 5.3 Content and dose (RE)
 
 RE-1, RE-2, RE-4 and RE-5 (generated programme, reasons, session-time trimming, rule-table version) were removed with the generated programme (D40, D47; code at tag `programme-engine-final`).
 
 | ID | Requirement | Pri | Acceptance criterion |
 | --- | --- | --- | --- |
 | RE-3 | Store rules and exercise content as data, separate from code | M | Adding an exercise needs no change to engine code |
-| RE-6 | *(Amended by D40, D43(e).)* Start every exercise at 1 set and offer 2 sets after a run of that exercise rated Too easy or About right (D30) | S | Every exercise starts at 1 set; after such a rating the next run of that exercise offers 2 sets, and after Too hard it stays at 1 (unit tested) |
+| RE-6 | *(Replaced by D52: the user sets the dose; the 1-set start, the 2-set offer and the "How did that feel?" question are removed. Was: start every exercise at 1 set and offer 2 sets after a run rated Too easy or About right, D30.)* | – | Lapsed |
 
 ### 5.4 Camera setup and pose pipeline (PP)
 
@@ -219,9 +254,9 @@ RE-1, RE-2, RE-4 and RE-5 (generated programme, reasons, session-time trimming, 
 
 | ID | Requirement | Pri | Acceptance criterion |
 | --- | --- | --- | --- |
-| HE-1 | *(Amended by D43(e), M8.)* Save each exercise done as its own entry: exercise, date, sets, reps, holds, form errors, the self-reported other side (D29) and the feel rating | M | A finished exercise entry appears in history after app restart |
+| HE-1 | *(Amended by D43(e), M8.)* Save each exercise done as its own entry: exercise, date, sets, reps, holds, form errors, the self-reported other side (D29) and, for entries stored before D52, the feel rating | M | A finished exercise entry appears in history after app restart |
 | HE-2 | Show instructions and a "why this exercise" note for every exercise | M | Each exercise in content has both fields filled |
-| HE-3 | Let the user delete all their data | M | *(Amended by D40, M8.)* After deletion, history, set levels and settings are empty, and the disclaimer shows again |
+| HE-3 | Let the user delete all their data | M | *(Amended by D40, M8.)* After deletion, history, set levels (until R2 removes them, D52) and settings are empty, and the disclaimer shows again. Whether custom routines are deleted too is open (11.3) |
 
 HE-4 (export) was cut by D23 and HE-5 (posture check) by D39 and D43.
 
@@ -286,12 +321,12 @@ All data lives on the device (D3, agreed). In normal builds no camera frames or 
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| ExerciseEntry | id, exercise id and name, started, finished (empty while the run is open), feel rating | One per exercise run (HE-1, D43(e)) |
+| ExerciseEntry | id, exercise id and name, started, finished (empty while the run is open), feel rating (no longer asked after D52; older ratings stay readable) | One per exercise run (HE-1, D43(e)) |
 | Set | entry, position (1 or 2), started, finished, hold time, coached side | Stored when the set ends |
 | Rep | set, number, completed time | Per-rep correctness (FC-7) |
 | FormEvent | set, rep number, rule id, in rule order | Which rules fired on a rep |
 | OtherSide | set, side, done | Self-reported side of a per-side exercise (D29); Skip is stored as not done |
-| SetLevel | exercise id, sets (1 or 2), the entry the offer was answered after | D30, RE-6; no row means 1 set |
+| SetLevel | exercise id, sets (1 or 2), the entry the offer was answered after | D30, RE-6; no row means 1 set. Dropped by D52; stays until the sprint's R2 and R3 remove it |
 | Settings | disclaimer accepted, camera-privacy note seen, privacy mode | `shared_preferences` (D24) |
 
 ### 8.1 Recording for testing and evaluation (D10)
@@ -316,7 +351,7 @@ The rules above apply to every normal build. A separate recording mode exists on
 
 **Static content** (home catalogue, exercise catalogue, exercises with their rules, cue text and learn notes, demonstration clips) ships as versioned JSON assets.
 
-**Storage (D24):** SQLite via `sqflite` for the exercise history and set levels; `shared_preferences` for settings.
+**Storage (D24):** SQLite via `sqflite` for the exercise history and set levels (set levels until removed, D52); `shared_preferences` for settings.
 
 **Designed for later sync.** Storage sits behind repository interfaces (`ExerciseHistoryRepository`, `SettingsRepository`) with local implementations. Providers depend on the interfaces only, so optional cloud sync could be added later as a new implementation, and the coaching path reaches storage only through them (NF-4 guard).
 
@@ -348,10 +383,10 @@ These objectives replace the IR's non-measurable ones. Each maps to requirements
 
 | Obj | Objective | Method | Measure and target |
 | --- | --- | --- | --- |
-| O1 | Joint angles are accurate enough to coach | Compare app angles with a goniometer or manually annotated video on fixed poses | Mean absolute error per joint; ≤ 10° in-plane (*provisional*) (NF-3) |
+| O1 | Joint angles are accurate enough to coach | *(Method changed for the sprint, D50.)* Compare 2D angles from MediaPipe landmarks with motion-capture joints on REHAB24-6, projected into the same camera, and with 3D mocap angles (sprint module D8). Limitations: MediaPipe, not ML Kit; mocap joint centres sit inside the body; the dataset's camera distance differs from a phone's | Mean absolute error per joint; ≤ 10° in-plane (*provisional*) (NF-3) |
 | O2 | Coaching runs in real time on a mid-range phone | Log frame rate and cue latency during sessions | ≥ 20 fps; cue latency ≤ 500 ms (*provisional*) (NF-1, NF-2) |
-| O3 | The app judges rep form consistently with a human rater | The developer performs scripted good and faulty reps; the app and the developer's labels are compared per rep. If possible a second person labels video of the developer independently | Per cue: share of labelled deviations caught and rate of cues on ordinary reps, on held-out recordings (D26); Cohen's kappa per exercise; moderate agreement or better (κ ≥ 0.41). Limitation: no physiotherapist (D21) |
-| O4 | Users can complete the app's main tasks | UAT: 3 participants follow a task list (disclaimer, choose an exercise, one coached set, History; D40); each task is recorded as completed or not | Task completion per scenario (NF-8). SUS deferred (D21) |
+| O3 | The app judges rep form consistently with a human rater | The developer performs scripted good and faulty reps; the app and the developer's labels are compared per rep. If possible a second person labels video of the developer independently | Per cue: share of labelled deviations caught and rate of cues on ordinary reps, on held-out recordings (D26); for new exercises, on held-out dataset subjects and held-out takes (D50, criteria in `docs/evaluation/rehab24-6-plan.md`); Cohen's kappa per exercise; moderate agreement or better (κ ≥ 0.41). Limitation: no physiotherapist (D21) |
+| O4 | Users can complete the app's main tasks | UAT after the 13 Dec freeze (stage 5): 3 participants follow a task list (read the disclaimer, start a single exercise, build a routine and run it, run a preset, find the run in History; D51); each task is recorded as completed or not | Task completion per scenario (NF-8). SUS deferred (D21) |
 | O6 | The posture check is repeatable enough to track change (D31, HE-5). **Result 2 Dec: fail (MDC95 6.4°); reported as a finding, D39** | Developer only: repeated captures in one session (phone left in place, phone re-placed), then one 3-capture check a day on at least 3 days | MDC95 of the averaged check ≤ 3.38° passes (trend shown); ≤ 5.9° is partial (snapshot only); above fails. Fixed before data; `docs/spikes/posture-repeatability.md` |
 
 O3 follows the design of a published validation of a commercial motion coach, where physiotherapists and the system rated the same exercises. No physiotherapist is available (D21), so O3 measures agreement with the developer's own labels, reported as a limitation.
@@ -369,9 +404,9 @@ Current status per stage and per requirement: [`progress.md`](progress.md). What
 | 1. Core app and flow | Pose pipeline, rule engine, onboarding, intake with red flags, programme, live coaching, history and delete-data, D27–D30 flow changes, sourced content (PRs #1–#25) | Done: full flow runs on the iPhone |
 | 2. Cues and measurement | One dependable cue per exercise (D26): wall slide uneven elbows, split squat partial depth, each tuned and held-out tested (O3, D33); O1 knee-angle check; O2 frame rate and cue latency; O6 multi-day posture run (done 2 Dec: fail, D39) | Both cues merged with held-out results; O1, O2 and O6 measured |
 | 3. Remaining features | Done: the v0.4 flow (D40–D48): disclaimer, home, exercise screen, coaching run with sets and rest, set summary, History by exercise; privacy mode, target overlay, demonstrations, learn notes, the upside-down check and the leg-swap repair (modules M1–M14 except M13; see progress.md) | Feature list agreed by the developer is merged and checked on the iPhone |
-| 3a. Final sprint (D49) | Levels, the REHAB24-6 evaluation and O1, new exercises tuned on REHAB24-6, and a UI refactor, each agreed with the developer before it is built (`docs/sprint-spec-v0.5.md`) | Merged and checked on the iPhone by 13 Dec |
+| 3a. Final sprint (D49) | Routines (D51, D52), the REHAB24-6 evaluation and O1 (D50), new exercises tuned and held-out tested on the developer's takes and, if the module D6 gate passes, REHAB24-6 (D53), and visual design v2 (D54), in the modules and cut order of `docs/sprint-spec-v0.5.md` | Merged and checked on the iPhone by 13 Dec |
 | 4. Device checks | Written smoke checklist on the iPhone (NF-1, NF-9, NF-13, NF-14 fonts and look); the Android phone only if picked up again (NF-12, deferred by D36) | Both phones pass, or failures are fixed or recorded |
-| 5. UAT (O4), last | 3 participants on the finished app, following the task list (choose an exercise, one coached set, history; D40) | Task completion recorded per participant |
+| 5. UAT (O4), last | After the 13 Dec freeze: 3 participants on the finished app, following the O4 task list (disclaimer, single exercise, build and run a routine, run a preset, History; D51) | Task completion recorded per participant |
 | 6. Analysis and report | Analyse O1–O6; write and submit the report; presentation | Submitted |
 
 ### 11.2 Key risks
@@ -386,7 +421,8 @@ Current status per stage and per requirement: [`progress.md`](progress.md). What
 ### 11.3 Open items
 
 - [ ] Update IR problem statements and objectives to match this spec. D39 removes the posture check, so IR objective 1 (movement screening) is replaced, not stood in for; D47 removes the last of objective 2 (personalised recommendation); real-time form coaching becomes an objective. A "Changes since the proposal" section explains each change with its evidence
-- [ ] Tell the supervisor about D31, the O6 result and D39–D49, in particular D39 (posture check out), D41 (no red-flag questions) and D47 (no recommendation)
+- [ ] Tell the supervisor about D31, the O6 result and D39–D54, in particular D39 (posture check out), D41 (no red-flag questions), D47 (no recommendation) and D51 (the change of target user to people who already have a plan)
+- [ ] Whether "Delete all my data" also deletes custom routines (HE-3, RO-2, RO-6); decide before sprint module R2
 - [ ] Recruit 3 UAT participants for stage 5 (D35); check with the supervisor whether a second rater labelling video of the developer (O3) needs any approval
 - [ ] Requirement IDs for the D42 coaching features (privacy mode, target overlay, demonstrations, rep row); built, and tracked for now in the notes of FC-7, HO-2 and NF-8 in progress.md
 - [ ] *(On hold, developer's decision 7 Dec: the right side stays self-reported, D29.)* Right-leg split squat coachability test (about 30 minutes on the iPhone, D43): a few takes with the right side nearest the camera, run through the existing rep levels and depth cue; coach the right leg only if counts and cues hold

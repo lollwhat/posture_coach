@@ -1,0 +1,74 @@
+# Pre-registration: REHAB24-6 and the developer's takes for the final sprint (D50)
+
+Written 7 Dec 2026 for sprint module R0 (`docs/sprint-spec-v0.5.md`), **before any dataset landmarks exist**. Only the Zenodo record metadata (`record.json`) has been downloaded so far (module D1). Sprint modules are written "module D1" to "module D8" here, so they are not confused with decisions D1 to D8. Nothing in this file may change after the data it governs has been looked at. A change before then is a new dated entry at the end, with the reason; the original text stays. The one planned addition is the subject table in section 2, filled in from metadata only; it is committed with its date before module D3 converts any recording.
+
+Dataset: Černek, Sedmidubský, Budíková, *REHAB24-6: Physical Therapy Dataset for Analyzing Pose Estimation Methods*, SISAP 2024 (doi 10.1007/978-3-031-75823-2_2; data doi 10.5281/zenodo.13305826), CC BY-NC 4.0. Dataset files and every landmark file derived from them stay in `~/Desktop/fyp-external-data/rehab24-6/`, outside the repository (D50(f)).
+
+## 1. What the data is used for
+
+| Use | Data | Module |
+| --- | --- | --- |
+| Existing cues and rep levels (split squat, wall slide's elbow measure) | All 10 subjects, all held out: those cues were tuned on the developer (D50(a)) | module D7 |
+| O1 angle accuracy | MediaPipe 2D angles against mocap joints (D50(c)) | module D8 |
+| Domain-gap gate | Tuning subjects only (section 5) | module D6 |
+| New exercises (E1–E4) | Tuning subjects and tuning takes to choose; held-out subjects and held-out takes to report (sections 2, 3) | E1–E4 |
+
+## 2. Subject split
+
+- **Rule.** 5 tuning subjects and 5 held-out subjects. They are chosen from `Segmentation.csv` metadata only (person id, exercise, camera orientation, leg, lighting), so that each exercise E1–E4 uses has enough reps in the camera view it needs (table in section 6) in both halves.
+- **Allowed** while choosing: reading the metadata columns and counting reps per subject, exercise, view, leg and correct/incorrect label.
+- **Not allowed** while choosing: reading landmarks or joints, running MediaPipe, or computing anything per rep.
+- **The split itself** is filled in below once `Segmentation.csv` is downloaded (module D1), and committed before module D3 converts any recording. Every fixture's header carries `set: tuning` or `set: held-out` from this table (module D3), and `tune` and `evaluate` refuse the wrong set (module D5).
+
+| Set | Subjects (person id) |
+| --- | --- |
+| Tuning | *To be filled from metadata before D3 runs* |
+| Held-out | *To be filled from metadata before D3 runs* |
+
+## 3. The developer's takes
+
+- For each new exercise, the recording script (`assets/recording_scripts/<id>_<view>_v1.json`) names every take as tuning or held-out **before recording**, as in the 28 Nov protocol (`docs/evaluation/iphone-session-27nov.md`): odd-numbered takes are tuning, even-numbered takes are held-out, and takes with the cue's mistake on purpose fall in both halves.
+- Each fixture's notes carry the take number and its set, as on 28 Nov.
+
+## 4. Exclusions (fixed now)
+
+A recording is left out, and listed with the reason, if:
+
+1. it has `mocap_erroneous` set (for module D8 only; its landmarks can still be used elsewhere);
+2. a second person is visible in the camera used;
+3. no camera has the view the exercise needs (front or side, from `cam17_orientation` and `Segmentation.txt`).
+
+Nothing else is excluded. A recording whose reps cannot be matched to labels is listed and reported as a matching failure (module D5), not dropped quietly.
+
+## 5. Module D6 domain-gap gate (developer's numbers, 7 Dec)
+
+Measured on **tuning subjects only**.
+
+- **Go** (E1–E4 tune on dataset tuning subjects plus the developer's tuning takes) if both hold:
+  1. the median absolute difference between MediaPipe 2D angles and mocap joints projected into the same camera is **at most 10°**, for the knee on lunges (side view) and for the elbow on Arm VW (front view), each joint on its own;
+  2. **at most 20%** of frames have a landmark the exercise needs below the app's likelihood threshold, pooled over all frames of the same recordings (tuning subjects' lunges, side view, and Arm VW, front view), each exercise on its own.
+- **Stop** otherwise: E1–E4 tune and test on the developer's own takes only, as the wall slide and split squat were. The dataset still serves modules D7 and D8.
+- The dataset-against-developer comparison (module D6 step 2) and the side-view plausibility check with MediaPipe's z (module D6 step 3) are reported but are not part of the gate.
+- Either way, the developer's iPhone check in each E module is the final word.
+
+## 6. Candidate measurements (at most two per new exercise, fixed now)
+
+Only these are screened (`screen`, tuning data only) and tuned. A measurement not on this list is not tried.
+
+| ID | Exercise (app id) | Data | View | Rep driver | Candidate cues |
+| --- | --- | --- | --- | --- | --- |
+| E1 | Squat (`squat`) | Ex6 and the developer's takes | Side | Near-side knee angle (hip–knee–ankle) | 1. Partial depth: the rep's lowest knee angle (`repMinimum`). 2. Trunk lean at the bottom: torso tilt from vertical |
+| E2 | Arm raise from a W to a V (`w_to_v_raise`) | Ex2 and the developer's takes | Front | Wrists above the shoulders, in shoulder widths | 1. Uneven elbow height (the wall slide's measurement, new threshold). 2. Bent elbows at the top: the rep's largest elbow angle (`repMaximum`) |
+| E3 | Push-up (`push_up`) | Ex3 if filmed from the front, and the developer's takes | Front | Shoulder drop: shoulder-midpoint height relative to the wrists, in shoulder widths | 1. Leaning to one side: left–right shoulder-height difference. 2. Partial depth: the rep's lowest shoulder drop |
+| E4 | Standing hip abduction (`hip_abduction`) | Ex4 and the developer's takes | Front | Tilt of the moving leg (hip–ankle segment) from vertical | 1. Trunk leaning sideways: shoulder-midpoint to hip-midpoint tilt. 2. Bent knee on the moving leg: knee angle |
+
+Threshold choice follows D33 (Youden's J on tuning reps; positives are the incorrect or mistake-on-purpose reps, D50(d)). The minimum duration and cool-down of a frame rule are fixed, with a reason, before tuning. Thresholds and rep levels are written into the exercise file and committed before any held-out data is run (`docs/evaluation/analysis-tool.md`).
+
+## 7. Pass criteria (developer's numbers, 7 Dec)
+
+Held-out data is the held-out subjects' recordings (after section 4) and the developer's held-out takes, counted together. Each source is also reported on its own.
+
+- **The exercise ships** if its rep levels count each held-out recording within **±1 rep** of the labelled count on **at least 80%** of held-out recordings (8 of 10 when there are 10). Otherwise it does not ship, and the developer is told.
+- **Its cue ships** if it fires on **at most 10%** of held-out correct reps. Otherwise the rule stays in the file with `threshold: null`, and its note says why.
+- The catch rate on incorrect reps is reported as a lower bound (D50(d)), with Cohen's kappa and its CI, per subject and pooled. No minimum is set for it.
+- The developer spot-checks about 10 reps the cue flagged and 10 it did not against the video (D50(e)); the agreement is recorded in the exercise's evaluation note.

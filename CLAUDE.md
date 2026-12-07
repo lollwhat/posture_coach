@@ -4,9 +4,9 @@ Guidance for Claude Code working in this repository. Read this before making cha
 
 ## Project
 
-Final Year Project (APU, solo developer: Lee). A Flutter app that coaches corrective exercises for people who already notice a minor postural concern (v1 regions: shoulders/upper back and hips). Flow (v0.4, D40, D43): disclaimer with safety advice → home page with one card per body part (shoulders and upper back; hips and legs), each expanding to its exercise cards → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → set summary → history, one entry per exercise. The user picks the exercise; there is no intake questionnaire, generated programme, red-flag routing or age check (D41, D43). The posture check was dropped after its multi-day repeatability run failed (D39) and its code is removed (D43, tag `posture-check-final`); only the head-below-hips rule moves into coaching.
+Final Year Project (APU, solo developer: Lee). A Flutter app, Formly (D48), that coaches the form of people who already know which exercises to do, from a physiotherapist, a coach or their own plan (D51). Flow (v0.5, D51, D52): disclaimer with safety advice → tab bar (Home, Exercises, History) → a single exercise, a custom routine or a preset routine, each run as a routine → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → set summary → routine summary → History (routine runs and exercises). The user picks the exercises and sets the dose; the app never chooses for them (D51, D52). There is no intake questionnaire, generated programme, red-flag routing or age check (D41, D43, D47). The posture check was dropped after its multi-day repeatability run failed (D39) and its code is removed (D43, tag `posture-check-final`); only the head-below-hips rule moves into coaching.
 
-The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the ordered list of remaining stages, with UAT last and no dated targets (D35; no feature freeze, D25), and section 0 lists the decisions (D1–D46). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
+The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the ordered list of remaining stages, with UAT last and no dated targets (D35; no feature freeze, D25), and section 0 lists the decisions (D1–D54). The final sprint's modules are in [`docs/sprint-spec-v0.5.md`](docs/sprint-spec-v0.5.md). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
 
 ## Hard rules
 
@@ -14,7 +14,7 @@ The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requireme
 - **Safety advice is always shown.** There are no red-flag questions (D41, developer's decision, superseding NF-7). The disclaimer must say the app does not diagnose or treat and does not replace a health professional, advise checking with a doctor or physiotherapist before starting any new exercise programme, and advise stopping if an exercise causes pain, dizziness or feels wrong (D43). Every exercise keeps its stop-and-see-a-professional note if it causes pain (D30). Do not remove or weaken that advice.
 - **On-device only.** In normal builds, camera frames and landmark streams are never stored or sent anywhere (NF-4). No network calls during coaching. The one exception is the testing and evaluation recording mode in `docs/requirements.md` section 8.1 (D10): build-flag only, never reachable in a normal build, and never uploads anything.
 - **Rule-based only.** Pose estimation (ML Kit) is the only ML component. Do not propose or add ML recommenders, classifiers or adaptive models.
-- **No invented clinical thresholds.** Form-rule thresholds come from the developer's measured baseline or cited literature; no physiotherapist is available (D21). If a threshold is needed and unknown, leave it as a clearly marked placeholder (`// TODO(threshold): source needed`) and say so.
+- **No invented clinical thresholds.** Form-rule thresholds come from the developer's measured baseline, cited literature, or a cited public dataset tuned and held-out tested (D50); no physiotherapist is available (D21). If a threshold is needed and unknown, leave it as a clearly marked placeholder (`// TODO(threshold): source needed`) and say so.
 
 ## Architecture
 
@@ -25,11 +25,12 @@ packages/coach_core/   # pure Dart: NO Flutter, NO plugin imports
   lib/coaching/        # rep state machines, form rule evaluation, CoachingSession
   lib/content/         # home catalogue, exercise catalogue and content gate
   lib/history/         # exercise entries and set records
+  lib/routines/        # routine model and run rules (D51)
   lib/rules/           # set progression (D30), content status
   lib/demo/, lib/fixtures/, lib/evaluation/, lib/timing/   # demonstration clips, landmark fixtures, evaluation and timing (dev and tests)
 lib/                   # Flutter app
   app/                 # router (go_router), theme, shared widgets, root providers
-  features/            # onboarding/, home/, exercise/, coaching/, history/, about/, recording/ (dev only) (UI + Riverpod providers)
+  features/            # onboarding/, home/, exercise/, routines/, coaching/, history/, about/, recording/ (dev only) (UI + Riverpod providers)
   platform/            # camera, ML Kit adapter, TTS, storage implementations
 ```
 
@@ -84,7 +85,7 @@ git config core.hooksPath .githooks
 
 ## Out of scope (do not add)
 
-Diagnosis or root-cause features; camera-based screening as a decision input (FMS or similar); equipment-based or heavily occluded floor exercises; accounts, cloud sync, clinician dashboard; multi-language; wearables; ML-based recommendation.
+Diagnosis or root-cause features; camera-based screening as a decision input (FMS or similar); equipment-based exercises, and any exercise that cannot be coached from one camera view (D53); accounts, cloud sync, clinician dashboard; multi-language; wearables; ML-based recommendation.
 
 ## Working style
 
@@ -99,9 +100,11 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 - Fixture recording format: decided, see `docs/requirements.md` 8.2 (D11)
 - Front vs rear camera: decided, front camera only for coaching in v1 (D14)
 - Local storage package: decided, SQLite via `sqflite`, settings in `shared_preferences` (D24). The coaching path must reach storage only through a repository interface (the NF-4 guard enforces this)
-- Final exercise list: decided, wall slide and split squat only (D26); split squat coaches the left leg, then a self-paced right side the user confirms with Done or Skip, recorded as self-reported (D29). Thresholds come from the developer's baseline and literature; no physiotherapist is available (D21)
+- Exercise scope: decided (D53). New exercises are added if they can be coached from one camera view at 2–2.5 m with ML Kit landmarks; equipment-based exercises stay out. Each is tuned and held-out tested on REHAB24-6 and the developer's takes (D50, pre-registration in `docs/evaluation/rehab24-6-plan.md`) before it ships. Per-side exercises are coached on both sides, except the split squat's right leg, which stays self-paced and self-reported (D29) until its coachability test passes
 - Posture check: dropped (D39) and its code removed (D43), except the head-below-hips rule, which moves into coaching. The multi-day run gave MDC95 6.4°, a fail under the rule fixed before data; results in `docs/spikes/posture-repeatability.md`. Do not bring back posture grading, bands or posture-driven exercise choice
-- Product flow and features: decided 3 Dec (D40 flow, D41 no red flags, D42 coaching features). D43 amends all three. D42 items are confirmed with the developer one at a time before building; no chin tuck; the right leg of the split squat is coached only if its coachability test passes; "Not sure where to start?" is dropped and the programme rule engine, intake and red-flag code are removed (D47; code at tag `programme-engine-final`)
+- Product flow: decided (D51, superseding D40 and D43(b)). Everything is a routine; a single exercise is a one-step routine. During a run the user can skip, end early and pause; closing the app ends the run as unfinished. No red flags (D41); no recommendation of what to do (D47; code at tag `programme-engine-final`)
+- Dose: decided (D52). The user sets sets, reps or hold, and rest within input limits (sets 1–5, reps 1–30, hold 5–60 s, rest 0–180 s); defaults come from the catalogue. D30's set offer and the "How did that feel?" question are dropped; the stop note stays. Form cues and camera results never change a dose
+- Visual design: decided (D54), mockups in `docs/design/v0.5-mockups/`
 
 ## Test devices
 

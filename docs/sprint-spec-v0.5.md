@@ -465,6 +465,8 @@ Paste this, with the module ID:
 
 **Mockups.** `Exercises.html`, `ExerciseDetail.html`, `DoseSheet.html`.
 
+**Tab bar colour (D55, 8 Dec).** Restyle U1's `FloatingTabBar` here: a white bar (`#FFFFFF`) with a 1 px `#E3E5E8` edge, unselected icons and labels in ink (`#0C0D10`, weight 400); the selected tab stays a blue pill with a white 600-weight label. Update the `tabBar`/`onTabBar` roles, add the new pairs to the contrast test, and update the widget gallery. The mockups still draw the black bar; D55 wins. At the iPhone check, ask the developer whether the bar needs a soft shadow to stand apart from content scrolling under it.
+
 **From R1 and U1 (8 Dec, PRs #62, #63).** The dose sheet's steppers take their limits from `DoseLimits`; the default comes from `Dose.defaultFor` (catalogue `dosage.sets`, 1 if missing, and the global rest). `FloatingTabBar` adds its own 24 pt inset and the bottom safe area. `muted` text only on the white page. Widget APIs: `docs/visual-design-spec.md` section 8.
 
 **Do.**

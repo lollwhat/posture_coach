@@ -224,7 +224,7 @@ Approved by the developer on 7 Dec 2026; mockups in [`design/v0.5-mockups/`](des
 | Page | `#FFFFFF` | Tab pages, summaries, sheets |
 | Detail page | `#F4F5F7` | The exercise screen, with white cards |
 | Row | `#F3F4F6` | Borderless grey rows, secondary button |
-| Ink, main action, tab bar | `#0C0D10` | Black main button |
+| Ink, main action | `#0C0D10` | Black main button; also the tab bar's unselected labels and icons (D55) |
 | Secondary text | `#5B616B` | 4.5:1 or more on every ground |
 | Muted text | `#6E747D` | On the white page only (below 4.5:1 on the grey row and detail page) |
 | Line | `#D5D8DD` | Decorative: chevron circles, sheet handle |
@@ -232,7 +232,7 @@ Approved by the developer on 7 Dec 2026; mockups in [`design/v0.5-mockups/`](des
 | Control border | `#868B94` | Stepper buttons and outlined buttons. The mockups draw `#C9CDD3` and `#D5D8DD` (about 1.5:1); darkened to reach 3:1 on every ground (WCAG 1.4.11), developer's decision 8 Dec |
 | Accent | `#2B59D6`, white text on it | Progress, selection, today, reps without a form cue |
 | Accent tint | `#EAF0FD` | Behind the one large figure on a screen, the hero panel |
-| Unselected tab label | `#9CA1A9` on the tab bar | |
+| Tab bar (D55, built in U2) | `#FFFFFF` with a 1 px `#E3E5E8` edge | Replaces D54's black bar (and its `#9CA1A9` unselected label). Until U2 lands, the built bar is still black |
 | Figure, far limb | `#0C0D10`, `#B9BEC5` | The far limb is decorative |
 | Form cue | `#F5A524` fill, `#D97706` dashed line, `#B45309` text | Kept from B3. The dashed line reaches 3:1 on white only (2.9:1 on the grey row), so rep rows and bars sit on white; on a grey panel use a white inset, as the History mockup does |
 | Error | `#18181B` | Near-black, never red; told apart by icon and wording |
@@ -249,7 +249,7 @@ Approved by the developer on 7 Dec 2026; mockups in [`design/v0.5-mockups/`](des
 - `ValueStepper`: label, − value +, limits and step from the caller (D52's limits); a button at a limit is disabled and greyed; one adjustable value for screen readers.
 - `AppSheet` and `showAppSheet`: handle, serif title with a quiet action (Reset), the body, a black main button; the whole sheet scrolls when it does not fit. `DividedRows` for the rows inside.
 - `RepMarkerPill` / `RepRowView` (blue pill or dashed amber outline, with the rep number) and `RepBar` (the summaries' bar: a solid blue part and a dashed amber part by share).
-- `FloatingTabBar`: black pill 64 pt tall, inset 24; the selected tab is a blue pill with a white 600-weight label, the others 400-weight grey; it grows with large text.
+- `FloatingTabBar`: pill 64 pt tall, inset 24; the selected tab is a blue pill with a white 600-weight label; it grows with large text. **D55 (8 Dec):** the bar becomes white with a 1 px `#E3E5E8` edge and the other tabs 400-weight ink, done in U2; U1 shipped it black with grey labels.
 - `PoseFigure`: below.
 - A widget gallery on the developer screen (dev tools only) shows all of these, the type and the colours, for the on-device check.
 

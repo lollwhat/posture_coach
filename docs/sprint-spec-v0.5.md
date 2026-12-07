@@ -36,7 +36,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | Row  | ID  | Module                                                                 | Needs              | Pri | Lane      | Status                          |
 | ---- | --- | ---------------------------------------------------------------------- | ------------------ | --- | --------- | ------------------------------- |
 | 0    | R0  | Decisions, requirements, `CLAUDE.md` and pre-registration              | –                  | P0  | docs      | ✅                               |
-| 0    | D1  | Dataset and Python environment (dev machine only)                      | –                  | P0  | data      | 🟡 Zenodo record metadata only  |
+| 0    | D1  | Dataset and Python environment (dev machine only)                      | –                  | P0  | data      | ✅                              |
 | 1    | R1  | Routine model and run rules in `coach_core`                            | R0                 | P0  | routines  | ✅ #62                           |
 | 1    | U1  | Theme v2, fonts, shared widgets, pose figures                          | R0 (D54)           | P0  | UI        | ✅ #63                           |
 | 1    | D3  | Dataset converter                                                      | R0, D1             | P0  | data      | ⬜                               |
@@ -514,7 +514,7 @@ Paste this, with the module ID:
 
 **Priority.** P0. **Needs.** Nothing. **Lane.** data. **Nothing in this module enters the repository.**
 
-**State on 7 Dec.** `~/Desktop/fyp-external-data/rehab24-6/record.json` (Zenodo record metadata) is there; nothing else is downloaded yet.
+**State on 8 Dec.** Done: files downloaded and MD5-checked, unzipped, venv and model set up, smoke run passed. Result and findings for D3 and D8 in `docs/progress.md` (log, 8 Dec).
 
 **Do.**
 1. Download into `~/Desktop/fyp-external-data/rehab24-6/raw/` from Zenodo record 13305826 and check each file's MD5 against the record: `Segmentation.csv`, `Segmentation.txt`, `joints_names.txt`, `2d_joints.zip`, `3d_joints.zip` and `videos.zip` (about 3.9 GB in all). Not needed: `2d_markers.zip`, `3d_markers.zip`. (Approved by the developer, 7 Dec.)

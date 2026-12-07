@@ -465,6 +465,8 @@ Paste this, with the module ID:
 
 **Mockups.** `Exercises.html`, `ExerciseDetail.html`, `DoseSheet.html`.
 
+**One font, Manrope (D56, 8 Dec).** Replace Inter and Newsreader with Manrope (OFL, Google Fonts' variable font) for every text style, including `SerifText` (names 600 with tight letter spacing, notes 400) and the live numbers. Remove the Inter and Newsreader files, their licences and `pubspec.yaml` entries, update About's font credit and its test, and the widget gallery. **First** check that Manrope has tabular figures (the `tnum` feature) for the rep count and countdowns; if it does not, stop and ask the developer. Manrope is wider than Inter: re-run the large-text tests, and if a layout breaks, ask before shrinking a style. The mockups still use Inter and Newsreader; D56 wins.
+
 **Tab bar colour (D55, 8 Dec).** Restyle U1's `FloatingTabBar` here: a white bar (`#FFFFFF`) with a 1 px `#E3E5E8` edge, unselected icons and labels in ink (`#0C0D10`, weight 400); the selected tab stays a blue pill with a white 600-weight label. Update the `tabBar`/`onTabBar` roles, add the new pairs to the contrast test, and update the widget gallery. The mockups still draw the black bar; D55 wins. At the iPhone check, ask the developer whether the bar needs a soft shadow to stand apart from content scrolling under it.
 
 **From R1 and U1 (8 Dec, PRs #62, #63).** The dose sheet's steppers take their limits from `DoseLimits`; the default comes from `Dose.defaultFor` (catalogue `dosage.sets`, 1 if missing, and the global rest). `FloatingTabBar` adds its own 24 pt inset and the bottom safe area. `muted` text only on the white page. Widget APIs: `docs/visual-design-spec.md` section 8.
@@ -498,7 +500,7 @@ Paste this, with the module ID:
 
 **Priority.** P2 (cut last). **Needs.** U2. **Lane.** UI.
 
-**From U1 (8 Dec, PR #63).** U1 already changed About's font credit (and its test) to Newsreader, since Space Grotesk is gone. The delete-all confirm dialog kept its quiet buttons rather than a black main button (reviewer's call in U1); restyle it here if wanted.
+**From U1 (8 Dec, PR #63).** U1 already changed About's font credit (and its test) to Newsreader, since Space Grotesk is gone; U2 changes it again to Manrope (D56). The delete-all confirm dialog kept its quiet buttons rather than a black main button (reviewer's call in U1); restyle it here if wanted.
 
 **Do.** Restyle the disclaimer, About (keeping the REHAB24-6 credit if an E module has added it), the camera-privacy note and the setup step to D54, using U1's widgets. The safety advice text is unchanged (`CLAUDE.md` hard rule). The live coaching screen keeps its dark look; only shared widgets it already uses change.
 

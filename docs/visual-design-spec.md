@@ -240,6 +240,8 @@ Approved by the developer on 7 Dec 2026; mockups in [`design/v0.5-mockups/`](des
 
 **Shape.** Rows 16, cards 20, figure tiles 12, sheets 28 at the top; buttons and chips fully round. Icons 18 pt (Material icons are filled glyphs; the mockups' 1.5 px stroke is noted as `Strokes.icon` for a stroked set). Main and secondary buttons 52 pt tall; tap targets 48 pt.
 
+**Type, D56 (8 Dec, built in U2).** Manrope only, for every style, replacing Inter and Newsreader below: names at weight 600 with tight letter spacing, notes and body at 400. U2 maps each `SerifText` style and the Inter text theme to Manrope, removes the other fonts and their licences, and re-checks the large-text layouts (Manrope is wider). Until U2 lands, the built app still uses Inter and Newsreader as described next.
+
 **Type.** Inter (400, 500, 600) for screens, labels and numbers, with tabular figures on every style. Newsreader (Google Fonts' variable font, OFL) for exercise and routine names and notes, through the `SerifText` theme extension: 36, 32, 26, 24, 17, 15 and a 16 pt note; each style sets the weight axis and the optical-size axis to its font size, as a browser's automatic optical sizing does. Space Grotesk is removed; the big live numbers use Inter. `labelMedium` stays 13 (mockups 14) so the live screen's large-text layout is unchanged.
 
 **Shared widgets** (`lib/app/widgets/`):

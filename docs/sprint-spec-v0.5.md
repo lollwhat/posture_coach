@@ -35,7 +35,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 
 | Row  | ID  | Module                                                                 | Needs              | Pri | Lane      | Status                         |
 | ---- | --- | ---------------------------------------------------------------------- | ------------------ | --- | --------- | ------------------------------ |
-| 0    | R0  | Decisions, requirements, `CLAUDE.md` and pre-registration              | –                  | P0  | docs      | ⬜                              |
+| 0    | R0  | Decisions, requirements, `CLAUDE.md` and pre-registration              | –                  | P0  | docs      | ✅                              |
 | 0    | D1  | Dataset and Python environment (dev machine only)                      | –                  | P0  | data      | 🟡 Zenodo record metadata only |
 | 1    | R1  | Routine model and run rules in `coach_core`                            | R0                 | P0  | routines  | ⬜                              |
 | 1    | U1  | Theme v2, fonts, shared widgets, pose figures                          | R0 (D54)           | P0  | UI        | ⬜                              |

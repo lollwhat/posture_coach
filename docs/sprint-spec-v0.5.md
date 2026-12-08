@@ -44,11 +44,11 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 2    | U2  | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1                 | P0  | UI        | ✅ #66                           |
 | 2    | D5  | `evaluate.dart` for dataset labels                                     | D3                 | P0  | data      | ✅ #67                           |
 | 3    | R3  | Routine runner, change-over, pause, routine summary                    | R1, R2, U1         | P0  | routines  | ✅ #68                            |
-| 3    | D6  | Domain-gap check (gate for E1–E4 on dataset data)                      | D3, D5             | P0  | data      | ⬜                               |
+| 3    | D6  | Domain-gap check (gate for E1–E4 on dataset data)                      | D3, D5             | P0  | data      | ✅ #70 go                        |
 | 3    | D8  | O1 angle accuracy against motion capture                               | D3                 | P0  | data      | ✅ #69                           |
 | 4    | R4  | Home, routine builder and presets                                      | R2, R3, U2         | P0  | routines  | ⬜                               |
 | 4    | D7  | Existing cues and rep levels tested on REHAB24-6                       | D5, D6             | P0  | data      | ⬜                               |
-| 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | 🟡 recording script; rest waits for D6 (#70) |
+| 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | 🟡 recording script (#71) |
 | 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ⬜                               |
 | 5    | R5  | History: Routines and Exercises views                                  | R2, R3, U1         | P1  | routines  | ⬜                               |
 | 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | ⬜                               |

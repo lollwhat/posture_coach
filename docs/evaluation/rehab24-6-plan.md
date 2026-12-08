@@ -97,7 +97,7 @@ Made after reading `Segmentation.csv` metadata only, before any landmark, joint 
 - **Exclusion 3, amended.** A rep is excluded if neither camera gives the view the exercise needs for that rep (`half-profile`). The recording is kept whole; only its in-view, non-excluded reps are labelled. Excluded reps are listed with the reason in each fixture's header and in the run report.
 - Exclusion 1 (`mocap_erroneous`, module D8 only) is unchanged; it is also applied per rep.
 
-### 8 Dec 2026: how reps are matched and counted (proposed by module D5, for the developer to confirm before any held-out run)
+### 8 Dec 2026: how reps are matched and counted (proposed by module D5; confirmed by the developer on 8 Dec 2026, before any held-out run)
 
 Written with module D5, before any held-out outcome was run. What was seen first: the split squat's rep counts (`count`) on the tuning subjects' lunges (persons 2, 3, 5, 6) with each near side, and one `tune` table of `partial_depth` per-rep values on the same recordings, as a smoke test of the tool. Under section 1 those subjects are held out for the split squat, so this is a deviation to list in module D7's report. No threshold or rep level was changed, and none may be because of it (module D7). Nothing was run on the held-out subjects 4, 7, 8, 9, 10, and nothing for any new exercise.
 

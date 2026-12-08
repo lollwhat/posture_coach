@@ -49,7 +49,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 4    | R4  | Home, routine builder and presets                                      | R2, R3, U2         | P0  | routines  | ⬜                               |
 | 4    | D7  | Existing cues and rep levels tested on REHAB24-6                       | D5, D6             | P0  | data      | ⬜                               |
 | 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | ⬜                               |
-| 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | 🟡                               |
+| 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ✅ #72                           |
 | 5    | R5  | History: Routines and Exercises views                                  | R2, R3, U1         | P1  | routines  | ⬜                               |
 | 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | ⬜                               |
 | 5    | R7  | Reorder before start                                                   | R4                 | P1  | routines  | ⬜                               |

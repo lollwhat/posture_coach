@@ -8,7 +8,7 @@ const fontLicenceStatement =
     'Font: Manrope (The Manrope Project Authors), under the SIL Open Font '
     'License 1.1';
 
-/// About and credits (D54 white page, U3). Reached from the history screen.
+/// About and credits (D54 white page, U3). Reached from Home's app bar.
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 

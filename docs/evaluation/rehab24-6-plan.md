@@ -97,3 +97,12 @@ Made after reading `Segmentation.csv` metadata only, before any landmark, joint 
 - **Exclusion 3, amended.** A rep is excluded if neither camera gives the view the exercise needs for that rep (`half-profile`). The recording is kept whole; only its in-view, non-excluded reps are labelled. Excluded reps are listed with the reason in each fixture's header and in the run report.
 - Exclusion 1 (`mocap_erroneous`, module D8 only) is unchanged; it is also applied per rep.
 
+### 8 Dec 2026: how reps are matched and counted (proposed by module D5, for the developer to confirm before any held-out run)
+
+Written with module D5, before any held-out outcome was run. What was seen first: the split squat's rep counts (`count`) on the tuning subjects' lunges (persons 2, 3, 5, 6) with each near side, and one `tune` table of `partial_depth` per-rep values on the same recordings, as a smoke test of the tool. Under section 1 those subjects are held out for the split squat, so this is a deviation to list in module D7's report. No threshold or rep level was changed, and none may be because of it (module D7). Nothing was run on the held-out subjects 4, 7, 8, 9, 10, and nothing for any new exercise.
+
+- **Labelled reps are matched to the app's reps by time overlap,** one to one, largest overlap first, not by position (rules in `docs/evaluation/analysis-tool.md`, code in `packages/coach_core/lib/evaluation/rep_matching.dart`).
+- **Section 7's "within ±1 rep of the labelled count"** compares the labelled reps with the app's reps outside excluded reps' time: matched plus extra. An app rep that overlaps no labelled rep and lies in a gap holding an excluded rep is not counted, at most one per excluded rep in that gap.
+- **A recording fails matching** when it has no labelled reps or no counted rep overlaps a labelled rep. It is listed and left out of the cue figures (section 4: "listed and reported as a matching failure"); it still counts as a recording in section 7's share, outside ±1 if its counts differ by more.
+- **The catch rate** is over matched incorrect reps; missed reps are rep-counting results.
+

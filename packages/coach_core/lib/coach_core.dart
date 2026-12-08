@@ -19,6 +19,7 @@ export 'demo/demonstration_clip.dart';
 export 'demo/demonstration_playback.dart';
 export 'demo/figure_frame.dart';
 export 'demo/make_demonstration.dart';
+export 'fixtures/dataset_source.dart';
 export 'fixtures/fixture_recorder.dart';
 export 'fixtures/pose_fixture.dart';
 export 'fixtures/recording_script.dart';

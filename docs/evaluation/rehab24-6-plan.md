@@ -22,8 +22,20 @@ Dataset: Černek, Sedmidubský, Budíková, *REHAB24-6: Physical Therapy Dataset
 
 | Set | Subjects (person id) |
 | --- | --- |
-| Tuning | *To be filled from metadata before D3 runs* |
-| Held-out | *To be filled from metadata before D3 runs* |
+| Tuning | 1, 2, 3, 5, 6 |
+| Held-out | 4, 7, 8, 9, 10 |
+
+Filled in 8 Dec 2026 from `Segmentation.csv` metadata only (no landmarks, joints or videos read), developer's decision. Chosen by searching all 252 five-and-five splits for the smallest worst-case tuning/held-out imbalance of in-view reps per exercise and label, with every exercise and label present in both halves. "In view" uses the exclusions as amended on 8 Dec (section 8). In-view reps, tuning / held-out:
+
+| Exercise | Correct | Incorrect |
+| --- | --- | --- |
+| Ex2 Arm VW (front, cam17) | 18 / 14 | 22 / 19 |
+| Ex3 push-ups (front, cam18) | 26 / 26 | 29 / 24 |
+| Ex4 leg abduction (front, cam17) | 15 / 20 | 12 / 12 |
+| Ex5 lunge (side, cam18) | 17 / 22 | 27 / 22 |
+| Ex6 squat (side, cam18) | 40 / 31 | 16 / 10 |
+
+Person 10 has push-ups only; person 1 has no lunges.
 
 ## 3. The developer's takes
 
@@ -72,3 +84,16 @@ Held-out data is the held-out subjects' recordings (after section 4) and the dev
 - **Its cue ships** if it fires on **at most 10%** of held-out correct reps. Otherwise the rule stays in the file with `threshold: null`, and its note says why.
 - The catch rate on incorrect reps is reported as a lower bound (D50(d)), with Cohen's kappa and its CI, per subject and pooled. No minimum is set for it.
 - The developer spot-checks about 10 reps the cue flagged and 10 it did not against the video (D50(e)); the agreement is recorded in the exercise's evaluation note.
+
+## 8. Amendments
+
+### 8 Dec 2026: exclusions applied per rep (developer's decision)
+
+Made after reading `Segmentation.csv` metadata only, before any landmark, joint or outcome data was looked at. The original section 4 stays as written; this is a deviation to list in the report.
+
+- **What the metadata showed.** `cam17_orientation` and `extra_person_in_cam17/18` are recorded per rep, not per recording. Most Ex2, Ex4, Ex5 and Ex6 recordings are one block of `front` reps and one block of `half-profile` reps. Ex3 (push-ups) is `profile` on camera 17 throughout, so camera 18 films it from the front. Extra persons are rated 0 (none), 1 (negligible), 2 (noticeable) or 3 (large).
+- **Why.** Read per recording, exclusion 2 ("a second person is visible in the camera used") would remove every Ex2 recording (each has at least one rep rated 1–3 on camera 17) and all but one Ex4 recording. Exclusion 3 read per recording would remove nothing and keep half-profile reps, which are neither a front nor a side view.
+- **Exclusion 2, amended.** A rep is excluded if the camera used rates an extra person 2 or 3. Reps rated 0 or 1 are kept.
+- **Exclusion 3, amended.** A rep is excluded if neither camera gives the view the exercise needs for that rep (`half-profile`). The recording is kept whole; only its in-view, non-excluded reps are labelled. Excluded reps are listed with the reason in each fixture's header and in the run report.
+- Exclusion 1 (`mocap_erroneous`, module D8 only) is unchanged; it is also applied per rep.
+

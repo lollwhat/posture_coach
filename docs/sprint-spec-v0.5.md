@@ -39,8 +39,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 0    | D1  | Dataset and Python environment (dev machine only)                      | –                  | P0  | data      | ✅                              |
 | 1    | R1  | Routine model and run rules in `coach_core`                            | R0                 | P0  | routines  | ✅ #62                           |
 | 1    | U1  | Theme v2, fonts, shared widgets, pose figures                          | R0 (D54)           | P0  | UI        | ✅ #63                           |
-| 1    | D3  | Dataset converter                                                      | R0, D1             | P0  | data      | ⬜                               |
-| 2    | R2  | Routine storage (schema 9)                                             | R1                 | P0  | routines  | 🟡 PR open                      |
+| 1    | D3  | Dataset converter                                                      | R0, D1             | P0  | data      | ✅ #65                           |
+| 2    | R2  | Routine storage (schema 9)                                             | R1                 | P0  | routines  | 🟡 #64                           |
 | 2    | U2  | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1                 | P0  | UI        | ⬜                               |
 | 2    | D5  | `evaluate.dart` for dataset labels                                     | D3                 | P0  | data      | ⬜                               |
 | 3    | R3  | Routine runner, change-over, pause, routine summary                    | R1, R2, U1         | P0  | routines  | ⬜                               |

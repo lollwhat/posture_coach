@@ -8,7 +8,9 @@
 //     For each candidate in the file, the per-rep statistic (the value a
 //     rule compares with its threshold, from ruleStatistics) on every rep,
 //     its range for ordinary reps and for each scripted fault, and the
-//     threshold Youden's J would choose (D33). Refuses held-out takes.
+//     threshold Youden's J would choose (D33). Refuses held-out takes
+//     (dataset fixtures: by their header set, checked against the subject
+//     split; their reps are matched by time, incorrect reps as positives).
 //     --detail prints one candidate's value on every rep.
 //
 //   dart run tool/screen_candidates.dart spoken --exercise <exercise.json>
@@ -108,6 +110,12 @@ String _n(double? v) => v?.toStringAsFixed(2) ?? '-';
 ) {
   final fixture = PoseFixture.decode(File(path).readAsStringSync());
   final sidecar = File(path.replaceFirst(RegExp(r'\.json$'), '.relabel.json'));
+  if (fixture.header.dataset != null && sidecar.existsSync()) {
+    throw _UsageError(
+      '${_name(sidecar.path)}: relabel sidecars are not supported on dataset '
+      'fixtures',
+    );
+  }
   final relabel = sidecar.existsSync()
       ? RepRelabel.fromJson(
           jsonDecode(sidecar.readAsStringSync()) as Map<String, Object?>,
@@ -168,11 +176,25 @@ void _screen(_Options o) {
 
   final takes = [for (final p in o.paths) (path: p, take: _load(p))];
   for (final t in takes) {
-    final set = TakeSet.fromNotes(t.take.fixture.header.notes);
+    final TakeSet? set;
+    try {
+      set = TakeSet.of(t.take.fixture);
+    } on FormatException catch (e) {
+      throw _UsageError('${_name(t.path)}: ${e.message}');
+    }
     if (set != TakeSet.tuning) {
       throw _UsageError(
         '${_name(t.path)} is ${set?.label ?? 'in no set'}; `screen` reads '
         'tuning takes only (D26)',
+      );
+    }
+    final id = exerciseJson['id'];
+    if (t.take.fixture.header.dataset != null &&
+        existingCueExercises.contains(id)) {
+      throw _UsageError(
+        '$id was tuned on the developer\'s takes; every dataset subject is '
+        'held out for it (rehab24-6-plan.md section 1), so `screen` does not '
+        'read ${_name(t.path)}',
       );
     }
   }
@@ -180,6 +202,7 @@ void _screen(_Options o) {
   // Per candidate: one list of reps per take (empty when the count differs).
   final reps = <String, List<List<RepObservation>>>{};
   final counts = <String, List<int>>{};
+  final used = <String, List<bool>>{};
   for (final c in candidates) {
     final id = c['id']! as String;
     if (c['difference'] case final List<Object?> pair) {
@@ -215,14 +238,17 @@ void _screen(_Options o) {
           rule: rule,
           fixture: t.take.fixture,
           relabel: t.take.relabel,
+          targetFault: fault,
         ),
     ];
     reps[id] = [for (final t in observed) t.reps];
     counts[id] = [for (final t in observed) t.countedReps];
+    used[id] = [for (final t in observed) t.aligned];
   }
 
   if (counts.isEmpty) throw _UsageError('no measured candidate in the file');
   final first = counts.values.first;
+  final firstUsed = used.values.first;
   final out = StringBuffer()
     ..writeln(
       '## Candidate screen for `$fault` on ${takes.length} tuning takes',
@@ -232,10 +258,21 @@ void _screen(_Options o) {
     ..writeln('| --- | --- | --- |');
   for (var t = 0; t < takes.length; t++) {
     final scripted = takes[t].take.faults.length;
+    final dataset = takes[t].take.fixture.header.dataset != null;
     out.writeln(
-      '| ${_name(takes[t].path)} | ${first[t]} / $scripted | '
-      '${first[t] == scripted ? 'yes' : '**no: count differs**'} |',
+      '| ${_name(takes[t].path)} | ${first[t]} / $scripted'
+      '${dataset ? ' labelled' : ''} | '
+      '${firstUsed[t] ? (dataset ? 'yes, matched by time' : 'yes') : (dataset ? '**no: matching failed**' : '**no: count differs**')} |',
     );
+  }
+  if (takes.any((t) => t.take.fixture.header.dataset != null)) {
+    out
+      ..writeln()
+      ..writeln(
+        'Dataset fixtures: labelled reps matched to the app\'s reps by time '
+        'overlap; their incorrect reps stand for `$fault` (D50(d)) and '
+        'their correct reps are ordinary.',
+      );
   }
 
   final labels = <String?>{
@@ -345,6 +382,12 @@ void _spoken(_Options o) {
     ..writeln('| --- | --- | --- | --- | --- | --- |');
   for (final path in o.paths) {
     final take = _load(path);
+    if (take.fixture.header.dataset != null) {
+      throw _UsageError(
+        '${_name(path)} is a dataset fixture; `spoken` matches reps by '
+        'position, so it reads the developer\'s takes only',
+      );
+    }
     final set = TakeSet.fromNotes(take.fixture.header.notes)?.label ?? '-';
     final session = CoachingSession(exercise: exercise);
     final results = <(RepResult, Cue?)>[];

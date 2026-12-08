@@ -77,10 +77,34 @@ For each take it gives the mean fps, the lowest whole second, the longest gap be
 
 For dropped frames, long sets, camera start and cue latency, use the timing logs from a recording build instead: `dart run tool/evaluate.dart timing <logs...>`. The protocol is in [`o2-timing.md`](o2-timing.md).
 
+## REHAB24-6 dataset fixtures (sprint module D5, D50)
+
+The same commands read the dataset fixtures made by the converter (module D3; they stay in `fyp-external-data/rehab24-6/fixtures/`, outside the repository). Fixed before any dataset outcome was looked at (8 Dec 2026):
+
+- **Set.** A dataset fixture's set is its header `set`, not its notes. The tools check it against the pre-registered subject split ([`rehab24-6-plan.md`](rehab24-6-plan.md) section 2: tuning 1, 2, 3, 5, 6; held-out 4, 7, 8, 9, 10) and refuse a fixture whose header disagrees, whose notes name the other set, or whose person is not in the split. `tune` and `screen` refuse held-out subjects; `evaluate` refuses tuning subjects. `tune` and `screen` also refuse every dataset fixture for the existing exercises (split squat, wall slide): their cues were tuned on the developer, so all 10 subjects are held out for them (plan section 1). Relabel sidecars are refused on dataset fixtures.
+- **Matching reps by time** (`lib/evaluation/rep_matching.dart`). A dataset recording has more reps than its labels (half-profile reps and reps with a second person are excluded, section 8 of the plan), so reps are matched by time overlap, never by position. An app rep runs from the frame its phase leaves the top to the frame that completes it. Pairs are made one to one, largest overlap first (ties: earlier labelled rep, then earlier app rep).
+  - A labelled rep with no app rep is **missed**.
+  - An app rep with no labelled rep is **extra**, unless it overlaps no labelled rep and lies in a gap that holds an excluded rep (by the dataset's repetition numbers); then it is listed as "in excluded reps" and not counted. A gap discounts at most as many app reps (the earliest) as it holds excluded reps; any more there are extra.
+  - Reps that overlap more than one rep on the other side are listed for a check against the video; the largest overlap decided them.
+  - **Matching fails** for a recording with no labelled reps, or when no counted rep overlaps any labelled rep (including when the app counted none). The recording is listed and left out of the cue figures, not guessed at.
+- **Positives** (D50(d)). For a cue, a dataset recording's **incorrect** reps are the positives and its correct reps are ordinary. An incorrect rep may have a mistake other than the cue's, so the catch rate on dataset reps is a lower bound, over matched reps only. Developer's takes still take their labels from the script, so both can be run together (plan section 7).
+- **Figures.** `evaluate` gives the catch rate, the false-cue rate and Cohen's kappa with its interval pooled and, when the takes come from more than one subject, per subject. On dataset reps it also gives the share of extra reps the cue fired on. Missed and extra reps are rep-counting results, not in the cue figures.
+
+Rep counting per recording:
+
+```bash
+dart run tool/evaluate.dart count --exercise <exercise.json> --set held-out --near-side <left|right> <fixtures...>
+```
+
+For a dataset recording, "counted" is the matched plus extra reps (reps during an excluded rep are shown but not compared), against its labelled reps; for the developer's takes, every counted rep against the script. It prints the share of recordings within ±1 rep, with the plan's section 7 criterion for held-out runs. `count` refuses recordings of the other set, like `tune` and `evaluate`.
+
+The tools read every fixture as given; a side view needs `--near-side`, and one run uses one near side for all its fixtures.
+
 ## How the tool is checked
 
 - `test/evaluation/rule_statistic_equivalence_test.dart` runs the app's own `CoachingSession` with each candidate threshold written into the exercise data, on every committed recording. It checks that the tool's per-rep prediction matches the app's flags. It covers both comparison directions, per-rep and frame rules, and minimum durations of 0 to 800 ms.
 - The other tests check the counting, intervals, kappa, hold finding and frame rate against hand-worked values.
+- `test/evaluation/rep_matching_test.dart` and `dataset_evaluation_test.dart` check matching by time, missed, extra and excluded-rep reps, incorrect reps as positives, the set checks, and (running the tools as processes on hand-made fixtures) that `tune`, `evaluate`, `count` and `screen` refuse the wrong set. Each was shown failing on a planted bug. The developer's takes give the same output as before D5.
 
 ## Screening candidate measurements for a fault
 

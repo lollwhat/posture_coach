@@ -6,5 +6,6 @@ export 'evaluation/angle_accuracy.dart';
 export 'evaluation/cue_evaluation.dart';
 export 'evaluation/demonstration_ranking.dart';
 export 'evaluation/frame_rate.dart';
+export 'evaluation/rep_matching.dart';
 export 'evaluation/statistics.dart';
 export 'evaluation/timing_summary.dart';

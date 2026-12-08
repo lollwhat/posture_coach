@@ -5,7 +5,9 @@ import '../coaching/exercise.dart';
 import '../coaching/form_rule.dart';
 import '../coaching/measurement.dart';
 import '../coaching/movement.dart';
+import '../fixtures/dataset_source.dart';
 import '../fixtures/pose_fixture.dart';
+import 'rep_matching.dart';
 import 'statistics.dart';
 
 /// Which half of the D26 split a take belongs to.
@@ -43,7 +45,73 @@ enum TakeSet {
     tuning => 'tuning',
     heldOut => 'held-out',
   };
+
+  /// The set of [fixture]: a dataset fixture's header `set` (D50, checked
+  /// against the pre-registered subject split, [rehab24_6Split]), otherwise
+  /// its notes ([fromNotes]).
+  ///
+  /// Throws [FormatException] if a dataset fixture's notes name the other
+  /// set, or its `set` disagrees with the split for its subject.
+  static TakeSet? of(PoseFixture fixture) {
+    final fromNotesSet = fromNotes(fixture.header.notes);
+    final dataset = fixture.header.dataset;
+    if (dataset == null) return fromNotesSet;
+    if (dataset.name != 'REHAB24-6') {
+      throw FormatException(
+        'No pre-registered subject split for dataset "${dataset.name}"',
+      );
+    }
+    final set = switch (dataset.set) {
+      EvaluationSet.tuning => tuning,
+      EvaluationSet.heldOut => heldOut,
+    };
+    if (fromNotesSet != null && fromNotesSet != set) {
+      throw FormatException(
+        'Header set is ${set.label} but the notes say ${fromNotesSet.label}',
+        fixture.header.notes,
+      );
+    }
+    final subject = fixture.header.subject;
+    final person = int.parse(subject.substring(subject.indexOf(':') + 1));
+    final planned = rehab24_6Split[person];
+    if (planned == null) {
+      throw FormatException(
+        '$subject is not in the pre-registered subject split',
+      );
+    }
+    if (planned != set) {
+      throw FormatException(
+        '$subject is ${planned.label} in the pre-registered split, but its '
+        'header says ${set.label}',
+      );
+    }
+    return set;
+  }
 }
+
+/// Exercises whose cues and rep levels were tuned on the developer's takes
+/// before the dataset existed. For them every REHAB24-6 subject is held out
+/// (`docs/evaluation/rehab24-6-plan.md` section 1, module D7), so they are
+/// never tuned or screened on dataset fixtures.
+const Set<String> existingCueExercises = {'split_squat', 'wall_slide'};
+
+/// The REHAB24-6 subject split, by person id, as committed in
+/// `docs/evaluation/rehab24-6-plan.md` section 2 (8 Dec 2026, before any
+/// recording was converted). [TakeSet.of] checks every dataset fixture's
+/// header against it, so a held-out subject cannot reach a tuning step
+/// through a wrong header.
+const Map<int, TakeSet> rehab24_6Split = {
+  1: TakeSet.tuning,
+  2: TakeSet.tuning,
+  3: TakeSet.tuning,
+  5: TakeSet.tuning,
+  6: TakeSet.tuning,
+  4: TakeSet.heldOut,
+  7: TakeSet.heldOut,
+  8: TakeSet.heldOut,
+  9: TakeSet.heldOut,
+  10: TakeSet.heldOut,
+};
 
 /// Corrections to a take's script labels, written by the developer after
 /// the take (D26: "a bad rep gets labelled, not hidden").
@@ -120,8 +188,9 @@ final class RepObservation {
     required this.statistic,
   });
 
-  /// 1-based rep number; script position and app count agree (see
-  /// [TakeObservation.aligned]).
+  /// 1-based rep number: the script position, which equals the app count
+  /// for an [TakeObservation.aligned] take, or for a dataset fixture the
+  /// position in its labelled reps (the script mirrors them).
   final int number;
 
   /// The deliberate fault for this rep, or `null` for an ordinary rep.
@@ -138,27 +207,50 @@ final class TakeObservation {
   TakeObservation({
     required this.name,
     required this.set,
+    this.subject = '',
     required this.expectedReps,
     required this.countedReps,
     required List<RepObservation> reps,
     required this.excludedReps,
-  }) : reps = List.unmodifiable(reps);
+    this.matching,
+    List<double?> extraStatistics = const [],
+  }) : reps = List.unmodifiable(reps),
+       extraStatistics = List.unmodifiable(extraStatistics);
 
   final String name;
   final TakeSet? set;
+
+  /// The fixture's subject (`developer`, or e.g. `rehab24-6:4`).
+  final String subject;
+
+  /// Scripted reps, or a dataset fixture's labelled reps.
   final int expectedReps;
   final int countedReps;
 
-  /// Empty when the take is not [aligned].
+  /// Empty when the take is not [aligned]. For a dataset fixture, only the
+  /// labelled reps matched to an app rep ([matching]).
   final List<RepObservation> reps;
 
   /// Reps left out by a [RepRelabel].
   final int excludedReps;
 
-  /// App reps can be matched to script reps by position only when the app
-  /// counted exactly the scripted number. Otherwise the take is reported and
-  /// left out of the agreement figures rather than guessed at.
-  bool get aligned => countedReps == expectedReps;
+  /// For a dataset fixture, how the app's reps matched the labelled reps by
+  /// time ([matchReps]); `null` for the developer's takes.
+  final RepMatching? matching;
+
+  /// For a dataset fixture, the rule's statistic on each extra app rep
+  /// ([UnmatchedAppRep.extra]): a cue there is a cue on no labelled rep.
+  final List<double?> extraStatistics;
+
+  /// Whether this take's reps are used. The developer's takes are matched
+  /// by position, which needs the app to have counted exactly the scripted
+  /// number. Dataset fixtures are matched by time and are used unless
+  /// matching failed ([RepMatching.failed]). A take that is not used is
+  /// reported and left out of the agreement figures rather than guessed at.
+  bool get aligned => switch (matching) {
+    final m? => !m.failed,
+    null => countedReps == expectedReps,
+  };
 }
 
 /// Converts a rule id to its script fault label, e.g. `partial_depth` to
@@ -191,6 +283,25 @@ List<double?> ruleStatistics({
   required PoseFixture fixture,
   Side? nearSide,
   Duration? minDuration,
+}) => [
+  for (final r in ruleRepStatistics(
+    exercise: exercise,
+    rule: rule,
+    fixture: fixture,
+    nearSide: nearSide,
+    minDuration: minDuration,
+  ))
+    r.statistic,
+];
+
+/// [ruleStatistics] with each counted rep's span ([AppRep]), for matching
+/// the app's reps to a dataset's labelled reps by time (sprint module D5).
+List<({AppRep rep, double? statistic})> ruleRepStatistics({
+  required ExerciseDefinition exercise,
+  required FormRule rule,
+  required PoseFixture fixture,
+  Side? nearSide,
+  Duration? minDuration,
 }) {
   if (rule.evaluation == RuleEvaluation.frame && minDuration == null) {
     throw ArgumentError('Frame rule ${rule.id} needs a minimum duration');
@@ -201,7 +312,8 @@ List<double?> ruleStatistics({
   );
   final context = session.context;
   final greater = rule.comparison == Comparison.greaterThan;
-  final stats = <double?>[];
+  final stats = <({AppRep rep, double? statistic})>[];
+  final spans = RepSpanTracker();
 
   // repMinimum / repMaximum.
   double? extreme;
@@ -251,8 +363,11 @@ List<double?> ruleStatistics({
           }
         }
     }
-    if (r.completedRep != null) {
-      stats.add(rule.evaluation == RuleEvaluation.frame ? best : extreme);
+    if (spans.add(r) case final rep?) {
+      stats.add((
+        rep: rep,
+        statistic: rule.evaluation == RuleEvaluation.frame ? best : extreme,
+      ));
       extreme = null;
       best = null;
     }
@@ -261,6 +376,14 @@ List<double?> ruleStatistics({
 }
 
 /// Builds a [TakeObservation] for [rule] on [fixture].
+///
+/// The developer's takes take each rep's label from the script, by
+/// position. A dataset fixture (one with labelled reps,
+/// [FixtureLabels.reps]) is matched by time ([matchReps]); its incorrect
+/// reps are the positives (D50(d)) and get [targetFault] as their label, its
+/// correct reps get none. [targetFault] is required for a dataset fixture.
+/// [relabel] rep numbers are script positions, which for a dataset fixture
+/// are positions in its labelled reps.
 TakeObservation observeTake({
   required String name,
   required ExerciseDefinition exercise,
@@ -269,13 +392,14 @@ TakeObservation observeTake({
   Side? nearSide,
   Duration? minDuration,
   RepRelabel? relabel,
+  String? targetFault,
 }) {
   if (fixture.header.exercise != exercise.id) {
     throw ArgumentError(
       '$name is a ${fixture.header.exercise} take, not ${exercise.id}',
     );
   }
-  final stats = ruleStatistics(
+  final stats = ruleRepStatistics(
     exercise: exercise,
     rule: rule,
     fixture: fixture,
@@ -283,22 +407,6 @@ TakeObservation observeTake({
     minDuration: minDuration,
   );
   final faults = fixture.labels.script.repFaults;
-  final aligned = stats.length == faults.length;
-  final reps = <RepObservation>[];
-  var excluded = 0;
-  if (aligned) {
-    for (var i = 0; i < stats.length; i++) {
-      final n = i + 1;
-      if (relabel?.exclude.contains(n) ?? false) {
-        excluded++;
-        continue;
-      }
-      final fault = (relabel?.relabel.containsKey(n) ?? false)
-          ? relabel!.relabel[n]
-          : faults[i];
-      reps.add(RepObservation(number: n, fault: fault, statistic: stats[i]));
-    }
-  }
   if (relabel != null) {
     for (final n in [...relabel.exclude, ...relabel.relabel.keys]) {
       if (n > faults.length) {
@@ -306,13 +414,75 @@ TakeObservation observeTake({
       }
     }
   }
+  final labelled = fixture.labels.reps;
+  final isDataset = labelled.isNotEmpty || fixture.header.dataset != null;
+  if (isDataset && relabel != null) {
+    throw ArgumentError(
+      '$name: relabel sidecars are not supported on dataset fixtures (their '
+      'positions would not be the dataset\'s repetition numbers)',
+    );
+  }
+  if (isDataset && targetFault == null) {
+    throw ArgumentError(
+      '$name is a dataset fixture: give the target fault its incorrect reps '
+      'stand for',
+    );
+  }
+  final matching = isDataset
+      ? matchReps(
+          [for (final s in stats) s.rep],
+          labelled,
+          excluded: fixture.header.dataset?.excludedReps ?? const [],
+        )
+      : null;
+
+  // Script position (0-based) → index into stats, for the reps that count.
+  final Map<int, int> used = switch (matching) {
+    final m? => m.failed ? const {} : m.pairs,
+    null when stats.length == faults.length => {
+      for (var i = 0; i < stats.length; i++) i: i,
+    },
+    null => const {},
+  };
+  String? label(int i) => matching == null
+      ? faults[i]
+      : labelled[i].correct
+      ? null
+      : targetFault;
+
+  final reps = <RepObservation>[];
+  var excluded = 0;
+  for (final i in used.keys.toList()..sort()) {
+    final n = i + 1;
+    if (relabel?.exclude.contains(n) ?? false) {
+      excluded++;
+      continue;
+    }
+    final fault = (relabel?.relabel.containsKey(n) ?? false)
+        ? relabel!.relabel[n]
+        : label(i);
+    reps.add(
+      RepObservation(
+        number: n,
+        fault: fault,
+        statistic: stats[used[i]!].statistic,
+      ),
+    );
+  }
   return TakeObservation(
     name: name,
-    set: TakeSet.fromNotes(fixture.header.notes),
+    set: TakeSet.of(fixture),
+    subject: fixture.header.subject,
     expectedReps: faults.length,
     countedReps: stats.length,
     reps: reps,
     excludedReps: excluded,
+    matching: matching,
+    extraStatistics: [
+      if (matching != null && !matching.failed)
+        for (final MapEntry(:key, :value) in matching.unmatchedApp.entries)
+          if (value == UnmatchedAppRep.extra) stats[key].statistic,
+    ],
   );
 }
 

@@ -87,6 +87,20 @@ enum TakeSet {
     }
     return set;
   }
+
+  /// The set [fixture] is read in when evaluating [exerciseId]: [of], except
+  /// that a dataset fixture for one of the [existingCueExercises] is
+  /// held-out whatever its subject's split, because those exercises were
+  /// tuned on the developer before the dataset existed (rehab24-6-plan.md
+  /// section 1, module D7). The header is still checked against the split.
+  static TakeSet? forExercise(PoseFixture fixture, String exerciseId) {
+    final set = of(fixture);
+    if (fixture.header.dataset != null &&
+        existingCueExercises.contains(exerciseId)) {
+      return heldOut;
+    }
+    return set;
+  }
 }
 
 /// Exercises whose cues and rep levels were tuned on the developer's takes
@@ -471,7 +485,7 @@ TakeObservation observeTake({
   }
   return TakeObservation(
     name: name,
-    set: TakeSet.of(fixture),
+    set: TakeSet.forExercise(fixture, exercise.id),
     subject: fixture.header.subject,
     expectedReps: faults.length,
     countedReps: stats.length,

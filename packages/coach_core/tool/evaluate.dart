@@ -279,9 +279,18 @@ void _cue(Options o, TakeSet wanted) {
     final fixture = PoseFixture.decode(file.readAsStringSync());
     final TakeSet? set;
     try {
-      set = TakeSet.of(fixture);
+      set = TakeSet.forExercise(fixture, exercise.id);
     } on FormatException catch (e) {
       throw UsageError('${_name(file)}: ${e.message}');
+    }
+    if (fixture.header.dataset != null &&
+        wanted == TakeSet.tuning &&
+        existingCueExercises.contains(exercise.id)) {
+      throw UsageError(
+        '${exercise.id} was tuned on the developer\'s takes; every dataset '
+        'subject is held out for it (rehab24-6-plan.md section 1), so '
+        '`tune` does not read ${_name(file)}',
+      );
     }
     if (set != wanted && !(set == null && anyTake)) {
       throw UsageError(
@@ -295,14 +304,6 @@ void _cue(Options o, TakeSet wanted) {
     if (fixture.header.dataset != null) {
       // Dataset fixture: its incorrect reps stand for the target fault.
       datasetTakes = true;
-      if (wanted == TakeSet.tuning &&
-          existingCueExercises.contains(exercise.id)) {
-        throw UsageError(
-          '${exercise.id} was tuned on the developer\'s takes; every dataset '
-          'subject is held out for it (rehab24-6-plan.md section 1), so '
-          '`tune` does not read ${_name(file)}',
-        );
-      }
     } else {
       scriptFaults.addAll(faults.whereType<String>());
     }
@@ -659,7 +660,7 @@ void _count(Options o) {
     final fixture = PoseFixture.decode(file.readAsStringSync());
     final TakeSet? set;
     try {
-      set = TakeSet.of(fixture);
+      set = TakeSet.forExercise(fixture, exercise.id);
     } on FormatException catch (e) {
       throw UsageError('${_name(file)}: ${e.message}');
     }

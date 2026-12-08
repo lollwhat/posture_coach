@@ -40,7 +40,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 1    | R1  | Routine model and run rules in `coach_core`                            | R0                 | P0  | routines  | ✅ #62                           |
 | 1    | U1  | Theme v2, fonts, shared widgets, pose figures                          | R0 (D54)           | P0  | UI        | ✅ #63                           |
 | 1    | D3  | Dataset converter                                                      | R0, D1             | P0  | data      | ✅ #65                           |
-| 2    | R2  | Routine storage (schema 9)                                             | R1                 | P0  | routines  | ⬜                               |
+| 2    | R2  | Routine storage (schema 9)                                             | R1                 | P0  | routines  | 🟡 #64                           |
 | 2    | U2  | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1                 | P0  | UI        | ⬜                               |
 | 2    | D5  | `evaluate.dart` for dataset labels                                     | D3                 | P0  | data      | ⬜                               |
 | 3    | R3  | Routine runner, change-over, pause, routine summary                    | R1, R2, U1         | P0  | routines  | ⬜                               |
@@ -268,6 +268,10 @@ Paste this, with the module ID:
 
 **Tests.** Contract tests on both stores: save and reload a routine, delete, runs with every outcome, an unfinished run closed on start, migration from schema 8 with data kept, and delete-all leaving nothing. Each new test is shown failing on a planted bug.
 
+**Changed in R2 (developer's decision, 8 Dec).** Schema 9 keeps `exercise_set_levels` unchanged instead of dropping it: `setLevel`/`saveSetLevel` still have callers (`set_offer.dart`), and without the table the SQLite set level would be lost until R3. R3 removes the callers and drops the table in migration 10.
+
+**As built (R2).** Step indexes in `routine_steps` and `run_steps` count from 0, as in `Routine`. A run closed as unfinished on app start has the ended-early flag and no finish time (`RunStatus.unfinished`); `SqliteUserDataStore.open()` closes them. A step's outcome holds an entry id only when the runner records it; a step cut short by closing the app is partly done with no entry. The store cannot tell a step that was started from one still at its change-over, so closing the app at a change-over also leaves that step partly done (R1's `EndEarly` there gives not reached); R3 may add a started time to `run_steps` in migration 10 if the developer wants them told apart. The dose columns' `CHECK`s repeat the D52 limits.
+
 **Done when.** `flutter test` passes.
 
 ---
@@ -313,6 +317,7 @@ Paste this, with the module ID:
 
    No grade, score or praise (NF-6). Copy guard.
 7. **Remove D30's set offer** from the app (`set_offer.dart` and its uses), then `SetProgression`'s offer functions in `coach_core`.
+8. **Drop the set levels (from R2).** Remove `setLevel`/`saveSetLevel` from `ExerciseHistoryRepository`, both stores and their tests, and add migration 10 to `SqliteUserDataStore.migrations` that drops `exercise_set_levels` (D52), with a contract test upgrading a schema-9 database with its data kept.
 
 **Tests.**
 - Widget tests for:

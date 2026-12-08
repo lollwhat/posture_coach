@@ -12,6 +12,8 @@ import 'package:posture_coach/features/exercise/set_offer.dart';
 import 'package:posture_coach/features/history/exercise_history_repository.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/history_screen.dart';
+import 'package:posture_coach/features/history/routine_repository.dart';
+import 'package:posture_coach/features/history/routine_run_repository.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/features/onboarding/disclaimer_copy.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
@@ -433,6 +435,12 @@ final class _FailingDelete implements UserDataStore {
 
   @override
   ExerciseHistoryRepository get exerciseHistory => _inner.exerciseHistory;
+
+  @override
+  RoutineRepository get routines => _inner.routines;
+
+  @override
+  RoutineRunRepository get routineRuns => _inner.routineRuns;
 
   @override
   Future<void> deleteAll() async => throw Exception('disk full');

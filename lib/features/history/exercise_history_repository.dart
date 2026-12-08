@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:coach_core/coach_core.dart';
 
 /// Exercise history (D40, D43(e)): one [ExerciseEntry] per exercise run,
-/// with 1 to [SetProgression.maxSets] sets, and each exercise's set level
+/// with 1 to [DoseLimits.maxSets] sets, and each exercise's set level
 /// (D30). Providers and the coaching path depend on this interface, never
 /// on a concrete store (D24, NF-4).
 ///
@@ -20,7 +20,7 @@ abstract interface class ExerciseHistoryRepository {
 
   /// Adds [set] after the entry's other sets. Throws [ArgumentError] if the
   /// entry does not exist, is finished, already has
-  /// [SetProgression.maxSets] sets, or [set] is of another exercise.
+  /// [DoseLimits.maxSets] sets, or [set] is of another exercise.
   Future<void> addSet(int entryId, CompletedSet set);
 
   /// Adds the self-reported [other] side to the entry's last set, a
@@ -96,7 +96,7 @@ final class InMemoryExerciseHistory implements ExerciseHistoryRepository {
     if (entry.finishedAtUs != null) {
       throw ArgumentError.value(entryId, 'entryId', 'already finished');
     }
-    if (entry.sets.length >= SetProgression.maxSets) {
+    if (entry.sets.length >= DoseLimits.maxSets) {
       throw ArgumentError.value(entryId, 'entryId', 'has its maximum sets');
     }
     if (set.exerciseId != entry.exerciseId) {

@@ -42,7 +42,7 @@ final class SqliteExerciseHistory implements ExerciseHistoryRepository {
                   [entryId],
                 )).single['n']!
                 as int;
-        if (count >= SetProgression.maxSets) {
+        if (count >= DoseLimits.maxSets) {
           throw ArgumentError.value(entryId, 'entryId', 'has its maximum sets');
         }
         if (set.exerciseId != entry['exercise_id']) {
@@ -198,11 +198,29 @@ final class SqliteExerciseHistory implements ExerciseHistoryRepository {
         return (await _read(txn, rows, 'SELECT ?', [rows.single['id']])).single;
       });
 
+  /// The entries whose ids [idQuery] (with [args]) selects, with their
+  /// sets, in no set order. Used by the routine run store to read the
+  /// entries its steps made.
+  static Future<List<ExerciseEntry>> readWhereIdIn(
+    DatabaseExecutor txn,
+    String idQuery,
+    List<Object?> args,
+  ) async => _read(
+    txn,
+    await txn.query(
+      'exercise_entries',
+      where: 'id IN ($idQuery)',
+      whereArgs: args,
+    ),
+    idQuery,
+    args,
+  );
+
   /// The entries of [rows], in their order, with their sets. [idQuery]
   /// (with [args]) selects the ids of [rows]: a subquery rather than one
   /// bound variable per entry, since older Android SQLite allows only 999.
   static Future<List<ExerciseEntry>> _read(
-    Transaction txn,
+    DatabaseExecutor txn,
     List<Map<String, Object?>> rows,
     String idQuery,
     List<Object?> args,

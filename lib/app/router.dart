@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/about/about_screen.dart';
-import '../features/coaching/coaching_run_screen.dart';
 import '../features/exercise/exercise_screen.dart';
 import '../features/exercises/exercises_screen.dart';
 import '../features/exercises/library.dart';
@@ -13,6 +12,8 @@ import '../features/home/home_content.dart';
 import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_controller.dart';
 import '../features/onboarding/onboarding_screens.dart';
+import '../features/routines/run_controller.dart';
+import '../features/routines/run_screen.dart';
 import 'app_shell.dart';
 import 'dev_tools.dart';
 import 'routes.dart';
@@ -50,6 +51,7 @@ String? redirectFor({
     Routes.pickExercise,
     Routes.history,
     Routes.about,
+    Routes.run,
     Routes.dev,
   };
   return known.contains(location) ? null : Routes.home;
@@ -183,7 +185,21 @@ final routerProvider = Provider<GoRouter>((ref) {
             final Dose d when d.isHold == found.defaultDose.isHold => d,
             _ => found.defaultDose,
           };
-          return _CoachingRoute(catalogue: found.catalogue, dose: dose);
+          return _SingleRunRoute(
+            exercise: (catalogue: found.catalogue, exercise: found.exercise),
+            dose: dose,
+          );
+        },
+      ),
+      // A routine run (R3). The route's `extra` is the RoutineRunRequest;
+      // without one (or with a step not in the library) it goes home.
+      GoRoute(
+        path: Routes.run,
+        builder: (_, state) => switch (state.extra) {
+          final RoutineRunRequest r when _runnable(content(), r) => _RunRoute(
+            request: r,
+          ),
+          _ => const _GoHome(),
         },
       ),
       if (ref.watch(devToolsEnabledProvider))
@@ -209,37 +225,80 @@ Page<void> _onboardingPage(GoRouterState state, Widget child) =>
           FadeTransition(opacity: animation, child: page),
     );
 
-/// Coaches a run of an exercise (M9) at [dose] (RO-1, D52): its sets, reps
-/// or hold time and rest, with `perSide` from the catalogue (D29), saved to
-/// History as one entry. After the final summary it returns to the
-/// exercise screen (developer's decision, 6 Dec). The side facing the
-/// camera comes from the exercise data (D15).
-class _CoachingRoute extends StatelessWidget {
-  const _CoachingRoute({required this.catalogue, required this.dose});
+/// Whether every step of [request] is a library exercise the content
+/// gate allows (D16, D19): the same check as the coaching route's.
+bool _runnable(HomeContentGate? content, RoutineRunRequest request) => request
+    .routine
+    .steps
+    .every((s) => homeExercise(content, s.exerciseId) != null);
 
-  final CatalogueExercise catalogue;
+/// Runs [request] (R3). A single exercise returns to its exercise screen
+/// when it ends (developer's decision, 6 Dec); a routine goes home after
+/// its summary.
+class _RunRoute extends StatelessWidget {
+  const _RunRoute({required this.request});
+
+  final RoutineRunRequest request;
+
+  @override
+  Widget build(BuildContext context) => RoutineRunScreen(
+    request: request,
+    onLeave: ({required saved}) {
+      if (!saved) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Text("Part of this run couldn't be saved to History."),
+          ),
+        );
+      }
+      if (!request.single) {
+        context.go(Routes.home);
+      } else if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(Routes.exercise(request.routine.steps.single.exerciseId));
+      }
+    },
+  );
+}
+
+/// A single exercise as a one-step run (RO-1). The request is built once:
+/// the run's provider is keyed by the request's identity, and go_router may
+/// call the page builder again mid-run, which must not start a new run.
+class _SingleRunRoute extends StatefulWidget {
+  const _SingleRunRoute({required this.exercise, required this.dose});
+
+  final RunExercise exercise;
   final Dose dose;
 
   @override
-  Widget build(BuildContext context) {
-    final id = catalogue.id;
-    return CoachingRunScreen(
-      catalogue: catalogue,
-      dose: dose,
-      onLeave: ({required saved}) {
-        if (!saved) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            const SnackBar(
-              content: Text("Part of this run couldn't be saved to History."),
-            ),
-          );
-        }
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          context.go(Routes.exercise(id));
-        }
-      },
-    );
+  State<_SingleRunRoute> createState() => _SingleRunRouteState();
+}
+
+class _SingleRunRouteState extends State<_SingleRunRoute> {
+  late final _request = RoutineRunRequest.single(widget.exercise, widget.dose);
+
+  @override
+  Widget build(BuildContext context) => _RunRoute(request: _request);
+}
+
+/// Goes home as soon as it is shown: a run route opened without a run.
+class _GoHome extends StatefulWidget {
+  const _GoHome();
+
+  @override
+  State<_GoHome> createState() => _GoHomeState();
+}
+
+class _GoHomeState extends State<_GoHome> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.go(Routes.home);
+    });
   }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

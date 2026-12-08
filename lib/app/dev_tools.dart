@@ -7,6 +7,8 @@ import '../features/coaching/coaching_providers.dart';
 import '../features/coaching/pose_spike/pose_spike_screen.dart';
 import '../features/recording/recording_screen.dart';
 import '../features/recording/timing_log_file.dart';
+import '../features/home/home_content.dart';
+import '../features/routines/run_sample.dart';
 import 'build_flags.dart';
 import 'routes.dart';
 import 'theme/app_theme.dart';
@@ -40,10 +42,21 @@ class DevToolsButton extends ConsumerWidget {
   }
 }
 
-/// Developer screens: the Increment 1 pose spike, the U1 widget gallery and,
-/// in recording builds, fixture recording.
+/// Developer screens: the Increment 1 pose spike, the U1 widget gallery, a
+/// sample routine run (R3's iPhone check until R4) and, in recording
+/// builds, fixture recording.
 class DevHomeScreen extends StatelessWidget {
   const DevHomeScreen({super.key});
+
+  /// Opens the sample routine, if the content is loaded. Reads the content
+  /// only when tapped, so the screen builds without a provider scope.
+  void _openSample(BuildContext context) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final sample = sampleRoutineRun(
+      container.read(homeContentGateProvider).value,
+    );
+    if (sample != null) context.push(Routes.run, extra: sample);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +83,11 @@ class DevHomeScreen extends StatelessWidget {
                 ),
               ),
               child: const Text('Widget gallery'),
+            ),
+            FilledButton(
+              key: const ValueKey('dev_sample_routine'),
+              onPressed: () => _openSample(context),
+              child: const Text('Sample routine (3 exercises)'),
             ),
             // Compile-time constant: absent from normal builds (D10, NF-4).
             if (kRecordingMode)

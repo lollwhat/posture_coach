@@ -12,12 +12,13 @@ import 'sqlite_routines.dart';
 ///
 /// Holds exercise summaries only: no camera frames or landmarks (NF-4):
 /// the exercise history (D40, D43(e)): entries, their sets with reps,
-/// form events and self-reported sides (D29), and a set level per exercise
-/// (D30) ([exerciseHistory]); and since schema 9 the user's routines
-/// ([routines]) and routine runs ([routineRuns], D51). Schema 7 dropped the
-/// posture check tables (D39, D43); schema 8 drops the programme and
-/// session tables of the old flow (D43(f), M8); schema 9 lifts an entry's
-/// set cap to `DoseLimits.maxSets` (D52).
+/// form events and self-reported sides (D29) ([exerciseHistory]); and
+/// since schema 9 the user's routines ([routines]) and routine runs
+/// ([routineRuns], D51). Schema 7 dropped the posture check tables (D39,
+/// D43); schema 8 drops the programme and session tables of the old flow
+/// (D43(f), M8); schema 9 lifts an entry's set cap to
+/// `DoseLimits.maxSets` (D52); schema 10 drops the set levels of D30's
+/// set offer (D52, R3).
 final class SqliteUserDataStore implements UserDataStore {
   SqliteUserDataStore._(this._db)
     : exerciseHistory = SqliteExerciseHistory(_db),
@@ -343,6 +344,10 @@ final class SqliteUserDataStore implements UserDataStore {
           ')',
       'CREATE INDEX run_steps_by_entry ON run_steps (entry_id)',
     ],
+    // 10: R3 (D52). The user sets the sets in the dose; D30's set offer is
+    // gone, so the per-exercise set levels are dropped with their rows.
+    // Entries and their ratings are kept.
+    ['DROP TABLE exercise_set_levels'],
   ];
 
   static int get schemaVersion => migrations.length;
@@ -353,7 +358,6 @@ final class SqliteUserDataStore implements UserDataStore {
     'routine_runs',
     'routine_steps',
     'routines',
-    'exercise_set_levels',
     'entry_other_sides',
     'entry_form_events',
     'entry_reps',

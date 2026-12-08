@@ -5,20 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../history/exercise_history_repository.dart';
 import '../history/history_providers.dart';
 
-/// Where a coaching run is (M9): which set, and whether it is resting
-/// before the next one.
+/// Where the coaching of one routine step is (M9, R3): which set, and
+/// whether it is resting before the next one.
 @immutable
 final class CoachingRunState {
   const CoachingRunState({
     required this.totalSets,
     this.setNumber = 1,
     this.resting = false,
-    this.rating,
     this.saveFailed = false,
   });
 
-  /// Sets in this run, from the exercise's set level when the run started
-  /// (D30, RE-6). It does not change during the run.
+  /// Sets in this step, from its dose (D52). It does not change.
   final int totalSets;
 
   /// The set being coached or summarised, from 1.
@@ -27,10 +25,7 @@ final class CoachingRunState {
   /// Between sets: the rest countdown is showing (camera off).
   final bool resting;
 
-  /// The answer to "How did that feel?" (D30), if given.
-  final FeelRating? rating;
-
-  /// Something in this run could not be stored. The screen still shows
+  /// Something in this step could not be stored. The screen still shows
   /// the results; History does not have them.
   final bool saveFailed;
 
@@ -39,13 +34,11 @@ final class CoachingRunState {
   CoachingRunState copyWith({
     int? setNumber,
     bool? resting,
-    FeelRating? rating,
     bool? saveFailed,
   }) => CoachingRunState(
     totalSets: totalSets,
     setNumber: setNumber ?? this.setNumber,
     resting: resting ?? this.resting,
-    rating: rating ?? this.rating,
     saveFailed: saveFailed ?? this.saveFailed,
   );
 
@@ -55,35 +48,43 @@ final class CoachingRunState {
       other.totalSets == totalSets &&
       other.setNumber == setNumber &&
       other.resting == resting &&
-      other.rating == rating &&
       other.saveFailed == saveFailed;
 
   @override
-  int get hashCode =>
-      Object.hash(totalSets, setNumber, resting, rating, saveFailed);
+  int get hashCode => Object.hash(totalSets, setNumber, resting, saveFailed);
 }
 
-/// What a run needs to know about its exercise.
+/// What a step's coaching needs to know: its exercise and dose, and which
+/// run and step it belongs to ([runKey], [step]), so two steps of the same
+/// exercise never share a controller.
 typedef CoachingRunArgs = ({
   String exerciseId,
   String exerciseName,
-  int totalSets,
+  Dose dose,
+  Object runKey,
+  int step,
 });
+
+/// How a step's coaching ended, once every save was tried ([saved]).
+/// [entryId] is the stored entry, or null if no set was stored. [complete]
+/// is true when every set reached its target reps or hold time and, for a
+/// per-side exercise, the other side of every set was reported done (RO-4).
+typedef StepCoachingResult = ({bool saved, int? entryId, bool complete});
 
 final coachingRunProvider = NotifierProvider.autoDispose
     .family<CoachingRunController, CoachingRunState, CoachingRunArgs>(
       CoachingRunController.new,
     );
 
-/// Runs the sets of one exercise and stores them as one History entry
-/// (M9, HE-1, D43(e)): set 1 → set summary → rest → set 2 → final summary.
+/// Runs the sets of one routine step and stores them as one History entry
+/// (M9, HE-1, D43(e)): set 1 → set summary → rest → set 2 → … → the last
+/// set's summary.
 ///
 /// Storage (M6): the entry is stored when the first set ends
-/// ([ExerciseHistoryRepository.startEntry]), so a run left during its first
-/// set leaves nothing; later sets are added when they end; the other side
-/// of a per-side set when the user reports it (D29); the rating when given;
-/// and the entry is finished when the user leaves the final summary. A run
-/// left before that stays unfinished.
+/// ([ExerciseHistoryRepository.startEntry]), so a step left during its
+/// first set leaves nothing; later sets are added when they end; the other
+/// side of a per-side set when the user reports it (D29); and the entry is
+/// finished by [finish]. A step left before that stays unfinished.
 ///
 /// Saves run one after another in the order they were asked for. A failed
 /// save sets [CoachingRunState.saveFailed]; what is on screen stays.
@@ -106,16 +107,25 @@ class CoachingRunController extends Notifier<CoachingRunState> {
   bool _lastSetStored = false;
 
   DateTime? _setStartedAt;
-  bool _finishing = false;
+  Future<StepCoachingResult>? _finishing;
   bool _anyFailed = false;
+
+  /// Sets ended so far, and whether each reached its target (other side
+  /// included).
+  int _setsEnded = 0;
+  bool _allReached = true;
 
   @override
   CoachingRunState build() {
     _repository = ref.read(exerciseHistoryRepositoryProvider);
     _clock = ref.read(clockProvider);
     _setStartedAt = _clock();
-    return CoachingRunState(totalSets: args.totalSets);
+    return CoachingRunState(totalSets: args.dose.sets);
   }
+
+  /// The stored entry, once the first set's save has returned; null
+  /// before that, or if it failed.
+  int? get entryId => _entryId;
 
   /// The set being shown started now: its coaching screen opened.
   void setStarted() => _setStartedAt = _clock();
@@ -131,7 +141,9 @@ class CoachingRunController extends Notifier<CoachingRunState> {
       finishedAt: now,
       coachedSide: coachedSide,
     );
-    final first = state.setNumber == 1;
+    _setsEnded++;
+    if (!_reachedTarget(summary)) _allReached = false;
+    final first = _setsEnded == 1;
     return _enqueue(() async {
       _lastSetStored = false;
       if (first) {
@@ -146,28 +158,22 @@ class CoachingRunController extends Notifier<CoachingRunState> {
     });
   }
 
+  bool _reachedTarget(ExerciseSummary summary) => switch (args.dose) {
+    Dose(:final holdSeconds?) => summary.held.inSeconds >= holdSeconds,
+    Dose(:final reps) => summary.repCount >= (reps ?? 0),
+  };
+
   /// The user reported the other side of the per-side set just stored
   /// (D29). Done and Skip are both stored with the set (developer's
   /// decision, M10), so History tells a skipped side from one never
   /// answered ("not recorded").
   Future<void> otherSide(SelfReportedSide other) {
+    if (!other.done) _allReached = false;
     return _enqueue(() async {
       final id = _entryId;
       // The coached side was not stored: the run already says so.
       if (id == null || !_lastSetStored) return;
       await _repository.addOtherSide(id, other);
-    });
-  }
-
-  /// "How did that feel?" (D30). May be changed before leaving; the last
-  /// answer is stored.
-  Future<void> rate(FeelRating rating) {
-    if (state.rating == rating) return _queue;
-    state = state.copyWith(rating: rating);
-    return _enqueue(() async {
-      final id = _entryId;
-      if (id == null) return;
-      await _repository.rateEntry(id, rating);
     });
   }
 
@@ -183,30 +189,34 @@ class CoachingRunController extends Notifier<CoachingRunState> {
     state = state.copyWith(resting: false, setNumber: state.setNumber + 1);
   }
 
-  /// The user left the final summary: the entry is finished. Completes
-  /// once every save of the run has been tried, with whether all of them
-  /// worked.
-  Future<bool> finish() async {
-    if (!_finishing) {
-      _finishing = true;
-      final at = _clock();
-      await _enqueue(() async {
-        final id = _entryId;
-        if (id == null) return;
-        await _repository.finishEntry(id, at);
-      });
-    } else {
-      await _queue;
-    }
-    return !_anyFailed;
-  }
+  /// The step is over: after the last set's summary, or cut short (pause
+  /// sheet, end routine, leaving). The entry, if any, is finished. Completes
+  /// once every save of the step has been tried. Called again, it returns
+  /// the same result.
+  Future<StepCoachingResult> finish() => _finishing ??= () async {
+    final at = _clock();
+    await _enqueue(() async {
+      final id = _entryId;
+      if (id == null) return;
+      await _repository.finishEntry(id, at);
+    });
+    return (
+      saved: !_anyFailed,
+      entryId: _entryId,
+      complete:
+          _allReached &&
+          _setsEnded >= args.dose.sets &&
+          _entryId != null &&
+          !_anyFailed,
+    );
+  }();
 
   Future<void> _enqueue(Future<void> Function() job) =>
       _queue = _queue.then((_) async {
         try {
           await job();
-          // History reads the store again, even if the run is left before
-          // its end (a run left during the rest or set 2 stays unfinished).
+          // History reads the store again, even if the step is left before
+          // its end (a step left during the rest or set 2 stays unfinished).
           if (ref.mounted) ref.invalidate(exerciseEntriesProvider);
         } on Exception {
           _failed();

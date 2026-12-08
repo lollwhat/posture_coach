@@ -1,0 +1,630 @@
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/app/routes.dart';
+import 'package:posture_coach/app/widgets/app_dialog.dart';
+import 'package:posture_coach/features/coaching/coaching_screen.dart';
+import 'package:posture_coach/features/history/exercise_history_repository.dart';
+import 'package:posture_coach/features/history/history_providers.dart';
+import 'package:posture_coach/features/history/routine_run_repository.dart';
+import 'package:posture_coach/features/history/user_data_store.dart';
+import 'package:posture_coach/features/home/home_screen.dart';
+import 'package:posture_coach/features/routines/run_change_over.dart';
+import 'package:posture_coach/features/routines/run_summary_view.dart';
+
+import '../../support/accessibility.dart';
+import '../../support/coaching_run_driver.dart';
+import '../../support/test_content.dart';
+
+Finder _key(String key) => find.byKey(ValueKey(key));
+
+/// Taps the dialog's [label] button (the change-over has its own
+/// 'End routine' text button behind the dialog).
+Future<void> _confirm(WidgetTester tester, String label) async {
+  final button = find.descendant(
+    of: find.byType(AppDialog),
+    matching: find.text(label),
+  );
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
+
+/// History whose every save fails (a full disk).
+final class _FailingHistory implements ExerciseHistoryRepository {
+  final _inner = InMemoryExerciseHistory();
+
+  @override
+  Future<int> startEntry(CompletedSet firstSet) async =>
+      throw Exception('disk full');
+
+  @override
+  Future<void> addSet(int entryId, CompletedSet set) async =>
+      throw Exception('disk full');
+
+  @override
+  Future<void> addOtherSide(int entryId, SelfReportedSide other) async =>
+      throw Exception('disk full');
+
+  @override
+  Future<void> finishEntry(int entryId, DateTime at) async =>
+      throw Exception('disk full');
+
+  @override
+  Future<void> rateEntry(int entryId, FeelRating rating) async =>
+      throw Exception('disk full');
+
+  @override
+  Future<List<ExerciseEntry>> entries() => _inner.entries();
+
+  @override
+  Future<ExerciseEntry?> latestFinishedEntry(String exerciseId) =>
+      _inner.latestFinishedEntry(exerciseId);
+}
+
+Future<StoredRun> _onlyRun(UserDataStore store) async =>
+    (await store.routineRuns.runs()).single;
+
+/// The routine runner (R3, D51, RO-4): change-overs, coaching each step,
+/// skip, pause, end early, leaving the app, the turn card, the routine
+/// summary, and the run stored through R2.
+void main() {
+  testWidgets('a two-step routine end to end: change-over, coaching, turn '
+      'card, routine summary, and the run stored (R3, RO-4)', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    final container = await run.openRoutine([
+      'wall_slide',
+      'split_squat',
+    ], store: store);
+    expect(locationOf(container), Routes.run);
+
+    // The first change-over: no countdown, no turn card, the next one named.
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    expect(find.text('Exercise 1 of 2'), findsOneWidget);
+    expect(_key('change-over-rest'), findsNothing);
+    expect(_key('change-over-turn'), findsNothing);
+    expect(find.text('Then Split squat, last of 2'), findsOneWidget);
+    expect(run.sources, isEmpty);
+    // Stored as soon as it starts, in progress.
+    expect((await _onlyRun(store)).status, RunStatus.inProgress);
+
+    await run.startStep();
+    await run.setUpAndPlay();
+    expect(find.text('10 reps'), findsOneWidget);
+    await tapText(tester, 'Next exercise');
+
+    // The second change-over: the view changes, so the turn card shows,
+    // and the step's rest counts down.
+    expect(find.text('Exercise 2 of 2'), findsOneWidget);
+    expect(_key('change-over-turn'), findsOneWidget);
+    expect(find.text('Turn side-on, left side nearest'), findsOneWidget);
+    expect(find.text('0:30 rest left'), findsOneWidget);
+    expect(_key('change-over-then'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('0:27 rest left'), findsOneWidget);
+
+    await run.startStep();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'other-side-done');
+    await tapText(tester, 'See summary');
+
+    expect(find.byType(RoutineSummaryView), findsOneWidget);
+    expect(find.text('Morning'), findsOneWidget);
+    expect(find.textContaining('Finished'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.text('Wall slide'), findsOneWidget);
+    expect(find.text('Split squat'), findsOneWidget);
+    // The take's reps 7, 8 and 9 had the uneven elbow cue.
+    expect(
+      find.textContaining('10 of 10 reps without a form cue'),
+      findsNothing,
+    );
+    expect(
+      find.textContaining('7 of 10 reps without a form cue'),
+      findsOneWidget,
+    );
+    expect(_key('routine-summary-cue'), findsOneWidget);
+    expect(
+      tester.widget<Text>(_key('routine-summary-cue')).data,
+      contains('on 3 reps of Wall slide'),
+    );
+    expect(_key('routine-summary-stop-note'), findsOneWidget);
+    expect(find.text(painNoteText), findsOneWidget);
+
+    final stored = await _onlyRun(store);
+    expect(stored.status, RunStatus.finished);
+    expect(stored.routineName, 'Morning');
+    expect(stored.steps[0].outcome?.result, StepResult.done);
+    expect(stored.steps[0].entry?.sets.single.reps, hasLength(10));
+    expect(stored.steps[0].entry?.isFinished, isTrue);
+    // Stopped before its target: partly done, with its entry.
+    expect(stored.steps[1].outcome?.result, StepResult.partlyDone);
+    expect(stored.steps[1].entry?.exerciseId, 'split_squat');
+    expect(stored.steps[1].entry?.isFinished, isTrue);
+
+    await tapKey(tester, 'routine-summary-done');
+    expect(locationOf(container), Routes.home);
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
+  testWidgets('no turn card when the view stays the same', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'wall_slide']);
+    await run.startStep();
+    await run.setUpAndPlay();
+    await tapText(tester, 'Next exercise');
+    expect(find.text('Exercise 2 of 2'), findsOneWidget);
+    expect(_key('change-over-turn'), findsNothing);
+  });
+
+  testWidgets('the change-over countdown opens the setup when it ends', (
+    tester,
+  ) async {
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'wall_slide']);
+    await run.startStep();
+    await run.setUpAndPlay();
+    await tapText(tester, 'Next exercise');
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    await tester.pump(const Duration(seconds: 30));
+    await run.settleLoad();
+    expect(find.byType(ChangeOverView), findsNothing);
+    expect(find.text('Set up'), findsOneWidget);
+  });
+
+  testWidgets('skip at a change-over, then End routine from the pause '
+      'sheet: skipped, partly done without an entry, not reached', (
+    tester,
+  ) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine([
+      'wall_slide',
+      'split_squat',
+      'wall_slide',
+    ], store: store);
+
+    await tester.pump(ChangeOverView.tapGuard);
+    await tapKey(tester, 'change-over-skip');
+    expect(find.text('Exercise 2 of 3'), findsOneWidget);
+
+    await run.startStep();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    expect(run.source.running, isTrue);
+    await tapKey(tester, 'live-pause');
+    expect(_key('pause-sheet'), findsOneWidget);
+    expect(run.source.running, isFalse);
+    expect(find.text('Skip this exercise'), findsOneWidget);
+
+    await tapKey(tester, 'pause-end');
+    expect(find.text('End the routine?'), findsOneWidget);
+    await _confirm(tester, 'End routine');
+
+    expect(find.byType(RoutineSummaryView), findsOneWidget);
+    expect(
+      tester.widget<Text>(_key('routine-summary-date')).data,
+      startsWith('Ended'),
+    );
+    expect(find.text('0 / 3'), findsOneWidget);
+    expect(find.text('Skipped'), findsOneWidget);
+    expect(find.text('Ended before a set was saved'), findsOneWidget);
+    expect(find.text('Not reached'), findsOneWidget);
+    expect(_key('routine-summary-cue'), findsNothing);
+
+    final stored = await _onlyRun(store);
+    expect(stored.status, RunStatus.endedEarly);
+    expect(
+      [for (final s in stored.steps) s.outcome],
+      [
+        StepOutcome(StepResult.skipped),
+        StepOutcome(StepResult.partlyDone),
+        StepOutcome(StepResult.notReached),
+      ],
+    );
+    expect(await store.exerciseHistory.entries(), isEmpty);
+  });
+
+  testWidgets('End routine at a change-over asks first; cancelling keeps '
+      'the run going', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'split_squat'], store: store);
+    await tapKey(tester, 'change-over-end');
+    expect(find.text('End the routine?'), findsOneWidget);
+    await tapText(tester, 'Cancel');
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    expect((await _onlyRun(store)).status, RunStatus.inProgress);
+
+    await tapKey(tester, 'change-over-end');
+    await _confirm(tester, 'End routine');
+    final stored = await _onlyRun(store);
+    expect(stored.status, RunStatus.endedEarly);
+    expect(
+      [for (final s in stored.steps) s.outcome?.result],
+      [StepResult.notReached, StepResult.notReached],
+    );
+  });
+
+  testWidgets('pause and resume: the camera stops, Resume re-runs the setup, '
+      'and the reps so far are kept', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'split_squat']);
+    await run.startStep();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    // Half the take: some reps counted.
+    final half = wallSlideLiveTake.length ~/ 2;
+    for (final f in wallSlideLiveTake.take(half)) {
+      run.source.emit(f.timestamp, f);
+    }
+    await tester.pump();
+    final countBefore = tester.widget<Text>(_key('count')).data;
+    expect(countBefore, isNot('0'));
+
+    await tapKey(tester, 'live-pause');
+    expect(run.source.running, isFalse);
+    expect(run.source.starts, 1);
+    await tapText(tester, 'Resume');
+    expect(_key('pause-sheet'), findsNothing);
+    // Setup again before counting.
+    expect(find.text('Set up'), findsOneWidget);
+    expect(run.source.running, isFalse);
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    expect(run.source.starts, 2);
+    expect(run.sources, hasLength(1));
+    expect(tester.widget<Text>(_key('count')).data, countBefore);
+  });
+
+  testWidgets('leaving the app pauses the run; coming back shows the pause '
+      'sheet with the camera off', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'split_squat']);
+    await run.startStep();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    expect(run.source.running, isTrue);
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pump();
+    expect(run.source.running, isFalse);
+    for (final s in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pumpAndSettle();
+    expect(_key('pause-sheet'), findsOneWidget);
+    expect(run.source.running, isFalse);
+    await tapText(tester, 'Resume');
+    expect(find.text('Set up'), findsOneWidget);
+  });
+
+  testWidgets('the camera permission prompt (inactive only) does not pause '
+      'the run', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'split_squat']);
+    await run.startStep();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(_key('pause-sheet'), findsNothing);
+  });
+
+  testWidgets('a paused change-over stops its countdown', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'wall_slide']);
+    await run.startStep();
+    await run.setUpAndPlay();
+    await tapText(tester, 'Next exercise');
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    // Away for 40 s: no frames are drawn while hidden, so the countdown
+    // must stop without waiting for a rebuild.
+    await tester.pump(const Duration(seconds: 40));
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(_key('pause-sheet'), findsOneWidget);
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    expect(find.text('0:30 rest left'), findsOneWidget);
+    await tapText(tester, 'Resume');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('0:29 rest left'), findsOneWidget);
+  });
+
+  testWidgets('Back in a routine pauses instead of leaving', (tester) async {
+    final run = CoachingRunDriver(tester);
+    final container = await run.openRoutine(['wall_slide', 'split_squat']);
+    await run.startStep();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(locationOf(container), Routes.run);
+    expect(_key('pause-sheet'), findsOneWidget);
+  });
+
+  group('skip is only allowed before a set is stored (R1)', () {
+    testWidgets('before any set: Skip this exercise skips the step', (
+      tester,
+    ) async {
+      final store = InMemoryUserDataStore();
+      final run = CoachingRunDriver(tester);
+      await run.openRoutine(['wall_slide', 'split_squat'], store: store);
+      await run.startStep();
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      await tapKey(tester, 'live-pause');
+      await tapText(tester, 'Skip this exercise');
+      expect(find.text('Exercise 2 of 2'), findsOneWidget);
+      expect(_key('pause-sheet'), findsNothing);
+      final stored = await _onlyRun(store);
+      expect(stored.steps[0].outcome, StepOutcome(StepResult.skipped));
+    });
+
+    testWidgets('after a set: the step cannot be skipped; Next exercise '
+        'keeps it partly done with its entry', (tester) async {
+      final store = InMemoryUserDataStore();
+      final run = CoachingRunDriver(tester);
+      await run.openRoutine(
+        ['wall_slide', 'split_squat'],
+        store: store,
+        sets: 2,
+      );
+      await run.startStep();
+      await run.setUpAndPlay();
+      await tapText(tester, 'Rest before set 2');
+      await run.startNow();
+      await tapKey(tester, 'live-pause');
+      expect(find.text('Skip this exercise'), findsNothing);
+      expect(find.text('Next exercise'), findsOneWidget);
+      await tapText(tester, 'Next exercise');
+      expect(find.text('Exercise 2 of 2'), findsOneWidget);
+      final stored = await _onlyRun(store);
+      expect(stored.steps[0].outcome?.result, StepResult.partlyDone);
+      expect(stored.steps[0].entry?.sets, hasLength(1));
+      expect(stored.steps[0].entry?.isFinished, isTrue);
+    });
+  });
+
+  testWidgets('a single exercise is a one-step routine: no change-over, and '
+      'its last set summary ends the run (RO-1)', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(store: store);
+    await run.start();
+    expect(find.byType(ChangeOverView), findsNothing);
+    expect(find.text('Set up'), findsOneWidget);
+    await run.setUpAndPlay();
+    expect(find.text('Done'), findsOneWidget);
+    await run.leaveSummary();
+    expect(find.byType(RoutineSummaryView), findsNothing);
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    final stored = await _onlyRun(store);
+    expect(stored.status, RunStatus.finished);
+    expect(stored.routineName, 'Wall slide');
+    expect(stored.routineId, isNull);
+    expect(stored.steps.single.outcome?.result, StepResult.done);
+  });
+
+  testWidgets('a single exercise left with Back is stored as ended early', (
+    tester,
+  ) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(store: store);
+    await run.start();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    final stored = await _onlyRun(store);
+    expect(stored.status, RunStatus.endedEarly);
+    // Ended while exercising, before a set was saved (R1).
+    expect(stored.steps.single.outcome, StepOutcome(StepResult.partlyDone));
+  });
+
+  testWidgets('the run route without a run goes home', (tester) async {
+    final container = await pumpApp(tester);
+    routerOf(container).go(Routes.run);
+    await tester.pumpAndSettle();
+    expect(locationOf(container), Routes.home);
+  });
+
+  testWidgets('leaving the app mid-set and coming back before a frame is '
+      'drawn does not restart the camera under the pause sheet', (
+    tester,
+  ) async {
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'split_squat']);
+    await run.startStep();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    expect(run.source.starts, 1);
+    // No frame while hidden: the whole trip happens before the next pump.
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pumpAndSettle();
+    expect(_key('pause-sheet'), findsOneWidget);
+    expect(run.source.running, isFalse);
+    expect(run.source.starts, 1);
+  });
+
+  testWidgets("Back on a step's last set summary moves on, as Done does, "
+      'and leaves the run unpaused', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'split_squat'], store: store);
+    await run.startStep();
+    await run.setUpAndPlay();
+    expect(find.text('Next exercise'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    expect(_key('pause-sheet'), findsNothing);
+    final stored = await _onlyRun(store);
+    expect(stored.steps.first.outcome?.result, StepResult.done);
+  });
+
+  testWidgets("a tap on the pause sheet's scrim does not leave the run", (
+    tester,
+  ) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(store: store);
+    await run.start();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await tapKey(tester, 'live-pause');
+    expect(_key('pause-sheet'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(_key('pause-sheet'), findsOneWidget);
+    expect((await _onlyRun(store)).status, RunStatus.inProgress);
+  });
+
+  testWidgets('a single exercise keeps one run when the router rebuilds '
+      'its page', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(store: store);
+    await run.start();
+    routerOf(container).refresh();
+    await tester.pumpAndSettle();
+    final runs = await store.routineRuns.runs();
+    expect(runs, hasLength(1));
+    expect(runs.single.status, RunStatus.inProgress);
+  });
+
+  testWidgets('when every save of a step fails, the summary says so and the '
+      'step is stored as skipped', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(
+      ['wall_slide', 'split_squat'],
+      store: store,
+      overrides: [
+        exerciseHistoryRepositoryProvider.overrideWithValue(_FailingHistory()),
+      ],
+    );
+    await run.startStep();
+    await run.setUpAndPlay();
+    await tapText(tester, 'Next exercise');
+    await tapKey(tester, 'change-over-end');
+    await _confirm(tester, 'End routine');
+    expect(find.byType(RoutineSummaryView), findsOneWidget);
+    expect(_key('routine-summary-save-failed'), findsOneWidget);
+    final stored = await _onlyRun(store);
+    expect(stored.steps.first.outcome?.result, StepResult.skipped);
+  });
+
+  group('large text (NF-8)', () {
+    for (final scale in [2.0, 3.0]) {
+      testWidgets('change-over and routine summary at text scale $scale on '
+          'a small phone: nothing clipped, every control reachable', (
+        tester,
+      ) async {
+        useScreen(tester, const Size(375, 667), textScale: scale);
+        final run = CoachingRunDriver(tester);
+        await run.openRoutine(['wall_slide', 'split_squat']);
+        await tester.pump(ChangeOverView.tapGuard);
+        await expectPageReadable(tester);
+        for (final k in [
+          'change-over-end',
+          'change-over-skip',
+          'change-over-start',
+        ]) {
+          await expectReachable(tester, _key(k));
+        }
+        // Back to the top, where End routine is.
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'change-over-end');
+        await _confirm(tester, 'End routine');
+        expect(find.byType(RoutineSummaryView), findsOneWidget);
+        await expectPageReadable(tester);
+        await expectReachable(tester, _key('routine-summary-done'));
+      });
+
+      testWidgets('live Pause and the pause sheet at text scale $scale on a '
+          'small phone: nothing clipped, every control reachable', (
+        tester,
+      ) async {
+        useScreen(tester, const Size(375, 667), textScale: scale);
+        final run = CoachingRunDriver(tester);
+        await run.openRoutine(['wall_slide', 'split_squat']);
+        await run.startStep();
+        final setUp = find.text("I'm set up");
+        await tester.ensureVisible(setUp);
+        await tester.tap(setUp);
+        await tester.pump();
+        await expectReachable(tester, _key('live-pause'));
+        await tapKey(tester, 'live-pause');
+        expect(_key('pause-sheet'), findsOneWidget);
+        await expectPageReadable(tester);
+        for (final k in ['pause-skip', 'pause-end']) {
+          await expectReachable(tester, _key(k));
+        }
+        await tapText(tester, 'Resume');
+        expect(_key('pause-sheet'), findsNothing);
+      });
+    }
+  });
+
+  group('accessibility guidelines (NF-8)', () {
+    testWidgets('change-over with the turn card', (tester) async {
+      useScreen(tester, tallScreen);
+      final run = CoachingRunDriver(tester);
+      await run.openRoutine(['wall_slide', 'split_squat']);
+      await run.startStep();
+      await run.setUpAndPlay();
+      await tapText(tester, 'Next exercise');
+      expect(_key('change-over-turn'), findsOneWidget);
+      await expectMeetsGuidelines(tester);
+    });
+
+    testWidgets('pause sheet', (tester) async {
+      useScreen(tester, tallScreen);
+      final run = CoachingRunDriver(tester);
+      await run.openRoutine(['wall_slide', 'split_squat']);
+      await run.startStep();
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      await tapKey(tester, 'live-pause');
+      await expectMeetsGuidelines(tester);
+    });
+
+    testWidgets('routine summary', (tester) async {
+      useScreen(tester, tallScreen);
+      final run = CoachingRunDriver(tester);
+      await run.openRoutine(['wall_slide', 'split_squat']);
+      await run.startStep();
+      await run.setUpAndPlay();
+      await tapText(tester, 'Next exercise');
+      await tapKey(tester, 'change-over-end');
+      await _confirm(tester, 'End routine');
+      expect(find.byType(RoutineSummaryView), findsOneWidget);
+      await expectMeetsGuidelines(tester);
+    });
+  });
+}

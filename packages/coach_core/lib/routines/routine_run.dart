@@ -129,7 +129,9 @@ final class ResumeRun extends RunEvent {
 
 /// End the run now. While coaching, [entryId] is the step's stored entry,
 /// or null if no set was stored yet; the step is partly done. From a
-/// change-over, [entryId] must be null and the step is not reached.
+/// change-over (paused or not) the step is not reached, and [entryId] must
+/// be null: [RoutineRun.on] throws a [StateError] otherwise, since only a
+/// runner bug can send one (developer's decision, 8 Dec).
 final class EndEarly extends RunEvent {
   /// Throws [ArgumentError] if [entryId] is given and not above 0.
   EndEarly({this.entryId}) {
@@ -213,6 +215,9 @@ final class RoutineRun {
   /// The run after [event], or this run unchanged if [event] does not apply
   /// in [state] (for example [StepDone] at a change-over, or anything once
   /// the run is over).
+  ///
+  /// Throws [StateError] for [EndEarly] with an entry at a change-over,
+  /// paused or not: a change-over has no entry, so that is a runner bug.
   RoutineRun on(RunEvent event) => switch (state) {
     ChangeOver(:final step) => _atChangeOver(step, event),
     Exercising(:final step) => _whileExercising(step, event),
@@ -220,6 +225,7 @@ final class RoutineRun {
       (ResumeRun(), _) => _withState(previous),
       // Ending early while paused ends as it would from [previous].
       (EndEarly(entryId: null), ChangeOver(:final step)) => _end(step, null),
+      (EndEarly(), ChangeOver(:final step)) => _entryAtChangeOver(step),
       (EndEarly(:final entryId), Exercising(:final step)) => _end(
         step,
         StepOutcome(StepResult.partlyDone, entryId: entryId),
@@ -234,8 +240,14 @@ final class RoutineRun {
     SkipStep() => _close(step, StepOutcome(StepResult.skipped)),
     PauseRun() => _withState(Paused(ChangeOver(step))),
     EndEarly(entryId: null) => _end(step, null),
+    EndEarly() => _entryAtChangeOver(step),
     _ => this,
   };
+
+  Never _entryAtChangeOver(int step) => throw StateError(
+    'EndEarly with an entry at the change-over of step $step: a '
+    'change-over has no entry',
+  );
 
   RoutineRun _whileExercising(int step, RunEvent event) => switch (event) {
     StepDone(:final entryId, :final complete) => _close(

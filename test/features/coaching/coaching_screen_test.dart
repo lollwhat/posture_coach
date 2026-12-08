@@ -223,6 +223,7 @@ void main() {
               targetHoldSeconds: null,
               perSide: false,
               setNumber: 1,
+              runKey: null,
             )).notifier,
           )
           .startLive();

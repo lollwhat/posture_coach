@@ -14,26 +14,21 @@ import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import '../support/coaching_run_driver.dart';
 import '../support/test_content.dart';
 
-/// A coaching run from the exercise screen (M9): its sets at the catalogue
-/// dosage and the stored set level, the set summary with its rep row
-/// (D44), the rest between sets, "How did that feel?" and the pain note
-/// after the last set (D30), saving to History as one entry (HE-1,
-/// D43(e)), and the way back to the exercise screen.
+/// A coaching run from the exercise screen (M9): its sets at the dose set
+/// there (D52), as a one-step routine (R3, RO-1), the set summary with its
+/// rep row (D44), the rest between sets, the pain note after the last set
+/// (D30; no "How did that feel?" since D52), saving to History as one
+/// entry (HE-1, D43(e)), and the way back to the exercise screen.
 void main() {
-  /// A store with one earlier rated wall slide run and a stored 2-set
-  /// level. The level no longer decides the sets (D52): a 2-set run sets 2
-  /// in the dose sheet (`openExercise(sets: 2)`).
+  /// A store with one earlier rated wall slide run. A 2-set run sets 2 in
+  /// the dose sheet (`openExercise(sets: 2)`, D52).
   Future<InMemoryUserDataStore> twoSetStore() async {
     final store = InMemoryUserDataStore();
-    final id = await storeRun(
+    await storeRun(
       store,
       'wall_slide',
       at: DateTime(2026, 12, 1),
       rating: FeelRating.aboutRight,
-    );
-    await store.exerciseHistory.saveSetLevel(
-      'wall_slide',
-      SetLevel(sets: 2, offerAnsweredAfter: id),
     );
     return store;
   }
@@ -67,7 +62,8 @@ void main() {
     // One set: no "Set 1 of 1", no rest, and the last-set extras.
     expect(find.byKey(const Key('summary-set')), findsNothing);
     expect(find.text('Done'), findsOneWidget);
-    expect(find.byKey(const Key('feel-question')), findsOneWidget);
+    // D52: no "How did that feel?".
+    expect(find.byKey(const Key('feel-question')), findsNothing);
     expect(find.byKey(const Key('pain-note')), findsOneWidget);
     expect(find.text(painNoteText), findsOneWidget);
 
@@ -178,7 +174,7 @@ void main() {
     await run.start();
     await run.setUpAndPlay();
 
-    // Set 1's summary: no rating or pain note yet.
+    // Set 1's summary: no pain note yet.
     expect(find.text('Set 1 of 2'), findsOneWidget);
     expect(find.byKey(const Key('feel-question')), findsNothing);
     expect(find.byKey(const Key('pain-note')), findsNothing);
@@ -212,7 +208,6 @@ void main() {
     expect(find.text('Set 2 of 2'), findsOneWidget);
     expect(find.text('10 reps'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
-    expect(find.byKey(const Key('feel-question')), findsOneWidget);
     expect(find.byKey(const Key('pain-note')), findsOneWidget);
     entries = await runEntries(store, 'wall_slide', before: before);
     expect(entries.single.sets, hasLength(2));
@@ -246,33 +241,23 @@ void main() {
     expect(run.source.running, isTrue);
   });
 
-  testWidgets('"How did that feel?" is stored and can be changed; the '
-      'exercise screen shows no set offer after it (D52 dropped D30\'s '
-      'offer)', (tester) async {
+  testWidgets('the last set summary asks no "How did that feel?" and the '
+      'entry has no rating; the exercise screen shows no set offer (D52 '
+      'dropped D30\'s question and offer)', (tester) async {
     final store = InMemoryUserDataStore();
     final run = CoachingRunDriver(tester);
     await run.openExercise(store: store);
     await run.start();
     await run.setUpAndPlay();
 
-    await tapKey(tester, 'choice-Too hard');
-    expect(find.byKey(const Key('feel-thanks')), findsOneWidget);
-    var entry = (await store.exerciseHistory.entries()).single;
-    expect(entry.feelRating, FeelRating.tooHard);
-    // Rated before it is finished (M3).
-    expect(entry.finishedAt, isNull);
-
-    await tapKey(tester, 'choice-About right');
-    entry = (await store.exerciseHistory.entries()).single;
-    expect(entry.feelRating, FeelRating.aboutRight);
-
-    expect(find.text('Do 2 sets'), findsNothing);
+    expect(find.byKey(const Key('feel-question')), findsNothing);
+    expect(find.text('How did that feel?'), findsNothing);
+    expect(find.text('Too hard'), findsNothing);
     await run.leaveSummary();
     expect(find.byType(ExerciseScreen), findsOneWidget);
-    entry = (await store.exerciseHistory.entries()).single;
-    expect(entry.feelRating, FeelRating.aboutRight);
+    final entry = (await store.exerciseHistory.entries()).single;
+    expect(entry.feelRating, isNull);
     expect(entry.finishedAt, isNotNull);
-    // D52: the dose is the user's; a rating no longer brings an offer.
     expect(find.text('Do 2 sets'), findsNothing);
     expect(find.byKey(const ValueKey('set_offer')), findsNothing);
   });
@@ -339,8 +324,6 @@ void main() {
     expect(find.text('10 reps'), findsOneWidget);
     expect(find.byKey(const Key('rep-row')), findsOneWidget);
     expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
-    // The rating can still be given; nothing is stored.
-    await tapKey(tester, 'choice-Too easy');
     expect(history.calls, ['startEntry']);
 
     await run.leaveSummary();
@@ -440,10 +423,6 @@ void main() {
       at: DateTime(2026, 12, 1),
       rating: FeelRating.aboutRight,
     );
-    await store.exerciseHistory.saveSetLevel(
-      'split_squat',
-      SetLevel(sets: 2, offerAnsweredAfter: first),
-    );
     final run = CoachingRunDriver(tester);
     await run.openExercise(exerciseId: 'split_squat', store: store, sets: 2);
     await run.start();
@@ -495,7 +474,6 @@ void main() {
     await tapText(tester, 'Rest before set 2');
     await run.startNow();
     await run.play();
-    await tapKey(tester, 'choice-Too easy');
     await run.leaveSummary();
     expect(locationOf(container), Routes.exercise('wall_slide'));
     expect(history.calls, ['startEntry']);
@@ -507,14 +485,17 @@ void main() {
 
   testWidgets('an unexpected error while saving is reported, and the user '
       'can still leave; later saves still run', (tester) async {
-    final history = _FailingHistory()..rateThrowsError = true;
+    final history = _FailingHistory()..addSetThrowsError = true;
     final run = CoachingRunDriver(tester);
     final container = await run.openExercise(
+      sets: 2,
       overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(history)],
     );
     await run.start();
     await run.setUpAndPlay();
-    await tapKey(tester, 'choice-Too hard');
+    await tapText(tester, 'Rest before set 2');
+    await run.startNow();
+    await run.play();
     expect(tester.takeException(), isA<StateError>());
     await tester.scrollUntilVisible(
       find.byKey(const Key('summary-save-failed')),
@@ -524,7 +505,7 @@ void main() {
     expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
     await run.leaveSummary();
     expect(locationOf(container), Routes.exercise('wall_slide'));
-    expect(history.calls, ['startEntry', 'rateEntry', 'finishEntry']);
+    expect(history.calls, ['startEntry', 'addSet', 'finishEntry']);
   });
 
   testWidgets('History is read again after a run left during the rest', (
@@ -666,8 +647,8 @@ class _FailingHistory implements ExerciseHistoryRepository {
   bool failStart = false;
   bool failAddSet = false;
 
-  /// [rateEntry] throws an [Error] (a bug), not an [Exception].
-  bool rateThrowsError = false;
+  /// [addSet] throws an [Error] (a bug), not an [Exception].
+  bool addSetThrowsError = false;
 
   /// Write calls made, in order.
   final calls = <String>[];
@@ -683,6 +664,7 @@ class _FailingHistory implements ExerciseHistoryRepository {
   Future<void> addSet(int entryId, CompletedSet set) async {
     calls.add('addSet');
     if (failAddSet) throw Exception('disk full');
+    if (addSetThrowsError) throw StateError('bug');
     return _inner.addSet(entryId, set);
   }
 
@@ -701,7 +683,6 @@ class _FailingHistory implements ExerciseHistoryRepository {
   @override
   Future<void> rateEntry(int entryId, FeelRating rating) {
     calls.add('rateEntry');
-    if (rateThrowsError) throw StateError('bug');
     return _inner.rateEntry(entryId, rating);
   }
 
@@ -711,11 +692,4 @@ class _FailingHistory implements ExerciseHistoryRepository {
   @override
   Future<ExerciseEntry?> latestFinishedEntry(String exerciseId) =>
       _inner.latestFinishedEntry(exerciseId);
-
-  @override
-  Future<SetLevel> setLevel(String exerciseId) => _inner.setLevel(exerciseId);
-
-  @override
-  Future<void> saveSetLevel(String exerciseId, SetLevel level) =>
-      _inner.saveSetLevel(exerciseId, level);
 }

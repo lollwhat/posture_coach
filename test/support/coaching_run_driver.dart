@@ -3,6 +3,7 @@
 /// starts the next set.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:coach_core/coach_core.dart';
@@ -13,7 +14,12 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_run_screen.dart';
+import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
+import 'package:posture_coach/features/exercises/library.dart';
+import 'package:posture_coach/features/home/home_content.dart';
+import 'package:posture_coach/features/routines/run_change_over.dart';
+import 'package:posture_coach/features/routines/run_controller.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import 'package:posture_coach/features/onboarding/settings_repository.dart';
@@ -100,6 +106,72 @@ class CoachingRunDriver {
     expect(find.byType(ExerciseScreen), findsOneWidget);
     if (sets != 1) await setSets(tester, sets);
     return container;
+  }
+
+  /// Onboarded app running a routine of [ids] (R3), each at its catalogue
+  /// dose with [sets] sets, opened on the run route as Home will open it.
+  /// Stops at the first change-over.
+  Future<ProviderContainer> openRoutine(
+    List<String> ids, {
+    int sets = 1,
+    String name = 'Morning',
+    UserDataStore? store,
+    List<Override> overrides = const [],
+  }) async {
+    rootBundle.clear();
+    container = await pumpApp(
+      tester,
+      store: store,
+      overrides: [
+        ...overrides,
+        poseSourceFactoryProvider.overrideWithValue(() {
+          source = FakePoseSource();
+          sources.add(source);
+          return source;
+        }),
+        speakerFactoryProvider.overrideWithValue(() => speaker),
+      ],
+    );
+    final gate = container.read(homeContentGateProvider).value;
+    final content = (gate! as HomeContentReady).content;
+    final exercises = <RunExercise>[];
+    final steps = <RoutineStep>[];
+    for (final id in ids) {
+      final found = libraryExercise(content, id)!;
+      exercises.add((catalogue: found.catalogue, exercise: found.exercise));
+      steps.add(
+        RoutineStep(
+          exerciseId: id,
+          dose: Dose.defaultFor(
+            found.catalogue,
+            content.catalogue.timing,
+          ).copyWith(sets: sets),
+        ),
+      );
+    }
+    request = RoutineRunRequest(
+      routine: Routine(name: name, steps: steps),
+      exercises: exercises,
+    );
+    unawaited(routerOf(container).push<void>(Routes.run, extra: request));
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  /// The routine run opened by [openRoutine].
+  late RoutineRunRequest request;
+
+  /// Start now on a change-over, then waits for the step's data to load.
+  Future<void> startStep() async {
+    // Start now ignores taps just after the change-over opens.
+    await tester.pump(ChangeOverView.tapGuard);
+    final start = find.byKey(const ValueKey('change-over-start'));
+    // Large text: Start now scrolls with the page, built only once in view.
+    if (start.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(start, 200);
+    }
+    await tapKey(tester, 'change-over-start');
+    await settleLoad();
   }
 
   /// Lets real async work (loading the exercise data) finish.

@@ -5,8 +5,10 @@ import 'package:test/test.dart';
 
 import 'run_support.dart';
 
-/// A random event, with ids that are fresh and stored (above 0).
-RunEvent _randomEvent(Random rnd, int Function() nextId) =>
+/// A random event, with ids that are fresh and stored (above 0). As a
+/// runner does, it ends early with an entry only while a step is coached:
+/// a change-over has none (EndEarly with one there throws).
+RunEvent _randomEvent(Random rnd, RunState state, int Function() nextId) =>
     switch (rnd.nextInt(8)) {
       0 => const StartStep(),
       1 => StepDone(entryId: nextId(), complete: true),
@@ -17,7 +19,16 @@ RunEvent _randomEvent(Random rnd, int Function() nextId) =>
       // Ending early is rarer, so most runs get through several steps.
       _ =>
         rnd.nextInt(8) == 0
-            ? EndEarly(entryId: rnd.nextBool() ? nextId() : null)
+            ? EndEarly(
+                entryId:
+                    switch (state) {
+                      Exercising() ||
+                      Paused(previous: Exercising()) => rnd.nextBool(),
+                      _ => false,
+                    }
+                    ? nextId()
+                    : null,
+              )
             : const StartStep(),
     };
 
@@ -37,7 +48,7 @@ void main() {
       var events = 0;
       while (!run.isOver) {
         expect(events, lessThan(10000), reason: 'seed $seed never ended');
-        final next = run.on(_randomEvent(rnd, () => ++id));
+        final next = run.on(_randomEvent(rnd, run.state, () => ++id));
         events++;
 
         // Outcomes already set never change.

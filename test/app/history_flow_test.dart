@@ -8,7 +8,6 @@ import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/app/widgets/history_chart.dart';
 import 'package:posture_coach/app/widgets/rep_row.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
-import 'package:posture_coach/features/exercise/set_offer.dart';
 import 'package:posture_coach/features/history/exercise_history_repository.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/history_screen.dart';
@@ -310,27 +309,16 @@ void main() {
   });
 
   group('delete all my data (HE-3, NF-5)', () {
-    /// A rated run, an accepted second set and the camera note seen, then
-    /// History and the delete dialog.
+    /// A rated run and the camera note seen, then History and the delete
+    /// dialog.
     Future<ProviderContainer> withData(WidgetTester tester) async {
-      final entry = await storeRun(
+      await storeRun(
         store,
         'wall_slide',
         at: DateTime(2026, 11, 20, 9),
         rating: FeelRating.tooEasy,
       );
-      await store.exerciseHistory.saveSetLevel(
-        'wall_slide',
-        SetLevel(sets: 2, offerAnsweredAfter: entry),
-      );
       final container = await launch(tester);
-      // Read once, so delete-all must clear what the app holds too.
-      expect(
-        (await container.read(
-          exerciseSetLevelProvider('wall_slide').future,
-        )).sets,
-        2,
-      );
       await tapKey(tester, 'open_history');
       await tapKey(tester, 'delete_all');
       expect(find.text('Delete all your data?'), findsOneWidget);
@@ -344,13 +332,13 @@ void main() {
       expect(message, findsOneWidget);
       final text = tester.widget<Text>(message).data!;
       expect(text, contains('exercise history'));
-      for (final gone in ['posture', 'programme', 'answers']) {
+      for (final gone in ['posture', 'programme', 'answers', 'set choices']) {
         expect(text, isNot(contains(gone)), reason: gone);
       }
     });
 
-    testWidgets('after confirming: entries, set levels and onboarding are '
-        'empty, and the app is back at the disclaimer', (tester) async {
+    testWidgets('after confirming: entries and onboarding are empty, and the '
+        'app is back at the disclaimer', (tester) async {
       final container = await withData(tester);
       // History read the entry before the delete.
       expect(
@@ -362,16 +350,9 @@ void main() {
       expect(await store.exerciseHistory.entries(), isEmpty);
       // What the app holds is emptied too, so History reads empty (M10).
       expect(await container.read(exerciseEntriesProvider.future), isEmpty);
-      expect((await store.exerciseHistory.setLevel('wall_slide')).sets, 1);
       expect(await settings.loadOnboarding(), const OnboardingRecord());
       expect(locationOf(container), Routes.disclaimer);
       expect(find.text(disclaimerTitle), findsOneWidget);
-      expect(
-        (await container.read(
-          exerciseSetLevelProvider('wall_slide').future,
-        )).sets,
-        1,
-      );
 
       // A restart finds nothing either.
       final restarted = await launch(tester);
@@ -482,11 +463,4 @@ final class _FailingRead implements ExerciseHistoryRepository {
   @override
   Future<ExerciseEntry?> latestFinishedEntry(String exerciseId) =>
       _inner.latestFinishedEntry(exerciseId);
-
-  @override
-  Future<SetLevel> setLevel(String exerciseId) => _inner.setLevel(exerciseId);
-
-  @override
-  Future<void> saveSetLevel(String exerciseId, SetLevel level) =>
-      _inner.saveSetLevel(exerciseId, level);
 }

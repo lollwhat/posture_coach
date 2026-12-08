@@ -12,7 +12,7 @@ class Choice<T> {
   final String label;
 }
 
-/// A single choice among a few pills (set offer, "How did that feel?").
+/// A single choice among a few pills.
 ///
 /// The selected pill is near-black and carries a tick, so the selection is
 /// not shown by fill alone (principle 2): the tick is the shape cue. It is

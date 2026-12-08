@@ -8,66 +8,67 @@ import '../../app/accessible_layout.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/widgets/buttons.dart';
 import '../../app/widgets/rest_timer.dart';
-import '../exercise/set_offer.dart';
-import '../history/history_providers.dart';
 import 'coaching_run.dart';
 import 'coaching_screen.dart';
 
-/// One run of an exercise (M9) at [dose] (RO-1, D52): its sets, reps or
-/// hold time and rest come from the dose the user set on the exercise
-/// screen, `perSide` from the catalogue (D29); a rest countdown between
-/// sets, and saving to History as one entry (HE-1, D43(e)). The stored set
-/// level (D30) no longer decides the sets (D52); R3 replaces this screen
-/// with its routine runner.
+/// The [CoachingRunArgs] of step [step] of a routine run [runKey]: the
+/// step's exercise at its dose (D52).
+CoachingRunArgs coachingRunArgs(
+  CatalogueExercise catalogue,
+  Dose dose, {
+  required Object runKey,
+  required int step,
+}) => (
+  exerciseId: catalogue.id,
+  exerciseName: catalogue.name,
+  dose: dose,
+  runKey: runKey,
+  step: step,
+);
+
+/// The coaching of one routine step (M9, R3) at its dose (D52): its sets,
+/// reps or hold time and rest; `perSide` from the catalogue (D29); a rest
+/// countdown between sets; saved to History as one entry (HE-1, D43(e)).
+/// The routine runner (`RoutineRunScreen`) shows one for each step.
 ///
-/// [onLeave] is called after the final summary, once every save has been
-/// tried, with whether all of them worked. The router returns to the
-/// exercise screen (developer's decision, 6 Dec).
-class CoachingRunScreen extends StatelessWidget {
-  const CoachingRunScreen({
+/// [onEntryStored] is called with the entry's id once its first set is
+/// stored. [onStepOver] is called after the last set's summary, once every
+/// save has been tried. [paused] stops the camera and the rest countdown;
+/// [onPause] shows Pause on the live step.
+class StepRun extends ConsumerStatefulWidget {
+  const StepRun({
     super.key,
-    required this.catalogue,
-    required this.dose,
-    required this.onLeave,
-  });
-
-  final CatalogueExercise catalogue;
-  final Dose dose;
-
-  final void Function({required bool saved}) onLeave;
-
-  @override
-  Widget build(BuildContext context) => _Run(
-    args: (
-      exerciseId: catalogue.id,
-      exerciseName: catalogue.name,
-      totalSets: dose.sets,
-    ),
-    dose: dose,
-    perSide: catalogue.dosage.perSide,
-    onLeave: onLeave,
-  );
-}
-
-class _Run extends ConsumerStatefulWidget {
-  const _Run({
     required this.args,
-    required this.dose,
     required this.perSide,
-    required this.onLeave,
+    required this.lastSetLabel,
+    required this.onStepOver,
+    this.onEntryStored,
+    this.onSetEnded,
+    this.onPause,
+    this.paused = false,
+    this.isPaused,
   });
 
   final CoachingRunArgs args;
-  final Dose dose;
   final bool perSide;
-  final void Function({required bool saved}) onLeave;
+  final String lastSetLabel;
+  final ValueChanged<StepCoachingResult> onStepOver;
+  final ValueChanged<int>? onEntryStored;
+
+  /// A set's coached part ended (before it is stored).
+  final VoidCallback? onSetEnded;
+  final VoidCallback? onPause;
+  final bool paused;
+
+  /// Passed to [RestStep.isPaused].
+  final ValueGetter<bool>? isPaused;
 
   @override
-  ConsumerState<_Run> createState() => _RunState();
+  ConsumerState<StepRun> createState() => _StepRunState();
 }
 
-class _RunState extends ConsumerState<_Run> {
-  /// The run's sets and saves, fixed when the run opens.
+class _StepRunState extends ConsumerState<StepRun> {
+  /// The step's sets and saves, fixed when the step opens.
   late final CoachingRunArgs _args = widget.args;
 
   var _leaving = false;
@@ -78,35 +79,34 @@ class _RunState extends ConsumerState<_Run> {
   Future<void> _leave() async {
     if (_leaving) return;
     _leaving = true;
-    var saved = false;
-    try {
-      saved = await _run.finish();
-    } finally {
-      // Always leave: a save that went wrong must not keep the user here.
-      if (mounted) {
-        final id = _args.exerciseId;
-        // The finished, rated entry may earn a set offer for the next run.
-        ref
-          ..invalidate(exerciseSetOfferProvider(id))
-          ..invalidate(exerciseEntriesProvider);
-        widget.onLeave(saved: saved);
-      }
+    final result = await _run.finish();
+    if (mounted) widget.onStepOver(result);
+  }
+
+  Future<void> _setEnded(ExerciseSummary summary, Side? coachedSide) async {
+    final run = _run;
+    widget.onSetEnded?.call();
+    await run.setEnded(summary, coachedSide: coachedSide);
+    if (run.entryId case final id? when mounted) {
+      widget.onEntryStored?.call(id);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final run = ref.watch(coachingRunProvider(_args));
+    final dose = _args.dose;
     if (run.resting) {
       return RestStep(
         title: _args.exerciseName,
         nextSet: run.setNumber + 1,
         totalSets: run.totalSets,
-        seconds: widget.dose.restSeconds,
+        seconds: dose.restSeconds,
+        paused: widget.paused,
+        isPaused: widget.isPaused,
         onDone: _run.endRest,
       );
     }
-    final dose = widget.dose;
     return CoachingScreen(
       // A new screen, controller and camera source for each set.
       key: ValueKey('set-${run.setNumber}'),
@@ -116,12 +116,14 @@ class _RunState extends ConsumerState<_Run> {
       perSide: widget.perSide,
       setNumber: run.setNumber,
       totalSets: run.totalSets,
-      rating: run.rating,
-      onRate: _run.rate,
+      runKey: (_args.runKey, _args.step),
       saveFailed: run.saveFailed,
+      lastSetLabel: widget.lastSetLabel,
+      onPause: widget.onPause,
+      paused: widget.paused,
       onSetStarted: _run.setStarted,
       onSetEnded: (summary, coachedSide) =>
-          _run.setEnded(summary, coachedSide: coachedSide),
+          unawaited(_setEnded(summary, coachedSide)),
       onOtherSide: _run.otherSide,
       onFinished: (_, _) {
         if (run.isLastSet) {
@@ -140,7 +142,7 @@ class _RunState extends ConsumerState<_Run> {
 /// next set turns it on again and runs the framing check.
 ///
 /// The countdown counts ticks of one second, so it waits while the app is
-/// suspended. Start now takes no taps for [RestStep.tapGuard] after the
+/// suspended, and while [paused] (R3). Start now takes no taps for [RestStep.tapGuard] after the
 /// step opens: it sits where the summary's button was, so a quick second
 /// tap there must not skip the rest.
 class RestStep extends StatefulWidget {
@@ -151,6 +153,8 @@ class RestStep extends StatefulWidget {
     required this.totalSets,
     required this.seconds,
     required this.onDone,
+    this.paused = false,
+    this.isPaused,
   });
 
   final String title;
@@ -158,6 +162,12 @@ class RestStep extends StatefulWidget {
   final int totalSets;
   final int seconds;
   final VoidCallback onDone;
+  final bool paused;
+
+  /// Reads whether the run is paused now. The countdown asks it on each
+  /// tick, so it stops even while the app is hidden and draws no frames
+  /// (the [paused] flag only arrives with the next build).
+  final ValueGetter<bool>? isPaused;
 
   /// How long Start now ignores taps after the step opens.
   static const tapGuard = Duration(milliseconds: 600);
@@ -173,6 +183,8 @@ class _RestStepState extends State<RestStep> {
   late final Timer _guard;
   var _guarded = true;
 
+  bool get _paused => widget.paused || (widget.isPaused?.call() ?? false);
+
   @override
   void initState() {
     super.initState();
@@ -181,7 +193,7 @@ class _RestStepState extends State<RestStep> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _end());
     } else {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
+        if (!mounted || _paused) return;
         setState(() => _left--);
         if (_left <= 0) _end();
       });
@@ -196,7 +208,7 @@ class _RestStepState extends State<RestStep> {
   }
 
   void _startNow() {
-    if (_guarded) return;
+    if (_guarded || _paused) return;
     _end();
   }
 

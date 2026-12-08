@@ -20,7 +20,8 @@ import 'coaching_providers.dart';
 /// from 1; M9). Each set has its own controller and camera source. A set
 /// after the first skips the setup step and turns the camera on as soon as
 /// the exercise data has loaded: the user set up for set 1, and the framing
-/// check runs again.
+/// check runs again. [runKey] tells apart the sets of two routine steps
+/// of the same exercise (R3); null outside a routine.
 typedef CoachingArgs = ({
   String exerciseId,
   Side? nearSide,
@@ -28,6 +29,7 @@ typedef CoachingArgs = ({
   int? targetHoldSeconds,
   bool perSide,
   int setNumber,
+  Object? runKey,
 });
 
 /// The steps of one coached exercise.
@@ -382,13 +384,37 @@ class CoachingController extends Notifier<CoachingState> {
 
   /// Leaves the setup step: turns the camera on and waits for the person to
   /// be in frame (PP-2). Front camera only (D14).
+  ///
+  /// After [pauseForRun] the set's coach is kept, so the reps so far stay
+  /// and counting carries on once the person is back in frame.
   Future<void> startLive() async {
     final exercise = state.exercise;
     if (exercise == null || state.step != CoachingStep.setup) return;
     _timing?.cameraStartRequested(_timingClock.elapsed, trigger: 'setup');
-    _coach = LiveCoach(exercise: exercise, nearSide: state.nearSide);
+    _coach ??= LiveCoach(exercise: exercise, nearSide: state.nearSide);
     state = state.copyWith(step: CoachingStep.live);
     await _startCameraAndGreet();
+  }
+
+  /// The routine run was paused (R3: the pause sheet, or leaving the app).
+  /// During the live step: the camera stops, coaching is interrupted as
+  /// when the app goes to the background, and the set goes back to its
+  /// setup step, so resuming re-runs setup before counting again. The reps
+  /// so far are kept. Elsewhere the camera is already off: nothing to do.
+  Future<void> pauseForRun() async {
+    if (state.step != CoachingStep.live) return;
+    _cueUntil = null;
+    _problemSince = null;
+    highlight.value = const {};
+    targetOverlay.value = null;
+    latestFrame.value = null;
+    _coach?.interrupt();
+    state = state.copyWith(
+      step: CoachingStep.setup,
+      stage: _coach?.stage,
+      cueText: () => null,
+    );
+    await _source.stop();
   }
 
   /// Tries the camera again after access was denied (ON-4), e.g. once the

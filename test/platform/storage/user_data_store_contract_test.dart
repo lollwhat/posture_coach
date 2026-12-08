@@ -71,32 +71,29 @@ void main() {
           },
         };
     for (final MapEntry(key: name, value: create) in stores.entries) {
-      test('$name: leaves no entry, set level, onboarding record or privacy '
-          'choice', () async {
-        final (store, settings) = await create();
-        await settings.saveOnboarding(
-          const OnboardingRecord(
-            disclaimerAccepted: true,
-            privacyAcknowledged: true,
-          ),
-        );
-        await settings.savePrivacyMode(true);
-        final id = await store.exerciseHistory.startEntry(
-          _set('wall_slide', _t0),
-        );
-        await store.exerciseHistory.finishEntry(id, _t0);
-        await store.exerciseHistory.saveSetLevel(
-          'wall_slide',
-          SetLevel(sets: 2, offerAnsweredAfter: id),
-        );
+      test(
+        '$name: leaves no entry, onboarding record or privacy choice',
+        () async {
+          final (store, settings) = await create();
+          await settings.saveOnboarding(
+            const OnboardingRecord(
+              disclaimerAccepted: true,
+              privacyAcknowledged: true,
+            ),
+          );
+          await settings.savePrivacyMode(true);
+          final id = await store.exerciseHistory.startEntry(
+            _set('wall_slide', _t0),
+          );
+          await store.exerciseHistory.finishEntry(id, _t0);
 
-        await deleteAllUserData(store, settings);
+          await deleteAllUserData(store, settings);
 
-        expect(await store.exerciseHistory.entries(), isEmpty);
-        expect(await store.exerciseHistory.setLevel('wall_slide'), SetLevel());
-        expect(await settings.loadOnboarding(), const OnboardingRecord());
-        expect(await settings.loadPrivacyMode(), isFalse);
-      });
+          expect(await store.exerciseHistory.entries(), isEmpty);
+          expect(await settings.loadOnboarding(), const OnboardingRecord());
+          expect(await settings.loadPrivacyMode(), isFalse);
+        },
+      );
     }
   });
 
@@ -166,8 +163,8 @@ void _sqliteOnly() {
   });
 
   test('a version-7 database is upgraded: the old programme and session '
-      'tables and their rows are gone; exercise entries and set levels are '
-      'kept (D43(f))', () async {
+      'tables and their rows are gone; exercise entries are kept (D43(f)); '
+      'the set levels go later, in schema 10 (D52)', () async {
     final old = await databaseFactoryFfi.openDatabase(
       path,
       options: OpenDatabaseOptions(
@@ -240,10 +237,6 @@ void _sqliteOnly() {
       const SelfReportedSide(side: Side.right, done: true),
     );
     expect(entry.feelRating, FeelRating.aboutRight);
-    expect(
-      await store.exerciseHistory.setLevel('wall_slide'),
-      SetLevel(sets: 2, offerAnsweredAfter: entryId),
-    );
     await store.close();
 
     final db = await databaseFactoryFfi.openDatabase(path);

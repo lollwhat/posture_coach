@@ -74,11 +74,20 @@ void main() {
       ]);
     });
 
-    test('ignores step done, resume and end early with an entry', () {
-      for (final e in [_done(9), _partly(9), _resume, EndEarly(entryId: 9)]) {
+    test('ignores step done and resume', () {
+      for (final e in [_done(9), _partly(9), _resume]) {
         final before = _run(2, []);
         expect(identical(before.on(e), before), isTrue, reason: '$e');
       }
+    });
+
+    test('end early with an entry throws: a change-over has none (runner '
+        'bug, developer\'s decision 8 Dec)', () {
+      expect(() => _run(2, []).on(EndEarly(entryId: 9)), throwsStateError);
+      expect(
+        () => _run(3, [_start, _done(1)]).on(EndEarly(entryId: 1)),
+        throwsStateError,
+      );
     });
   });
 
@@ -179,9 +188,11 @@ void main() {
       }
     });
 
-    test('a paused change-over ignores end early with an entry', () {
-      final before = _run(2, [_pause]);
-      expect(identical(before.on(EndEarly(entryId: 9)), before), isTrue);
+    test('end early with an entry from a paused change-over throws', () {
+      expect(
+        () => _run(2, [_pause]).on(EndEarly(entryId: 9)),
+        throwsStateError,
+      );
     });
   });
 

@@ -37,6 +37,7 @@ export 'routines/dose.dart';
 export 'routines/presets.dart';
 export 'routines/routine.dart';
 export 'routines/routine_run.dart';
+export 'routines/run_summary.dart';
 export 'rules/content_status.dart' show ContentStatus;
-export 'rules/set_progression.dart';
+export 'rules/feel_rating.dart';
 export 'timing/timing_log.dart';

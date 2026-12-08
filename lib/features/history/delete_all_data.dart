@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/widgets/app_dialog.dart';
 import '../coaching/privacy_mode.dart';
-import '../exercise/set_offer.dart';
 import '../onboarding/onboarding_controller.dart';
 import 'history_providers.dart';
 import 'user_data_store.dart';
@@ -18,8 +17,6 @@ final deleteAllDataProvider = Provider<Future<void> Function()>(
       ref.read(settingsRepositoryProvider),
     );
     ref.invalidate(exerciseEntriesProvider);
-    ref.invalidate(exerciseSetLevelProvider);
-    ref.invalidate(exerciseSetOfferProvider);
     ref.invalidate(privacyModeProvider);
     // Last: the router then leaves the current screen for the disclaimer.
     ref.read(onboardingControllerProvider.notifier).reset();
@@ -36,7 +33,7 @@ Future<void> confirmAndDeleteAllData(
     context,
     title: 'Delete all your data?',
     message:
-        'This removes your exercise history, your set choices and your '
+        'This removes your exercise history, your routines and your '
         'settings from this phone. It cannot be undone.',
     confirmLabel: 'Delete',
   );

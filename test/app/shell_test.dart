@@ -13,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/app/widgets/floating_tab_bar.dart';
 import 'package:posture_coach/features/about/about_screen.dart';
-import 'package:posture_coach/features/coaching/coaching_run_screen.dart';
+import 'package:posture_coach/features/routines/run_screen.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
 import 'package:posture_coach/features/exercises/exercises_screen.dart';
@@ -286,7 +286,11 @@ void main() {
 
       expect(locationOf(container), Routes.coach('wall_slide'));
       final dose = tester
-          .widget<CoachingRunScreen>(find.byType(CoachingRunScreen))
+          .widget<RoutineRunScreen>(find.byType(RoutineRunScreen))
+          .request
+          .routine
+          .steps
+          .single
           .dose;
       expect(
         (dose.sets, dose.reps, dose.holdSeconds, dose.restSeconds),
@@ -320,7 +324,11 @@ void main() {
       routerOf(container).go(Routes.coach('split_squat'));
       await tester.pumpAndSettle();
       final dose = tester
-          .widget<CoachingRunScreen>(find.byType(CoachingRunScreen))
+          .widget<RoutineRunScreen>(find.byType(RoutineRunScreen))
+          .request
+          .routine
+          .steps
+          .single
           .dose;
       expect(dose.toJson(), Dose(sets: 1, reps: 10, restSeconds: 30).toJson());
     });
@@ -338,7 +346,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       final dose = tester
-          .widget<CoachingRunScreen>(find.byType(CoachingRunScreen))
+          .widget<RoutineRunScreen>(find.byType(RoutineRunScreen))
+          .request
+          .routine
+          .steps
+          .single
           .dose;
       expect(dose.toJson(), Dose(sets: 1, reps: 10, restSeconds: 30).toJson());
     });

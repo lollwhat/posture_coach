@@ -37,6 +37,11 @@ abstract final class Routes {
   static const coachPrefix = '/coach/';
   static String coach(String exerciseId) => '$coachPrefix$exerciseId';
 
+  /// A routine run (R3, D51): change-overs, coaching and the routine
+  /// summary. The route's `extra` must be the `RoutineRunRequest`;
+  /// without one it goes home.
+  static const run = '/run';
+
   /// Developer screens; only registered in debug and recording builds.
   static const dev = '/dev';
 

@@ -9,7 +9,6 @@ import '../../app/routes.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/widgets/cards.dart';
 import '../../app/widgets/states.dart';
-import '../exercise/set_offer.dart';
 import '../history/history_providers.dart';
 import 'content_screens.dart';
 import 'exercise_text.dart';
@@ -133,7 +132,7 @@ class _Home extends ConsumerWidget {
   };
 }
 
-/// An exercise card with the exercise's current set level in its dosage.
+/// An exercise card with the catalogue's dosage.
 class _ExerciseCardFor extends ConsumerWidget {
   const _ExerciseCardFor({required this.content, required this.exerciseId});
 
@@ -145,11 +144,8 @@ class _ExerciseCardFor extends ConsumerWidget {
     // HomeContent guarantees both for every exercise on a home card.
     final catalogue = content.catalogue.exercises[exerciseId]!;
     final exercise = content.exercises.exercises[exerciseId]!;
-    // Until the stored level is read (or if it cannot be), the starting
-    // sets.
-    final sets =
-        ref.watch(exerciseSetLevelProvider(exerciseId)).value?.sets ??
-        SetProgression.startingSets;
+    // The catalogue's sets (D52): the user changes them in the dose sheet.
+    final sets = catalogue.dosage.sets;
     // No line until the history is read, or if it cannot be, or when the
     // database could not be opened (the history on the phone is then not
     // what is being read): "Not done yet" would be a claim about data that

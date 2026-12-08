@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../accessible_layout.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
-import 'buttons.dart';
 import 'info_chip.dart';
 
 /// A body part on home (M8): a header that expands to its exercise cards.
@@ -237,67 +236,6 @@ class ExerciseCard extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The set offer on the exercise screen (M8): one sentence and two
-/// buttons. The quieter choice is outlined, the offered one near-black.
-class SetOfferCard extends StatelessWidget {
-  const SetOfferCard({
-    super.key,
-    required this.message,
-    required this.keepLabel,
-    required this.onKeep,
-    required this.acceptLabel,
-    required this.onAccept,
-  });
-
-  final String message;
-  final String keepLabel;
-  final VoidCallback? onKeep;
-  final String acceptLabel;
-  final VoidCallback? onAccept;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final keep = SecondaryButton(
-      label: keepLabel,
-      onPressed: onKeep,
-      outlined: true,
-    );
-    final accept = SecondaryButton(label: acceptLabel, onPressed: onAccept);
-    return Card(
-      color: scheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.l),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              message,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: scheme.onPrimaryContainer,
-              ),
-            ),
-            const SizedBox(height: Spacing.m),
-            if (actionsScrollWithContent(context)) ...[
-              accept,
-              const SizedBox(height: Spacing.s),
-              keep,
-            ] else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: keep),
-                  const SizedBox(width: Spacing.s),
-                  Expanded(child: accept),
-                ],
-              ),
-          ],
         ),
       ),
     );

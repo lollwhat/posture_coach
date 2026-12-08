@@ -87,7 +87,7 @@ final _screens = <String, _Screen>{
   ),
   'live step, form cue, set 1 of 2': (
     open: (run) async {
-      await run.openExercise(store: await _twoSetStore());
+      await run.openExercise(store: await _twoSetStore(), sets: 2);
       await run.start();
       await _liveWithFormCue(run);
       expect(find.text('Set 1 of 2'), findsOneWidget);
@@ -96,7 +96,7 @@ final _screens = <String, _Screen>{
   ),
   'set summary, set 1 of 2': (
     open: (run) async {
-      await run.openExercise(store: await _twoSetStore());
+      await run.openExercise(store: await _twoSetStore(), sets: 2);
       await run.start();
       await run.setUpAndPlay();
     },
@@ -104,7 +104,7 @@ final _screens = <String, _Screen>{
   ),
   'rest': (
     open: (run) async {
-      await run.openExercise(store: await _twoSetStore());
+      await run.openExercise(store: await _twoSetStore(), sets: 2);
       await run.start();
       await run.setUpAndPlay();
       await _scrollAndTapKey(run.tester, 'summary-done');

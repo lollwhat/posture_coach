@@ -46,10 +46,9 @@ class RepMarkerPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = CoachColors.of(context);
-    final style = Theme.of(context).textTheme.labelLarge?.copyWith(
-      color: marker.cued ? colors.cueMarkerText : colors.onAccent,
-      fontWeight: FontWeight.w600,
-    );
+    final style = Theme.of(context).textTheme.labelLarge
+        ?.copyWith(color: marker.cued ? colors.cueMarkerText : colors.onAccent)
+        .withWeight(FontWeight.w600);
     final label = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: Spacing.s,

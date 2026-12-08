@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/accessible_layout.dart';
 import '../../app/dev_tools.dart';
+import '../../app/theme/app_theme.dart';
 
 /// Strip shown above home and the exercise screen when a debug build runs
 /// on placeholder content (D19).
@@ -21,8 +22,7 @@ class PlaceholderContentBanner extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(
           color: scheme.onErrorContainer,
-          fontWeight: FontWeight.bold,
-        ),
+        ).withWeight(FontWeight.bold),
       ),
     );
   }

@@ -11,14 +11,18 @@ class FloatingTab {
   final String label;
 }
 
-/// The floating black tab bar (D54): a pill [Sizes.tabBarHeight] tall that
+/// The floating tab bar (D54, D55): a white pill with a 1 px light grey
+/// edge, ink icons and labels; a pill [Sizes.tabBarHeight] tall that
 /// floats [Sizes.tabBarInset] in from the sides and bottom. The selected
 /// tab is a blue pill with a white label; its label is also heavier
 /// (600 against 400), so selection is never colour alone (principle 2).
 ///
 /// Each tab is announced as a button with its label, and as selected when
 /// it is the current tab.
-/// The bar grows taller with large text rather than clipping.
+/// The bar grows taller with large text rather than clipping, up to
+/// [maxTextScale]: past that it would take the room the page needs (at
+/// three times the text size on a small phone, over half the screen), so
+/// its labels stop growing there, as the system tab bar's do.
 class FloatingTabBar extends StatelessWidget {
   const FloatingTabBar({
     super.key,
@@ -31,40 +35,46 @@ class FloatingTabBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onSelected;
 
+  /// The largest text scale the labels follow (U2, developer to confirm).
+  static const maxTextScale = 1.5;
+
   @override
   Widget build(BuildContext context) {
     final colors = CoachColors.of(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        Sizes.tabBarInset,
-        0,
-        Sizes.tabBarInset,
-        bottom > Sizes.tabBarInset ? bottom : Sizes.tabBarInset,
-      ),
-      child: Semantics(
-        container: true,
-        explicitChildNodes: true,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: Sizes.tabBarHeight),
-          decoration: ShapeDecoration(
-            color: colors.tabBar,
-            shape: const StadiumBorder(),
-          ),
-          padding: const EdgeInsets.all(Spacing.s),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, tab) in tabs.indexed)
-                  Expanded(
-                    child: _Tab(
-                      tab: tab,
-                      selected: i == currentIndex,
-                      onTap: () => onSelected(i),
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: maxTextScale,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          Sizes.tabBarInset,
+          0,
+          Sizes.tabBarInset,
+          bottom > Sizes.tabBarInset ? bottom : Sizes.tabBarInset,
+        ),
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: Sizes.tabBarHeight),
+            decoration: ShapeDecoration(
+              color: colors.tabBar,
+              shape: StadiumBorder(side: BorderSide(color: colors.tabBarEdge)),
+            ),
+            padding: const EdgeInsets.all(Spacing.s),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, tab) in tabs.indexed)
+                    Expanded(
+                      child: _Tab(
+                        tab: tab,
+                        selected: i == currentIndex,
+                        onTap: () => onSelected(i),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -84,11 +94,9 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = CoachColors.of(context);
     final fg = selected ? colors.onAccent : colors.onTabBar;
-    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
-      fontSize: 11,
-      color: fg,
-      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-    );
+    final style = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(fontSize: 11, color: fg)
+        .withWeight(selected ? FontWeight.w600 : FontWeight.w400);
     return Semantics(
       selected: selected,
       button: true,

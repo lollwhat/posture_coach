@@ -113,8 +113,7 @@ class _RecordingScreenState extends State<RecordingScreen>
                         style: TextStyle(
                           color: colors.dev.recordingIdle,
                           fontSize: 160,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        ).withWeight(FontWeight.bold),
                       ),
                     const Spacer(),
                     switch (c.phase) {
@@ -172,7 +171,7 @@ class _StatusBar extends StatelessWidget {
                   ? 'RECORDING LANDMARKS  ${mmss(c.elapsed)} / '
                         '${mmss(Duration(seconds: c.lengthSeconds))}'
                   : 'Recording mode build (testing only)',
-              style: TextStyle(color: fg, fontWeight: FontWeight.bold),
+              style: TextStyle(color: fg).withWeight(FontWeight.bold),
             ),
           ),
           if (!recording)
@@ -354,9 +353,8 @@ class _RecordingPanel extends StatelessWidget {
           style: TextStyle(
             color: colors.onCamera,
             fontSize: 22,
-            fontWeight: FontWeight.bold,
             shadows: const [Shadow(blurRadius: 4)],
-          ),
+          ).withWeight(FontWeight.bold),
         ),
         _StopButton(label: 'Hold to stop', onStop: controller.stop),
       ],

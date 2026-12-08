@@ -48,7 +48,7 @@ class RestTimer extends StatelessWidget {
                     clock,
                     key: const Key('rest-clock'),
                     style: text.displaySmall?.copyWith(
-                      fontFamily: Fonts.inter,
+                      fontFamily: Fonts.manrope,
                       color: scheme.onSurface,
                     ),
                   ),

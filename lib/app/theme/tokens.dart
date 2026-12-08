@@ -61,11 +61,16 @@ abstract final class D54 {
   static const action = Color(0xFF0C0D10);
   static const onAction = Color(0xFFFFFFFF);
 
-  // Floating tab bar.
-  static const tabBar = Color(0xFF0C0D10);
+  // Floating tab bar: white with a hairline edge (D55, amends D54's black
+  // bar).
+  static const tabBar = Color(0xFFFFFFFF);
 
-  /// Unselected tab label and icon on [tabBar].
-  static const onTabBar = Color(0xFF9CA1A9);
+  /// The tab bar's 1 px edge. Decorative: the tabs' labels and the
+  /// selected pill carry the meaning, so it needs no contrast minimum.
+  static const tabBarEdge = Color(0xFFE3E5E8);
+
+  /// Unselected tab label and icon on [tabBar] (ink, weight 400, D55).
+  static const onTabBar = Color(0xFF0C0D10);
 
   // Pose figure (U1).
   static const figure = Color(0xFF0C0D10);
@@ -134,12 +139,10 @@ abstract final class DevColors {
 
 /// Font families bundled under `assets/fonts/` (SIL Open Font License).
 abstract final class Fonts {
-  /// Screens, labels and numbers (with tabular figures).
-  static const inter = 'Inter';
-
-  /// Exercise and routine names, and notes (D54). A variable font: styles
-  /// set its weight and optical size axes.
-  static const newsreader = 'Newsreader';
+  /// Every text style (D56, replacing D54's Inter and Newsreader): Google
+  /// Fonts' Manrope variable font (weight axis 200 to 800), with tabular
+  /// figures on every style.
+  static const manrope = 'Manrope';
 }
 
 /// 4 pt grid.
@@ -242,7 +245,14 @@ const contrastPairs = <ContrastPair>[
   ContrastPair('accent/accentTint', D54.accent, D54.accentTint, _text),
   ContrastPair('accent/surface', D54.accent, D54.surface, _text),
   ContrastPair('onAction/action', D54.onAction, D54.action, _text),
+  // Tab bar (D55): ink labels on the white bar, white on the blue pill.
   ContrastPair('onTabBar/tabBar', D54.onTabBar, D54.tabBar, _text),
+  ContrastPair(
+    'onAccent/accent (selected tab)',
+    D54.onAccent,
+    D54.accent,
+    _text,
+  ),
   ContrastPair('onCueMarker/cueMarker', D54.onCueMarker, D54.cueMarker, _text),
   ContrastPair('cueMarkerText/page', D54.cueMarkerText, D54.page, _text),
   ContrastPair('cueMarkerText/row', D54.cueMarkerText, D54.row, _text),

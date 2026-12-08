@@ -187,7 +187,7 @@ void main() {
         expect(tester.widget<Text>(find.text(s)).style?.color, D54.secondary);
       }
       final title = tester.widget<Text>(find.text('Wall slide'));
-      expect(title.style?.fontFamily, Fonts.newsreader);
+      expect(title.style?.fontFamily, Fonts.manrope);
     });
 
     testWidgets('survives large text', (tester) async {
@@ -419,7 +419,7 @@ void main() {
       await open(tester, onReset: () => resets++, onDone: () => dones++);
       expect(find.byKey(const ValueKey('sheet-handle')), findsOneWidget);
       final title = tester.widget<Text>(find.text('Squat dose'));
-      expect(title.style?.fontFamily, Fonts.newsreader);
+      expect(title.style?.fontFamily, Fonts.manrope);
       final node = _node(tester, find.text('Squat dose'));
       expect(_flags(node).isHeader, isTrue);
       await tester.tap(find.text('Reset'));

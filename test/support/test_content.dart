@@ -109,11 +109,18 @@ String locationOf(ProviderContainer container) => routerOf(
   container,
 ).routerDelegate.currentConfiguration.last.matchedLocation;
 
-/// Every route path registered in the app's router.
-List<String> allRoutePaths(ProviderContainer container) => [
-  for (final route in routerOf(container).configuration.routes)
-    if (route is GoRoute) route.path,
-];
+/// Every route path registered in the app's router, the tab shell's
+/// branches included.
+List<String> allRoutePaths(ProviderContainer container) {
+  Iterable<String> paths(List<RouteBase> routes) sync* {
+    for (final route in routes) {
+      if (route is GoRoute) yield route.path;
+      yield* paths(route.routes);
+    }
+  }
+
+  return [...paths(routerOf(container).configuration.routes)];
+}
 
 /// Taps a widget by key after scrolling it into view.
 Future<void> tapKey(WidgetTester tester, String key) async {

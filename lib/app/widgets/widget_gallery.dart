@@ -98,6 +98,10 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
               Text('Wall slide', style: serif.item),
               Text('2 × 12 · 45 s rest · 0123456789', style: text.bodySmall),
               Text('Stop if this causes pain', style: serif.note),
+              // Live numbers (D56): tabular figures, so the count and
+              // countdown do not shift as they change.
+              Text('12  0:30', style: text.displayMedium),
+              Text('1111 / 8888', style: text.titleLarge),
               heading('Colour'),
               Wrap(
                 spacing: Spacing.s,
@@ -256,6 +260,8 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                 width: 88,
                 child: RepBar(withoutCue: 22, withCue: 2),
               ),
+              // White with a hairline edge (D55): check it stands apart from
+              // the page on the iPhone.
               heading('Tab bar'),
               FloatingTabBar(
                 tabs: const [

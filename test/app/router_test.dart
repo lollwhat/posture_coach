@@ -259,12 +259,15 @@ void main() {
       }
     });
 
-    testWidgets('the routes are disclaimer, home, exercise, coaching, '
-        'history, about and dev', (tester) async {
+    testWidgets('the routes are disclaimer, home, exercises, pick exercise, '
+        'exercise, coaching, history, about and dev', (tester) async {
       final container = await pumpApp(tester, devTools: true);
+      expect(allRoutePaths(container), hasLength(9));
       expect(allRoutePaths(container).toSet(), {
         Routes.disclaimer,
         Routes.home,
+        Routes.exercises,
+        Routes.pickExercise,
         Routes.exercisePattern,
         Routes.coachPattern,
         Routes.history,

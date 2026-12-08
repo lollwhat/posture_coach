@@ -37,7 +37,7 @@ The first run of `near_side.py` (8 Dec, before the review) read every side-view 
 
 All four criteria are met. Under the pre-registered rule, this result is **go**.
 
-**Decision (developer):** _to be recorded: go or stop, with the date._
+**Decision (developer, 8 Dec 2026): go.** E1–E4 tune on the dataset's tuning subjects plus the developer's tuning takes. The developer accepted the near-side deviation below as reported. Each E module's iPhone check stays the final word.
 
 ### Caveats
 

@@ -45,7 +45,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 2    | D5  | `evaluate.dart` for dataset labels                                     | D3                 | P0  | data      | ✅ #67                           |
 | 3    | R3  | Routine runner, change-over, pause, routine summary                    | R1, R2, U1         | P0  | routines  | ✅ #68                            |
 | 3    | D6  | Domain-gap check (gate for E1–E4 on dataset data)                      | D3, D5             | P0  | data      | ✅ #70 go                        |
-| 3    | D8  | O1 angle accuracy against motion capture                               | D3                 | P0  | data      | ⬜                               |
+| 3    | D8  | O1 angle accuracy against motion capture                               | D3                 | P0  | data      | ✅ #69                           |
 | 4    | R4  | Home, routine builder and presets                                      | R2, R3, U2         | P0  | routines  | ⬜                               |
 | 4    | D7  | Existing cues and rep levels tested on REHAB24-6                       | D5, D6             | P0  | data      | ⬜                               |
 | 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | ⬜                               |
@@ -665,6 +665,8 @@ Either way, the developer's iPhone check in each E module is the final word.
 4. Update NF-3 and O1 in `docs/progress.md`.
 
 **Done when.** The note and the progress rows are on `main`.
+
+**As built (D8, 8 Dec, #69).** Method choices agreed with the developer before the run are in `docs/evaluation/o1-rehab24-6.md` (Method): all 10 subjects, frames in labelled reps only, near-side knee from the camera position (far side beside it), both elbows, the app's 0.5 likelihood on MediaPipe, raw angles, NF-3 judged on each joint's pooled MAE, a mocap 2D against 3D comparison added, ±1 frame check. The figures include held-out subjects, so E modules must not use them to choose cues; use `--set tuning` or D6. Notes for D6, D7 and E modules are in `docs/progress.md` (log, 8 Dec).
 
 ---
 

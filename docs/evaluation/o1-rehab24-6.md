@@ -125,6 +125,9 @@ A frame counts when both MediaPipe knee labels lie nearer the other side's mocap
 
 ## What the numbers say
 
+**Not for choosing cues (developer's decision, 8 Dec 2026).** These figures use all 10 subjects, held-out ones included, for the squat, Arm VW and push-up, which modules E1–E3 build on. E modules must not use them to choose, change or drop a candidate measurement, threshold or rep level (pre-registration sections 2 and 6, D26, D50). Evidence of this kind for a new exercise comes from the same script with `--set tuning`, or from module D6, which uses tuning subjects only. The remarks below about E2 and E3 describe angle accuracy only.
+
+
 - **Knee, side view.** The 2D side view loses little against 3D: mocap 2D vs 3D (C) differs by 2.1° (near knee, pooled), so the error against the 3D angle (B, 6.9°) is mostly the pose estimate (A, 6.2°), not the view. The squat's near knee is close (4.3°, 95th percentile 10.8°). The lunge's is worse (8.3°, 95th percentile 24.8°): in 16% of its frames both MediaPipe knee labels lie nearer the other leg's mocap knee, which looks like the left/right leg label swaps ML Kit shows on the developer's split squats (M14, `split-squat-leg-swaps.md`). This is a diagnostic, not a check of each frame; without those frames the lunge's MAE is 6.7°.
 - **Far knee.** Worse in every comparison (lunge 11.5°, bias +10.5°), and in the squat 87% of frames have a far-side landmark below 0.5. The app measures the near side only (D15), so this supports that choice.
 - **Elbow, Arm VW (front).** 6.1° in A. Against 3D the error is 8.4°, and the 2D view alone, with no pose estimate, already differs from 3D by 5.4° (median 2.5°, 95th percentile 20.6°): when the arms move towards or away from the camera, the front view does not show the true elbow angle. This matters for module E2's second candidate cue (the rep's largest elbow angle, front view).

@@ -24,7 +24,7 @@ The first run of `near_side.py` (8 Dec, before the review) read every side-view 
 
 - **What was not done:** no angle, likelihood, rep count or cue was computed on held-out data. Facing direction is not an outcome or a threshold input, so nothing was tuned on it.
 - **Fix:** the script now reads tuning subjects only (tested), and its output file was rewritten with the 9 tuning recordings.
-- **Still to decide:** module D7 (held-out lunges) and E1 (held-out squats) will need near sides for those recordings. That run is theirs to make.
+- **Held-out near sides:** module D8 (#69) found the near side of all 18 side-view recordings from the camera position, and it agrees with `near_side.py` on the 9 tuning recordings both cover. D7 and E1 can use D8's result for the held-out recordings.
 
 ## Gate (pre-registration section 5)
 

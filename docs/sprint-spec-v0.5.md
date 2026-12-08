@@ -49,7 +49,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 4    | R4  | Home, routine builder and presets                                      | R2, R3, U2         | P0  | routines  | ⬜                               |
 | 4    | D7  | Existing cues and rep levels tested on REHAB24-6                       | D5, D6             | P0  | data      | ⬜                               |
 | 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | ⬜                               |
-| 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ⬜                               |
+| 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ✅ #72                           |
 | 5    | R5  | History: Routines and Exercises views                                  | R2, R3, U1         | P1  | routines  | ⬜                               |
 | 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | ⬜                               |
 | 5    | R7  | Reorder before start                                                   | R4                 | P1  | routines  | ⬜                               |
@@ -541,6 +541,8 @@ Paste this, with the module ID:
 **Priority.** P2 (cut last). **Needs.** U2. **Lane.** UI.
 
 **From U1 (8 Dec, PR #63).** U1 already changed About's font credit (and its test) to Newsreader, since Space Grotesk is gone; U2 changes it again to Manrope (D56). The delete-all confirm dialog kept its quiet buttons rather than a black main button (reviewer's call in U1); restyle it here if wanted.
+
+**Developer's decisions in the U3 session (8 Dec).** No mockup covers these screens: they follow the Exercises tab's pattern, a white page with a heading, full-contrast text in grey rows and the black main button pinned at the bottom (`NotePage`). R6 had not started, so the setup step and the privacy note are edited in place. The camera-denied step is restyled too, and the delete-all dialog's confirm becomes the black main button (End routine's dialog is unchanged).
 
 **Do.** Restyle the disclaimer, About (keeping the REHAB24-6 credit if an E module has added it), the camera-privacy note and the setup step to D54, using U1's widgets. The safety advice text is unchanged (`CLAUDE.md` hard rule). The live coaching screen keeps its dark look; only shared widgets it already uses change.
 

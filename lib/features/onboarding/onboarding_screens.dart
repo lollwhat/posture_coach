@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/accessible_layout.dart';
-import '../../app/theme/tokens.dart';
 import '../../app/widgets/buttons.dart';
+import '../../app/widgets/note_page.dart';
 import 'disclaimer_copy.dart';
 import 'onboarding_controller.dart';
 
@@ -19,76 +18,39 @@ class DisclaimerScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final scrollActions = actionsScrollWithContent(context);
-    final accept = PrimaryButton(
-      key: const ValueKey('accept_disclaimer'),
-      label: disclaimerAccept,
-      onPressed: ref
-          .read(onboardingControllerProvider.notifier)
-          .acceptDisclaimer,
-    );
-    // Safety text at full contrast, never collapsed (visual spec principle 5).
-    final body = text.bodyLarge?.copyWith(color: scheme.onSurface);
-    return Scaffold(
-      body: _SettledPointers(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(Spacing.screen),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: ListView(
-                    children: [
-                      const SizedBox(height: Spacing.xl),
-                      ScreenHeading(
-                        disclaimerTitle,
-                        style: text.headlineMedium,
-                      ),
-                      const SizedBox(height: Spacing.l),
-                      Text(disclaimerIntro, style: body),
-                      for (final point in disclaimerPoints) ...[
-                        const SizedBox(height: Spacing.m),
-                        _Bullet(point, style: body),
-                      ],
-                      if (scrollActions) ...[
-                        const SizedBox(height: Spacing.xl),
-                        accept,
-                      ],
-                    ],
-                  ),
-                ),
-                if (!scrollActions) ...[
-                  const SizedBox(height: Spacing.m),
-                  accept,
-                ],
-              ],
-            ),
-          ),
+    // Safety text at full contrast, never collapsed (visual spec principle
+    // 5); the copy itself is unchanged (CLAUDE.md hard rule).
+    return _SettledPointers(
+      child: NotePage(
+        heading: disclaimerTitle,
+        showAppBar: false,
+        actionScrollsAtLargeText: true,
+        action: PrimaryButton(
+          key: const ValueKey('accept_disclaimer'),
+          label: disclaimerAccept,
+          onPressed: ref
+              .read(onboardingControllerProvider.notifier)
+              .acceptDisclaimer,
         ),
+        children: [
+          const NoteText(disclaimerIntro),
+          for (final (i, point) in disclaimerPoints.indexed)
+            NoteRow(
+              text: point,
+              icon: i < _pointIcons.length ? _pointIcons[i] : null,
+            ),
+        ],
       ),
     );
   }
 }
 
-/// One advice line with a bullet that screen readers skip.
-class _Bullet extends StatelessWidget {
-  const _Bullet(this.text, {this.style});
-
-  final String text;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      ExcludeSemantics(child: Text('•  ', style: style)),
-      Expanded(child: Text(text, style: style)),
-    ],
-  );
-}
+/// One icon per [disclaimerPoints] line, in order. Decorative.
+const _pointIcons = [
+  Icons.medical_services_outlined,
+  Icons.front_hand_outlined,
+  Icons.self_improvement,
+];
 
 /// How long an onboarding page takes to fade in. The router uses it for the
 /// page change, and the guard below waits for it to finish.

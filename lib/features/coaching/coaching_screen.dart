@@ -9,6 +9,7 @@ import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/widgets/buttons.dart';
 import '../../app/widgets/cue_banner.dart';
+import '../../app/widgets/note_page.dart';
 import '../../app/widgets/rep_counter.dart';
 import '../../app/widgets/rep_row.dart';
 import '../../app/widgets/safety_note.dart';
@@ -351,60 +352,39 @@ class _SetupStep extends StatelessWidget {
         ? null
         : exercise.setup.leadingFootFor(nearSide!);
     final facts = [
-      (Icons.videocam, _viewLabel(exercise.cameraView)),
+      (Icons.videocam_outlined, _viewLabel(exercise.cameraView)),
       if (nearSide case final side?)
         (Icons.switch_left, '${_cap(side.name)} side faces the phone'),
       if (leading != null)
         (Icons.directions_walk, '${_cap(leading.name)} foot in front'),
       (Icons.stay_current_portrait, 'Phone upright, front camera'),
     ];
-    return Scaffold(
-      appBar: AppBar(title: AppBarTitle(exercise.name)),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Everything above the button scrolls, so large text fits on a
-              // small phone (NF-8, M11).
-              Expanded(
-                child: ListView(
-                  children: [
-                    Text('Set up', style: theme.textTheme.headlineSmall),
-                    const SizedBox(height: 12),
-                    for (final (icon, text) in facts)
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(icon, color: theme.colorScheme.primary),
-                        title: Text(text, style: theme.textTheme.titleMedium),
-                      ),
-                    const Divider(),
-                    for (final (i, step)
-                        in exercise.setup.stepsFor(nearSide).indexed)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Text(
-                          '${i + 1}. $step',
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Counting starts by itself once the camera can see '
-                      'you. Nothing from the camera is saved or sent.',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              FilledButton(onPressed: onStart, child: const Text("I'm set up")),
-            ],
+    final body = theme.textTheme.bodyLarge?.copyWith(
+      color: theme.colorScheme.onSurface,
+    );
+    return NotePage(
+      appBarTitle: exercise.name,
+      heading: 'Set up',
+      action: PrimaryButton(label: "I'm set up", onPressed: onStart),
+      children: [
+        for (final (icon, text) in facts)
+          NoteRow(text: text, icon: icon, emphasis: true),
+        const SizedBox(height: Spacing.s),
+        for (final (i, step) in exercise.setup.stepsFor(nearSide).indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Spacing.s),
+            child: Text('${i + 1}. $step', style: body),
+          ),
+        const SizedBox(height: Spacing.s),
+        Text(
+          'Counting starts by itself once the camera can see '
+          'you. Nothing from the camera is saved or sent.',
+          // Privacy text: full contrast (visual spec principle 5).
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurface,
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -438,49 +418,32 @@ class _CameraDeniedStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
-    return Scaffold(
-      appBar: AppBar(title: Text(exercise.name)),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Camera access is off',
-                style: theme.textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Coaching needs the camera to see your movement. Frames are '
-                'processed on this phone and never saved or sent.',
-                style: theme.textTheme.bodyLarge,
-              ),
-              const SizedBox(height: 16),
-              Text('To turn it on:', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(
-                isIOS
-                    ? '1. Open the Settings app.\n'
-                          '2. Scroll down and tap Formly.\n'
-                          '3. Turn on Camera.\n'
-                          '4. Come back here and tap Try again.'
-                    : '1. Open the Settings app.\n'
-                          '2. Tap Apps, then Formly, then '
-                          'Permissions.\n'
-                          '3. Tap Camera and allow it.\n'
-                          '4. Come back here and tap Try again.',
-                key: const Key('camera-denied-steps'),
-                style: theme.textTheme.bodyLarge,
-              ),
-              const Spacer(),
-              FilledButton(onPressed: onRetry, child: const Text('Try again')),
-            ],
-          ),
+    return NotePage(
+      appBarTitle: exercise.name,
+      heading: 'Camera access is off',
+      action: PrimaryButton(label: 'Try again', onPressed: onRetry),
+      children: [
+        const NoteText(
+          'Coaching needs the camera to see your movement. Frames are '
+          'processed on this phone and never saved or sent.',
         ),
-      ),
+        const NoteSectionHeading('To turn it on:'),
+        NoteRow(
+          textKey: const Key('camera-denied-steps'),
+          icon: Icons.settings_outlined,
+          text: isIOS
+              ? '1. Open the Settings app.\n'
+                    '2. Scroll down and tap Formly.\n'
+                    '3. Turn on Camera.\n'
+                    '4. Come back here and tap Try again.'
+              : '1. Open the Settings app.\n'
+                    '2. Tap Apps, then Formly, then '
+                    'Permissions.\n'
+                    '3. Tap Camera and allow it.\n'
+                    '4. Come back here and tap Try again.',
+        ),
+      ],
     );
   }
 }

@@ -106,3 +106,12 @@ Written with module D5, before any held-out outcome was run. What was seen first
 - **A recording fails matching** when it has no labelled reps or no counted rep overlaps a labelled rep. It is listed and left out of the cue figures (section 4: "listed and reported as a matching failure"); it still counts as a recording in section 7's share, outside ±1 if its counts differ by more.
 - **The catch rate** is over matched incorrect reps; missed reps are rep-counting results.
 
+
+### 8 Dec 2026: how the module D6 gate is measured (developer's decisions, before any D6 measurement)
+
+Written with module D6, before any angle, likelihood or depth was computed for D6. The run-report figures of module D3 (share of frames with a pose, mean likelihood per recording) were already known. Section 5 leaves these open; the developer chose them on 8 Dec 2026.
+
+- **Criterion 1, frames.** Frames inside labelled, kept reps only (no half-profile rep, no rep with an extra person rated 2 or 3, no rep with `mocap_erroneous` set), where both MediaPipe and the mocap joints measure the angle (each of the three points present; MediaPipe points at or above the app's likelihood threshold, 0.5). One median of the absolute differences, pooled over all those frames of the exercise's tuning recordings.
+- **Criterion 1, joints.** Lunge: the near-side knee only, as the app measures it. The near side of each recording comes from the mocap 2D joints: the facing direction is the side the toes point to (toe base ahead of the foot joint), and a person facing image right shows the camera their right side (the videos are not mirrored). Arm VW: the left and right elbows pooled into one median, each also reported.
+- **Criterion 2, needed landmarks.** The gated angle's points. Lunge: near-side hip, knee and ankle. Arm VW: both shoulders, elbows and wrists. A frame counts against the 20% if any of them is missing or below 0.5. "All frames of the same recordings" is read as written: every video frame of the tuning recordings, in reps or not.
+- **Module D6 step 2, the developer's takes.** Tuning takes 1, 3 and 5 of the 28 Nov split squat and wall slide only; held-out takes 2, 4 and 6 are not read.

@@ -1,21 +1,28 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../features/history/exercise_history_repository.dart';
+import '../../features/history/routine_repository.dart';
+import '../../features/history/routine_run_repository.dart';
 import '../../features/history/user_data_store.dart';
 import 'sqlite_exercise_history.dart';
+import 'sqlite_routine_runs.dart';
+import 'sqlite_routines.dart';
 
 /// [UserDataStore] in an SQLite database on the device (D24).
 ///
-/// Holds exercise summaries only: no camera frames or landmarks (NF-4).
-/// Since schema 8 it holds only the exercise history of the v0.4 flow
-/// (D40, D43(e)): entries, their sets with reps, form events and
-/// self-reported sides (D29), and a set level per exercise (D30)
-/// ([exerciseHistory]). Schema 7 dropped the posture check tables (D39,
-/// D43); schema 8 drops the programme and session tables of the old flow
-/// (D43(f), M8).
+/// Holds exercise summaries only: no camera frames or landmarks (NF-4):
+/// the exercise history (D40, D43(e)): entries, their sets with reps,
+/// form events and self-reported sides (D29), and a set level per exercise
+/// (D30) ([exerciseHistory]); and since schema 9 the user's routines
+/// ([routines]) and routine runs ([routineRuns], D51). Schema 7 dropped the
+/// posture check tables (D39, D43); schema 8 drops the programme and
+/// session tables of the old flow (D43(f), M8); schema 9 lifts an entry's
+/// set cap to `DoseLimits.maxSets` (D52).
 final class SqliteUserDataStore implements UserDataStore {
   SqliteUserDataStore._(this._db)
-    : exerciseHistory = SqliteExerciseHistory(_db);
+    : exerciseHistory = SqliteExerciseHistory(_db),
+      routines = SqliteRoutines(_db),
+      routineRuns = SqliteRoutineRuns(_db);
 
   /// The database file, relative to the platform's database folder.
   static const fileName = 'posture_coach.db';
@@ -208,12 +215,144 @@ final class SqliteUserDataStore implements UserDataStore {
       'DROP TABLE sessions',
       'DROP TABLE programmes',
     ],
+    // 9: R2 (D51, D52). An entry takes up to 5 sets (DoseLimits.maxSets):
+    // entry_sets is rebuilt with the new CHECK, children with it, rows
+    // kept. Children are dropped before their parents so no row cascades
+    // away; renaming each new table updates the references to it.
+    //
+    // The user's routines with their steps, and routine runs with each
+    // step's dose, outcome (StepResult) and entry. A run keeps the name it
+    // was started under; deleting a routine keeps its runs (SET NULL).
+    // A run with no finish time and no ended-early flag is in progress;
+    // the flag without a finish time marks one closed as unfinished on
+    // the next start (D51). Steps are numbered from 0, as in Routine.
+    // Dose columns repeat the D52 limits of DoseLimits as of schema 9.
+    // Values only: no column can hold an image or landmarks (NF-4).
+    [
+      'CREATE TABLE entry_sets_v9 ( '
+          'id INTEGER PRIMARY KEY, '
+          'entry_id INTEGER NOT NULL '
+          'REFERENCES exercise_entries (id) ON DELETE CASCADE, '
+          'position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 5), '
+          'exercise_name TEXT NOT NULL, '
+          'started_at_us INTEGER NOT NULL, '
+          'finished_at_us INTEGER NOT NULL, '
+          'is_hold INTEGER NOT NULL CHECK (is_hold IN (0, 1)), '
+          'held_us INTEGER NOT NULL, '
+          'coached_side TEXT '
+          "CHECK (coached_side IN ('left', 'right')), "
+          'UNIQUE (entry_id, position) '
+          ')',
+      'INSERT INTO entry_sets_v9 (id, entry_id, position, exercise_name, '
+          'started_at_us, finished_at_us, is_hold, held_us, coached_side) '
+          'SELECT id, entry_id, position, exercise_name, started_at_us, '
+          'finished_at_us, is_hold, held_us, coached_side FROM entry_sets',
+      'CREATE TABLE entry_reps_v9 ( '
+          'set_id INTEGER NOT NULL '
+          'REFERENCES entry_sets_v9 (id) ON DELETE CASCADE, '
+          'number INTEGER NOT NULL, '
+          'completed_at_us INTEGER NOT NULL, '
+          'PRIMARY KEY (set_id, number) '
+          ')',
+      'INSERT INTO entry_reps_v9 (set_id, number, completed_at_us) '
+          'SELECT set_id, number, completed_at_us FROM entry_reps',
+      'CREATE TABLE entry_form_events_v9 ( '
+          'set_id INTEGER NOT NULL, '
+          'rep_number INTEGER NOT NULL, '
+          'position INTEGER NOT NULL, '
+          'rule_id TEXT NOT NULL, '
+          'PRIMARY KEY (set_id, rep_number, position), '
+          'FOREIGN KEY (set_id, rep_number) '
+          'REFERENCES entry_reps_v9 (set_id, number) ON DELETE CASCADE '
+          ')',
+      'INSERT INTO entry_form_events_v9 (set_id, rep_number, position, '
+          'rule_id) SELECT set_id, rep_number, position, rule_id '
+          'FROM entry_form_events',
+      'CREATE TABLE entry_other_sides_v9 ( '
+          'set_id INTEGER PRIMARY KEY '
+          'REFERENCES entry_sets_v9 (id) ON DELETE CASCADE, '
+          "side TEXT NOT NULL CHECK (side IN ('left', 'right')), "
+          'done INTEGER NOT NULL CHECK (done IN (0, 1)) '
+          ')',
+      'INSERT INTO entry_other_sides_v9 (set_id, side, done) '
+          'SELECT set_id, side, done FROM entry_other_sides',
+      'DROP TABLE entry_form_events',
+      'DROP TABLE entry_other_sides',
+      'DROP TABLE entry_reps',
+      'DROP TABLE entry_sets',
+      'ALTER TABLE entry_sets_v9 RENAME TO entry_sets',
+      'ALTER TABLE entry_reps_v9 RENAME TO entry_reps',
+      'ALTER TABLE entry_form_events_v9 RENAME TO entry_form_events',
+      'ALTER TABLE entry_other_sides_v9 RENAME TO entry_other_sides',
+      'CREATE TABLE routines ( '
+          'id INTEGER PRIMARY KEY, '
+          'name TEXT NOT NULL '
+          'CHECK (length(name) BETWEEN 1 AND 40 AND name = trim(name)), '
+          'created_at_us INTEGER NOT NULL, '
+          'updated_at_us INTEGER NOT NULL '
+          'CHECK (updated_at_us >= created_at_us) '
+          ')',
+      'CREATE TABLE routine_steps ( '
+          'routine_id INTEGER NOT NULL '
+          'REFERENCES routines (id) ON DELETE CASCADE, '
+          'position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 11), '
+          "exercise_id TEXT NOT NULL CHECK (exercise_id <> ''), "
+          'sets INTEGER NOT NULL CHECK (sets BETWEEN 1 AND 5), '
+          'reps INTEGER CHECK (reps BETWEEN 1 AND 30), '
+          'hold_seconds INTEGER CHECK (hold_seconds BETWEEN 5 AND 60), '
+          'rest_seconds INTEGER NOT NULL '
+          'CHECK (rest_seconds BETWEEN 0 AND 180 AND rest_seconds % 15 = 0), '
+          'CHECK ((reps IS NULL) <> (hold_seconds IS NULL)), '
+          'PRIMARY KEY (routine_id, position) '
+          ')',
+      'CREATE TABLE routine_runs ( '
+          'id INTEGER PRIMARY KEY, '
+          'routine_id INTEGER '
+          'REFERENCES routines (id) ON DELETE SET NULL, '
+          "preset_id TEXT CHECK (preset_id <> ''), "
+          'routine_name TEXT NOT NULL, '
+          'started_at_us INTEGER NOT NULL, '
+          'finished_at_us INTEGER '
+          'CHECK (finished_at_us IS NULL OR finished_at_us >= started_at_us), '
+          'ended_early INTEGER NOT NULL DEFAULT 0 '
+          'CHECK (ended_early IN (0, 1)), '
+          'CHECK (routine_id IS NULL OR preset_id IS NULL) '
+          ')',
+      'CREATE INDEX runs_by_start ON routine_runs (started_at_us, id)',
+      'CREATE INDEX runs_by_routine ON routine_runs (routine_id)',
+      // No ON DELETE on the entry: an entry is only deleted by delete-all,
+      // which clears run steps first.
+      'CREATE TABLE run_steps ( '
+          'run_id INTEGER NOT NULL '
+          'REFERENCES routine_runs (id) ON DELETE CASCADE, '
+          'position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 11), '
+          "exercise_id TEXT NOT NULL CHECK (exercise_id <> ''), "
+          'sets INTEGER NOT NULL CHECK (sets BETWEEN 1 AND 5), '
+          'reps INTEGER CHECK (reps BETWEEN 1 AND 30), '
+          'hold_seconds INTEGER CHECK (hold_seconds BETWEEN 5 AND 60), '
+          'rest_seconds INTEGER NOT NULL '
+          'CHECK (rest_seconds BETWEEN 0 AND 180 AND rest_seconds % 15 = 0), '
+          'outcome TEXT CHECK (outcome IN '
+          "('done', 'partlyDone', 'skipped', 'notReached')), "
+          'entry_id INTEGER REFERENCES exercise_entries (id), '
+          'CHECK ((reps IS NULL) <> (hold_seconds IS NULL)), '
+          "CHECK (outcome IS NOT 'done' OR entry_id IS NOT NULL), "
+          'CHECK (entry_id IS NULL OR '
+          "outcome IN ('done', 'partlyDone')), "
+          'PRIMARY KEY (run_id, position) '
+          ')',
+      'CREATE INDEX run_steps_by_entry ON run_steps (entry_id)',
+    ],
   ];
 
   static int get schemaVersion => migrations.length;
 
   /// Every table, children first.
   static const tables = [
+    'run_steps',
+    'routine_runs',
+    'routine_steps',
+    'routines',
     'exercise_set_levels',
     'entry_other_sides',
     'entry_form_events',
@@ -240,7 +379,14 @@ final class SqliteUserDataStore implements UserDataStore {
         ),
       ),
     );
-    return SqliteUserDataStore._(db);
+    final store = SqliteUserDataStore._(db);
+    // On app start: a run left in progress was closed mid-run (D51). If
+    // that fails, the runs stay in progress until the next start; the
+    // history must stay usable rather than fall back to memory.
+    try {
+      await store.routineRuns.closeUnfinished();
+    } on DatabaseException catch (_) {}
+    return store;
   }
 
   /// Deletes the database file at [path] without opening it: delete-all
@@ -262,6 +408,12 @@ final class SqliteUserDataStore implements UserDataStore {
 
   @override
   final ExerciseHistoryRepository exerciseHistory;
+
+  @override
+  final RoutineRepository routines;
+
+  @override
+  final RoutineRunRepository routineRuns;
 
   Future<void> close() => _db.close();
 

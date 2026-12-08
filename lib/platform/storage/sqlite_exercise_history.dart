@@ -322,48 +322,6 @@ final class SqliteExerciseHistory implements ExerciseHistoryRepository {
     ];
   }
 
-  @override
-  Future<SetLevel> setLevel(String exerciseId) async {
-    final rows = await _db.query(
-      'exercise_set_levels',
-      where: 'exercise_id = ?',
-      whereArgs: [exerciseId],
-    );
-    if (rows.isEmpty) return SetLevel();
-    return SetLevel(
-      sets: rows.single['sets']! as int,
-      offerAnsweredAfter: rows.single['offer_answered_after'] as int?,
-    );
-  }
-
-  @override
-  Future<void> saveSetLevel(String exerciseId, SetLevel level) =>
-      _db.transaction((txn) async {
-        if (exerciseId.isEmpty) {
-          throw ArgumentError.value(exerciseId, 'exerciseId', 'empty');
-        }
-        if (level.offerAnsweredAfter case final id?) {
-          final rows = await txn.query(
-            'exercise_entries',
-            columns: ['exercise_id'],
-            where: 'id = ?',
-            whereArgs: [id],
-          );
-          if (rows.firstOrNull?['exercise_id'] != exerciseId) {
-            throw ArgumentError.value(
-              id,
-              'level.offerAnsweredAfter',
-              'not a stored entry of $exerciseId',
-            );
-          }
-        }
-        await txn.insert('exercise_set_levels', {
-          'exercise_id': exerciseId,
-          'sets': level.sets,
-          'offer_answered_after': level.offerAnsweredAfter,
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
-      });
-
   static DateTime _time(Object? us) =>
       DateTime.fromMicrosecondsSinceEpoch(us! as int);
 }

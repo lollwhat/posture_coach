@@ -5,7 +5,8 @@
 ///
 /// Covers M6: exercise entries (D40, D43(e), HE-1), their sets with rep
 /// form flags (FC-7) and the self-reported other side, Done and Skip (D29),
-/// feel ratings and per-exercise set levels (D30, RE-6), delete-all with
+/// feel ratings (D30; per-exercise set levels went in schema 10, D52),
+/// delete-all with
 /// settings and the privacy-mode flag (HE-3, NF-5, D43(h)), and the upgrade
 /// from schema 6.
 library;
@@ -136,10 +137,9 @@ void _contract(_Factory create) {
   });
   tearDown(() async => subject.close?.call());
 
-  test('a new store has no entries and every exercise at 1 set', () async {
+  test('a new store has no entries', () async {
     expect(await history.entries(), isEmpty);
     expect(await history.latestFinishedEntry('wall_slide'), isNull);
-    expect(await history.setLevel('wall_slide'), SetLevel());
   });
 
   group('entries (D40, D43(e))', () {
@@ -404,117 +404,41 @@ void _contract(_Factory create) {
     });
   });
 
-  group('set level per exercise (D30, RE-6)', () {
-    test('a saved level is read back for that exercise only and replaced '
-        'by the next', () async {
-      final id = await history.startEntry(_set('wall_slide', _t0));
-      await history.saveSetLevel('wall_slide', SetLevel(sets: 2));
-      expect(await history.setLevel('wall_slide'), SetLevel(sets: 2));
-      expect(await history.setLevel('split_squat'), SetLevel());
-      final answered = SetLevel(sets: 1, offerAnsweredAfter: id);
-      await history.saveSetLevel('wall_slide', answered);
-      expect(await history.setLevel('wall_slide'), answered);
-    });
-
-    test('an empty exercise id, or an answer after an entry that is not '
-        'this exercise\'s, is an ArgumentError', () async {
-      final squat = await history.startEntry(_set('split_squat', _t0));
-      await expectLater(history.saveSetLevel('', SetLevel()), _argError);
-      await expectLater(
-        history.saveSetLevel(
-          'wall_slide',
-          SetLevel(sets: 2, offerAnsweredAfter: squat),
-        ),
-        _argError,
-      );
-      await expectLater(
-        history.saveSetLevel(
-          'wall_slide',
-          SetLevel(sets: 2, offerAnsweredAfter: squat + 99),
-        ),
-        _argError,
-      );
-      expect(await history.setLevel('wall_slide'), SetLevel());
-    });
-
-    test('an earned offer is made from stored data, answered once, and '
-        'kept after an abandoned run', () async {
-      final id = await history.startEntry(_set('wall_slide', _t0));
-      await history.rateEntry(id, FeelRating.aboutRight);
-      await history.finishEntry(id, _t0.add(_min(1)));
-      await history.startEntry(_set('wall_slide', _t0.add(_min(30))));
-
-      Future<int?> offer() async => setsToOffer(
-        exerciseId: 'wall_slide',
-        level: await history.setLevel('wall_slide'),
-        lastEntry: await history.latestFinishedEntry('wall_slide'),
-      );
-
-      expect(await offer(), 2);
-      await history.saveSetLevel(
-        'wall_slide',
-        answerOffer(
-          await history.setLevel('wall_slide'),
-          entryId: id,
-          offered: 2,
-          accepted: true,
-        ),
-      );
-      expect(
-        await history.setLevel('wall_slide'),
-        SetLevel(sets: 2, offerAnsweredAfter: id),
-      );
-      expect(await offer(), isNull);
-    });
-  });
-
-  test('a restart keeps entries and set levels', () async {
+  test('a restart keeps entries', () async {
     final reopen = subject.reopen;
     if (reopen == null) return; // The fake does not outlive the process.
     final id = await history.startEntry(_leftCoached(_t0));
     await history.addOtherSide(id, _done);
     await history.rateEntry(id, FeelRating.tooEasy);
     await history.finishEntry(id, _t0);
-    await history.saveSetLevel('split_squat', SetLevel(offerAnsweredAfter: id));
     final before = [for (final e in await history.entries()) e.toJson()];
 
     final reopened = (await reopen()).exerciseHistory;
     expect([for (final e in await reopened.entries()) e.toJson()], before);
-    expect(
-      await reopened.setLevel('split_squat'),
-      SetLevel(offerAnsweredAfter: id),
-    );
   });
 
   group('delete all (HE-3, NF-5)', () {
-    test(
-      'leaves no entry, set level or setting, privacy mode included',
-      () async {
-        final id = await history.startEntry(_leftCoached(_t0));
-        await history.addOtherSide(id, _skip);
-        await history.rateEntry(id, FeelRating.tooEasy);
-        await history.finishEntry(id, _t0);
-        await history.saveSetLevel('split_squat', SetLevel(sets: 2));
-        await subject.settings.savePrivacyMode(true);
+    test('leaves no entry or setting, privacy mode included', () async {
+      final id = await history.startEntry(_leftCoached(_t0));
+      await history.addOtherSide(id, _skip);
+      await history.rateEntry(id, FeelRating.tooEasy);
+      await history.finishEntry(id, _t0);
+      await subject.settings.savePrivacyMode(true);
 
-        await deleteAllUserData(subject.store, subject.settings);
+      await deleteAllUserData(subject.store, subject.settings);
 
-        expect(await history.entries(), isEmpty);
-        expect(await history.latestFinishedEntry('split_squat'), isNull);
-        expect(await history.setLevel('split_squat'), SetLevel());
-        expect(await subject.settings.loadPrivacyMode(), isFalse);
-      },
-    );
+      expect(await history.entries(), isEmpty);
+      expect(await history.latestFinishedEntry('split_squat'), isNull);
+      expect(await subject.settings.loadPrivacyMode(), isFalse);
+    });
 
     test('nothing comes back after a restart', () async {
       final reopen = subject.reopen;
       if (reopen == null) return;
       await history.startEntry(_set('wall_slide', _t0));
-      await history.saveSetLevel('wall_slide', SetLevel(sets: 2));
       await subject.store.deleteAll();
       final reopened = (await reopen()).exerciseHistory;
       expect(await reopened.entries(), isEmpty);
-      expect(await reopened.setLevel('wall_slide'), SetLevel());
     });
 
     test('the store works as new afterwards', () async {
@@ -659,12 +583,6 @@ void _sqliteOnly() {
       }),
     );
     await rejects(
-      db.insert('exercise_set_levels', {
-        'exercise_id': 'wall_slide',
-        'sets': 3,
-      }),
-    );
-    await rejects(
       db.insert('entry_other_sides', {
         'set_id': 1,
         'side': 'middle',
@@ -697,11 +615,6 @@ void _sqliteOnly() {
     expect(await db.query('entry_other_sides'), [
       {'set_id': 1, 'side': 'right', 'done': 1},
     ]);
-    // Removing an entry must never reset a set level: no foreign key.
-    expect(
-      await db.rawQuery('PRAGMA foreign_key_list(exercise_set_levels)'),
-      isEmpty,
-    );
     final columns = await db.rawQuery('PRAGMA table_info(entry_other_sides)');
     expect({for (final c in columns) c['name']}, {'set_id', 'side', 'done'});
     await db.close();
@@ -725,10 +638,6 @@ void _sqliteOnly() {
       await history.addOtherSide(id, _skip);
       await history.rateEntry(id, FeelRating.tooEasy);
       await history.finishEntry(id, _t0);
-      await history.saveSetLevel(
-        'marker_exercise_zq',
-        SetLevel(sets: 2, offerAnsweredAfter: id),
-      );
       expect(_fileHas(path, 'marker_rule_zq'), isTrue);
 
       await store.deleteAll();

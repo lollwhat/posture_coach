@@ -8,7 +8,6 @@ import '../../app/accessible_layout.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/widgets/buttons.dart';
-import '../../app/widgets/choice_group.dart';
 import '../../app/widgets/cue_banner.dart';
 import '../../app/widgets/rep_counter.dart';
 import '../../app/widgets/rep_row.dart';
@@ -48,9 +47,11 @@ class CoachingScreen extends StatelessWidget {
     this.totalSets = 1,
     this.onSetStarted,
     this.onSetEnded,
-    this.rating,
-    this.onRate,
     this.saveFailed = false,
+    this.lastSetLabel = 'Done',
+    this.onPause,
+    this.paused = false,
+    this.runKey,
   });
 
   /// Which set of the run this screen coaches, from 1, of [totalSets]
@@ -67,10 +68,22 @@ class CoachingScreen extends StatelessWidget {
   /// saved even if the app closes during the other side.
   final void Function(ExerciseSummary summary, Side? coachedSide)? onSetEnded;
 
-  /// The answer to "How did that feel?" (D30), asked on the last set's
-  /// summary when [onRate] is given.
-  final FeelRating? rating;
-  final ValueChanged<FeelRating>? onRate;
+  /// The last set's summary button: "Done" for a single exercise, "Next
+  /// exercise" or "See summary" in a routine (R3).
+  final String lastSetLabel;
+
+  /// Shows a pause button on the live step (R3). Called when it is tapped;
+  /// the routine runner then sets [paused].
+  final VoidCallback? onPause;
+
+  /// The routine run is paused (R3): the camera stops, and the set goes
+  /// back to its setup step, so resuming re-runs setup before counting
+  /// again. The reps so far are kept.
+  final bool paused;
+
+  /// The routine run and step this set belongs to, so two steps of the
+  /// same exercise never share a controller (R3). Null outside a routine.
+  final Object? runKey;
 
   /// Saving part of the run failed: the summary says so and still shows
   /// the results.
@@ -120,6 +133,7 @@ class CoachingScreen extends StatelessWidget {
         targetHoldSeconds: targetHoldSeconds,
         perSide: perSide,
         setNumber: setNumber,
+        runKey: runKey,
       ),
       totalSets: totalSets,
       onCoachedSideDone: onCoachedSideDone,
@@ -127,9 +141,10 @@ class CoachingScreen extends StatelessWidget {
       onFinished: onFinished,
       onSetStarted: onSetStarted,
       onSetEnded: onSetEnded,
-      rating: rating,
-      onRate: onRate,
       saveFailed: saveFailed,
+      lastSetLabel: lastSetLabel,
+      onPause: onPause,
+      paused: paused,
     ),
   );
 }
@@ -148,18 +163,20 @@ class _CoachingView extends ConsumerStatefulWidget {
     this.onFinished,
     this.onSetStarted,
     this.onSetEnded,
-    this.rating,
-    this.onRate,
     this.saveFailed = false,
+    this.lastSetLabel = 'Done',
+    this.onPause,
+    this.paused = false,
   });
 
   final CoachingArgs args;
   final int totalSets;
   final VoidCallback? onSetStarted;
   final void Function(ExerciseSummary summary, Side? coachedSide)? onSetEnded;
-  final FeelRating? rating;
-  final ValueChanged<FeelRating>? onRate;
   final bool saveFailed;
+  final String lastSetLabel;
+  final VoidCallback? onPause;
+  final bool paused;
   final void Function(ExerciseSummary summary, Side coachedSide)?
   onCoachedSideDone;
   final void Function(SelfReportedSide other)? onOtherSide;
@@ -187,8 +204,27 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
   }
 
   @override
+  void didUpdateWidget(_CoachingView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // R3: the routine was paused (pause sheet or leaving the app).
+    // Deferred: providers must not change while the tree is building.
+    if (widget.paused && !oldWidget.paused) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.paused) _controller.pauseForRun();
+      });
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
+      // In a routine, leaving the app pauses the run (R3): the set goes
+      // back to setup with the camera off at once, since no frame (and so
+      // no didUpdateWidget) comes while the app is hidden, and coming back
+      // must not restart the camera under the pause sheet.
+      case AppLifecycleState.hidden || AppLifecycleState.paused
+          when widget.onPause != null:
+        _controller.pauseForRun();
       case AppLifecycleState.inactive || AppLifecycleState.paused:
         _controller.onInterrupted();
       case AppLifecycleState.resumed:
@@ -262,6 +298,7 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
         controller: _controller,
         args: widget.args,
         totalSets: widget.totalSets,
+        onPause: widget.onPause,
       ),
       CoachingStep.otherSide => _OtherSideStep(
         exercise: exercise,
@@ -274,9 +311,8 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
         state: state,
         setNumber: widget.args.setNumber,
         totalSets: widget.totalSets,
-        rating: widget.rating,
-        onRate: widget.onRate,
         saveFailed: widget.saveFailed,
+        lastSetLabel: widget.lastSetLabel,
         onDone: () {
           final summary = state.summary!;
           if (widget.onFinished case final f?) {
@@ -463,12 +499,14 @@ class _LiveStep extends ConsumerWidget {
     required this.controller,
     required this.args,
     required this.totalSets,
+    this.onPause,
   });
 
   final CoachingState state;
   final CoachingController controller;
   final CoachingArgs args;
   final int totalSets;
+  final VoidCallback? onPause;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -487,6 +525,7 @@ class _LiveStep extends ConsumerWidget {
     ].join(' · ');
     final topBar = LiveTopBar(
       onStop: controller.finish,
+      onPause: onPause,
       privacyOn: privacy,
       onPrivacyChanged: (on) =>
           ref.read(privacyModeProvider.notifier).set(on: on),
@@ -826,18 +865,11 @@ const painNoteText =
     'If an exercise caused pain, stop doing it and speak to a health '
     'professional.';
 
-/// "Too easy", "About right", "Too hard" (D30).
-String feelRatingLabel(FeelRating rating) => switch (rating) {
-  FeelRating.tooEasy => 'Too easy',
-  FeelRating.aboutRight => 'About right',
-  FeelRating.tooHard => 'Too hard',
-};
-
 /// FC-7: the set summary (M9). Reps (or hold time); the self-reported other
 /// side of a per-side exercise (D29); the rep row (D44): one marker per rep
 /// saying whether it had a form cue, "N of M reps without a form cue" and
 /// the cued reps with their history labels; then the cues given. After the
-/// last set only: "How did that feel?" (D30) and the pain note.
+/// last set only: the pain note. "How did that feel?" (D30) is gone (D52).
 ///
 /// Back does what the main button does: the set is kept (developer's
 /// decision, 28 Nov).
@@ -852,9 +884,8 @@ class _SummaryStep extends StatelessWidget {
     required this.onDone,
     this.setNumber = 1,
     this.totalSets = 1,
-    this.rating,
-    this.onRate,
     this.saveFailed = false,
+    this.lastSetLabel = 'Done',
   });
 
   final ExerciseDefinition exercise;
@@ -862,9 +893,8 @@ class _SummaryStep extends StatelessWidget {
   final VoidCallback onDone;
   final int setNumber;
   final int totalSets;
-  final FeelRating? rating;
-  final ValueChanged<FeelRating>? onRate;
   final bool saveFailed;
+  final String lastSetLabel;
 
   bool get _last => setNumber >= totalSets;
 
@@ -881,7 +911,7 @@ class _SummaryStep extends StatelessWidget {
     final scrollActions = actionsScrollWithContent(context);
     final done = PrimaryButton(
       key: const Key('summary-done'),
-      label: _last ? 'Done' : 'Rest before set ${setNumber + 1}',
+      label: _last ? lastSetLabel : 'Rest before set ${setNumber + 1}',
       onPressed: onDone,
     );
     // System Back (Android) counts as Done, so the set is kept for every
@@ -980,35 +1010,6 @@ class _SummaryStep extends StatelessWidget {
                           ),
                       ],
                       if (_last) ...[
-                        if (onRate case final rate?) ...[
-                          const SizedBox(height: Spacing.xl),
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              'How did that feel?',
-                              key: const Key('feel-question'),
-                              style: theme.textTheme.titleMedium,
-                            ),
-                          ),
-                          const SizedBox(height: Spacing.s),
-                          ChoiceGroup<FeelRating>(
-                            choices: [
-                              for (final r in FeelRating.values)
-                                Choice(r, feelRatingLabel(r)),
-                            ],
-                            selected: rating,
-                            onSelected: rate,
-                          ),
-                          if (rating != null) ...[
-                            const SizedBox(height: Spacing.s),
-                            Text(
-                              'Thanks. You can change your answer before '
-                              'you leave.',
-                              key: const Key('feel-thanks'),
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ],
-                        ],
                         const SizedBox(height: Spacing.l),
                         const SafetyNote(
                           key: Key('pain-note'),

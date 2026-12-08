@@ -43,7 +43,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 2    | R2  | Routine storage (schema 9)                                             | R1                 | P0  | routines  | ✅ #64                           |
 | 2    | U2  | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1                 | P0  | UI        | ✅ #66                           |
 | 2    | D5  | `evaluate.dart` for dataset labels                                     | D3                 | P0  | data      | ✅ #67                           |
-| 3    | R3  | Routine runner, change-over, pause, routine summary                    | R1, R2, U1         | P0  | routines  | ⬜                               |
+| 3    | R3  | Routine runner, change-over, pause, routine summary                    | R1, R2, U1         | P0  | routines  | 🟡 #68, iPhone check due          |
 | 3    | D6  | Domain-gap check (gate for E1–E4 on dataset data)                      | D3, D5             | P0  | data      | ⬜                               |
 | 3    | D8  | O1 angle accuracy against motion capture                               | D3                 | P0  | data      | ⬜                               |
 | 4    | R4  | Home, routine builder and presets                                      | R2, R3, U2         | P0  | routines  | ⬜                               |
@@ -337,6 +337,24 @@ Paste this, with the module ID:
 **Device check (developer).** Run a 3-exercise routine with a view change. Skip once, pause once, and leave the app and come back. Then close the app mid-run and reopen it: the run shows as unfinished in History once R5 lands, or in the stored data before that.
 
 **Done when.** `flutter analyze` and `flutter test` pass and the device check is done.
+
+**As built (R3, 8 Dec).**
+- `RoutineRunController` (`lib/features/routines/run_controller.dart`) is keyed by a `RoutineRunRequest` (routine, its catalogue exercises, preset id, single or not). `/run` takes the request in `extra`; `/coach/:id` wraps its dose in a one-step request, so a single exercise runs through the same controller. `CoachingRunScreen` is replaced by `StepRun`, one per step, at the step's dose.
+- `EndEarly` with an entry id at a change-over, paused or not, throws a `StateError` in `RoutineRun`.
+- `RoutineRunSummary` (`coach_core/lib/routines/run_summary.dart`) builds the routine summary's counts from the routine, its outcomes and the stored entries. The most frequent cue counts reps per (exercise, rule), once per rep; a tie goes to the cue given first.
+- Set offer removed: `set_offer.dart`, `SetOfferCard` and `SetProgression` are gone; `FeelRating` stays (`rules/feel_rating.dart`) so old entries with a rating still load. `rateEntry` is still in the repository but nothing calls it. Migration 10 drops `exercise_set_levels`; `setLevel`/`saveSetLevel` are removed.
+- Session's own calls, open to the developer:
+  - Once a set of the step is stored, the pause sheet's second action reads "Next exercise" (or "Finish routine" on the last step) instead of "Skip this exercise": the step ends partly done with its entry (R1's skip rule).
+  - A single exercise's pause sheet has Resume and End exercise only; a single exercise keeps its old Back behaviour, while Back in a routine pauses. Android Back on a step's last set summary moves on, as Done does: both PopScopes are told, so the runner ends the step even if it was just paused.
+  - No countdown at a change-over whose step has 0 s rest, as before the first step.
+  - Ending or skipping from the pause sheet does not store the set in progress.
+  - A step whose saves all failed is recorded as skipped, since `StepDone` needs an entry; the routine summary says saving failed. To confirm: R1 could instead allow partly done without an entry.
+  - Leaving a single exercise with Back while it is being coached stores the run ended early, the step partly done with no entry (R1).
+  - The run pauses when the app is hidden or paused, not when it is only inactive (the camera permission prompt and Control Center make it inactive).
+  - Countdowns (change-over and rest) read the run's paused state on each tick, so they stop while the app is hidden and draws no frames. A set in a routine goes back to setup with the camera off as soon as the app is hidden, so coming back does not restart the camera under the pause sheet.
+  - The pause sheet's scrim does not dismiss it. `/coach/:id` builds its one-step request once, so a router rebuild cannot start a second run.
+  - Step 0 shows no turn card (`viewChanges` starts at step 1); the exercise screen's setup steps say how to face the phone.
+- iPhone check: dev tools has a sample routine (wall slide, split squat, wall slide) to start a routine before R4; it needs a debug `flutter run`, since release builds have no dev tools.
 
 ---
 

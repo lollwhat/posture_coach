@@ -652,9 +652,9 @@ void _sqliteOnly() {
       (await db.rawQuery('SELECT COUNT(*) AS n FROM $table')).single['n']!
           as int;
 
-  test('a version-8 database is upgraded to 9: the exercise history and set '
-      'levels are kept, entries take up to ${DoseLimits.maxSets} sets, and '
-      'the exercise tables still cascade (D52)', () async {
+  test('a version-8 database is upgraded through 9: the exercise history '
+      'is kept, entries take up to ${DoseLimits.maxSets} sets, and the '
+      'exercise tables still cascade (D52)', () async {
     final old = await databaseFactoryFfi.openDatabase(
       path,
       options: OpenDatabaseOptions(
@@ -735,11 +735,6 @@ void _sqliteOnly() {
         const SelfReportedSide(side: Side.right, done: false),
       ],
     );
-    expect(
-      await store.exerciseHistory.setLevel('split_squat'),
-      SetLevel(sets: 2, offerAnsweredAfter: entryId),
-    );
-
     // The lifted cap, on a new entry in the upgraded database.
     final more = await store.exerciseHistory.startEntry(
       _set('wall_slide', _t0),
@@ -764,7 +759,7 @@ void _sqliteOnly() {
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       ),
     );
-    expect(await db.getVersion(), 9);
+    expect(await db.getVersion(), SqliteUserDataStore.schemaVersion);
     expect({
       for (final t in await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'table'",
@@ -785,6 +780,120 @@ void _sqliteOnly() {
     expect(await count(db, 'entry_reps'), DoseLimits.maxSets);
     expect(await count(db, 'entry_form_events'), DoseLimits.maxSets);
     expect(await count(db, 'entry_other_sides'), 0);
+    await db.close();
+  });
+
+  test('a version-9 database is upgraded to 10: the set levels are dropped '
+      '(D52, R3); entries, routines and runs are kept', () async {
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 9,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, _) async {
+          for (final step in SqliteUserDataStore.migrations.take(9)) {
+            for (final sql in step) {
+              await db.execute(sql);
+            }
+          }
+        },
+      ),
+    );
+    final entryId = await old.insert('exercise_entries', {
+      'exercise_id': 'wall_slide',
+      'exercise_name': 'Wall slide',
+      'started_at_us': _t0.microsecondsSinceEpoch,
+      'finished_at_us': _t0.add(_min(5)).microsecondsSinceEpoch,
+      'feel_rating': 'tooEasy',
+    });
+    final setId = await old.insert('entry_sets', {
+      'entry_id': entryId,
+      'position': 1,
+      'exercise_name': 'Wall slide',
+      'started_at_us': _t0.microsecondsSinceEpoch,
+      'finished_at_us': _t0.add(_min(1)).microsecondsSinceEpoch,
+      'is_hold': 0,
+      'held_us': 0,
+    });
+    await old.insert('entry_reps', {
+      'set_id': setId,
+      'number': 1,
+      'completed_at_us': 1000000,
+    });
+    await old.insert('entry_form_events', {
+      'set_id': setId,
+      'rep_number': 1,
+      'position': 0,
+      'rule_id': 'uneven_elbow_height',
+    });
+    await old.insert('exercise_set_levels', {
+      'exercise_id': 'wall_slide',
+      'sets': 2,
+      'offer_answered_after': entryId,
+    });
+    final routineId = await old.insert('routines', {
+      'name': 'Morning',
+      'created_at_us': _t0.microsecondsSinceEpoch,
+      'updated_at_us': _t0.microsecondsSinceEpoch,
+    });
+    await old.insert('routine_steps', {
+      'routine_id': routineId,
+      'position': 0,
+      'exercise_id': 'wall_slide',
+      'sets': 1,
+      'reps': 10,
+      'rest_seconds': 30,
+    });
+    final runId = await old.insert('routine_runs', {
+      'routine_id': routineId,
+      'routine_name': 'Morning',
+      'started_at_us': _t0.microsecondsSinceEpoch,
+      'finished_at_us': _t0.add(_min(6)).microsecondsSinceEpoch,
+    });
+    await old.insert('run_steps', {
+      'run_id': runId,
+      'position': 0,
+      'exercise_id': 'wall_slide',
+      'sets': 1,
+      'reps': 10,
+      'rest_seconds': 30,
+      'outcome': 'done',
+      'entry_id': entryId,
+    });
+    await old.close();
+
+    final store = await open();
+    final entry = (await store.exerciseHistory.entries()).single;
+    expect(entry.id, entryId);
+    expect(entry.feelRating, FeelRating.tooEasy);
+    expect(entry.sets.single.reps.single.flaggedRules, ['uneven_elbow_height']);
+    final routine = (await store.routines.list()).single;
+    expect(routine.id, routineId);
+    expect(routine.steps.single.dose, Dose(sets: 1, reps: 10, restSeconds: 30));
+    final run = (await store.routineRuns.runs()).single;
+    expect(run.status, RunStatus.finished);
+    expect(
+      run.steps.single.outcome,
+      StepOutcome(StepResult.done, entryId: entryId),
+    );
+    expect(run.steps.single.entry?.id, entryId);
+    await store.close();
+
+    final db = await databaseFactoryFfi.openDatabase(path);
+    expect(await db.getVersion(), 10);
+    expect(
+      await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE name = 'exercise_set_levels'",
+      ),
+      isEmpty,
+    );
+    expect({
+      for (final t in await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table'",
+      ))
+        t['name'],
+    }, SqliteUserDataStore.tables.toSet());
+    expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
     await db.close();
   });
 

@@ -19,15 +19,11 @@ Finder _cover() => find.byKey(const Key('privacy-cover'));
 
 Future<InMemoryUserDataStore> _twoSetStore() async {
   final store = InMemoryUserDataStore();
-  final id = await storeRun(
+  await storeRun(
     store,
     'wall_slide',
     at: DateTime(2026, 12, 1),
     rating: FeelRating.aboutRight,
-  );
-  await store.exerciseHistory.saveSetLevel(
-    'wall_slide',
-    SetLevel(sets: 2, offerAnsweredAfter: id),
   );
   return store;
 }
@@ -62,7 +58,6 @@ void main() {
     expect(run.source.running, isTrue);
     expect(_cover(), findsOneWidget);
     await run.play();
-    await tapKey(tester, 'choice-About right');
     await run.leaveSummary();
 
     // The next run of the exercise.

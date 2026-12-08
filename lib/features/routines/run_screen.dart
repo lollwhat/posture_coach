@@ -1,0 +1,266 @@
+import 'dart:async';
+
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/theme/app_theme.dart';
+import '../../app/theme/tokens.dart';
+import '../../app/widgets/app_dialog.dart';
+import '../../app/widgets/app_sheet.dart';
+import '../../app/widgets/buttons.dart';
+import '../coaching/coaching_run_screen.dart';
+import 'run_change_over.dart';
+import 'run_controller.dart';
+import 'run_summary_view.dart';
+
+/// Runs a routine, or a single exercise as a one-step routine (R3, D51,
+/// RO-1): the change-over before each step, the step's coaching
+/// ([StepRun]), the pause sheet, and the routine summary.
+///
+/// Pause (the live step's Pause, or leaving the app) stops the camera and
+/// the countdowns and shows the pause sheet: Resume, Skip this exercise,
+/// End routine. In a routine, Back pauses too.
+///
+/// [onLeave] is called once when the user leaves: after a single
+/// exercise's last set summary, or when it is ended; after the routine
+/// summary's Done. [saved] says whether every save worked.
+class RoutineRunScreen extends ConsumerStatefulWidget {
+  const RoutineRunScreen({
+    super.key,
+    required this.request,
+    required this.onLeave,
+  });
+
+  final RoutineRunRequest request;
+  final void Function({required bool saved}) onLeave;
+
+  @override
+  ConsumerState<RoutineRunScreen> createState() => _RoutineRunScreenState();
+}
+
+class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
+    with WidgetsBindingObserver {
+  RoutineRunRequest get _request => widget.request;
+
+  RoutineRunController get _controller =>
+      ref.read(routineRunProvider(_request).notifier);
+
+  late final Set<int> _turns = viewChanges(
+    _request.routine,
+    (id) => _request.exercises
+        .firstWhere((e) => e.catalogue.id == id)
+        .exercise
+        .cameraView,
+  ).toSet();
+
+  var _left = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Leaving the app pauses the run (R3). Not on `inactive` alone: the
+    // camera permission request and Control Center make the app inactive
+    // without leaving it.
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      _controller.pause();
+    }
+  }
+
+  void _leave({required bool saved}) {
+    if (_left) return;
+    _left = true;
+    widget.onLeave(saved: saved);
+  }
+
+  Future<void> _confirmEnd() async {
+    final single = _request.single;
+    final confirmed = await showAppDialog(
+      context,
+      title: single ? 'End this exercise?' : 'End the routine?',
+      message: single
+          ? 'The sets you have done are kept.'
+          : 'What you have done is kept. The exercises you have not '
+                'started are marked as not reached.',
+      confirmLabel: single ? 'End exercise' : 'End routine',
+    );
+    if (confirmed && mounted) await _controller.endEarly();
+  }
+
+  bool _pausedNow() =>
+      ref.read(routineRunProvider(_request)).run.state is Paused;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = ref.watch(routineRunProvider(_request));
+    final run = view.run;
+    final paused = run.state is Paused;
+    final shown = switch (run.state) {
+      Paused(:final previous) => previous,
+      final s => s,
+    };
+    if (run.isOver) {
+      if (_request.single) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _leave(saved: !view.saveFailed),
+        );
+        return const Scaffold();
+      }
+      final summary = view.summary;
+      if (summary == null) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      return RoutineSummaryView(
+        request: _request,
+        summary: summary,
+        finishedAt: view.finishedAt ?? DateTime.now(),
+        endedEarly: run.state is RunEndedEarly,
+        saveFailed: view.saveFailed,
+        onDone: () => _leave(saved: !view.saveFailed),
+      );
+    }
+    final body = switch (shown) {
+      ChangeOver(:final step) => ChangeOverView(
+        key: ValueKey('change-over-$step'),
+        request: _request,
+        step: step,
+        turn: _turns.contains(step),
+        paused: paused,
+        isPaused: _pausedNow,
+        onStart: _controller.startStep,
+        onSkip: () => unawaited(_controller.skip()),
+        onEnd: () => unawaited(_confirmEnd()),
+      ),
+      Exercising(:final step) => StepRun(
+        key: ValueKey('step-$step'),
+        args: _controller.stepArgs(step),
+        perSide: _request.exercises[step].catalogue.dosage.perSide,
+        lastSetLabel: _request.single
+            ? 'Done'
+            : step == _request.routine.steps.length - 1
+            ? 'See summary'
+            : 'Next exercise',
+        paused: paused,
+        isPaused: _pausedNow,
+        onPause: _controller.pause,
+        onEntryStored: _controller.entryStored,
+        onSetEnded: _controller.setEnded,
+        onStepOver: _controller.stepOver,
+      ),
+      _ => const SizedBox.shrink(),
+    };
+    return PopScope(
+      // A single exercise leaves on Back, as it always has; a routine
+      // pauses instead, so End routine is confirmed.
+      canPop: _request.single,
+      onPopInvokedWithResult: (didPop, _) {
+        // A single exercise's steps handle Back themselves (the set
+        // summary's Back is its Done).
+        if (!didPop && !_request.single) _controller.pause();
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          body,
+          if (paused) ...[
+            ModalBarrier(
+              // A tap on the scrim must not pop the route behind the sheet.
+              dismissible: false,
+              color: CoachColors.of(context).scrim,
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: _PauseSheet(
+                single: _request.single,
+                stepHasSets: view.stepHasSets,
+                lastStep: switch (shown) {
+                  ChangeOver(:final step) || Exercising(:final step) =>
+                    step == _request.routine.steps.length - 1,
+                  _ => true,
+                },
+                onResume: _controller.resume,
+                onSkip: () => unawaited(_controller.skip()),
+                onEnd: () => unawaited(_confirmEnd()),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The pause sheet (R3): Resume, Skip this exercise, End routine. The
+/// camera is off while it shows.
+///
+/// Once a set of the step has ended the step cannot be skipped (R1): the
+/// second action moves on with what was done ("Next exercise", or "Finish
+/// routine" on the last step). A single exercise only offers to end it.
+class _PauseSheet extends StatelessWidget {
+  const _PauseSheet({
+    required this.single,
+    required this.stepHasSets,
+    required this.lastStep,
+    required this.onResume,
+    required this.onSkip,
+    required this.onEnd,
+  });
+
+  final bool single;
+  final bool stepHasSets;
+  final bool lastStep;
+  final VoidCallback onResume;
+  final VoidCallback onSkip;
+  final VoidCallback onEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final skipLabel = !stepHasSets
+        ? 'Skip this exercise'
+        : lastStep
+        ? 'Finish routine'
+        : 'Next exercise';
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+      ),
+      child: AppSheet(
+        key: const Key('pause-sheet'),
+        title: 'Paused',
+        subtitle: 'The camera is off.',
+        primaryLabel: 'Resume',
+        onPrimary: onResume,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!single) ...[
+              SecondaryButton(
+                key: const Key('pause-skip'),
+                label: skipLabel,
+                onPressed: onSkip,
+              ),
+              const SizedBox(height: Spacing.s),
+            ],
+            SecondaryButton(
+              key: const Key('pause-end'),
+              label: single ? 'End exercise' : 'End routine',
+              onPressed: onEnd,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

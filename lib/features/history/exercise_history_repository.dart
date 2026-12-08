@@ -3,9 +3,8 @@ import 'dart:convert';
 import 'package:coach_core/coach_core.dart';
 
 /// Exercise history (D40, D43(e)): one [ExerciseEntry] per exercise run,
-/// with 1 to [DoseLimits.maxSets] sets, and each exercise's set level
-/// (D30). Providers and the coaching path depend on this interface, never
-/// on a concrete store (D24, NF-4).
+/// with 1 to [DoseLimits.maxSets] sets. Providers and the coaching path
+/// depend on this interface, never on a concrete store (D24, NF-4).
 ///
 /// An entry is stored only once its first set ends (developer's decision,
 /// M6): a run left before any set ends leaves nothing in history, so every
@@ -45,18 +44,8 @@ abstract interface class ExerciseHistoryRepository {
 
   /// The latest **finished** entry of [exerciseId] (by finish time, then
   /// id), or null. An unfinished run started after it does not hide it,
-  /// so an earned set offer survives an abandoned run (M3, [setsToOffer]).
+  /// so a run abandoned after it does not hide it (M3).
   Future<ExerciseEntry?> latestFinishedEntry(String exerciseId);
-
-  /// The set level of [exerciseId] (D30): [SetProgression.startingSets]
-  /// with no answered offer until [saveSetLevel] stores another.
-  Future<SetLevel> setLevel(String exerciseId);
-
-  /// Stores [level] for [exerciseId], replacing any earlier one. Throws
-  /// [ArgumentError] if [exerciseId] is empty, or the level names an
-  /// answered offer after an entry that is not a stored entry of
-  /// [exerciseId].
-  Future<void> saveSetLevel(String exerciseId, SetLevel level);
 }
 
 /// [ExerciseHistoryRepository] in memory, inside `InMemoryUserDataStore`.
@@ -66,14 +55,10 @@ abstract interface class ExerciseHistoryRepository {
 /// cannot change a stored record through a reference it still holds.
 final class InMemoryExerciseHistory implements ExerciseHistoryRepository {
   final _entries = <int, _StoredEntry>{};
-  final _levels = <String, ({int sets, int? answeredAfter})>{};
   var _nextId = 1;
 
-  /// Forgets every entry and set level (HE-3).
-  void clear() {
-    _entries.clear();
-    _levels.clear();
-  }
+  /// Forgets every entry (HE-3).
+  void clear() => _entries.clear();
 
   @override
   Future<int> startEntry(CompletedSet firstSet) async {
@@ -167,32 +152,6 @@ final class InMemoryExerciseHistory implements ExerciseHistoryRepository {
                 : b.id.compareTo(a.id),
           );
     return finished.firstOrNull?.read();
-  }
-
-  @override
-  Future<SetLevel> setLevel(String exerciseId) async =>
-      switch (_levels[exerciseId]) {
-        final l? => SetLevel(sets: l.sets, offerAnsweredAfter: l.answeredAfter),
-        null => SetLevel(),
-      };
-
-  @override
-  Future<void> saveSetLevel(String exerciseId, SetLevel level) async {
-    if (exerciseId.isEmpty) {
-      throw ArgumentError.value(exerciseId, 'exerciseId', 'empty');
-    }
-    if (level.offerAnsweredAfter case final id?
-        when _entries[id]?.exerciseId != exerciseId) {
-      throw ArgumentError.value(
-        id,
-        'level.offerAnsweredAfter',
-        'not a stored entry of $exerciseId',
-      );
-    }
-    _levels[exerciseId] = (
-      sets: level.sets,
-      answeredAfter: level.offerAnsweredAfter,
-    );
   }
 }
 

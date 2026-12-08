@@ -16,15 +16,11 @@ import '../support/test_content.dart';
 
 Future<InMemoryUserDataStore> _twoSetStore() async {
   final store = InMemoryUserDataStore();
-  final id = await storeRun(
+  await storeRun(
     store,
     'wall_slide',
     at: DateTime(2026, 12, 1),
     rating: FeelRating.aboutRight,
-  );
-  await store.exerciseHistory.saveSetLevel(
-    'wall_slide',
-    SetLevel(sets: 2, offerAnsweredAfter: id),
   );
   return store;
 }
@@ -111,19 +107,13 @@ final _screens = <String, _Screen>{
     },
     controls: [_key('rest-start-now'), find.byType(BackButton)],
   ),
-  'final summary, rated': (
+  'final summary': (
     open: (run) async {
       await run.openExercise();
       await run.start();
       await run.setUpAndPlay();
-      await _scrollAndTapKey(run.tester, 'choice-About right');
     },
-    controls: [
-      _key('choice-Too easy'),
-      _key('choice-About right'),
-      _key('choice-Too hard'),
-      _key('summary-done'),
-    ],
+    controls: [_key('summary-done')],
   ),
 };
 

@@ -3,7 +3,7 @@ import '../coaching/json_read.dart';
 import '../coaching/live_coach.dart';
 import '../coaching/measurement.dart';
 import '../routines/dose.dart';
-import '../rules/set_progression.dart';
+import '../rules/feel_rating.dart';
 
 /// The side of a per-side exercise that the camera does not coach (D29):
 /// the user did it at their own pace and tapped Done, or tapped Skip.

@@ -367,12 +367,11 @@ void main() {
       });
     });
 
-    testWidgets('the dosage shows the stored set level (D30)', (tester) async {
-      final store = InMemoryUserDataStore();
-      await store.exerciseHistory.saveSetLevel('wall_slide', SetLevel(sets: 2));
-      await pumpApp(tester, store: store);
+    testWidgets('the dosage shows the catalogue\'s sets (D52: no stored set '
+        'level)', (tester) async {
+      await pumpApp(tester);
       await tapText(tester, _shoulders);
-      expect(find.text('2 sets of 10 reps'), findsOneWidget);
+      expect(find.text('1 set of 10 reps'), findsOneWidget);
     });
 
     testWidgets('the app bar opens History and About; there is no "Not sure '

@@ -25,6 +25,12 @@
 //     from the exercise JSON (write tune's result there first), never from
 //     the command line.
 //
+//   dart run tool/evaluate.dart count --exercise <exercise.json>
+//       --set tuning|held-out [--near-side ...] [--any-take] <fixtures...>
+//     Rep counting per recording: the app's count against the labelled
+//     (or scripted) count, and the share within ±1 rep (pre-registration
+//     section 7). Refuses recordings of the other set.
+//
 //   dart run tool/evaluate.dart holds --exercise <exercise.json>
 //       [--near-side ...] [--max-range <deg>] [--min-hold-ms <ms>]
 //       <fixtures...>
@@ -44,7 +50,18 @@
 //     camera start times, and fps per 10 s with min and median (NF-1,
 //     NF-2). See docs/evaluation/o2-timing.md.
 //
-// A take's set comes from its notes ("tuning" or "held-out", D26). With
+// Dataset fixtures (REHAB24-6, D50; sprint module D5) carry labelled reps
+// with times and correct/incorrect. Their reps are matched to the app's by
+// time overlap, not by position (rules in lib/evaluation/rep_matching.dart):
+// labelled reps with no app rep are missed, app reps with no labelled rep
+// are extra unless they fall in an excluded rep's time, and a recording
+// whose matching fails is listed and left out. For a cue, the incorrect
+// reps are the positives (D50(d)), so the catch rate is a lower bound.
+// `evaluate` reports the figures pooled and per subject.
+//
+// A take's set comes from its notes ("tuning" or "held-out", D26); a dataset
+// fixture's from its header `set`, checked against the pre-registered
+// subject split (docs/evaluation/rehab24-6-plan.md section 2). With
 // --any-take, takes with neither word are accepted for a dry run and the
 // output says it is not a D26 result; a take in the wrong set is still
 // refused.
@@ -69,6 +86,8 @@ void main(List<String> args) {
         _cue(o, TakeSet.tuning);
       case 'evaluate':
         _cue(o, TakeSet.heldOut);
+      case 'count':
+        _count(o);
       case 'holds':
         _holds(o);
       case 'angles':
@@ -89,7 +108,7 @@ void main(List<String> args) {
 void _usage() {
   stderr.writeln(
     'Usage: dart run tool/evaluate.dart '
-    '<tune|evaluate|holds|angles|fps|timing> [options] <files...>\n'
+    '<tune|evaluate|count|holds|angles|fps|timing> [options] <files...>\n'
     'See the comment at the top of tool/evaluate.dart.',
   );
   exitCode = 64;
@@ -114,6 +133,7 @@ final class Options {
     'use-holds',
     'max-range',
     'min-hold-ms',
+    'set',
   };
   static const _flags = {'any-take'};
 
@@ -254,9 +274,15 @@ void _cue(Options o, TakeSet wanted) {
   final relabels = <(String, List<String?>, RepRelabel)>[];
   final scriptFaults = <String>{};
   var dryRun = false;
+  var datasetTakes = false;
   for (final file in o.fixtureFiles()) {
     final fixture = PoseFixture.decode(file.readAsStringSync());
-    final set = TakeSet.fromNotes(fixture.header.notes);
+    final TakeSet? set;
+    try {
+      set = TakeSet.of(fixture);
+    } on FormatException catch (e) {
+      throw UsageError('${_name(file)}: ${e.message}');
+    }
     if (set != wanted && !(set == null && anyTake)) {
       throw UsageError(
         '${_name(file)} is ${set?.label ?? 'in no set'}; '
@@ -266,10 +292,29 @@ void _cue(Options o, TakeSet wanted) {
     }
     if (set == null) dryRun = true;
     final faults = fixture.labels.script.repFaults;
-    scriptFaults.addAll(faults.whereType<String>());
+    if (fixture.header.dataset != null) {
+      // Dataset fixture: its incorrect reps stand for the target fault.
+      datasetTakes = true;
+      if (wanted == TakeSet.tuning &&
+          existingCueExercises.contains(exercise.id)) {
+        throw UsageError(
+          '${exercise.id} was tuned on the developer\'s takes; every dataset '
+          'subject is held out for it (rehab24-6-plan.md section 1), so '
+          '`tune` does not read ${_name(file)}',
+        );
+      }
+    } else {
+      scriptFaults.addAll(faults.whereType<String>());
+    }
     final sidecar = File(
       file.path.replaceFirst(RegExp(r'\.json$'), '.relabel.json'),
     );
+    if (fixture.header.dataset != null && sidecar.existsSync()) {
+      throw UsageError(
+        '${_name(sidecar)}: relabel sidecars are not supported on dataset '
+        'fixtures',
+      );
+    }
     final relabel = sidecar.existsSync()
         ? RepRelabel.fromJson(
             jsonDecode(sidecar.readAsStringSync()) as Map<String, Object?>,
@@ -295,10 +340,12 @@ void _cue(Options o, TakeSet wanted) {
         nearSide: o.nearSide(),
         minDuration: minDuration,
         relabel: relabel,
+        targetFault: fault,
       ),
     );
   }
-  if (!scriptFaults.contains(fault)) {
+  if ((!datasetTakes || scriptFaults.isNotEmpty) &&
+      !scriptFaults.contains(fault)) {
     throw UsageError(
       'no take\'s script has the fault "$fault" (scripts have: '
       '${scriptFaults.join(', ')}); check --fault',
@@ -325,26 +372,21 @@ void _cue(Options o, TakeSet wanted) {
       '${rule.comparison.name} the threshold'
       '${minDuration == null ? '' : ' (held for ${minDuration.inMilliseconds} ms)'}.',
     )
-    ..writeln()
-    ..writeln('| Take | Set | Reps counted / scripted | Used | Excluded |')
-    ..writeln('| --- | --- | --- | --- | --- |');
-  for (final t in takes) {
-    out.writeln(
-      '| ${t.name} | ${t.set?.label ?? '-'} | ${t.countedReps} / '
-      '${t.expectedReps} | ${t.aligned ? 'yes' : '**no: count differs**'} | '
-      '${t.excludedReps} |',
-    );
-  }
-  final unaligned = takes.where((t) => !t.aligned).length;
-  if (unaligned > 0) {
+    ..writeln();
+  if (datasetTakes) {
     out
-      ..writeln()
       ..writeln(
-        '$unaligned take(s) left out: the app counted a different number of '
-        'reps from the script, so reps cannot be matched by position. '
-        'Report this as a rep-counting result.',
-      );
+        'Dataset fixtures: their labelled reps are matched to the app\'s '
+        'reps by time overlap. Their **incorrect** reps are the positives and '
+        'stand for `$fault` (D50(d)); their correct reps are ordinary. An '
+        'incorrect rep may have a mistake other than this cue\'s, so the '
+        'catch rate on them is a lower bound, and it covers matched reps only. '
+        'Missed and extra reps are rep-counting results and are not in the '
+        'cue figures.',
+      )
+      ..writeln();
   }
+  writeTakeTable(out, takes);
   if (relabels.isNotEmpty) {
     out
       ..writeln()
@@ -428,18 +470,255 @@ void _cue(Options o, TakeSet wanted) {
       ..writeln()
       ..writeln('| Measure | Result |')
       ..writeln('| --- | --- |')
-      ..writeln('| Labelled deviations caught (D26 a) | ${a.catchRate} |')
+      ..writeln(
+        '| Labelled deviations caught (D26 a)'
+        '${datasetTakes ? '; a lower bound on dataset reps' : ''} | '
+        '${a.catchRate} |',
+      )
       ..writeln('| Cues on ordinary reps (D26 b) | ${a.falseCueRate} |')
       ..writeln('| Cues on reps with a different fault | ${a.otherFaultRate} |')
-      ..writeln('| Cohen\'s kappa, all reps (O3) | ${a.kappa} |')
+      ..writeln('| Cohen\'s kappa, all reps (O3) | ${a.kappa} |');
+    if (datasetTakes) {
+      final extras = [for (final t in takes) ...t.extraStatistics];
+      final cued = extras
+          .where((v) => fires(rule.comparison, v, threshold!))
+          .length;
+      out.writeln(
+        '| Cues on extra reps (no labelled rep) | '
+        '${Proportion(cued, extras.length)} |',
+      );
+    }
+    writeSubjectTable(
+      out,
+      takes,
+      targetFault: fault,
+      comparison: rule.comparison,
+      threshold: threshold,
+    );
+    out
       ..writeln()
       ..writeln(
         'Kappa compares "flagged" with "has `$fault`" over every rep; '
         'ordinary reps and reps with a different fault both count as "no". '
-        'Single person (developer), developer\'s own labels (D21). The kappa '
+        '${datasetTakes ? 'Dataset reps carry the dataset authors\' correct or incorrect labels; the developer\'s takes carry the developer\'s own labels (D21).' : 'Single person (developer), developer\'s own labels (D21).'} The kappa '
         'interval is the large-sample approximation and is rough at this n'
         '${a.kappa.observed == 1 ? '; with perfect agreement its width is 0 '
                   'and not meaningful' : ''}.',
+      );
+  }
+  stdout.write(out);
+}
+
+/// The take table: as before for the developer's takes; with subject and
+/// time-matching columns when any take is a dataset fixture.
+void writeTakeTable(StringBuffer out, List<TakeObservation> takes) {
+  final dataset = takes.any((t) => t.matching != null);
+  if (!dataset) {
+    out
+      ..writeln('| Take | Set | Reps counted / scripted | Used | Excluded |')
+      ..writeln('| --- | --- | --- | --- | --- |');
+    for (final t in takes) {
+      out.writeln(
+        '| ${t.name} | ${t.set?.label ?? '-'} | ${t.countedReps} / '
+        '${t.expectedReps} | ${t.aligned ? 'yes' : '**no: count differs**'} | '
+        '${t.excludedReps} |',
+      );
+    }
+  } else {
+    out
+      ..writeln(
+        '| Take | Subject | Set | Counted / labelled | Matched | Missed | '
+        'Extra | In excluded reps | Used | Relabel-excluded |',
+      )
+      ..writeln(
+        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+      );
+    for (final t in takes) {
+      final m = t.matching;
+      final used = t.aligned
+          ? 'yes'
+          : m == null
+          ? '**no: count differs**'
+          : '**no: ${m.failure}**';
+      out.writeln(
+        '| ${t.name} | ${t.subject} | ${t.set?.label ?? '-'} | '
+        '${t.countedReps} / ${t.expectedReps} | '
+        '${m == null ? (t.aligned ? t.expectedReps : '-') : m.pairs.length} | '
+        '${m?.missed.length ?? '-'} | ${m?.extra ?? '-'} | '
+        '${m?.inExcludedRep ?? '-'} | $used | ${t.excludedReps} |',
+      );
+    }
+  }
+  _writeMatchingNotes(out, takes);
+}
+
+void _writeMatchingNotes(StringBuffer out, List<TakeObservation> takes) {
+  final unaligned = takes.where((t) => !t.aligned && t.matching == null);
+  if (unaligned.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln(
+        '${unaligned.length} take(s) left out: the app counted a different '
+        'number of reps from the script, so reps cannot be matched by '
+        'position. Report this as a rep-counting result.',
+      );
+  }
+  final failed = takes.where((t) => t.matching?.failed ?? false);
+  if (failed.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln(
+        '${failed.length} dataset recording(s) left out because matching '
+        'failed (listed above, not guessed): '
+        '${[for (final t in failed) '${t.name} (${t.matching!.failure})'].join('; ')}.',
+      );
+  }
+  final multi = [
+    for (final t in takes)
+      if (t.matching case final m? when m.multiOverlap.isNotEmpty)
+        '${t.name}: dataset reps '
+            '${[for (final i in m.multiOverlap) m.labelled[i].repetition].join(', ')}',
+  ];
+  if (multi.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln(
+        'Reps that overlap more than one rep on the other side; the largest '
+        'overlap decided the match. Check these against the video: '
+        '${multi.join('; ')}.',
+      );
+  }
+}
+
+/// Per-subject agreement, printed when the takes come from more than one
+/// subject (sprint module D5: per subject and pooled).
+void writeSubjectTable(
+  StringBuffer out,
+  List<TakeObservation> takes, {
+  required String targetFault,
+  required Comparison comparison,
+  required double threshold,
+}) {
+  final subjects = <String, List<RepObservation>>{};
+  for (final t in takes) {
+    (subjects[t.subject] ??= []).addAll(t.reps);
+  }
+  if (subjects.length < 2) return;
+  out
+    ..writeln()
+    ..writeln('Per subject (the table above is pooled over all of them):')
+    ..writeln()
+    ..writeln(
+      '| Subject | Reps | Caught | Cues on ordinary | Cues on other fault | '
+      'Kappa |',
+    )
+    ..writeln('| --- | --- | --- | --- | --- | --- |');
+  for (final MapEntry(:key, :value) in subjects.entries) {
+    final a = CueAgreement.of(
+      value,
+      targetFault: targetFault,
+      comparison: comparison,
+      threshold: threshold,
+    );
+    out.writeln(
+      '| $key | ${a.total} | ${a.catchRate} | ${a.falseCueRate} | '
+      '${a.otherFaultRate} | ${a.kappa} |',
+    );
+  }
+}
+
+/// Rep counting per recording: the app's count against the labelled count
+/// (sprint module D5; pre-registration section 7).
+void _count(Options o) {
+  final exercise = o.exercise();
+  final wanted = switch (o.require('set')) {
+    'tuning' => TakeSet.tuning,
+    'held-out' => TakeSet.heldOut,
+    final v => throw UsageError('--set must be tuning or held-out, not "$v"'),
+  };
+  final anyTake = o.flags.contains('any-take');
+  final out = StringBuffer()
+    ..writeln('## Rep counting: ${exercise.id}, ${wanted.label} recordings')
+    ..writeln()
+    ..writeln(
+      'For a dataset recording, "counted" is the app\'s reps outside the '
+      'excluded reps\' time (matched plus extra), compared with its '
+      'labelled reps; reps the app counted during an excluded rep are listed '
+      'but not compared. For the developer\'s takes it is every counted rep '
+      'against the script.',
+    )
+    ..writeln()
+    ..writeln(
+      '| Recording | Subject | Labelled | Counted | Difference | Matched | '
+      'Missed | Extra | In excluded reps | Within ±1 |',
+    )
+    ..writeln('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+  var within = 0, n = 0;
+  final failures = <String>[];
+  for (final file in o.fixtureFiles()) {
+    final fixture = PoseFixture.decode(file.readAsStringSync());
+    final TakeSet? set;
+    try {
+      set = TakeSet.of(fixture);
+    } on FormatException catch (e) {
+      throw UsageError('${_name(file)}: ${e.message}');
+    }
+    if (set != wanted && !(set == null && anyTake)) {
+      throw UsageError(
+        '${_name(file)} is ${set?.label ?? 'in no set'}; this run reads '
+        '${wanted.label} recordings only (D26, D50)',
+      );
+    }
+    if (fixture.header.exercise != exercise.id) {
+      throw UsageError(
+        '${_name(file)} is a ${fixture.header.exercise} recording, not '
+        '${exercise.id}',
+      );
+    }
+    final app = countAppReps(
+      exercise: exercise,
+      fixture: fixture,
+      nearSide: o.nearSide(),
+    );
+    final String cells;
+    final int labelled, counted;
+    if (fixture.header.dataset != null) {
+      final m = matchReps(
+        app,
+        fixture.labels.reps,
+        excluded: fixture.header.dataset!.excludedReps,
+      );
+      if (m.failure case final f?) failures.add('${_name(file)} ($f)');
+      labelled = m.labelled.length;
+      counted = m.countedOutsideExcluded;
+      cells =
+          '${m.pairs.length} | ${m.missed.length} | ${m.extra} | '
+          '${m.inExcludedRep}';
+    } else {
+      labelled = fixture.labels.script.expectedRepCount;
+      counted = app.length;
+      cells = '- | - | - | -';
+    }
+    final diff = counted - labelled;
+    final ok = diff.abs() <= 1;
+    n++;
+    if (ok) within++;
+    out.writeln(
+      '| ${_name(file)} | ${fixture.header.subject} | $labelled | $counted | '
+      '${diff > 0 ? '+' : ''}$diff | $cells | ${ok ? 'yes' : '**no**'} |',
+    );
+  }
+  out
+    ..writeln()
+    ..writeln(
+      'Within ±1 rep: ${Proportion(within, n)} of recordings. '
+      '${wanted == TakeSet.heldOut ? 'Pre-registered criterion for a new exercise (section 7): at least 80% of held-out recordings, the developer\'s held-out takes counted together with the dataset\'s.' : 'Tuning recordings: for choosing rep levels only, not a result.'}',
+    );
+  if (failures.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln(
+        'Matching failed (listed, not guessed): ${failures.join('; ')}.',
       );
   }
   stdout.write(out);

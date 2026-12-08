@@ -666,6 +666,8 @@ Either way, the developer's iPhone check in each E module is the final word.
 
 **Done when.** The note and the progress rows are on `main`.
 
+**As built (D8, 8 Dec, #69).** Method choices agreed with the developer before the run are in `docs/evaluation/o1-rehab24-6.md` (Method): all 10 subjects, frames in labelled reps only, near-side knee from the camera position (far side beside it), both elbows, the app's 0.5 likelihood on MediaPipe, raw angles, NF-3 judged on each joint's pooled MAE, a mocap 2D against 3D comparison added, ±1 frame check. The figures include held-out subjects, so E modules must not use them to choose cues; use `--set tuning` or D6. Notes for D6, D7 and E modules are in `docs/progress.md` (log, 8 Dec).
+
 ---
 
 ## D7 Existing cues and rep levels tested on REHAB24-6

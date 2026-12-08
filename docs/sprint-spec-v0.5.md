@@ -42,7 +42,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 1    | D3  | Dataset converter                                                      | R0, D1             | P0  | data      | ✅ #65                           |
 | 2    | R2  | Routine storage (schema 9)                                             | R1                 | P0  | routines  | ✅ #64                           |
 | 2    | U2  | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1                 | P0  | UI        | ✅ #66                           |
-| 2    | D5  | `evaluate.dart` for dataset labels                                     | D3                 | P0  | data      | 🟡 PR open                       |
+| 2    | D5  | `evaluate.dart` for dataset labels                                     | D3                 | P0  | data      | 🟡 #67                           |
 | 3    | R3  | Routine runner, change-over, pause, routine summary                    | R1, R2, U1         | P0  | routines  | ⬜                               |
 | 3    | D6  | Domain-gap check (gate for E1–E4 on dataset data)                      | D3, D5             | P0  | data      | ⬜                               |
 | 3    | D8  | O1 angle accuracy against motion capture                               | D3                 | P0  | data      | ⬜                               |

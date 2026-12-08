@@ -362,6 +362,8 @@ Paste this, with the module ID:
 
 **Priority.** P0. **Needs.** R2, R3, U2. **Lane.** routines.
 
+**Fit tests (from U3, 8 Dec, PR #72).** Flutter's test font draws every glyph as a square as wide as the font size, so a "fits 390 × 844 without scrolling" check with it overstates text width (U3's disclaimer measured 155 pt too tall with it and fit with Manrope). For that check, load Manrope with `FontLoader` and set the iPhone safe area (`FakeViewPadding(top: 47, bottom: 34)`), as `test/app/u3_screens_test.dart` does (`_loadManrope`, `_iPhoneSafeArea`; move them to `test/support/` if a second file needs them). Large-text checks can keep the test font.
+
 **Mockups.** `Main.html`, `RoutineBuilder.html`, `DoseSheet.html`.
 
 **From R1 and U1 (8 Dec, PRs #62, #63).**
@@ -415,6 +417,10 @@ Paste this, with the module ID:
 
 **Priority.** P1 (cut 4th). **Needs.** R2, R3, U1. **Lane.** routines.
 
+**Fit tests (from U3, 8 Dec, PR #72).** Flutter's test font draws every glyph as a square as wide as the font size, so a "fits 390 × 844 without scrolling" check with it overstates text width (U3's disclaimer measured 155 pt too tall with it and fit with Manrope). For that check, load Manrope with `FontLoader` and set the iPhone safe area (`FakeViewPadding(top: 47, bottom: 34)`), as `test/app/u3_screens_test.dart` does (`_loadManrope`, `_iPhoneSafeArea`; move them to `test/support/` if a second file needs them). Large-text checks can keep the test font.
+
+**From U3 (8 Dec, PR #72).** `delete_all_data.dart` now passes `primaryConfirm: true` to `showAppDialog`, so Delete is the black main button; a test in `u3_screens_test.dart` checks it at that call site. Keep it if History's delete-all moves. About opens from Home, not History.
+
 **Mockup.** `History.html`.
 
 **From U1 (8 Dec, PR #63).** Rep rows and rep bars sit on white, or a white inset on a grey panel, as the History mockup draws them (the amber dashed line is below 3:1 on the grey row). `muted` text only on the white page; on grey rows use the secondary colour. Old cards keep a thin edge until restyled here.
@@ -434,6 +440,8 @@ Paste this, with the module ID:
 ## R6 Second side of a per-side exercise coached on camera
 
 **Priority.** P1 (cut 6th). **Needs.** R3. **Lane.** routines.
+
+**From U3 (8 Dec, PR #72).** U3 rebuilt `_SetupStep` and `_CameraDeniedStep` in `coaching_screen.dart` on `NotePage`/`NoteRow` (`lib/app/widgets/note_page.dart`); a setup step for the second side should use the same. `NotePage` keeps its action pinned at large text; only the disclaimer sets `actionScrollsAtLargeText`. Existing tests tap "I'm set up" without scrolling and rely on that.
 
 **Why.** D53: per-side exercises are coached on both sides on camera. The split squat's right leg stays self-paced (D29) until M13 passes; this module is for new per-side exercises (standing hip abduction, E4) and any later one.
 
@@ -692,6 +700,8 @@ Either way, the developer's iPhone check in each E module is the final word.
 
 One module per exercise, one PR each, in this order. Each follows the same steps; the table gives what differs.
 
+**From U3 (8 Dec, PR #72).** About is a `NotePage`: add the REHAB24-6 credit as another `NoteRow` under the Credits heading (`about_screen.dart`). The reading-order test in `test/app/accessibility_test.dart` lists About's items in order ('Back', 'About and credits', 'Credits', the font credit, then the tabs), so it needs the new credit added; that is a planned change, not a test edited to pass.
+
 | ID | Exercise (app id) | Data | Body part | View | Rep driver (proposed) | Candidate cues (proposed, at most two, fixed in R0) | Per side | Pri |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | E1 | Squat (`squat`) | Ex6 and the developer's takes | Hips and legs | Side | Near-side knee angle (hip–knee–ankle) | Partial depth: the rep's lowest knee angle (`repMinimum`); trunk lean at the bottom (torso tilt from vertical). D26 found trunk lean unusable in the split squat; the data decides here | No | P1 |
@@ -740,6 +750,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 ## C1 Close-out
 
 **Priority.** P0. **Needs.** Everything that ships. **Lane.** all.
+
+**From U3 (8 Dec, PR #72).** The disclaimer and the camera-privacy note show only on first use, so an install over existing data never shows them; U3's iPhone check did not reach them. To see them on the iPhone: Delete all my data (wipes history and routines) or a fresh install (`flutter install` uninstalls first and wipes data). Plan that check last, after anything that needs the stored data.
 
 **Do.**
 1. **Docs:**

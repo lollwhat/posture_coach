@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../app/widgets/buttons.dart';
+import '../../app/widgets/note_page.dart';
+
 /// ON-3: how the camera is used, shown once before the first camera
-/// permission request (D28), before coaching.
+/// permission request (D28), before coaching. D54 white page (U3).
 class CameraPrivacyNote extends StatelessWidget {
   const CameraPrivacyNote({
     super.key,
@@ -23,46 +26,28 @@ class CameraPrivacyNote extends StatelessWidget {
   final VoidCallback onContinue;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Your camera stays private',
-                style: theme.textTheme.headlineSmall,
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final p in [
-                      purpose,
-                      'Camera frames are processed on this phone. They are '
-                          'never stored and never sent anywhere.',
-                      'Your phone will ask you to allow camera access when '
-                          '$startsWhen.',
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(p, style: theme.textTheme.bodyLarge),
-                      ),
-                  ],
-                ),
-              ),
-              FilledButton(
-                key: const Key('camera-privacy-continue'),
-                onPressed: onContinue,
-                child: const Text('Continue'),
-              ),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => NotePage(
+    appBarTitle: title,
+    heading: 'Your camera stays private',
+    action: PrimaryButton(
+      key: const Key('camera-privacy-continue'),
+      label: 'Continue',
+      onPressed: onContinue,
+    ),
+    children: [
+      NoteRow(text: purpose, icon: Icons.videocam_outlined),
+      const NoteRow(
+        text:
+            'Camera frames are processed on this phone. They are never '
+            'stored and never sent anywhere.',
+        icon: Icons.lock_outline,
       ),
-    );
-  }
+      NoteRow(
+        text:
+            'Your phone will ask you to allow camera access when '
+            '$startsWhen.',
+        icon: Icons.phone_iphone,
+      ),
+    ],
+  );
 }

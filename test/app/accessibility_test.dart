@@ -101,27 +101,32 @@ final _screens = <String, _Screen>{
   ),
   'exercise: wall slide': (
     open: (tester) => _openExercise(tester, 'wall_slide'),
-    controls: [_key('start_exercise'), find.byType(BackButton)],
+    // In page order: the check scrolls down to each in turn.
+    controls: [
+      find.byType(BackButton),
+      _key('dose_change'),
+      _key('open_setup'),
+      _key('start_exercise'),
+    ],
   ),
   'exercise: split squat': (
     open: (tester) => _openExercise(tester, 'split_squat'),
     controls: [_key('start_exercise')],
   ),
-  'exercise: set offer': (
+  'exercises tab': (
     open: (tester) async {
       final store = InMemoryUserDataStore();
-      await storeRun(
-        store,
-        'wall_slide',
-        at: DateTime(2026, 12, 1),
-        rating: FeelRating.aboutRight,
-      );
-      await _openExercise(tester, 'wall_slide', store: store);
+      await storeRun(store, 'wall_slide', at: DateTime(2026, 12, 1, 9));
+      final container = await pumpApp(tester, store: store);
+      routerOf(container).go(Routes.exercises);
+      await tester.pumpAndSettle();
     },
     controls: [
-      find.text('Keep 1 set'),
-      find.text('Do 2 sets'),
-      _key('start_exercise'),
+      _key('filter_all'),
+      _key('filter_shoulders_upper_back'),
+      _key('filter_hips_legs'),
+      _key('exercise_wall_slide'),
+      _key('exercise_split_squat'),
     ],
   ),
   'content not ready': (
@@ -184,6 +189,36 @@ final _screens = <String, _Screen>{
   ),
 };
 
+/// Sheets over the exercise screen. Their contrast and tap targets are
+/// checked on the sheet alone (`dose_sheet_test.dart`), since the contrast
+/// check would also measure the page seen through the scrim; here, large
+/// text and headings.
+final _sheets = <String, _Screen>{
+  'exercise: dose sheet': (
+    open: (tester) async {
+      await _openExercise(tester, 'wall_slide');
+      await scrollAndTap(tester, _key('dose_change'));
+    },
+    controls: [
+      find.byTooltip('Fewer sets'),
+      find.byTooltip('More sets'),
+      find.byTooltip('Fewer reps'),
+      find.byTooltip('More reps'),
+      find.byTooltip('Shorter rest'),
+      find.byTooltip('Longer rest'),
+      find.text('Reset'),
+      find.text('Done'),
+    ],
+  ),
+  'exercise: setup and how it\'s coached': (
+    open: (tester) async {
+      await _openExercise(tester, 'wall_slide');
+      await scrollAndTap(tester, _key('open_setup'));
+    },
+    controls: [find.text('Done')],
+  ),
+};
+
 void main() {
   final platforms = TargetPlatformVariant({
     TargetPlatform.iOS,
@@ -205,7 +240,10 @@ void main() {
 
   group('large text on a small phone (NF-8)', () {
     for (final scale in [1.0, 2.0, 3.0]) {
-      for (final MapEntry(key: name, value: screen) in _screens.entries) {
+      for (final MapEntry(key: name, value: screen) in {
+        ..._screens,
+        ..._sheets,
+      }.entries) {
         testWidgets(
           '$name at text scale $scale',
           (tester) async {
@@ -239,12 +277,15 @@ void main() {
     final headings = <String, List<String>>{
       'disclaimer': [disclaimerTitle],
       'home': ['Choose an exercise'],
-      'exercise: wall slide': [
-        'Wall slide',
+      'exercise: wall slide': ['Wall slide'],
+      'exercise: setup and how it\'s coached': [
+        "Setup and how it's coached",
         'How to set up',
         'What it works',
         'What the cues watch for',
       ],
+      'exercise: dose sheet': ['Wall slide dose'],
+      'exercises tab': ['Exercises'],
       'content not ready': ['Content not ready'],
       'content load failed': ["The app can't continue"],
       'about': ['About and credits', 'Credits'],
@@ -257,11 +298,22 @@ void main() {
       testWidgets('$name: titles are headings', (tester) async {
         final handle = tester.ensureSemantics();
         useScreen(tester, tallScreen);
-        await _screens[name]!.open(tester);
+        await (_screens[name] ?? _sheets[name])!.open(tester);
         for (final title in titles) {
           // The exercise name is also the app-bar title; the heading is the
-          // one in the page.
-          final finder = find.text(title).last;
+          // one in the page. A tab's label ("Exercises") is not the page's.
+          final inTabBar = find.descendant(
+            of: find.byKey(const ValueKey('tab_bar')),
+            matching: find.text(title),
+          );
+          final finder = find
+              .byElementPredicate(
+                (e) =>
+                    e.widget is Text &&
+                    (e.widget as Text).data == title &&
+                    !inTabBar.evaluate().contains(e),
+              )
+              .last;
           expect(
             semanticsOf(tester, finder).flagsCollection.isHeader,
             isTrue,
@@ -355,8 +407,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the exercise screen is read top to bottom: setup steps with '
-        'their numbers, then the learn note and its stop note, then Start', (
+    testWidgets('the exercise screen is read top to bottom: name, view, '
+        'works and watches for, the dose, setup, the stop note, then Start', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -364,13 +416,38 @@ void main() {
       await _screens['exercise: wall slide']!.open(tester);
       final order = readingOrder(tester);
       int at(Pattern p) => order.indexWhere((l) => l.contains(p));
+      expect(at('Back'), lessThan(at('Wall slide')));
+      expect(at('Wall slide'), lessThan(at('Front view')));
+      expect(at('Front view'), lessThan(at('Phone')));
+      expect(at('Phone'), lessThan(at('Works')));
+      expect(at('Works'), lessThan(at('Watches for')));
+      // The dose in words, then its button.
+      expect(
+        order,
+        contains('Dose, 1 set of 10 reps, 30 seconds rest between sets'),
+      );
+      expect(at('Watches for'), lessThan(at('Dose, ')));
+      expect(at('Dose, '), lessThan(at('Change dose')));
+      expect(at('Change dose'), lessThan(at("Setup and how it's coached")));
+      expect(
+        at("Setup and how it's coached"),
+        lessThan(at('If it causes pain')),
+      );
+      expect(at('If it causes pain'), lessThan(order.lastIndexOf('Start')));
+      handle.dispose();
+    });
+
+    testWidgets('the setup sheet is read top to bottom: setup steps with '
+        'their numbers, then the learn note; bullets skipped', (tester) async {
+      final handle = tester.ensureSemantics();
+      useScreen(tester, tallScreen);
+      await _sheets['exercise: setup and how it\'s coached']!.open(tester);
+      final order = readingOrder(tester);
+      int at(Pattern p) => order.indexWhere((l) => l.contains(p));
       expect(order.where((l) => l.startsWith('1.')), hasLength(1));
       expect(at('How to set up'), lessThan(at('1.')));
       expect(at('1.'), lessThan(at('What it works')));
       expect(at('What it works'), lessThan(at('What the cues watch for')));
-      expect(at('What the cues watch for'), lessThan(at('If it causes pain')));
-      expect(at('If it causes pain'), lessThan(order.lastIndexOf('Start')));
-      // Bullets are not read.
       expect(order.where((l) => l.trim() == '•'), isEmpty);
       handle.dispose();
     });
@@ -396,7 +473,11 @@ void main() {
           'About and credits',
           'Credits',
           // V1: the bundled fonts' licence credit (visual design spec 3).
-          startsWith('Fonts: Inter'),
+          startsWith('Font: Manrope'),
+          // About is in the Home tab: the tab bar follows the page (D51).
+          'Home',
+          'Exercises',
+          'History',
         ],
       };
       for (final MapEntry(key: name, value: order) in expected.entries) {

@@ -20,7 +20,9 @@ import '../support/test_content.dart';
 /// after the last set (D30), saving to History as one entry (HE-1,
 /// D43(e)), and the way back to the exercise screen.
 void main() {
-  /// A store whose wall slide set level is 2 sets (an accepted offer).
+  /// A store with one earlier rated wall slide run and a stored 2-set
+  /// level. The level no longer decides the sets (D52): a 2-set run sets 2
+  /// in the dose sheet (`openExercise(sets: 2)`).
   Future<InMemoryUserDataStore> twoSetStore() async {
     final store = InMemoryUserDataStore();
     final id = await storeRun(
@@ -172,7 +174,7 @@ void main() {
     final store = await twoSetStore();
     final before = (await store.exerciseHistory.entries()).single.id;
     final run = CoachingRunDriver(tester);
-    final container = await run.openExercise(store: store);
+    final container = await run.openExercise(store: store, sets: 2);
     await run.start();
     await run.setUpAndPlay();
 
@@ -228,7 +230,7 @@ void main() {
     tester,
   ) async {
     final run = CoachingRunDriver(tester);
-    await run.openExercise(store: await twoSetStore());
+    await run.openExercise(store: await twoSetStore(), sets: 2);
     await run.start();
     await run.setUpAndPlay();
     await tapText(tester, 'Rest before set 2');
@@ -244,9 +246,9 @@ void main() {
     expect(run.source.running, isTrue);
   });
 
-  testWidgets('"How did that feel?" is stored, can be changed, and the '
-      'finished, rated entry brings the set offer to the exercise screen '
-      '(D30, RE-6)', (tester) async {
+  testWidgets('"How did that feel?" is stored and can be changed; the '
+      'exercise screen shows no set offer after it (D52 dropped D30\'s '
+      'offer)', (tester) async {
     final store = InMemoryUserDataStore();
     final run = CoachingRunDriver(tester);
     await run.openExercise(store: store);
@@ -270,8 +272,9 @@ void main() {
     entry = (await store.exerciseHistory.entries()).single;
     expect(entry.feelRating, FeelRating.aboutRight);
     expect(entry.finishedAt, isNotNull);
-    // The offer belongs to the next run (M3).
-    expect(find.text('Do 2 sets'), findsOneWidget);
+    // D52: the dose is the user's; a rating no longer brings an offer.
+    expect(find.text('Do 2 sets'), findsNothing);
+    expect(find.byKey(const ValueKey('set_offer')), findsNothing);
   });
 
   testWidgets('split squat: the left side is stored when it ends; Done on '
@@ -355,6 +358,7 @@ void main() {
     final before = (await store.exerciseHistory.entries()).single.id;
     final run = CoachingRunDriver(tester);
     await run.openExercise(
+      sets: 2,
       store: store,
       overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(history)],
     );
@@ -373,7 +377,7 @@ void main() {
   testWidgets('a quick second tap on "Rest before set 2" does not skip the '
       'rest', (tester) async {
     final run = CoachingRunDriver(tester);
-    await run.openExercise(store: await twoSetStore());
+    await run.openExercise(store: await twoSetStore(), sets: 2);
     await run.start();
     await run.setUpAndPlay();
     final button = find.byKey(const Key('summary-done'));
@@ -393,7 +397,7 @@ void main() {
 
   testWidgets('a double tap on Start now starts set 2 once', (tester) async {
     final run = CoachingRunDriver(tester);
-    await run.openExercise(store: await twoSetStore());
+    await run.openExercise(store: await twoSetStore(), sets: 2);
     await run.start();
     await run.setUpAndPlay();
     await tapText(tester, 'Rest before set 2');
@@ -441,7 +445,7 @@ void main() {
       SetLevel(sets: 2, offerAnsweredAfter: first),
     );
     final run = CoachingRunDriver(tester);
-    await run.openExercise(exerciseId: 'split_squat', store: store);
+    await run.openExercise(exerciseId: 'split_squat', store: store, sets: 2);
     await run.start();
     await tester.tap(find.text("I'm set up"));
     await tester.pump();
@@ -481,6 +485,7 @@ void main() {
     final history = _FailingHistory(store.exerciseHistory)..failStart = true;
     final run = CoachingRunDriver(tester);
     final container = await run.openExercise(
+      sets: 2,
       store: store,
       overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(history)],
     );
@@ -527,7 +532,7 @@ void main() {
   ) async {
     final store = await twoSetStore();
     final run = CoachingRunDriver(tester);
-    final container = await run.openExercise(store: store);
+    final container = await run.openExercise(store: store, sets: 2);
     expect(await container.read(exerciseEntriesProvider.future), hasLength(1));
     await run.start();
     await run.setUpAndPlay();
@@ -557,7 +562,7 @@ void main() {
     final store = await twoSetStore();
     final before = (await store.exerciseHistory.entries()).single.id;
     final run = CoachingRunDriver(tester);
-    final container = await run.openExercise(store: store);
+    final container = await run.openExercise(store: store, sets: 2);
     await run.start();
     await run.setUpAndPlay();
     await tapText(tester, 'Rest before set 2');
@@ -613,7 +618,7 @@ void main() {
   testWidgets('Android Back on a set summary that is not the last goes to '
       'the rest', (tester) async {
     final run = CoachingRunDriver(tester);
-    await run.openExercise(store: await twoSetStore());
+    await run.openExercise(store: await twoSetStore(), sets: 2);
     await run.start();
     await run.setUpAndPlay();
     await tester.binding.handlePopRoute();

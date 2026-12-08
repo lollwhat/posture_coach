@@ -4,6 +4,7 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../theme/tokens.dart';
 
 /// A still stick figure drawn from one frame of an exercise's demonstration
 /// clip (U1, D54): ink limbs with round ends, the far limbs of a side view
@@ -127,9 +128,38 @@ class PoseFigurePainter extends CustomPainter {
     required this.mirror,
     required this.ink,
     required this.far,
+    this.rawBounds,
   });
 
   final Map<Joint, ImagePoint> points;
+
+  /// The box to fit, in raw (mirrored image) units, instead of this
+  /// frame's own. An animated figure passes the union over its frames
+  /// ([unionBounds]) so its scale and position stay put while it moves.
+  final Rect? rawBounds;
+
+  /// The union of [frames]' own boxes, each as [fit] measures it (limbs
+  /// and head). Only frames that pass [PoseFigure.canDraw]'s joint check
+  /// should be given.
+  static Rect unionBounds(
+    Iterable<Map<Joint, ImagePoint>> frames, {
+    required bool mirror,
+  }) {
+    Rect? all;
+    for (final f in frames) {
+      final b = PoseFigurePainter(
+        points: f,
+        farSide: null,
+        mirror: mirror,
+        // Colours play no part in the box.
+        ink: D54.figure,
+        far: D54.figureFar,
+      )._ownBounds();
+      all = all == null ? b : all.expandToInclude(b);
+    }
+    return all ?? Rect.zero;
+  }
+
   final Side? farSide;
   final bool mirror;
   final Color ink;
@@ -164,8 +194,7 @@ class PoseFigurePainter extends CustomPainter {
     return (centre, math.max(torso * headShare, 1));
   }
 
-  /// Maps raw points into [size]: one scale for both axes, centred.
-  ({double scale, Offset offset}) fit(Size size) {
+  Rect _ownBounds() {
     final (head, r) = _head();
     final all = [
       for (final (_, chain) in _limbs)
@@ -181,6 +210,14 @@ class PoseFigurePainter extends CustomPainter {
       minY = math.min(minY, p.dy);
       maxY = math.max(maxY, p.dy);
     }
+    return Rect.fromLTRB(minX, minY, maxX, maxY);
+  }
+
+  /// Maps raw points into [size]: one scale for both axes, centred.
+  ({double scale, Offset offset}) fit(Size size) {
+    final bounds = rawBounds ?? _ownBounds();
+    final (minX, minY) = (bounds.left, bounds.top);
+    final (maxX, maxY) = (bounds.right, bounds.bottom);
     final stroke = size.shortestSide * strokeShare;
     final pad = size.shortestSide * marginShare + stroke / 2;
     final w = math.max(maxX - minX, 1e-6);
@@ -251,5 +288,6 @@ class PoseFigurePainter extends CustomPainter {
       old.farSide != farSide ||
       old.mirror != mirror ||
       old.ink != ink ||
-      old.far != far;
+      old.far != far ||
+      old.rawBounds != rawBounds;
 }

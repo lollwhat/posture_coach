@@ -64,10 +64,12 @@ class CoachingRunDriver {
   late ProviderContainer container;
 
   /// Onboarded app on the exercise screen of [exerciseId], opened from
-  /// home.
+  /// home, with the dose's [sets] set in the dose sheet when not the
+  /// catalogue's 1 (D52).
   Future<ProviderContainer> openExercise({
     OnboardingRecord onboarding = completedOnboarding,
     String exerciseId = 'wall_slide',
+    int sets = 1,
     UserDataStore? store,
     SettingsRepository? settings,
     List<Override> overrides = const [],
@@ -96,6 +98,7 @@ class CoachingRunDriver {
       exerciseId: exerciseId,
     );
     expect(find.byType(ExerciseScreen), findsOneWidget);
+    if (sets != 1) await setSets(tester, sets);
     return container;
   }
 
@@ -154,4 +157,31 @@ class CoachingRunDriver {
     await tapKey(tester, 'rest-start-now');
     await settleLoad();
   }
+}
+
+/// Sets the exercise screen's dose to [sets] in the dose sheet, from the
+/// catalogue's 1, and closes the sheet with Done.
+Future<void> setSets(WidgetTester tester, int sets) async {
+  // On a small phone the dose card may start below the fold.
+  await tester.scrollUntilVisible(
+    find.byKey(const ValueKey('dose_change')),
+    100,
+    scrollable: find
+        .descendant(
+          of: find.byType(ExerciseScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tapKey(tester, 'dose_change');
+  for (var i = 1; i < sets; i++) {
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('dose_sets')),
+        matching: find.byKey(const ValueKey('stepper-increase')),
+      ),
+    );
+    await tester.pump();
+  }
+  await tapText(tester, 'Done');
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../accessible_layout.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -55,6 +56,41 @@ class ValueStepper extends StatelessWidget {
     final theme = Theme.of(context);
     final lower = onChanged == null ? null : _lower;
     final higher = onChanged == null ? null : _higher;
+    // Large text: the label above, the − value + row under it, so neither
+    // is squeezed off the side (NF-8).
+    final stacked = actionsScrollWithContent(context);
+    final labelText = ExcludeSemantics(
+      child: Text(label, style: theme.textTheme.bodyMedium),
+    );
+    final valueText = ExcludeSemantics(
+      child: Text(
+        _text(value),
+        key: const ValueKey('stepper-value'),
+        textAlign: TextAlign.center,
+        style: theme.textTheme.titleLarge?.withWeight(FontWeight.w400),
+      ),
+    );
+    List<Widget> controls({bool expandValue = false}) => [
+      _StepButton(
+        key: const ValueKey('stepper-decrease'),
+        icon: Icons.remove,
+        label: decreaseLabel,
+        onPressed: lower == null ? null : () => onChanged!(lower),
+      ),
+      if (expandValue)
+        Expanded(child: valueText)
+      else
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 64),
+          child: valueText,
+        ),
+      _StepButton(
+        key: const ValueKey('stepper-increase'),
+        icon: Icons.add,
+        label: increaseLabel,
+        onPressed: higher == null ? null : () => onChanged!(higher),
+      ),
+    ];
     return Semantics(
       container: true,
       label: label,
@@ -65,40 +101,23 @@ class ValueStepper extends StatelessWidget {
       onDecrease: lower == null ? null : () => onChanged!(lower),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 64),
-        child: Row(
-          children: [
-            Expanded(
-              child: ExcludeSemantics(
-                child: Text(label, style: theme.textTheme.bodyMedium),
-              ),
-            ),
-            _StepButton(
-              key: const ValueKey('stepper-decrease'),
-              icon: Icons.remove,
-              label: decreaseLabel,
-              onPressed: lower == null ? null : () => onChanged!(lower),
-            ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 64),
-              child: ExcludeSemantics(
-                child: Text(
-                  _text(value),
-                  key: const ValueKey('stepper-value'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w400,
-                  ),
+        child: stacked
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: Spacing.s),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    labelText,
+                    Row(children: controls(expandValue: true)),
+                  ],
                 ),
+              )
+            : Row(
+                children: [
+                  Expanded(child: labelText),
+                  ...controls(),
+                ],
               ),
-            ),
-            _StepButton(
-              key: const ValueKey('stepper-increase'),
-              icon: Icons.add,
-              label: increaseLabel,
-              onPressed: higher == null ? null : () => onChanged!(higher),
-            ),
-          ],
-        ),
       ),
     );
   }

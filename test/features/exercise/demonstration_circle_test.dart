@@ -1,17 +1,25 @@
+/// The demonstration in the exercise screen's tinted circle (M12, D54,
+/// U2): it loops, mirrored; Pause in the top bar holds the frame; reduced
+/// motion gives a still until Play; a missing clip never blocks Start.
+/// Replaces the dark-frame player's tests with the same behaviours.
+library;
+
 import 'dart:io';
 import 'dart:ui' show AccessibilityFeatures;
 
 import 'package:coach_core/coach_core.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/content_assets.dart';
 import 'package:posture_coach/app/routes.dart';
-import 'package:posture_coach/features/coaching/skeleton_painter.dart';
+import 'package:posture_coach/app/widgets/pose_figure.dart';
 import 'package:posture_coach/features/exercise/demonstration.dart';
-import 'package:posture_coach/features/exercise/demonstration_player.dart';
+import 'package:posture_coach/features/exercise/demonstration_circle.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
+import 'package:posture_coach/features/home/home_content.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 
 import '../../support/accessibility.dart';
@@ -25,12 +33,16 @@ DemonstrationClip _shipped(String id) => DemonstrationClip.decode(
 final _figure = find.byKey(const ValueKey('demonstration_figure'));
 final _playPause = find.byKey(const ValueKey('demonstration_play_pause'));
 
-SkeletonPainter _painter(WidgetTester tester) =>
-    tester.widget<CustomPaint>(_figure).painter! as SkeletonPainter;
+PoseFigurePainter _painter(WidgetTester tester) =>
+    tester.widget<CustomPaint>(_figure).painter! as PoseFigurePainter;
 
-/// The time in the clip of the frame on screen.
-Duration? _shownTime(WidgetTester tester) =>
-    _painter(tester).frame.value?.timestamp;
+/// The time in [clip] of the frame on screen.
+Duration _shownTime(WidgetTester tester, DemonstrationClip clip) {
+  final points = _painter(tester).points;
+  final i = clip.frames.indexWhere((f) => mapEquals(f.points, points));
+  expect(i, isNot(-1), reason: 'the figure is not one of the clip frames');
+  return clip.frames[i].time;
+}
 
 /// Opens [id]'s exercise screen with demonstrations on. It routes directly
 /// and pumps by time: a playing demonstration never lets the app settle.
@@ -46,7 +58,6 @@ Future<ProviderContainer> _open(
   // Assets the app loads through the bundle are cached across tests, with
   // futures from an earlier test's clock (as in app_flow_test).
   rootBundle.clear();
-  // Tall enough that the player and Start are on screen without scrolling.
   useScreen(tester, screen, textScale: textScale);
   if (reduceMotion) {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -78,36 +89,37 @@ class _ReducedMotion implements AccessibilityFeatures {
 }
 
 void main() {
+  late HomeContent shipped;
+  setUpAll(() async => shipped = await loadHomeContent(testAssetReader()));
+
   for (final (id, name) in [
     ('wall_slide', 'Wall slide'),
     ('split_squat', 'Split squat'),
   ]) {
-    testWidgets('$name: the player loads the clip, mirrored, and loops', (
-      tester,
-    ) async {
+    testWidgets('$name: the circle loads the clip, mirrored, in one box, '
+        'and loops', (tester) async {
       final clip = _shipped(id);
       await _open(tester, id);
 
-      expect(find.text('Demonstration'), findsOneWidget);
-      expect(find.text('A stick figure from one recorded rep.'), findsOne);
+      expect(find.byKey(const ValueKey('demonstration')), findsOneWidget);
       final painter = _painter(tester);
-      expect(painter.mirrorDisplay, isTrue);
-      final first = painter.frame.value!;
-      expect(first.imageWidth, clip.imageWidth);
-      expect(first.imageHeight, clip.imageHeight);
-      // Every frame drawn is one of the clip's frames, point for point.
-      final shown = clip.frames.firstWhere((f) => f.time == first.timestamp);
+      expect(painter.mirror, isTrue);
+      // One box for the whole clip, so the figure does not jump.
       expect(
-        first.landmarks.map((j, l) => MapEntry(j, ImagePoint(l.x, l.y))),
-        shown.points,
+        painter.rawBounds,
+        PoseFigurePainter.unionBounds([
+          for (final f in clip.frames)
+            if (PoseFigure.canDraw(f)) f.points,
+        ], mirror: true),
       );
+      final first = _shownTime(tester, clip);
 
       // It moves on, reaches the end, and starts again.
-      final times = <Duration>[first.timestamp];
-      final step = const Duration(milliseconds: 20);
+      final times = <Duration>[first];
+      const step = Duration(milliseconds: 20);
       for (var t = Duration.zero; t < clip.loopLength * 2; t += step) {
         await tester.pump(step);
-        final now = _shownTime(tester)!;
+        final now = _shownTime(tester, clip);
         if (now != times.last) times.add(now);
       }
       expect(times, contains(clip.frames.last.time));
@@ -121,23 +133,24 @@ void main() {
   }
 
   testWidgets('Pause holds the frame; Play carries on from it', (tester) async {
+    final clip = _shipped('wall_slide');
     await _open(tester, 'wall_slide');
     expect(find.byTooltip('Pause demonstration'), findsOneWidget);
 
     await tester.tap(_playPause);
     await tester.pump();
-    final held = _shownTime(tester);
+    final held = _shownTime(tester, clip);
     expect(find.byTooltip('Play demonstration'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
-    expect(_shownTime(tester), held);
+    expect(_shownTime(tester, clip), held);
     // Paused, nothing is animating: the app settles.
     await tester.pumpAndSettle();
 
     await tester.tap(_playPause);
     await tester.pump();
-    expect(_shownTime(tester), held);
+    expect(_shownTime(tester, clip), held);
     await tester.pump(const Duration(milliseconds: 200));
-    expect(_shownTime(tester), isNot(held));
+    expect(_shownTime(tester, clip), isNot(held));
     expect(find.byTooltip('Pause demonstration'), findsOneWidget);
   });
 
@@ -150,19 +163,19 @@ void main() {
         final middle = clip.frames[clip.middleFrameIndex].time;
         await _open(tester, id, reduceMotion: true);
 
-        expect(_shownTime(tester), middle);
+        expect(_shownTime(tester, clip), middle);
         expect(find.byTooltip('Play demonstration'), findsOneWidget);
         await tester.pump(const Duration(seconds: 3));
-        expect(_shownTime(tester), middle);
+        expect(_shownTime(tester, clip), middle);
         // Nothing animates, so the app settles.
         await tester.pumpAndSettle();
-        expect(_shownTime(tester), middle);
+        expect(_shownTime(tester, clip), middle);
 
         // The user may still choose to play it.
         await tester.tap(_playPause);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        expect(_shownTime(tester)! > middle, isTrue);
+        expect(_shownTime(tester, clip) > middle, isTrue);
       });
     }
   });
@@ -179,24 +192,28 @@ void main() {
         const _ReducedMotion();
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pump();
-    expect(_shownTime(tester), middle);
+    expect(_shownTime(tester, clip), middle);
     expect(find.byTooltip('Play demonstration'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
-    expect(_shownTime(tester), middle);
+    expect(_shownTime(tester, clip), middle);
 
     tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(_shownTime(tester)! > middle, isTrue);
+    expect(_shownTime(tester, clip) > middle, isTrue);
     expect(find.byTooltip('Pause demonstration'), findsOneWidget);
   });
 
   testWidgets('a new clip starts from its own first frame', (tester) async {
-    DemonstrationClip clip(String exercise, double x) => DemonstrationClip(
-      exercise: exercise,
+    final base = _shipped('wall_slide');
+    final exercise = shipped.exercises.exercises['wall_slide']!;
+    // Four frames of the shipped figure, each moved right, so each frame
+    // and each clip is told apart by its points.
+    DemonstrationClip clip(double dx) => DemonstrationClip(
+      exercise: 'wall_slide',
       cameraView: CameraView.front,
-      imageWidth: 100,
-      imageHeight: 100,
+      imageWidth: base.imageWidth,
+      imageHeight: base.imageHeight,
       sourceFixture: 'take.json',
       sourceRep: 1,
       minLikelihood: 0.5,
@@ -204,34 +221,39 @@ void main() {
         for (final ms in [0, 100, 200, 300])
           DemonstrationFrame(
             time: Duration(milliseconds: ms),
-            points: {Joint.nose: ImagePoint(x + ms / 10, 50)},
+            points: {
+              for (final MapEntry(key: j, value: p)
+                  in base.frames.first.points.entries)
+                j: ImagePoint(p.x + dx + ms / 10, p.y),
+            },
           ),
       ],
     );
-    Widget player(DemonstrationClip c) => MaterialApp(
+    Widget circle(DemonstrationClip c, bool? choice) => MaterialApp(
       home: Scaffold(
-        body: DemonstrationPlayer(
+        body: DemonstrationCircle(
           clip: c,
-          exerciseName: 'Test',
-          mirrorDisplay: false,
+          exercise: exercise,
+          size: 112,
+          choice: choice,
         ),
       ),
     );
-    await tester.pumpWidget(player(clip('a', 10)));
+    final a = clip(10);
+    final b = clip(60);
+    await tester.pumpWidget(circle(a, null));
     await tester.pump(const Duration(milliseconds: 250));
-    expect(_shownTime(tester), const Duration(milliseconds: 200));
+    expect(_shownTime(tester, a), const Duration(milliseconds: 200));
     // Paused part way, so the position to carry over is not the start.
-    await tester.tap(_playPause);
+    await tester.pumpWidget(circle(a, false));
     await tester.pump();
 
-    await tester.pumpWidget(player(clip('b', 60)));
-    final shown = _painter(tester).frame.value!;
-    expect(shown.timestamp, Duration.zero);
-    expect(shown.landmarks[Joint.nose]!.x, 60);
-    await tester.tap(_playPause);
+    await tester.pumpWidget(circle(b, false));
+    expect(_shownTime(tester, b), Duration.zero);
+    await tester.pumpWidget(circle(b, true));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
-    expect(_shownTime(tester), const Duration(milliseconds: 100));
+    expect(_shownTime(tester, b), const Duration(milliseconds: 100));
   });
 
   group('no demonstration', () {
@@ -247,9 +269,8 @@ void main() {
       }),
     };
     for (final MapEntry(key: what, value: assets) in cases.entries) {
-      testWidgets('$what: no player, and Start still opens coaching', (
-        tester,
-      ) async {
+      testWidgets('$what: no circle and no pause button, and Start still '
+          'opens coaching', (tester) async {
         // Camera privacy not yet acknowledged: coaching opens on its note
         // (ON-3), with no camera or speech to fake.
         final container = await _open(
@@ -259,9 +280,10 @@ void main() {
           onboarding: const OnboardingRecord(disclaimerAccepted: true),
         );
         expect(find.byKey(const ValueKey('demonstration')), findsNothing);
-        expect(find.text('Demonstration'), findsNothing);
+        expect(_playPause, findsNothing);
         // The rest of the screen is there.
-        expect(find.text('How to set up'), findsOneWidget);
+        expect(find.byKey(const ValueKey('stop_note')), findsOneWidget);
+        expect(find.byKey(const ValueKey('open_setup')), findsOneWidget);
 
         await tapKey(tester, 'start_exercise');
         expect(locationOf(container), Routes.coach('wall_slide'));
@@ -270,24 +292,21 @@ void main() {
   });
 
   group('accessibility (NF-8)', () {
-    testWidgets('the play control is labelled and big enough', (tester) async {
+    testWidgets('the pause control is labelled and big enough; the figure '
+        'is read with the name, before the details', (tester) async {
       await _open(tester, 'wall_slide', reduceMotion: true);
       await tester.pumpAndSettle();
       await expectMeetsGuidelines(tester);
 
       final handle = tester.ensureSemantics();
-      expect(
-        tester.getSemantics(find.text('Demonstration')),
-        isSemantics(label: 'Demonstration', isHeader: true),
-      );
-      expect(
-        find.bySemanticsLabel('Stick figure of one rep of Wall slide, paused'),
-        findsOneWidget,
-      );
+      const label = 'Stick figure of one recorded rep of Wall slide, paused';
+      expect(find.bySemanticsLabel(label), findsOneWidget);
       final order = readingOrder(tester);
-      final demo = order.indexOf('Demonstration');
-      expect(demo, greaterThan(order.indexOf('How to set up')));
-      expect(order.indexOf('What it works'), greaterThan(demo));
+      expect(order.indexOf(label), greaterThan(order.indexOf('Back')));
+      // "Phone" is read with its value, as one item.
+      final phone = order.indexWhere((l) => l.startsWith('Phone'));
+      expect(phone, isNot(-1));
+      expect(order.indexOf(label), lessThan(phone));
       handle.dispose();
     });
 

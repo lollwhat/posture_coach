@@ -6,11 +6,14 @@ import 'package:go_router/go_router.dart';
 import '../features/about/about_screen.dart';
 import '../features/coaching/coaching_run_screen.dart';
 import '../features/exercise/exercise_screen.dart';
+import '../features/exercises/exercises_screen.dart';
+import '../features/exercises/library.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_content.dart';
 import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_controller.dart';
 import '../features/onboarding/onboarding_screens.dart';
+import 'app_shell.dart';
 import 'dev_tools.dart';
 import 'routes.dart';
 
@@ -41,7 +44,14 @@ String? redirectFor({
       return homeExercise(content, id) == null ? Routes.home : null;
     }
   }
-  const known = {Routes.home, Routes.history, Routes.about, Routes.dev};
+  const known = {
+    Routes.home,
+    Routes.exercises,
+    Routes.pickExercise,
+    Routes.history,
+    Routes.about,
+    Routes.dev,
+  };
   return known.contains(location) ? null : Routes.home;
 }
 
@@ -52,17 +62,21 @@ String? redirectFor({
   HomeContentReady gate,
   CatalogueExercise catalogue,
   ExerciseDefinition exercise,
+  BodyPart bodyPart,
+  Dose defaultDose,
 })?
 homeExercise(HomeContentGate? content, String exerciseId) {
   if (content is! HomeContentReady) return null;
   final c = content.content;
-  final onCard = c.home.bodyParts.any(
-    (p) => p.exerciseIds.contains(exerciseId),
+  final found = libraryExercise(c, exerciseId);
+  if (found == null) return null;
+  return (
+    gate: content,
+    catalogue: found.catalogue,
+    exercise: found.exercise,
+    bodyPart: found.bodyParts.first,
+    defaultDose: Dose.defaultFor(found.catalogue, c.catalogue.timing),
   );
-  final catalogue = c.catalogue.exercises[exerciseId];
-  final exercise = c.exercises.exercises[exerciseId];
-  if (!onCard || catalogue == null || exercise == null) return null;
-  return (gate: content, catalogue: catalogue, exercise: exercise);
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -98,7 +112,43 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, state) =>
             _onboardingPage(state, const DisclaimerScreen()),
       ),
-      GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
+      // The tabs (D51): each branch keeps its own stack. Until R4 and R5,
+      // Home and History are the screens they were.
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => AppShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
+              GoRoute(
+                path: Routes.about,
+                builder: (_, _) => const AboutScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.exercises,
+                builder: (_, _) => const ExercisesScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.history,
+                builder: (_, _) => const HistoryScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      // Above the shell, with no tab bar.
+      GoRoute(
+        path: Routes.pickExercise,
+        builder: (_, _) => const ExercisesScreen(pickMode: true),
+      ),
       GoRoute(
         path: Routes.exercisePattern,
         builder: (_, state) {
@@ -106,30 +156,34 @@ final routerProvider = Provider<GoRouter>((ref) {
             content(),
             state.pathParameters['exerciseId']!,
           );
-          // The redirect only lets this route open for a home exercise; the
-          // gate does not change once loaded, so this is only a fallback.
+          // The redirect only lets this route open for a library exercise;
+          // the gate does not change once loaded, so this is only a
+          // fallback.
           if (found == null) return const SizedBox.shrink();
           return ExerciseScreen(
             catalogue: found.catalogue,
             exercise: found.exercise,
+            bodyPart: found.bodyPart.label,
+            defaultDose: found.defaultDose,
             showPlaceholderBanner: found.gate.showPlaceholderBanner,
           );
         },
       ),
-      GoRoute(path: Routes.history, builder: (_, _) => const HistoryScreen()),
-      GoRoute(path: Routes.about, builder: (_, _) => const AboutScreen()),
       GoRoute(
         path: Routes.coachPattern,
         builder: (_, state) {
           final id = state.pathParameters['exerciseId']!;
           final found = homeExercise(content(), id);
-          // The redirect only lets this route open for a home exercise.
+          // The redirect only lets this route open for a library exercise.
           if (found == null) return const SizedBox.shrink();
-          return _CoachingRoute(
-            catalogue: found.catalogue,
-            restSeconds:
-                found.gate.content.catalogue.timing.restSecondsBetweenSets,
-          );
+          // The dose set on the exercise screen (RO-1), or the default. A
+          // dose of the wrong kind (a hold for a reps exercise, or the other
+          // way round) is a caller's bug; the default is used instead.
+          final dose = switch (state.extra) {
+            final Dose d when d.isHold == found.defaultDose.isHold => d,
+            _ => found.defaultDose,
+          };
+          return _CoachingRoute(catalogue: found.catalogue, dose: dose);
         },
       ),
       if (ref.watch(devToolsEnabledProvider))
@@ -155,24 +209,23 @@ Page<void> _onboardingPage(GoRouterState state, Widget child) =>
           FadeTransition(opacity: animation, child: page),
     );
 
-/// Coaches a run of an exercise (M9): its sets at the catalogue reps or
-/// hold time and `perSide` (D29), the number of sets from its set level
-/// (D30), with a rest between sets, saved to History as one entry. After
-/// the final summary it returns to the exercise screen (developer's
-/// decision, 6 Dec), which then shows any set offer the run earned. The
-/// side facing the camera comes from the exercise data (D15).
+/// Coaches a run of an exercise (M9) at [dose] (RO-1, D52): its sets, reps
+/// or hold time and rest, with `perSide` from the catalogue (D29), saved to
+/// History as one entry. After the final summary it returns to the
+/// exercise screen (developer's decision, 6 Dec). The side facing the
+/// camera comes from the exercise data (D15).
 class _CoachingRoute extends StatelessWidget {
-  const _CoachingRoute({required this.catalogue, required this.restSeconds});
+  const _CoachingRoute({required this.catalogue, required this.dose});
 
   final CatalogueExercise catalogue;
-  final int restSeconds;
+  final Dose dose;
 
   @override
   Widget build(BuildContext context) {
     final id = catalogue.id;
     return CoachingRunScreen(
       catalogue: catalogue,
-      restSeconds: restSeconds,
+      dose: dose,
       onLeave: ({required saved}) {
         if (!saved) {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(

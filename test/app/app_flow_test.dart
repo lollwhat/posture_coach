@@ -2,13 +2,11 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/app/widgets/cards.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
-import 'package:posture_coach/features/history/exercise_history_repository.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/features/home/home_content.dart';
@@ -409,8 +407,9 @@ void main() {
       ('wall_slide', _shoulders),
       ('split_squat', _hips),
     ]) {
-      testWidgets('$id: name, setup steps, learn note and its stop note '
-          '(D30), and Start', (tester) async {
+      testWidgets('$id: name, view and body part, works and watches for, '
+          'the stop note (D30, HO-2) and Start; setup steps and learn note '
+          'behind "Setup and how it\'s coached"', (tester) async {
         useScreen(tester, tallScreen);
         await pumpApp(tester);
         await openExerciseFromHome(
@@ -420,23 +419,41 @@ void main() {
         );
         final exercise = shipped.exercises.exercises[id]!;
         final learn = exercise.learn!;
+        final view = exercise.cameraView == CameraView.front
+            ? 'Front view'
+            : 'Side view';
         for (final text in [
           shipped.catalogue.exercises[id]!.name,
-          ...exercise.setup.steps,
-          ...learn.works,
-          for (final m in learn.mistakes) m.text,
+          '$view · $bodyPart',
+          learn.works.join(', '),
+          [for (final m in learn.mistakes) m.text].join(', '),
           learn.stop,
         ]) {
-          expect(
-            find.text(text, findRichText: true),
-            findsWidgets,
-            reason: text,
-          );
+          expect(find.text(text), findsOneWidget, reason: text);
         }
         // The stop note is never behind a tap: it is on the page as built.
         expect(find.byKey(const ValueKey('stop_note')), findsOneWidget);
         expect(find.byKey(const ValueKey('start_exercise')), findsOneWidget);
+        // D52: no set offer.
         expect(find.byKey(const ValueKey('set_offer')), findsNothing);
+
+        await tapKey(tester, 'open_setup');
+        final sheet = find.byKey(const ValueKey('setup_sheet'));
+        for (final text in [
+          ...exercise.setup.steps,
+          ...learn.works,
+          for (final m in learn.mistakes) m.text,
+        ]) {
+          expect(
+            find.descendant(of: sheet, matching: find.text(text)),
+            findsOneWidget,
+            reason: text,
+          );
+        }
+        await tapText(tester, 'Done');
+        expect(sheet, findsNothing);
+        // The stop note stays on the page.
+        expect(find.byKey(const ValueKey('stop_note')), findsOneWidget);
       });
     }
 
@@ -454,187 +471,6 @@ void main() {
         find.textContaining(RegExp(r'\bright\b', caseSensitive: false)),
         findsNothing,
       );
-    });
-  });
-
-  group('set offer on the exercise screen (D30, RE-6)', () {
-    late UserDataStore store;
-    setUp(() => store = InMemoryUserDataStore());
-
-    Future<ProviderContainer> openWallSlide(
-      WidgetTester tester, {
-      List<Override> overrides = const [],
-    }) async {
-      // Tall enough that the whole list is built and nothing scrolls away.
-      useScreen(tester, tallScreen);
-      final container = await pumpApp(
-        tester,
-        store: store,
-        overrides: overrides,
-      );
-      await openExerciseFromHome(
-        tester,
-        bodyPartLabel: _shoulders,
-        exerciseId: 'wall_slide',
-      );
-      return container;
-    }
-
-    for (final (rating, felt) in [
-      (FeelRating.aboutRight, 'about right'),
-      (FeelRating.tooEasy, 'too easy'),
-    ]) {
-      testWidgets('after ${rating.name}: offered before Start; accepting '
-          'stores 2 sets and shows them', (tester) async {
-        final entry = await storeRun(
-          store,
-          'wall_slide',
-          at: DateTime(2026, 12, 1),
-          rating: rating,
-        );
-        await openWallSlide(tester);
-        expect(
-          find.text('Last time felt $felt. Do 2 sets this time?'),
-          findsOneWidget,
-        );
-        expect(find.text('1 set of 10 reps'), findsOneWidget);
-        await tapText(tester, 'Do 2 sets');
-
-        expect(
-          await store.exerciseHistory.setLevel('wall_slide'),
-          SetLevel(sets: 2, offerAnsweredAfter: entry),
-        );
-        expect(find.byKey(const ValueKey('set_offer')), findsNothing);
-        expect(find.text('2 sets of 10 reps'), findsOneWidget);
-      });
-    }
-
-    testWidgets('declining keeps 1 set, is stored, and the offer does not '
-        'come back', (tester) async {
-      final entry = await storeRun(
-        store,
-        'wall_slide',
-        at: DateTime(2026, 12, 1),
-        rating: FeelRating.aboutRight,
-      );
-      await openWallSlide(tester);
-      await tapText(tester, 'Keep 1 set');
-      expect(
-        await store.exerciseHistory.setLevel('wall_slide'),
-        SetLevel(offerAnsweredAfter: entry),
-      );
-      expect(find.byKey(const ValueKey('set_offer')), findsNothing);
-
-      // A restart reads the stored answer.
-      await tester.pumpWidget(const SizedBox());
-      await openWallSlide(tester);
-      expect(find.byKey(const ValueKey('set_offer')), findsNothing);
-      expect(find.text('1 set of 10 reps'), findsOneWidget);
-    });
-
-    final noOffer = <String, Future<void> Function()>{
-      'Too hard': () => storeRun(
-        store,
-        'wall_slide',
-        at: DateTime(2026, 12, 1),
-        rating: FeelRating.tooHard,
-      ),
-      'no rating': () =>
-          storeRun(store, 'wall_slide', at: DateTime(2026, 12, 1)),
-      'an unfinished run': () => storeRun(
-        store,
-        'wall_slide',
-        at: DateTime(2026, 12, 1),
-        rating: FeelRating.aboutRight,
-        finished: false,
-      ),
-      "another exercise's run": () => storeRun(
-        store,
-        'split_squat',
-        at: DateTime(2026, 12, 1),
-        rating: FeelRating.aboutRight,
-      ),
-      'Too easy when already at 2 sets': () async {
-        await storeRun(
-          store,
-          'wall_slide',
-          at: DateTime(2026, 12, 1),
-          rating: FeelRating.tooEasy,
-        );
-        await store.exerciseHistory.saveSetLevel(
-          'wall_slide',
-          SetLevel(sets: 2),
-        );
-      },
-    };
-    for (final MapEntry(key: what, value: seed) in noOffer.entries) {
-      testWidgets('no offer after $what', (tester) async {
-        await seed();
-        await openWallSlide(tester);
-        expect(find.byKey(const ValueKey('set_offer')), findsNothing);
-      });
-    }
-
-    testWidgets('a quick second tap on the other button does not answer '
-        'the offer again', (tester) async {
-      final entry = await storeRun(
-        store,
-        'wall_slide',
-        at: DateTime(2026, 12, 1),
-        rating: FeelRating.aboutRight,
-      );
-      // Reads take a moment, so the offer reloads after the answer.
-      final slow = _FailingSetLevel(
-        store.exerciseHistory,
-        readDelay: const Duration(milliseconds: 200),
-      )..fail = false;
-      await openWallSlide(
-        tester,
-        overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(slow)],
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Do 2 sets'));
-      // While the offer is read again, the old card is still on screen.
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Keep 1 set'), findsOneWidget);
-      await tester.tap(find.text('Keep 1 set'), warnIfMissed: false);
-      await tester.pumpAndSettle();
-      expect(
-        await store.exerciseHistory.setLevel('wall_slide'),
-        SetLevel(sets: 2, offerAnsweredAfter: entry),
-      );
-      expect(find.byKey(const ValueKey('set_offer')), findsNothing);
-    });
-
-    testWidgets('a failed save says so and keeps the offer to answer again', (
-      tester,
-    ) async {
-      await storeRun(
-        store,
-        'wall_slide',
-        at: DateTime(2026, 12, 1),
-        rating: FeelRating.aboutRight,
-      );
-      final failing = _FailingSetLevel(store.exerciseHistory);
-      await openWallSlide(
-        tester,
-        overrides: [
-          exerciseHistoryRepositoryProvider.overrideWithValue(failing),
-        ],
-      );
-      await tapText(tester, 'Do 2 sets');
-      expect(
-        find.text("Your choice couldn't be saved. Please try again."),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('set_offer')), findsOneWidget);
-      expect((await store.exerciseHistory.setLevel('wall_slide')).sets, 1);
-
-      failing.fail = false;
-      await tapText(tester, 'Do 2 sets');
-      expect(find.byKey(const ValueKey('set_offer')), findsNothing);
-      expect((await store.exerciseHistory.setLevel('wall_slide')).sets, 2);
     });
   });
 
@@ -693,52 +529,4 @@ void main() {
       }
     }
   });
-}
-
-/// Delegates to [_inner], but [saveSetLevel] throws while [fail], and
-/// [latestFinishedEntry] waits [readDelay].
-final class _FailingSetLevel implements ExerciseHistoryRepository {
-  _FailingSetLevel(this._inner, {this.readDelay = Duration.zero});
-
-  final ExerciseHistoryRepository _inner;
-  var fail = true;
-
-  /// How long [latestFinishedEntry] takes.
-  final Duration readDelay;
-
-  @override
-  Future<void> saveSetLevel(String exerciseId, SetLevel level) async => fail
-      ? throw Exception('disk full')
-      : _inner.saveSetLevel(exerciseId, level);
-
-  @override
-  Future<SetLevel> setLevel(String exerciseId) => _inner.setLevel(exerciseId);
-
-  @override
-  Future<ExerciseEntry?> latestFinishedEntry(String exerciseId) async {
-    await Future<void>.delayed(readDelay);
-    return _inner.latestFinishedEntry(exerciseId);
-  }
-
-  @override
-  Future<List<ExerciseEntry>> entries() => _inner.entries();
-
-  @override
-  Future<int> startEntry(CompletedSet firstSet) => _inner.startEntry(firstSet);
-
-  @override
-  Future<void> addSet(int entryId, CompletedSet set) =>
-      _inner.addSet(entryId, set);
-
-  @override
-  Future<void> addOtherSide(int entryId, SelfReportedSide other) =>
-      _inner.addOtherSide(entryId, other);
-
-  @override
-  Future<void> finishEntry(int entryId, DateTime at) =>
-      _inner.finishEntry(entryId, at);
-
-  @override
-  Future<void> rateEntry(int entryId, FeelRating rating) =>
-      _inner.rateEntry(entryId, rating);
 }

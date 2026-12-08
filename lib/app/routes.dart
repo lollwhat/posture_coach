@@ -4,24 +4,35 @@ abstract final class Routes {
   /// onboarding since M8.
   static const disclaimer = '/onboarding/disclaimer';
 
-  /// One card per body part, each expanding to its exercises (D40,
-  /// D43(b)).
+  /// The Home tab (D51). Until R4, one card per body part, each expanding
+  /// to its exercises (D40, D43(b)).
   static const home = '/';
 
-  /// One exercise before coaching: instructions, learn note, set offer and
-  /// Start. [exercise] gives the path for an exercise id.
+  /// The Exercises tab: the library, filtered by body part (D51, HO-1).
+  static const exercises = '/exercises';
+
+  /// The library in pick mode, full screen above the shell: it closes with
+  /// the chosen exercise id (`context.push<String>(pickExercise)`), for the
+  /// routine builder's Add exercise (R4).
+  static const pickExercise = '/pick-exercise';
+
+  /// One exercise before coaching: demonstration, dose, setup and learn
+  /// note, the stop note and Start (D51, D52). [exercise] gives the path
+  /// for an exercise id.
   static const exercisePattern = '/exercise/:exerciseId';
   static const exercisePrefix = '/exercise/';
   static String exercise(String exerciseId) => '$exercisePrefix$exerciseId';
 
-  /// Exercise history and "Delete all my data" (HE-1, HE-3).
+  /// The History tab: exercise history and "Delete all my data" (HE-1,
+  /// HE-3).
   static const history = '/history';
 
   /// About and credits (bundled font licences).
   static const about = '/about';
 
   /// Live coaching for one exercise: [coach] gives the path for an
-  /// exercise id.
+  /// exercise id. The route's `extra` may carry the `Dose` to run (RO-1);
+  /// without one, the catalogue default.
   static const coachPattern = '/coach/:exerciseId';
   static const coachPrefix = '/coach/';
   static String coach(String exerciseId) => '$coachPrefix$exerciseId';

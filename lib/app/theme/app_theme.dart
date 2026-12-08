@@ -23,6 +23,7 @@ class CoachColors extends ThemeExtension<CoachColors> {
     required this.action,
     required this.onAction,
     required this.tabBar,
+    required this.tabBarEdge,
     required this.onTabBar,
     required this.figure,
     required this.figureFar,
@@ -72,8 +73,9 @@ class CoachColors extends ThemeExtension<CoachColors> {
   final Color action;
   final Color onAction;
 
-  /// The floating tab bar and its unselected labels.
+  /// The floating tab bar, its 1 px edge and its unselected labels (D55).
   final Color tabBar;
+  final Color tabBarEdge;
   final Color onTabBar;
 
   /// Pose figure limbs, and the far limb of a side view.
@@ -129,6 +131,7 @@ class CoachColors extends ThemeExtension<CoachColors> {
     action: D54.action,
     onAction: D54.onAction,
     tabBar: D54.tabBar,
+    tabBarEdge: D54.tabBarEdge,
     onTabBar: D54.onTabBar,
     figure: D54.figure,
     figureFar: D54.figureFar,
@@ -271,9 +274,12 @@ const _colorScheme = ColorScheme(
 );
 
 /// Tabular figures on every style, so counts, doses and clocks line up and
-/// do not jump as they change (D54).
+/// do not jump as they change (D54; Manrope has them, checked in U2).
 const _tabular = [FontFeature.tabularFigures()];
 
+/// A Manrope style (D56). Manrope is a variable font, so the weight is also
+/// set on its weight axis: with one asset for every weight, the axis is what
+/// draws it.
 TextStyle _style(
   double size,
   FontWeight weight, {
@@ -281,17 +287,29 @@ TextStyle _style(
   double? height,
   Color color = D54.ink,
 }) => TextStyle(
-  fontFamily: Fonts.inter,
+  fontFamily: Fonts.manrope,
   fontSize: size,
   fontWeight: weight,
   letterSpacing: tracking * size,
   height: height,
   color: color,
   fontFeatures: _tabular,
+  fontVariations: [FontVariation.weight(weight.value.toDouble())],
 );
 
-/// Inter type scale (D54 mockups). Headings at weight 500; no uppercase
-/// headings. Names and notes use [SerifText].
+/// Changing only `fontWeight` on a Manrope style is not enough: the
+/// weight axis would keep the old value and the text would not get heavier
+/// (fyp-reviewer, U2). Use [WeightedTextStyle.withWeight] instead.
+extension WeightedTextStyle on TextStyle {
+  /// This style at [weight], on both `fontWeight` and the weight axis.
+  TextStyle withWeight(FontWeight weight) => copyWith(
+    fontWeight: weight,
+    fontVariations: [FontVariation.weight(weight.value.toDouble())],
+  );
+}
+
+/// The type scale (D54 mockups, in Manrope since D56). Headings at weight
+/// 500; no uppercase headings. Names and notes use [SerifText].
 final _textTheme = TextTheme(
   // Live rep count and big clocks.
   displayLarge: _style(72, FontWeight.w400, height: 1),
@@ -318,28 +336,19 @@ final _textTheme = TextTheme(
   labelSmall: _style(12, FontWeight.w400, color: D54.secondary),
 );
 
-/// A Newsreader style. Newsreader is a variable font, so the weight and the
-/// optical size (the font size, within the font's 6 to 72 range, as a
-/// browser's automatic optical sizing does) are set on its axes.
+/// A name or note style (D56): Manrope, names at 600 with tight letter
+/// spacing, notes at 400. Kept under its D54 name so the widgets that use
+/// [SerifText] need no change.
 TextStyle serifStyle(
   double size, {
   double? height,
-  FontWeight weight = FontWeight.w400,
-}) => TextStyle(
-  fontFamily: Fonts.newsreader,
-  fontSize: size,
-  fontWeight: weight,
-  height: height,
-  color: D54.ink,
-  fontFeatures: _tabular,
-  fontVariations: [
-    FontVariation.weight(weight.value.toDouble()),
-    FontVariation.opticalSize(size.clamp(6, 72).toDouble()),
-  ],
-);
+  FontWeight weight = FontWeight.w600,
+  double tracking = -0.02,
+}) => _style(size, weight, tracking: tracking, height: height);
 
-/// Serif styles for exercise and routine names and for notes (D54). Read
-/// with `SerifText.of(context)`.
+/// Styles for exercise and routine names and for notes. D54 drew them in a
+/// serif; since D56 they are Manrope, names at weight 600 with tight letter
+/// spacing and the note at 400. Read with `SerifText.of(context)`.
 @immutable
 class SerifText extends ThemeExtension<SerifText> {
   const SerifText({
@@ -380,7 +389,7 @@ class SerifText extends ThemeExtension<SerifText> {
     nameSmall: serifStyle(24, height: 30 / 24),
     item: serifStyle(17, height: 22 / 17),
     itemSmall: serifStyle(15, height: 20 / 15),
-    note: serifStyle(16, height: 22 / 16),
+    note: serifStyle(16, height: 22 / 16, weight: FontWeight.w400, tracking: 0),
   );
 
   static SerifText of(BuildContext context) =>
@@ -402,7 +411,7 @@ ThemeData buildAppTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: _colorScheme,
-    fontFamily: Fonts.inter,
+    fontFamily: Fonts.manrope,
     textTheme: text,
     scaffoldBackgroundColor: D54.page,
     canvasColor: D54.page,

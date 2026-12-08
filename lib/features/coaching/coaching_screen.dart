@@ -729,8 +729,7 @@ class _Banner extends StatelessWidget {
       style: TextStyle(
         color: textColor,
         fontSize: 20,
-        fontWeight: FontWeight.w600,
-      ),
+      ).withWeight(FontWeight.w600),
     ),
   );
 }

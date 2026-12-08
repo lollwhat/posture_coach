@@ -115,12 +115,11 @@ class _ChoicePill extends StatelessWidget {
                       child: Text(
                         label,
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: fg,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                        ),
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(color: fg)
+                            .withWeight(
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                            ),
                       ),
                     ),
                   ],

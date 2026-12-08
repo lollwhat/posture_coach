@@ -116,11 +116,9 @@ class _Segment extends StatelessWidget {
                           label,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: fg,
-                                fontWeight: selected
-                                    ? FontWeight.w500
-                                    : FontWeight.w400,
+                              ?.copyWith(color: fg)
+                              .withWeight(
+                                selected ? FontWeight.w500 : FontWeight.w400,
                               ),
                         ),
                       ),

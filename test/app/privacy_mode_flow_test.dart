@@ -39,7 +39,11 @@ void main() {
     useScreen(tester, tallScreen);
     final settings = InMemorySettingsRepository(completedOnboarding);
     final run = CoachingRunDriver(tester);
-    await run.openExercise(store: await _twoSetStore(), settings: settings);
+    await run.openExercise(
+      store: await _twoSetStore(),
+      settings: settings,
+      sets: 2,
+    );
     await run.start();
     final setUp = find.text("I'm set up");
     await tester.ensureVisible(setUp);

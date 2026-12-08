@@ -41,7 +41,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 1    | U1  | Theme v2, fonts, shared widgets, pose figures                          | R0 (D54)           | P0  | UI        | ✅ #63                           |
 | 1    | D3  | Dataset converter                                                      | R0, D1             | P0  | data      | ✅ #65                           |
 | 2    | R2  | Routine storage (schema 9)                                             | R1                 | P0  | routines  | ⬜                               |
-| 2    | U2  | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1                 | P0  | UI        | ⬜                               |
+| 2    | U2  | App shell: tab bar, Exercises tab, exercise screen with the dose sheet | U1                 | P0  | UI        | 🟡 PR open, iPhone check due     |
 | 2    | D5  | `evaluate.dart` for dataset labels                                     | D3                 | P0  | data      | ⬜                               |
 | 3    | R3  | Routine runner, change-over, pause, routine summary                    | R1, R2, U1         | P0  | routines  | ⬜                               |
 | 3    | D6  | Domain-gap check (gate for E1–E4 on dataset data)                      | D3, D5             | P0  | data      | ⬜                               |
@@ -290,6 +290,10 @@ Paste this, with the module ID:
 - `EndEarly(entryId)` while exercising makes the step partly done; at a change-over the step is not reached. `EndEarly` with an entry id at a change-over (or a paused change-over) must **throw a `StateError`**, not be ignored (developer's decision, 8 Dec): it can only come from a runner bug, so it should fail loudly in tests. Change `routine_run.dart` and its tests (shown failing on a planted bug) as part of R3.
 - Rep rows and rep bars sit on white (or a white inset on a grey panel): the amber dashed line is 3:1 on white but 2.9:1 on the grey row. `labelMedium` stays 13 pt (the live screen's large-text test). Widget APIs: `docs/visual-design-spec.md` section 8.
 
+**From U2 (8 Dec).**
+- `CoachingRunScreen` takes `dose` (sets, reps or hold, rest) instead of reading the stored set level; the coach route passes the `Dose` in `extra`, or the default dose. The set-offer invalidate in the run is still there for step 7.
+- The shell is a `StatefulShellRoute.indexedStack` (Home + About, Exercises, History). Coaching and anything full screen go on the root navigator, as `/coach/:id` does, so no tab bar shows.
+
 **Do.**
 1. **`RoutineRunController`** (Riverpod) drives R1's state machine and chains one `CoachingRunController` per step at that step's dose. It stores each step through R2. A single exercise uses the same controller with a one-step routine.
 2. **Change-over screen** (between steps, and before the first one):
@@ -341,6 +345,14 @@ Paste this, with the module ID:
 - `PresetCatalogue.available` leaves a preset out if an exercise is unknown, not in the home catalogue, or its dose kind (reps or hold) does not match the exercise. The last rule is R1's addition.
 - Default dose: sets from the catalogue's optional `dosage.sets` (1 if missing); rest from the global `timing.restSecondsBetweenSets` (30 s). There is no per-exercise rest in the catalogue.
 - Use U1's widgets (`docs/visual-design-spec.md` section 8): `ValueStepper` takes its limits from `DoseLimits`; `FigureListRow` has a 56 pt tile, so pass a `PoseFigure` of about 44 pt. Old cards keep a thin edge until the screen using them is restyled.
+
+**From U2 (8 Dec).**
+- Dose sheet: `showDoseSheet(context:, exerciseName:, initial:, defaultDose:, removeLabel:)` in `lib/features/exercise/dose_sheet.dart` returns `DoseChosen(dose)`, `DoseRemoved` (only with `removeLabel`) or null when dismissed. `doseText` and `doseSpokenText` in `dose_text.dart` give the short and spoken forms.
+- Pick mode: `context.push<String>(Routes.pickExercise)` opens the Exercises list full screen and pops the chosen exercise id (null on Close).
+- Add to routine: pass `onAddToRoutine` to `ExerciseScreen` (from the `/exercise/:id` route in `router.dart`); the button shows only when it is set.
+- Home still shows each card's sets from the stored set level (`home_screen.dart`), while the exercise screen opens at `Dose.defaultFor` (D52), so a card can say 2 sets and the screen 1 × 10. Home's History button pushes History onto the Home tab's stack, which the History tab now duplicates. Both go when Home is rebuilt here (fyp-reviewer, U2).
+- A dose passed to `/coach/:id` must match the exercise's kind (reps or hold); a mismatch is ignored and the default used, with a test.
+- Change text weights with `style.withWeight(...)` (`app_theme.dart`), never `copyWith(fontWeight:)` alone: Manrope is one variable font, and only the weight axis changes what is drawn. `test/app/theme/weight_axis_test.dart` checks the gallery and the shell.
 
 **Do.**
 1. **Home tab.**
@@ -470,6 +482,11 @@ Paste this, with the module ID:
 **Tab bar colour (D55, 8 Dec).** Restyle U1's `FloatingTabBar` here: a white bar (`#FFFFFF`) with a 1 px `#E3E5E8` edge, unselected icons and labels in ink (`#0C0D10`, weight 400); the selected tab stays a blue pill with a white 600-weight label. Update the `tabBar`/`onTabBar` roles, add the new pairs to the contrast test, and update the widget gallery. The mockups still draw the black bar; D55 wins. At the iPhone check, ask the developer whether the bar needs a soft shadow to stand apart from content scrolling under it.
 
 **From R1 and U1 (8 Dec, PRs #62, #63).** The dose sheet's steppers take their limits from `DoseLimits`; the default comes from `Dose.defaultFor` (catalogue `dosage.sets`, 1 if missing, and the global rest). `FloatingTabBar` adds its own 24 pt inset and the bottom safe area. `muted` text only on the white page. Widget APIs: `docs/visual-design-spec.md` section 8.
+
+**Developer's decisions in the U2 session (8 Dec).**
+- **Start dose:** `CoachingRunScreen` takes an optional `Dose`, passed through the coach route's `extra`; without one it uses the default dose (`Dose.defaultFor`). The edit to R3's file is kept small. The exercise screen no longer shows the set offer; deleting `set_offer.dart` stays R3's step 7.
+- **Add to routine:** left out of U2. The exercise screen has an `onAddToRoutine` hook; the button shows only when R4 sets it.
+- **Manrope:** downloaded from the google/fonts repository (`ofl/manrope/Manrope[wght].ttf`, `OFL.txt`); it has `tnum`, which a test checks.
 
 **Do.**
 1. **Shell.** go_router `StatefulShellRoute` with three tabs: Home, Exercises and History. Each tab keeps its own stack. Until R4 and R5 land, Home and History show today's screens inside the shell. Coaching, the change-over and the summaries open full screen above the shell, with no tab bar.

@@ -13,61 +13,53 @@ import '../history/history_providers.dart';
 import 'coaching_run.dart';
 import 'coaching_screen.dart';
 
-/// One run of an exercise (M9): its sets at the catalogue reps or hold time
-/// and `perSide` (D29), the number of sets from its stored set level (D30,
-/// RE-6), a rest countdown between sets, and saving to History as one entry
-/// (HE-1, D43(e)).
+/// One run of an exercise (M9) at [dose] (RO-1, D52): its sets, reps or
+/// hold time and rest come from the dose the user set on the exercise
+/// screen, `perSide` from the catalogue (D29); a rest countdown between
+/// sets, and saving to History as one entry (HE-1, D43(e)). The stored set
+/// level (D30) no longer decides the sets (D52); R3 replaces this screen
+/// with its routine runner.
 ///
 /// [onLeave] is called after the final summary, once every save has been
 /// tried, with whether all of them worked. The router returns to the
 /// exercise screen (developer's decision, 6 Dec).
-class CoachingRunScreen extends ConsumerWidget {
+class CoachingRunScreen extends StatelessWidget {
   const CoachingRunScreen({
     super.key,
     required this.catalogue,
-    required this.restSeconds,
+    required this.dose,
     required this.onLeave,
   });
 
   final CatalogueExercise catalogue;
-
-  /// `timing.restSecondsBetweenSets` in `exercise_catalogue.json`.
-  final int restSeconds;
+  final Dose dose;
 
   final void Function({required bool saved}) onLeave;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // The set level is read once, when the run opens; a failed read runs
-    // the starting level.
-    final level = ref.watch(exerciseSetLevelProvider(catalogue.id));
-    if (level.isLoading && !level.hasValue) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    return _Run(
-      args: (
-        exerciseId: catalogue.id,
-        exerciseName: catalogue.name,
-        totalSets: level.value?.sets ?? SetProgression.startingSets,
-      ),
-      catalogue: catalogue,
-      restSeconds: restSeconds,
-      onLeave: onLeave,
-    );
-  }
+  Widget build(BuildContext context) => _Run(
+    args: (
+      exerciseId: catalogue.id,
+      exerciseName: catalogue.name,
+      totalSets: dose.sets,
+    ),
+    dose: dose,
+    perSide: catalogue.dosage.perSide,
+    onLeave: onLeave,
+  );
 }
 
 class _Run extends ConsumerStatefulWidget {
   const _Run({
     required this.args,
-    required this.catalogue,
-    required this.restSeconds,
+    required this.dose,
+    required this.perSide,
     required this.onLeave,
   });
 
   final CoachingRunArgs args;
-  final CatalogueExercise catalogue;
-  final int restSeconds;
+  final Dose dose;
+  final bool perSide;
   final void Function({required bool saved}) onLeave;
 
   @override
@@ -75,9 +67,7 @@ class _Run extends ConsumerStatefulWidget {
 }
 
 class _RunState extends ConsumerState<_Run> {
-  /// The run's sets and saves. The set level may reload after the run
-  /// opened (e.g. after an offer is answered elsewhere); the run keeps the
-  /// number of sets it started with.
+  /// The run's sets and saves, fixed when the run opens.
   late final CoachingRunArgs _args = widget.args;
 
   var _leaving = false;
@@ -112,18 +102,18 @@ class _RunState extends ConsumerState<_Run> {
         title: _args.exerciseName,
         nextSet: run.setNumber + 1,
         totalSets: run.totalSets,
-        seconds: widget.restSeconds,
+        seconds: widget.dose.restSeconds,
         onDone: _run.endRest,
       );
     }
-    final dosage = widget.catalogue.dosage;
+    final dose = widget.dose;
     return CoachingScreen(
       // A new screen, controller and camera source for each set.
       key: ValueKey('set-${run.setNumber}'),
       exerciseId: _args.exerciseId,
-      targetReps: dosage.reps,
-      targetHoldSeconds: dosage.holdSeconds,
-      perSide: dosage.perSide,
+      targetReps: dose.reps,
+      targetHoldSeconds: dose.holdSeconds,
+      perSide: widget.perSide,
       setNumber: run.setNumber,
       totalSets: run.totalSets,
       rating: run.rating,

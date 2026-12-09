@@ -139,7 +139,28 @@ Per dataset subject, ordinary reps flagged: `partial_depth` 3/10 (subject 4), 5/
 
 The learn note lists no mistakes, because no squat cue is enabled; the Learn page hides the empty list (`exercise_screen.dart`). The test that required a mistake for every exercise now requires one only for an exercise with an enabled rule (agreed with the developer, 9 Dec 2026). Per-rep results at the tuned thresholds, for all six takes, are pinned in `recorded_squat_9dec_test.dart`, with the shipped file flagging nothing.
 
+### What the dataset's "incorrect" squats are
+
+REHAB24-6 labels each rep only correct (1) or incorrect (0) (`raw/Segmentation.txt`: "performed correctly (1) or not (0)"); the squat (Ex6) has no subtype, and nothing names the mistake. What the incorrect reps got wrong can only be read from their angles here, an inference, not a label:
+
+| Held-out subject | Incorrect reps compared | Bottom knee angle, incorrect | Bottom knee angle, correct | Largest trunk tilt, incorrect | Largest trunk tilt, correct |
+| --- | --- | --- | --- | --- | --- |
+| 8 | 5 | 59.8 to 69.4° (deeper) | 80.7 to 95.0° | 40.0 to 47.4° (less) | 46.0 to 54.3° |
+| 7 | 5 | 56.7 to 91.0° (mostly deeper) | 94.1 to 98.6° | 35.3 to 49.6° (more) | 33.6 to 37.7° |
+| 4, 9 | 0 (their 3 and 5 incorrect reps are in excluded half-profile reps) | - | - | - | - |
+
+The tuning subjects showed the same: incorrect squats went deeper, not shallower (D7 note 1, sprint spec). So the dataset's incorrect squats are mostly a different way of squatting, not the shallow squat `partial_depth` looks for, and the "caught" figures are a lower bound. The depth cue was in effect judged only on its false alarms.
+
+### What this shows
+
+- **A fixed threshold from one person does not transfer.** Ordinary squats differ between people by more than the mistakes differ from them: held-out ordinary reps bottomed out from about 60 to 103° and leaned from about 30 to 54°, with build (limb and trunk lengths, ankle mobility, stance) a likely reason. One line cannot mark "too shallow" or "too much lean" for everyone.
+- **Within one person the cues worked.** On the developer's held-out takes 2 and 4: no ordinary rep flagged by either cue; trunk lean caught 6 of 6, partial depth 4 of 6.
+- **Rep counting does transfer:** 41 of 41 dataset reps matched, 6 of 7 recordings within ±1.
+- **Limits.** Four held-out dataset subjects, labels without a mistake type, and one developer. Enough to show the spread is too wide for one threshold; not a precise picture of how people vary.
+
+**Possible future work (not built, not pre-registered):** compare each rep with the user's own earlier reps in the set (e.g. "15° shallower than your usual rep") instead of a fixed angle. It stays rule-based, and it matches what was seen: the cues worked within one person. It would need new rule code, its own pre-registration and fresh held-out data, because the held-out subjects and takes have now been used for these measures.
+
 ### Not covered
 
-- Step 6's spot check (about 10 flagged and 10 unflagged dataset reps against the video) checks a cue's agreement; with both cues disabled it has nothing to check, and the developer decides at step 6 whether to do it for the record.
+- **Step 6 (spot check) not done** (developer's decision, 9 Dec 2026). It compares a cue's flags with the developer's judgement against the video; with both cues disabled the result could change nothing (the 10% criterion already failed, and the held-out run is not repeated). The mistake in the dataset's incorrect squats is therefore inferred from angles above, not seen on video.
 - The developer's iPhone check (sprint spec, E1 device check) is still to do: 10 ordinary reps count 10, and the near hip, knee and ankle stay tracked at the bottom with arms forward. With no cue, there is no cue to check.

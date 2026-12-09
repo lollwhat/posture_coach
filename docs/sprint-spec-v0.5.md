@@ -828,7 +828,9 @@ One module per exercise, one PR each, in this order. Each follows the same steps
   - an exercise with no enabled cue has an empty `learn.mistakes`; `learn_notes_test.dart` allows that only when no rule is enabled (agreed with the developer, 9 Dec);
   - held-out take 6 counted two extra reps on the walk to the phone, as the split squat's take 6 did: "stand still until Stop" is not enough; stop from where you stand if you can, or expect the miscount;
   - `coaching_session_test.dart`'s `knownMiscounts` now gives each miscount its own skip reason and report.
-  Still to do: steps 6 to 11 (a step 6 spot check has no cue to check) and the developer's iPhone check: 10 ordinary reps count 10, and the near hip, knee and ankle stay tracked at the bottom with arms forward.
+  - REHAB24-6 labels reps only correct or incorrect, without the mistake, and its incorrect squats were mostly deeper, not shallow: a cue's "caught" figure on the dataset is a lower bound and may say little; read `o3-squat.md` (What the dataset's "incorrect" squats are) before tuning a depth or tilt cue for E2 to E4;
+  - step 6 is skipped when every cue is disabled (developer's decision for the squat, 9 Dec).
+  Still to do: steps 7 to 11 and the developer's iPhone check: 10 ordinary reps count 10, and the near hip, knee and ankle stay tracked at the bottom with arms forward.
 
 **Needs.** R0 (pre-registration), D5 and D6 (go or stop), and the exercise before it in the table; E4 also needs R6. E modules do not need the routines lane: an exercise is in the library as soon as it is in the catalogue and home content. Presets pick it up where R4 marks it.
 

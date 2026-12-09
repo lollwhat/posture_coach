@@ -163,7 +163,12 @@ class RoutineRunController extends Notifier<RoutineRunView> {
     final at = _clock();
     unawaited(
       _enqueue(() async {
-        _runId = await _runs.startRun(routine, at, presetId: request.presetId);
+        _runId = await _runs.startRun(
+          routine,
+          at,
+          presetId: request.presetId,
+          single: request.single,
+        );
         _container.invalidate(storedRunsProvider);
       }),
     );

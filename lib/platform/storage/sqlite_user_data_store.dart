@@ -411,6 +411,25 @@ final class SqliteUserDataStore implements UserDataStore {
       "CREATE UNIQUE INDEX entry_set_sides ON entry_sets "
           "(entry_id, position, IFNULL(coached_side, ''))",
     ],
+    // 12: D57. A run says whether it was a single exercise started on its
+    // own (RO-1): History's Routines view leaves those out. Runs stored
+    // before have no flag; one is taken as a single exercise if it has one
+    // step, no routine and no preset, and its name is that step's
+    // exercise's ("Wall slide" for wall_slide), as Routine.single names it.
+    // Unsaved routines never run, but a saved one-step routine so named and
+    // since deleted (routine_id SET NULL) would be taken as one: rare, and
+    // it only moves its runs out of the Routines view.
+    [
+      'ALTER TABLE routine_runs ADD COLUMN single INTEGER NOT NULL '
+          'DEFAULT 0 CHECK (single IN (0, 1))',
+      'UPDATE routine_runs SET single = 1 '
+          'WHERE routine_id IS NULL AND preset_id IS NULL '
+          'AND (SELECT COUNT(*) FROM run_steps s '
+          'WHERE s.run_id = routine_runs.id) = 1 '
+          "AND REPLACE(LOWER(routine_name), ' ', '_') = "
+          '(SELECT s.exercise_id FROM run_steps s '
+          'WHERE s.run_id = routine_runs.id)',
+    ],
   ];
 
   static int get schemaVersion => migrations.length;

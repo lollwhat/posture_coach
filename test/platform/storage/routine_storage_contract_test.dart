@@ -543,6 +543,60 @@ void _contract(_Factory create) {
       },
     );
 
+    test(
+      'a single exercise is stored as single; a routine, one-step or '
+      'preset, is not; single needs a one-step unsaved routine (D57)',
+      () async {
+        final wall = RoutineStep(exerciseId: 'wall_slide', dose: _reps(1, 10));
+        final single = await store.routineRuns.startRun(
+          Routine(name: 'Wall slide', steps: [wall]),
+          _t0,
+          single: true,
+        );
+        // Same name and step, started as a routine: not single.
+        final oneStep = await store.routineRuns.startRun(
+          Routine(name: 'Wall slide', steps: [wall]),
+          _t0.add(_min(1)),
+        );
+        final routine = await store.routineRuns.startRun(
+          _routine(),
+          _t0.add(_min(2)),
+        );
+        final singles = {
+          for (final r in await store.routineRuns.runs()) r.id: r.single,
+        };
+        expect(singles, {single: true, oneStep: false, routine: false});
+
+        // Two steps, a preset, a saved routine: not a single exercise.
+        await expectLater(
+          store.routineRuns.startRun(_routine(), _t0, single: true),
+          _argError,
+        );
+        await expectLater(
+          store.routineRuns.startRun(
+            Routine(name: 'Preset', isPreset: true, steps: [wall]),
+            _t0,
+            presetId: 'p',
+            single: true,
+          ),
+          _argError,
+        );
+        final saved = await store.routines.save(
+          Routine(name: 'Saved', steps: [wall]),
+          _t0,
+        );
+        await expectLater(
+          store.routineRuns.startRun(
+            (await store.routines.get(saved))!,
+            _t0,
+            single: true,
+          ),
+          _argError,
+        );
+        expect(await store.routineRuns.runs(), hasLength(3));
+      },
+    );
+
     test('a step linked to its entry before its outcome keeps that entry '
         'when the run is closed unfinished (D51)', () async {
       final run = await store.routineRuns.startRun(_routine(), _t0);
@@ -751,6 +805,71 @@ void _sqliteOnly() {
 
   Future<SqliteUserDataStore> open() =>
       SqliteUserDataStore.open(factory: databaseFactoryFfi, path: path);
+
+  test('a version-11 database is upgraded to 12 (D57): a one-step run '
+      'without routine or preset, named after its exercise, becomes single; '
+      'every other run does not', () async {
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 11,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, _) async {
+          for (final step in SqliteUserDataStore.migrations.take(11)) {
+            for (final sql in step) {
+              await db.execute(sql);
+            }
+          }
+        },
+      ),
+    );
+    Future<int> run(
+      String name,
+      List<String> exercises, {
+      String? presetId,
+    }) async {
+      final id = await old.insert('routine_runs', {
+        'preset_id': presetId,
+        'routine_name': name,
+        'started_at_us': _t0.microsecondsSinceEpoch,
+        'finished_at_us': _t0.add(_min(1)).microsecondsSinceEpoch,
+      });
+      for (final (i, e) in exercises.indexed) {
+        await old.insert('run_steps', {
+          'run_id': id,
+          'position': i,
+          'exercise_id': e,
+          'sets': 1,
+          'reps': 10,
+          'rest_seconds': 30,
+          'outcome': 'skipped',
+        });
+      }
+      return id;
+    }
+
+    final wall = await run('Wall slide', ['wall_slide']);
+    final split = await run('Split squat', ['split_squat']);
+    final named = await run('Morning', ['wall_slide']);
+    final other = await run('Split squat', ['wall_slide']);
+    final two = await run('Wall slide', ['wall_slide', 'wall_slide']);
+    final preset = await run('Wall slide', ['wall_slide'], presetId: 'p');
+    await old.close();
+
+    final store = await open();
+    final singles = {
+      for (final r in await store.routineRuns.runs()) r.id: r.single,
+    };
+    expect(singles, {
+      wall: true,
+      split: true,
+      named: false,
+      other: false,
+      two: false,
+      preset: false,
+    });
+    await store.close();
+  });
 
   Future<int> count(Database db, String table) async =>
       (await db.rawQuery('SELECT COUNT(*) AS n FROM $table')).single['n']!

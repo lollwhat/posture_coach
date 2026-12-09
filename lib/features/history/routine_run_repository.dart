@@ -49,6 +49,7 @@ final class StoredRun {
     this.finishedAt,
     required this.status,
     required List<StoredRunStep> steps,
+    this.single = false,
   }) : steps = List.unmodifiable(steps);
 
   final int id;
@@ -75,17 +76,26 @@ final class StoredRun {
   /// In step order. Unmodifiable.
   final List<StoredRunStep> steps;
 
+  /// A single exercise started on its own (RO-1), stored as a one-step run
+  /// (D51); false for a routine or preset, one-step or not (D57).
+  final bool single;
+
   @override
-  String toString() => 'StoredRun($id, "$routineName", ${status.name}, $steps)';
+  String toString() =>
+      'StoredRun($id, "$routineName", ${status.name}, '
+      '${single ? 'single, ' : ''}$steps)';
 }
 
-/// Whether History's Routines view lists [run] (R5): it is over and at
-/// least one set was saved (developer's decision, 9 Dec: hide, not
-/// delete). A step's entry always holds a set, so a run counts once a step
+/// Whether History's Routines view lists [run] (R5): a routine, not a
+/// single exercise (D57: a single exercise is in the Exercises view only),
+/// over, and at least one set was saved (developer's decision, 9 Dec:
+/// hide, not delete). A step's entry always holds a set, so a run counts once a step
 /// has one. A set cut off mid-set (End routine, leaving or closing the
 /// app) is never saved. Hidden runs stay stored: Home still reads them.
 bool shownInHistory(StoredRun run) =>
-    run.status != RunStatus.inProgress && run.steps.any((s) => s.entry != null);
+    !run.single &&
+    run.status != RunStatus.inProgress &&
+    run.steps.any((s) => s.entry != null);
 
 /// Routine runs (D51, RO-4): one row per run, with each step's dose and
 /// outcome ([StepOutcome]) and the exercise entry it made. Providers depend
@@ -102,8 +112,15 @@ abstract interface class RoutineRunRepository {
   ///
   /// Throws [ArgumentError] if [routine]'s id is not a stored routine, or
   /// [presetId] is empty, given for a routine that is not a preset, or
-  /// missing for a preset.
-  Future<int> startRun(Routine routine, DateTime at, {String? presetId});
+  /// missing for a preset. [single] marks a single exercise started on its
+  /// own (RO-1, D57); it needs a one-step routine with id 0 and no preset,
+  /// or throws [ArgumentError].
+  Future<int> startRun(
+    Routine routine,
+    DateTime at, {
+    String? presetId,
+    bool single = false,
+  });
 
   /// Stores [outcome] for step [step] (0-based) of run [runId].
   ///
@@ -157,8 +174,14 @@ final class InMemoryRoutineRuns implements RoutineRunRepository {
   void clear() => _runs.clear();
 
   @override
-  Future<int> startRun(Routine routine, DateTime at, {String? presetId}) async {
+  Future<int> startRun(
+    Routine routine,
+    DateTime at, {
+    String? presetId,
+    bool single = false,
+  }) async {
     checkPresetId(routine, presetId);
+    checkSingle(routine, single: single);
     if (routine.id != 0 && await _routines.get(routine.id) == null) {
       throw ArgumentError.value(routine.id, 'routine.id', 'not stored');
     }
@@ -170,6 +193,7 @@ final class InMemoryRoutineRuns implements RoutineRunRepository {
       routineName: routine.name,
       startedAtUs: at.microsecondsSinceEpoch,
       steps: routine.steps,
+      single: single,
     );
     return id;
   }
@@ -273,6 +297,7 @@ final class InMemoryRoutineRuns implements RoutineRunRepository {
             finished: r.finishedAtUs != null,
             endedEarly: r.endedEarly,
           ),
+          single: r.single,
           steps: [
             for (final (i, s) in r.steps.indexed)
               StoredRunStep(
@@ -330,6 +355,19 @@ void checkPresetId(Routine routine, String? presetId) {
   }
 }
 
+/// Throws [ArgumentError] if [single] is set for anything but a one-step,
+/// unsaved routine that is not a preset (D57). Shared by both stores.
+void checkSingle(Routine routine, {required bool single}) {
+  if (single &&
+      (routine.steps.length != 1 || routine.id != 0 || routine.isPreset)) {
+    throw ArgumentError.value(
+      routine,
+      'routine',
+      'a single exercise is a one-step unsaved routine',
+    );
+  }
+}
+
 /// The status stored as a finish time (or none) and an ended-early flag:
 /// an ended-early flag without a finish time is a run closed as
 /// unfinished. Shared by both stores.
@@ -349,10 +387,12 @@ final class _StoredRun {
     required this.routineName,
     required this.startedAtUs,
     required this.steps,
+    required this.single,
   }) : outcomes = List.filled(steps.length, null),
        linked = List.filled(steps.length, null);
 
   final int id;
+  final bool single;
   final int? routineId;
   final String? presetId;
   final String routineName;

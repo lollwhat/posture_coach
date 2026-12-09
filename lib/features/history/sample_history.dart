@@ -16,10 +16,10 @@ import 'user_data_store.dart';
 /// - three weeks back: a single exercise ended before a set was saved;
 /// - about six weeks back: a finished routine, its first entry rated.
 ///
-/// Since 9 Dec the Routines view lists only runs with a saved set
-/// ([shownInHistory]): the skipped single exercise and the one ended
-/// before a set was saved are stored but not listed, which shows that
-/// rule on the phone. Home still counts them.
+/// The Routines view lists only routine runs with a saved set
+/// ([shownInHistory], 9 Dec and D57): the three single exercises are
+/// stored as single (the done one shows under Exercises) and are not
+/// listed there. Home still counts them.
 ///
 /// Routines are not saved (id 0), so Home's routine list is unchanged.
 /// Closing the unfinished run also closes any other run still in progress,
@@ -97,6 +97,7 @@ Future<void> addSampleHistory(UserDataStore store, DateTime now) async {
   );
   await s.run(
     'Wall slide',
+    single: true,
     at: thisWeek(3),
     steps: [
       s.wall(
@@ -120,6 +121,7 @@ Future<void> addSampleHistory(UserDataStore store, DateTime now) async {
   );
   await s.run(
     'Split squat',
+    single: true,
     at: thisWeek(5),
     steps: [s.skipped('split_squat', sets: 1)],
   );
@@ -195,6 +197,7 @@ Future<void> addSampleHistory(UserDataStore store, DateTime now) async {
 
   await s.run(
     'Wall slide',
+    single: true,
     at: monday.subtract(const Duration(days: 17, hours: -7)),
     end: _End.endedEarly,
     steps: [s.notReached('wall_slide', sets: 1)],
@@ -291,6 +294,7 @@ final class _Seeder {
     _End end = _End.finished,
     String? presetId,
     FeelRating? rateFirst,
+    bool single = false,
   }) async {
     final routine = Routine(
       name: name,
@@ -305,7 +309,12 @@ final class _Seeder {
     );
     final runs = _store.routineRuns;
     final history = _store.exerciseHistory;
-    final runId = await runs.startRun(routine, at, presetId: presetId);
+    final runId = await runs.startRun(
+      routine,
+      at,
+      presetId: presetId,
+      single: single,
+    );
     var clock = at;
     int? firstEntry;
     for (final (i, step) in steps.indexed) {

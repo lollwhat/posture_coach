@@ -146,7 +146,19 @@ Future<void> openExerciseFromLibrary(
   required String exerciseId,
 }) async {
   await tapKey(tester, 'tab-Exercises');
-  await tapKey(tester, 'exercise_$exerciseId');
+  // The list builds rows lazily: at large text the row may not exist yet.
+  final row = find.byKey(ValueKey('exercise_$exerciseId'));
+  await tester.scrollUntilVisible(
+    row,
+    200,
+    scrollable: find.descendant(
+      of: find.byKey(const ValueKey('exercises_list')),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
 }
 
 /// A coached set of [exerciseId] with one rep per entry of [flags] (the

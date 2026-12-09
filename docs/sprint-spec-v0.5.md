@@ -51,7 +51,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | 🟡 recording script (#71) |
 | 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ✅ #72                           |
 | 5    | R5  | History: Routines and Exercises views                                  | R2, R3, U1         | P1  | routines  | ⬜                               |
-| 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | ⬜                               |
+| 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | 🟡                               |
 | 5    | R7  | Reorder before start                                                   | R4                 | P1  | routines  | ⬜                               |
 | 5    | E2  | New exercise: arm raise from a W to a V                                | E1                 | P1  | exercises | ⬜                               |
 | 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ⬜                               |
@@ -470,6 +470,8 @@ Paste this, with the module ID:
 
 ---
 
+**From R6 (9 Dec).** A set coached on both sides is one `CompletedSet` with its right side in `secondSide` (own reps, hold time and form events; `allReps`, `allHeld`). `ExerciseEntry.totalReps`/`cleanReps`, Last time, the chart's counts and the routine summary already count both sides. R6 changed no History screen (developer's decision): an entry's set list shows the first side only until R5 shows `secondSide`, e.g. a second rep row under the side's name, as the set summary does (`rep-row-left`/`rep-row-right`). No shipped exercise is two-sided yet, so nothing in History has one before E4.
+
 ## R6 Second side of a per-side exercise coached on camera
 
 **Priority.** P1 (cut 6th). **Needs.** R3. **Lane.** routines.
@@ -749,6 +751,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 | E2 | Arm raise from a W to a V (`w_to_v_raise`) | Ex2 and the developer's takes | Shoulders and upper back | Front | Wrists above the shoulders in shoulder widths (the wall slide's driver, new levels) | Uneven elbow height (the wall slide's measurement, new threshold); bent elbows at the top (the rep's largest elbow angle, `repMaximum`) | No | P1 |
 | E3 | Push-up (`push_up`) | Ex3 if filmed from the front, and the developer's takes | Shoulders and upper back | Front | Shoulder drop: shoulder midpoint height relative to the wrists, in shoulder widths (D53) | Leaning to one side (left–right shoulder-height difference); partial depth (the rep's lowest shoulder drop). The elbow angle is foreshortened from the front, so it is not used | No | P2 |
 | E4 | Standing hip abduction (`hip_abduction`) | Ex4 and the developer's takes | Hips and legs | Front | Tilt of the moving leg (hip–ankle segment) from vertical | Trunk leaning sideways (shoulder-midpoint to hip-midpoint tilt); bent knee on the moving leg (knee angle) | Yes, both sides on camera (R6) | P2 |
+
+**From R6 (9 Dec).** For E4 (both sides coached on camera, D53): in `assets/exercises/hip_abduction.json` add `"coachedSides": ["left", "right"]` (the only allowed lists are `["left"]` and `["left", "right"]`), set `"perSide": true` in the catalogue, and name the moving leg with `"side": "coached"` (the other leg `"uncoached"`) in the driver, rules and highlights: in a front view these resolve to the side being coached, and they are refused in a file without `coachedSides`. A side view needs no new names: the person turns round, so `near` is the coached side, and `setup.nearSide`, if given, must be `left`. The runner coaches the left side, shows "Switch to your right side" for 5 s (`CoachingUi.switchSideFor`) or until Start now, then coaches the right side; the set is done when both sides reach the dose (`SetSides`). Tune and hold out each side's takes separately if the two sides' levels may differ: one set of levels serves both sides.
 
 **From R4 (9 Dec, PR #74).**
 - Presets live in `assets/routines/presets.json` (status `provisional`, a `source` per preset). Today Upper body is wall slide 2 × 10 · 30 s, Lower body split squat 1 × 10 · 30 s, and Full routine wall slide then split squat, 1 × 10 each. Add the new exercise to its preset as R4's Do step 3 lists, keep Full routine front-view first, and update the `source`.

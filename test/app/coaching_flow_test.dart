@@ -86,8 +86,10 @@ void main() {
     expect(run.source.disposed, isTrue);
   });
 
-  testWidgets('home shows the run just saved on the exercise\'s Last time '
-      'line, and the next run replaces it (HO-1)', (tester) async {
+  testWidgets('the Exercises tab shows the run just saved on the '
+      'exercise\'s Last time line, and the next run replaces it (HO-1)', (
+    tester,
+  ) async {
     final store = InMemoryUserDataStore();
     final run = CoachingRunDriver(tester);
     final container = await run.openExercise(store: store);
@@ -110,7 +112,7 @@ void main() {
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(locationOf(container), Routes.home);
+    expect(locationOf(container), Routes.exercises);
     final line = find.descendant(
       of: find.byKey(const ValueKey('exercise_wall_slide')),
       matching: find.textContaining('Last time'),

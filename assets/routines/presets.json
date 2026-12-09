@@ -1,0 +1,32 @@
+{
+  "version": "0.1.0",
+  "status": "provisional",
+  "source": "Preset routines (RO-3, D51), drafted for R4 on 8 Dec 2026 for the developer to approve in the PR. Only exercises that ship when R4 lands are listed; E1 adds the squat to Lower body, E2 the W-to-V arm raise and E3 the push-up to Upper body, E4 standing hip abduction to Lower body, and each adds its exercise to Full routine (front-view ones first, then side-view ones). Not clinical content.",
+  "presets": [
+    {
+      "id": "upper_body",
+      "name": "Upper body",
+      "source": "Wall slide 2 x 10, 30 s rest: docs/content/dosage-research.md section 3.1 (ACSM 2009 novice 8-12 reps, 1-3 sets; rest under 1 min for 10-15-rep endurance sets). Within D52's limits.",
+      "steps": [
+        {"exercise": "wall_slide", "dose": {"sets": 2, "reps": 10, "restSeconds": 30}}
+      ]
+    },
+    {
+      "id": "lower_body",
+      "name": "Lower body",
+      "source": "Split squat 1 x 10 each leg, 30 s rest: docs/content/dosage-research.md section 3.2 (KMPT NHS guide 8-12 reps each leg; single-set training enough for novices, ACSM 2009; rest under 1 min). Within D52's limits.",
+      "steps": [
+        {"exercise": "split_squat", "dose": {"sets": 1, "reps": 10, "restSeconds": 30}}
+      ]
+    },
+    {
+      "id": "full_routine",
+      "name": "Full routine",
+      "source": "Every shipped exercise, front view first, then side view, 1 set each: wall slide 1 x 10 and split squat 1 x 10 each leg, 30 s rest. docs/content/dosage-research.md sections 3.1 and 3.2 (minimum dose 1 set, ACSM 2009 and Garber 2011). Within D52's limits.",
+      "steps": [
+        {"exercise": "wall_slide", "dose": {"sets": 1, "reps": 10, "restSeconds": 30}},
+        {"exercise": "split_squat", "dose": {"sets": 1, "reps": 10, "restSeconds": 30}}
+      ]
+    }
+  ]
+}

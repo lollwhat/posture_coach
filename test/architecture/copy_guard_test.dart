@@ -1,8 +1,9 @@
 /// Copy guard: no screen, cue or content claims a diagnosis, cause or cure
 /// (NF-6, CLAUDE.md hard rule).
 ///
-/// Scans the user-facing strings in `assets/exercises/` and
-/// `assets/programme/`, and the string literals in `lib/`. It is a tripwire
+/// Scans the user-facing strings in `assets/exercises/`,
+/// `assets/programme/` and `assets/routines/` (preset names, R4), and the
+/// string literals in `lib/`. It is a tripwire
 /// for wording, not a substitute for the copy review before each release: it
 /// cannot judge tone or implication, only the phrases below.
 ///
@@ -251,6 +252,7 @@ void main() {
     final files = [
       ...Directory('assets/exercises').listSync(),
       ...Directory('assets/programme').listSync(),
+      ...Directory('assets/routines').listSync(),
     ].whereType<File>().where((f) => f.path.endsWith('.json')).toList();
     expect(files, isNotEmpty);
     expect([

@@ -1,0 +1,72 @@
+/// Words of Home and the routine builder (R4). Counts and dates only:
+/// no streak, score or praise (NF-6).
+library;
+
+import 'package:coach_core/coach_core.dart';
+
+import '../history/history_text.dart';
+import '../routines/run_text.dart';
+
+const _weekdayNames = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+const _monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// "Thursday", in local time.
+String weekdayText(DateTime t) => _weekdayNames[t.toLocal().weekday - 1];
+
+/// The full name of weekday [index], 0 for Monday.
+String weekdayNameText(int index) => _weekdayNames[index];
+
+/// "10 December · 2 sessions this week", in local time.
+String homeDateLineText(DateTime t, int sessions) {
+  final l = t.toLocal();
+  return '${l.day} ${_monthNames[l.month - 1]} · '
+      '${countText(sessions, 'session')} this week';
+}
+
+/// "Last done Tue 8 Dec", in local time.
+String lastDoneText(DateTime t) {
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  final l = t.toLocal();
+  return 'Last done ${weekdays[l.weekday - 1]} ${shortDateText(l)}';
+}
+
+/// "2 exercises · 3 sets": the routine's steps and the sets of all of them.
+String routineSizeText(Routine routine) {
+  final sets = routine.steps.fold(0, (n, s) => n + s.dose.sets);
+  return '${countText(routine.steps.length, 'exercise')} · '
+      '${countText(sets, 'set')}';
+}
+
+/// The exercises of a routine in a line: "Wall slide", "Wall slide, split
+/// squat", "Wall slide, split squat and 2 more".
+String routineExercisesText(List<String> names) {
+  String lower(String n) =>
+      n.isEmpty ? n : '${n[0].toLowerCase()}${n.substring(1)}';
+  final shown = [
+    for (final (i, n) in names.take(2).indexed) i == 0 ? n : lower(n),
+  ];
+  final more = names.length - shown.length;
+  return more > 0 ? '${shown.join(', ')} and $more more' : shown.join(', ');
+}

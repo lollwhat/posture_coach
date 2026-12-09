@@ -95,4 +95,23 @@ Per-rep flags on the tuning takes are pinned in `packages/coach_core/test/fixtur
 
 ## Held-out result (step 5)
 
-Not run yet. Next: `near_side.py --held-out squat` (amendment of 8 Dec 2026), then `evaluate.dart count` and `evaluate` for each rule on held-out takes 2, 4 and 6 and held-out subjects 4, 7, 8, 9 and 10.
+Run once on 9 Dec 2026, after the thresholds were committed (#79). The full result, the held-out takes and the change to `squat.json` (both cues set to `threshold: null`) are in PR #81; until it merges, `squat.json` on main still has both cues enabled. In short: rep counting 6 of 7 held-out recordings within ±1 (the squat ships on its count); `partial_depth` fired on 16 of 41 held-out correct reps (39%) and `trunk_lean` on 13 of 41 (32%), against at most 10%, so both fail. Subject 10 has no squat in REHAB24-6. The two findings below come from that run.
+
+### What the dataset's "incorrect" squats are
+
+REHAB24-6 labels each rep only correct (1) or incorrect (0) (`raw/Segmentation.txt`: "performed correctly (1) or not (0)"); the squat (Ex6) has no subtype, and nothing names the mistake. What the incorrect reps got wrong can only be read from their angles here, an inference, not a label:
+
+| Held-out subject | Incorrect reps compared | Bottom knee angle, incorrect | Bottom knee angle, correct | Largest trunk tilt, incorrect | Largest trunk tilt, correct |
+| --- | --- | --- | --- | --- | --- |
+| 8 | 5 | 59.8 to 69.4° (deeper) | 80.7 to 95.0° | 40.0 to 47.4° (less) | 46.0 to 54.3° |
+| 7 | 5 | 56.7 to 91.0° (mostly deeper) | 94.1 to 98.6° | 35.3 to 49.6° (more) | 33.6 to 37.7° |
+| 4, 9 | 0 (their 3 and 5 incorrect reps are in excluded half-profile reps) | - | - | - | - |
+
+The tuning subjects showed the same: incorrect squats went deeper, not shallower (D7 note 1, sprint spec). So the dataset's incorrect squats are mostly a different way of squatting, not the shallow squat `partial_depth` looks for, and its "caught" figure is a lower bound: the depth cue was in effect judged only on its false alarms.
+
+### What the held-out run shows
+
+- **A fixed threshold from one person does not transfer.** Ordinary squats differ between people by more than the mistakes differ from them: held-out ordinary reps bottomed out from about 60 to 103° and leaned from about 30 to 54°, with build (limb and trunk lengths, ankle mobility, stance) a likely reason. One line cannot mark "too shallow" or "too much lean" for everyone.
+- **Within one person the cues worked.** On the developer's held-out takes 2 and 4: no ordinary rep flagged by either cue; trunk lean caught 6 of 6, partial depth 4 of 6.
+- **Rep counting does transfer:** 41 of 41 dataset reps matched, 6 of 7 recordings within ±1.
+- **Limits.** Four held-out dataset subjects, labels without a mistake type, and one developer. Enough to show the spread is too wide for one threshold; not a precise picture of how people vary.

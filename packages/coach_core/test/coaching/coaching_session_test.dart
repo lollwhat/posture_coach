@@ -207,8 +207,24 @@ void main() {
       // script's 11 by coincidence and stays a miscount (9 before the
       // repair). See docs/evaluation/o3-split-squat-swap-repair.md and
       // docs/evaluation/o3-split-squat.md, Rep counting and Phantom reps.
+      // Squat held-out take 6 (9 Dec 2026, mild) counts 13: its 11 scripted
+      // reps (2.1 to 18.8 s) and two while the developer walked to the phone
+      // (20.7 and 21.0 s, one at an impossible 3 degree knee angle). Held-out
+      // takes are not trimmed after the run (docs/evaluation/o3-squat.md).
       const knownMiscounts = {
-        'split_squat_side_v2_front_developer_20261128T095253Z.json': 11,
+        'split_squat_side_v2_front_developer_20261128T095253Z.json': (
+          11,
+          'held-out take 6 counts 11: 10 real dips plus the walk to the '
+              'phone, matching the script by coincidence (asserted below, '
+              'docs/evaluation/o3-split-squat-swap-repair.md)',
+          'docs/evaluation/o3-split-squat.md',
+        ),
+        'squat_side_v1_front_developer_20261209T073526Z.json': (
+          13,
+          'held-out take 6 counts 13: 11 scripted reps plus two on the walk '
+              'to the phone (asserted below)',
+          'docs/evaluation/o3-squat.md',
+        ),
       };
       final oldSplitSquatCount = oldSplitSquatCounts[name];
 
@@ -242,17 +258,11 @@ void main() {
                   '11 with the 28 Nov levels'
             : oldSplitSquatCount != null
             ? '${oldSplitSquatCount.$2}: counts ${oldSplitSquatCount.$1} of 11'
-            : knownMiscounts.containsKey(name)
-            ? 'held-out take 6 counts ${knownMiscounts[name]}: 10 real dips '
-                  'plus the walk to the phone, matching the script by '
-                  'coincidence (asserted below, '
-                  'docs/evaluation/o3-split-squat-swap-repair.md)'
-            : false,
+            : knownMiscounts[name]?.$2 ?? false,
       );
 
-      if (knownMiscounts[name] case final actual?) {
-        test('$name counts $actual reps, a known miscount '
-            '(docs/evaluation/o3-split-squat.md)', () {
+      if (knownMiscounts[name] case (final actual, _, final report)?) {
+        test('$name counts $actual reps, a known miscount ($report)', () {
           expect(count(), actual);
         });
       } else {

@@ -48,9 +48,9 @@
         "side": "near"
       },
       "comparison": "greaterThan",
-      "threshold": 89.23,
+      "threshold": null,
       "minDurationMs": null,
-      "coolDownMs": 4000,
+      "coolDownMs": null,
       "priority": 1,
       "cue": "lower_further",
       "repeatCue": "lower_further_again",
@@ -62,7 +62,7 @@
         }
       ],
       "status": "provisional",
-      "source": "Developer baseline, 9 Dec 2026 (E1 step 4): Developer's tuning takes 1, 3 and 5 of squat_side_v1 (9 Dec 2026, iPhone 16 Plus, front camera, left side to the camera, arms held forward; files 20261209T072931Z, 20261209T073944Z (take 3, re-recorded) and 20261209T073457Z (take 5, mild faults)) only. Held-out takes 2, 4 and 6 and held-out subjects 4, 7, 8, 9 and 10 were not used (docs/evaluation/rehab24-6-plan.md). The REHAB24-6 tuning subjects were not used to choose it (developer's decision, 9 Dec 2026, rehab24-6-plan.md section 8): none of their incorrect squats is shallow (lowest knee angle 46.8 to 69.7 degrees, none above that subject's shallowest correct rep, while correct reps reach 106.3 degrees), so they do not show this mistake (D7 note 1). Pooled tuning with them as positives would choose the same 89.23 (J 0.20, 9/25 caught, 10/55 ordinary reps flagged); leaving them out changes the reported tuning figures, not the threshold. The rep statistic is the lowest near-side knee angle over the rep's descending, bottom and ascending phases (repMinimum). Youden's J (D33) on the 33 tuning reps: deliberate partial-depth reps 90.18 to 114.02 degrees, ordinary reps 64.44 to 75.75, trunk-lean reps 75.72 to 88.28; threshold 89.23 (midway between the shallowest trunk-lean rep, 88.28, and the deepest partial-depth rep, 90.18) caught 9/9 and flagged 0/24, J = 1.00. The margin to the shallowest trunk-lean rep is under 1 degree. On the dataset's tuning subjects this threshold would fire on 10 of their 40 correct reps (subject 1 reps 6 to 12 and subject 5 reps 1 to 3 bottomed out at 100.8 to 106.3 degrees), so it may fail the 10% criterion on held-out correct reps; the held-out run decides (rehab24-6-plan.md section 7). Rep rule: no minimum duration; cool-down 4000 ms as the split squat's (since D34 a rep exercise is cued once per rep, so it changes no figure). Provisional; no physiotherapist review (D21)."
+      "source": "TODO(threshold): source needed. Disabled by the held-out run (E1 step 5, 9 Dec 2026; rehab24-6-plan.md section 7: a cue ships only if it fires on at most 10% of held-out correct reps). The tuned threshold, 89.23 degrees (repMinimum of the near-side knee angle, committed before the run), fired on 16 of 41 held-out correct reps (39%): 0 of the developer's 10 ordinary reps in held-out takes 2 and 4, but 16 of 31 correct reps of held-out subjects 4, 7, 8 and 9, whose correct squats bottomed out at up to 103.4 degrees. It caught 4 of 6 of the developer's partial-depth reps and 1 of 10 dataset incorrect reps (a lower bound: those were not shallow); kappa -0.04 pooled, 0.64 on the developer's takes. Take 6 (mild) counted 13 of 11 and was not scored. While enabled it had a cool-down of 4000 ms. Its tuning record follows, unchanged. Developer baseline, 9 Dec 2026 (E1 step 4): Developer's tuning takes 1, 3 and 5 of squat_side_v1 (9 Dec 2026, iPhone 16 Plus, front camera, left side to the camera, arms held forward; files 20261209T072931Z, 20261209T073944Z (take 3, re-recorded) and 20261209T073457Z (take 5, mild faults)) only. Held-out takes 2, 4 and 6 and held-out subjects 4, 7, 8, 9 and 10 were not used (docs/evaluation/rehab24-6-plan.md). The REHAB24-6 tuning subjects were not used to choose it (developer's decision, 9 Dec 2026, rehab24-6-plan.md section 8): none of their incorrect squats is shallow (lowest knee angle 46.8 to 69.7 degrees, none above that subject's shallowest correct rep, while correct reps reach 106.3 degrees), so they do not show this mistake (D7 note 1). Pooled tuning with them as positives would choose the same 89.23 (J 0.20, 9/25 caught, 10/55 ordinary reps flagged); leaving them out changes the reported tuning figures, not the threshold. The rep statistic is the lowest near-side knee angle over the rep's descending, bottom and ascending phases (repMinimum). Youden's J (D33) on the 33 tuning reps: deliberate partial-depth reps 90.18 to 114.02 degrees, ordinary reps 64.44 to 75.75, trunk-lean reps 75.72 to 88.28; threshold 89.23 (midway between the shallowest trunk-lean rep, 88.28, and the deepest partial-depth rep, 90.18) caught 9/9 and flagged 0/24, J = 1.00. The margin to the shallowest trunk-lean rep is under 1 degree. On the dataset's tuning subjects this threshold would fire on 10 of their 40 correct reps (subject 1 reps 6 to 12 and subject 5 reps 1 to 3 bottomed out at 100.8 to 106.3 degrees), so it may fail the 10% criterion on held-out correct reps; the held-out run decides (rehab24-6-plan.md section 7). Rep rule: no minimum duration; cool-down 4000 ms as the split squat's (since D34 a rep exercise is cued once per rep, so it changes no figure). Provisional; no physiotherapist review (D21)."
     },
     {
       "id": "trunk_lean",
@@ -81,9 +81,9 @@
         "side": "near"
       },
       "comparison": "greaterThan",
-      "threshold": 40.325,
+      "threshold": null,
       "minDurationMs": null,
-      "coolDownMs": 4000,
+      "coolDownMs": null,
       "priority": 2,
       "cue": "chest_up",
       "repeatCue": "chest_up_again",
@@ -99,7 +99,7 @@
         }
       ],
       "status": "provisional",
-      "source": "Developer baseline and REHAB24-6 tuning subjects, 9 Dec 2026 (E1 step 4): Developer's tuning takes 1, 3 and 5 of squat_side_v1 (9 Dec 2026, iPhone 16 Plus, front camera, left side to the camera, arms held forward; files 20261209T072931Z, 20261209T073944Z (take 3, re-recorded) and 20261209T073457Z (take 5, mild faults)); REHAB24-6 tuning subjects 1, 2, 3, 5 and 6 (Ex6, Camera18, left side near; recordings PM_008, PM_022, PM_029, PM_043, PM_105; MediaPipe landmarks). Held-out takes 2, 4 and 6 and held-out subjects 4, 7, 8, 9 and 10 were not used (docs/evaluation/rehab24-6-plan.md). As the pre-registration says (developer's decision, 9 Dec 2026): Youden's J (D33) over the pooled tuning reps, with the developer's deliberate trunk-lean reps and every dataset incorrect rep as positives (D50(d)). The rep statistic is the largest near-side hip-to-shoulder tilt from vertical over the rep's descending, bottom and ascending phases (repMaximum, developer's decision of 8 Dec 2026, rehab24-6-plan.md section 8). Threshold 40.325: caught 18/25 positives, fired on 12/55 ordinary reps (22%) and 0/9 partial-depth reps, J = 0.53. The developer's ordinary reps leaned 32.6 to 54.9 degrees, and their range moved between takes (take 1: 45.8 to 54.9; take 5: 32.6 to 41.6), so no single angle separates them; subject 5's incorrect reps leaned less than their correct reps (27.5 to 30.3 against 33.8 to 42.2), so their mistake was something else. D26 found trunk lean unusable for the split squat; on these tuning figures this rule may fail the 10% criterion on held-out correct reps, and the held-out run decides (rehab24-6-plan.md section 7). Rep rule: no minimum duration; cool-down 4000 ms. Provisional; no physiotherapist review (D21)."
+      "source": "TODO(threshold): source needed. Disabled by the held-out run (E1 step 5, 9 Dec 2026; rehab24-6-plan.md section 7: a cue ships only if it fires on at most 10% of held-out correct reps). The tuned threshold, 40.325 degrees (repMaximum of the near-side hip-to-shoulder tilt, committed before the run), fired on 13 of 41 held-out correct reps (32%): 0 of the developer's 10 ordinary reps in held-out takes 2 and 4, but 13 of 31 correct reps of held-out subjects 4, 7, 8 and 9, which leaned up to 54.3 degrees. It caught all 6 of the developer's trunk-lean reps and 8 of 10 dataset incorrect reps (a lower bound); kappa 0.49 pooled, 1.00 on the developer's takes. Take 6 (mild) counted 13 of 11 and was not scored. While enabled it had a cool-down of 4000 ms. Its tuning record follows, unchanged. Developer baseline and REHAB24-6 tuning subjects, 9 Dec 2026 (E1 step 4): Developer's tuning takes 1, 3 and 5 of squat_side_v1 (9 Dec 2026, iPhone 16 Plus, front camera, left side to the camera, arms held forward; files 20261209T072931Z, 20261209T073944Z (take 3, re-recorded) and 20261209T073457Z (take 5, mild faults)); REHAB24-6 tuning subjects 1, 2, 3, 5 and 6 (Ex6, Camera18, left side near; recordings PM_008, PM_022, PM_029, PM_043, PM_105; MediaPipe landmarks). Held-out takes 2, 4 and 6 and held-out subjects 4, 7, 8, 9 and 10 were not used (docs/evaluation/rehab24-6-plan.md). As the pre-registration says (developer's decision, 9 Dec 2026): Youden's J (D33) over the pooled tuning reps, with the developer's deliberate trunk-lean reps and every dataset incorrect rep as positives (D50(d)). The rep statistic is the largest near-side hip-to-shoulder tilt from vertical over the rep's descending, bottom and ascending phases (repMaximum, developer's decision of 8 Dec 2026, rehab24-6-plan.md section 8). Threshold 40.325: caught 18/25 positives, fired on 12/55 ordinary reps (22%) and 0/9 partial-depth reps, J = 0.53. The developer's ordinary reps leaned 32.6 to 54.9 degrees, and their range moved between takes (take 1: 45.8 to 54.9; take 5: 32.6 to 41.6), so no single angle separates them; subject 5's incorrect reps leaned less than their correct reps (27.5 to 30.3 against 33.8 to 42.2), so their mistake was something else. D26 found trunk lean unusable for the split squat; on these tuning figures this rule may fail the 10% criterion on held-out correct reps, and the held-out run decides (rehab24-6-plan.md section 7). Rep rule: no minimum duration; cool-down 4000 ms. Provisional; no physiotherapist review (D21)."
     }
   ],
   "historyLabels": {
@@ -118,18 +118,9 @@
       "Front of your thighs (quadriceps)",
       "Buttocks (glutes)"
     ],
-    "mistakes": [
-      {
-        "rule": "partial_depth",
-        "text": "Shallow reps"
-      },
-      {
-        "rule": "trunk_lean",
-        "text": "Chest tipping forward"
-      }
-    ],
+    "mistakes": [],
     "stop": "If it causes pain, stop and speak to a health professional.",
     "status": "provisional",
-    "source": "Works: Slater and Hart 2017 (doi:10.1519/JSC.0000000000001323), Caterisano et al. 2002 (doi:10.1519/1533-4287(2002)016<0428:TEOBSD>2.0.CO;2) and O'Neill and Psycharakis 2024 (doi:10.1080/14763141.2021.1875034), exercise-evidence section 10 [34]-[36]: quadriceps active through bilateral squats; gluteus maximus activity rose with depth in loaded squats. The gluteal evidence comes from loaded squats; no unloaded squat study reporting it was found. Hamstrings left out: the cited abstracts make no hamstring claim for a correctly done squat. Mistakes: the enabled form rules only, labelled as in the History labels and cues. Stop advice as D30. No posture or treatment claim (NF-6, D32). No physiotherapist review (D21)."
+    "source": "Works: Slater and Hart 2017 (doi:10.1519/JSC.0000000000001323), Caterisano et al. 2002 (doi:10.1519/1533-4287(2002)016<0428:TEOBSD>2.0.CO;2) and O'Neill and Psycharakis 2024 (doi:10.1080/14763141.2021.1875034), exercise-evidence section 10 [34]-[36]: quadriceps active through bilateral squats; gluteus maximus activity rose with depth in loaded squats. The gluteal evidence comes from loaded squats; no unloaded squat study reporting it was found. Hamstrings left out: the cited abstracts make no hamstring claim for a correctly done squat. Mistakes: none listed, because no squat form rule is enabled (both failed the held-out criterion, E1 step 5, 9 Dec 2026); a mistake is listed only for an enabled rule. Stop advice as D30. No posture or treatment claim (NF-6, D32). No physiotherapist review (D21)."
   }
 }

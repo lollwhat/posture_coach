@@ -1,6 +1,6 @@
 # O3: squat rep levels and cues (sprint module E1)
 
-The squat's evidence note. This first part covers tuning only (E1 steps 2 to 4, 9 Dec 2026): the screen of the two pre-registered candidates, the rep levels and the two thresholds, all chosen before any held-out squat was measured. Tuning figures are optimistic by construction and are not a result. The held-out result (step 5) is added below once it is run.
+The squat's evidence note. This first part covers tuning only (E1 steps 2 to 4, 9 Dec 2026): the screen of the two pre-registered candidates, the rep levels and the two thresholds, all chosen before any held-out squat was measured. Tuning figures are optimistic by construction and are not a result. The held-out result (step 5, run once on 9 Dec 2026 after the thresholds were committed in PR #79) is the last section: the squat ships on its rep count, and both cues failed and are disabled.
 
 Dataset: Černek, Sedmidubský, Budíková, *REHAB24-6: Physical Therapy Dataset for Analyzing Pose Estimation Methods*, SISAP 2024 (doi 10.1007/978-3-031-75823-2_2; data doi 10.5281/zenodo.13305826), CC BY-NC 4.0. Only summary numbers are in this note; the fixtures and the full tool output stay in `fyp-external-data/rehab24-6/` (D50(f)).
 
@@ -20,7 +20,7 @@ Dataset: Černek, Sedmidubský, Budíková, *REHAB24-6: Physical Therapy Dataset
 | 5 | tuning | mild | 073457Z |
 | 6 | held-out | mild | 073526Z |
 
-The tuning takes are committed in `packages/coach_core/test/fixtures/recorded/`, with the take number, set and fault size written into their notes from the developer's take log (frames unchanged). The held-out takes stay in `fyp-external-data/developer-takes/squat_side_v1/held-out/` until the held-out run; only their headers were read.
+The tuning takes are committed in `packages/coach_core/test/fixtures/recorded/`, with the take number, set and fault size written into their notes from the developer's take log (frames unchanged). The held-out takes stayed in `fyp-external-data/developer-takes/squat_side_v1/held-out/` until the held-out run (only their headers were read); they were committed after it, with their notes written in the same way.
 
 ### Takes set aside (not committed)
 
@@ -95,4 +95,51 @@ Per-rep flags on the tuning takes are pinned in `packages/coach_core/test/fixtur
 
 ## Held-out result (step 5)
 
-Not run yet. Next: `near_side.py --held-out squat` (amendment of 8 Dec 2026), then `evaluate.dart count` and `evaluate` for each rule on held-out takes 2, 4 and 6 and held-out subjects 4, 7, 8, 9 and 10.
+Run once on 9 Dec 2026, after the rep levels and thresholds were committed (PR #79, commit 138950b), with the tools and data as committed; nothing was changed after it. Thresholds as tuned: `partial_depth` 89.23°, `trunk_lean` 40.325°, near side left throughout.
+
+### Data
+
+- **Developer:** held-out takes 2, 4 and 6 (take 6 with mild faults), 11 scripted reps each.
+- **REHAB24-6:** the side-view squats (Ex6, Camera18) of held-out subjects 4, 7, 8 and 9 (PM_038, PM_126, PM_113, PM_118). Subject 10 did no squat in the dataset (its segmentation file lists Ex6 for persons 1 to 9 only), so there are 4 dataset recordings, not 5, and 7 held-out recordings in all.
+- **Near sides** (`near_side.py --held-out squat`, amendment of 8 Dec 2026, run first): left for all four, every frame agreeing (857 to 1222 frames each); D8's `near` column also gives left for all four.
+
+### Rep counting (pre-registration section 7)
+
+| Recording | Subject | Labelled | Counted | Difference | Within ±1 | App reps in excluded reps (not compared) |
+| --- | --- | --- | --- | --- | --- | --- |
+| take 2 (073218Z) | developer | 11 | 11 | 0 | yes | - |
+| take 4 (073319Z) | developer | 11 | 11 | 0 | yes | - |
+| take 6 (073526Z), mild | developer | 11 | 13 | +2 | **no** | - |
+| PM_038 | 4 | 10 | 10 | 0 | yes | 10 |
+| PM_126 | 7 | 10 | 10 | 0 | yes | 2 |
+| PM_113 | 8 | 10 | 10 | 0 | yes | 12 |
+| PM_118 | 9 | 11 | 11 | 0 | yes | 6 |
+
+**6 of 7 recordings within ±1 (86%, 95% CI 49% to 97%): the squat passes (at least 80%) and ships.** Every dataset rep compared was matched (41 of 41, no missed or extra reps). The interval is wide: with 7 recordings the result meets the pre-registered rule but cannot show that the true rate is above 80%.
+
+**Take 6's two extra reps** (`rep_trace.dart`): reps 1 to 11 are the script's (2.1 to 18.8 s); reps 12 and 13 come at 20.7 and 21.0 s, while the developer walked to the phone to stop recording, rep 13 at an impossible 3° knee angle with implausible frames around it. This is the walk-to-phone failure seen in the split squat's take 6 (`o3-split-squat.md`, Phantom reps), not a level problem; the app does not trim the end of a set. It is reported as found, not trimmed or re-recorded (sprint spec, From E1).
+
+As the tuning tables did, the dataset counts leave out the app's reps inside excluded half-profile reps: 30 here, against 41 labelled reps compared.
+
+### Cues (pre-registration section 7: a cue ships if it fires on at most 10% of held-out correct reps)
+
+Take 6 is left out of the cue figures: its count differs from the script, so its reps cannot be matched by position. "Ordinary" reps are the developer's ordinary reps and the dataset's correct reps; dataset incorrect reps are the positives (D50(d)), a lower bound for a cue whose mistake is not the one the physiotherapist asked for.
+
+| Rule | Ordinary reps flagged | Developer: ordinary | Dataset: correct | Caught (all) | Developer: caught | Other fault flagged | Kappa (all; developer) | Ships |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `partial_depth` | **16/41 (39%, 95% CI 26% to 54%)** | 0/10 | 16/31 | 5/16 (31%) | 4/6 | 1/6 | -0.04; 0.64 | **no** |
+| `trunk_lean` | **13/41 (32%, 95% CI 20% to 47%)** | 0/10 | 13/31 | 14/16 (88%) | 6/6 | 0/6 | 0.49; 1.00 | **no** |
+
+Per dataset subject, ordinary reps flagged: `partial_depth` 3/10 (subject 4), 5/5 (7), 2/5 (8), 6/11 (9); `trunk_lean` 5/10 (4), 0/5 (7), 5/5 (8), 3/11 (9).
+
+**Both cues fail and are disabled** (`threshold: null`, with these figures at the head of each rule's `source` in `assets/exercises/squat.json`; the tuning record follows them). On the developer's own held-out takes both work (no ordinary rep flagged; 4 of 6 and 6 of 6 caught), but other people's ordinary squats differ from the developer's:
+
+- **Partial depth.** The held-out subjects' correct squats bottom out at up to 103.4° (subject 4 rep 1), well above the developer's 89.23° threshold, as D7 note 1 and the tuning screen warned (correct dataset reps reach 106°). A depth threshold from one person's ordinary depth does not transfer; the dataset holds no shallow-squat mistake to tune on instead.
+- **Trunk lean.** Subject 8's correct reps lean 45.987 to 54.342°, more than their incorrect ones (39.992 to 47.374°), and subject 4's later correct reps lean 42.8 to 50.1°. The largest trunk tilt in a side view varies between people by more than the lean the cue targets, as the developer's own takes varied between takes (Thresholds, above).
+
+The learn note lists no mistakes, because no squat cue is enabled; the Learn page hides the empty list (`exercise_screen.dart`). The test that required a mistake for every exercise now requires one only for an exercise with an enabled rule (agreed with the developer, 9 Dec 2026). Per-rep results at the tuned thresholds, for all six takes, are pinned in `recorded_squat_9dec_test.dart`, with the shipped file flagging nothing.
+
+### Not covered
+
+- Step 6's spot check (about 10 flagged and 10 unflagged dataset reps against the video) checks a cue's agreement; with both cues disabled it has nothing to check, and the developer decides at step 6 whether to do it for the record.
+- The developer's iPhone check (sprint spec, E1 device check) is still to do: 10 ordinary reps count 10, and the near hip, knee and ankle stay tracked at the bottom with arms forward. With no cue, there is no cue to check.

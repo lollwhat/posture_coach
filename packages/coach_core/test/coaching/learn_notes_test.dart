@@ -16,25 +16,39 @@ void main() {
       json['learn']! as Map<String, Object?>;
 
   group('shipped learn notes', () {
-    test('every shipped exercise has a learn note with at least one body '
-        'part worked and one mistake, provisional and sourced', () async {
-      final table = await loadShipped();
-      expect(table.exercises.keys, containsAll(['wall_slide', 'split_squat']));
-      for (final e in table.exercises.values) {
-        final learn = e.learn;
-        expect(learn, isNotNull, reason: e.id);
-        expect(learn!.works, isNotEmpty, reason: e.id);
-        for (final w in learn.works) {
-          expect(w.trim(), isNotEmpty, reason: e.id);
+    test(
+      'every shipped exercise has a learn note with at least one body '
+      'part worked, a mistake if any cue is enabled, provisional and sourced',
+      () async {
+        final table = await loadShipped();
+        expect(
+          table.exercises.keys,
+          containsAll(['wall_slide', 'split_squat']),
+        );
+        for (final e in table.exercises.values) {
+          final learn = e.learn;
+          expect(learn, isNotNull, reason: e.id);
+          expect(learn!.works, isNotEmpty, reason: e.id);
+          for (final w in learn.works) {
+            expect(w.trim(), isNotEmpty, reason: e.id);
+          }
+          // A note lists the mistakes its enabled cues watch for. An exercise
+          // whose cues all failed their held-out run (squat, E1 step 5, 9 Dec
+          // 2026) has none to list, and the Learn page hides the empty list;
+          // this exception was agreed with the developer (9 Dec 2026).
+          if (e.rules.any((r) => r.enabled)) {
+            expect(learn.mistakes, isNotEmpty, reason: e.id);
+          } else {
+            expect(learn.mistakes, isEmpty, reason: e.id);
+          }
+          for (final m in learn.mistakes) {
+            expect(m.text.trim(), isNotEmpty, reason: '${e.id}.${m.ruleId}');
+          }
+          expect(learn.status, ContentStatus.provisional, reason: e.id);
+          expect(learn.source.trim(), isNotEmpty, reason: e.id);
         }
-        expect(learn.mistakes, isNotEmpty, reason: e.id);
-        for (final m in learn.mistakes) {
-          expect(m.text.trim(), isNotEmpty, reason: '${e.id}.${m.ruleId}');
-        }
-        expect(learn.status, ContentStatus.provisional, reason: e.id);
-        expect(learn.source.trim(), isNotEmpty, reason: e.id);
-      }
-    });
+      },
+    );
 
     test('each note keeps the stop advice for pain (D30)', () async {
       final table = await loadShipped();

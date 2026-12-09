@@ -426,7 +426,7 @@ class _RoutineCard extends StatelessWidget {
             icon: Icons.play_arrow,
             onPressed: request == null
                 ? null
-                : () => context.push<void>(Routes.run, extra: request),
+                : () => startRoutineRun(context, request),
           ),
         ],
       ),

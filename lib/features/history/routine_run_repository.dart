@@ -104,6 +104,14 @@ abstract interface class RoutineRunRepository {
   /// stored entry of the step's exercise.
   Future<void> recordStep(int runId, int step, StepOutcome outcome);
 
+  /// The first set of step [step] (0-based) of run [runId] was stored as
+  /// entry [entryId]: the step is linked to it before it has an outcome,
+  /// so [closeUnfinished] keeps the entry if the app is closed mid-step.
+  /// [recordStep] then stores the step's outcome with its own entry.
+  ///
+  /// Throws [ArgumentError] as [recordStep] does for its step and entry.
+  Future<void> linkEntry(int runId, int step, int entryId);
+
   /// Marks run [runId] finished at [at]. Throws [ArgumentError] if the run
   /// does not exist or is over, a step has no outcome, or [at] is before
   /// the run started.
@@ -117,7 +125,8 @@ abstract interface class RoutineRunRepository {
 
   /// Closes every run still in progress as [RunStatus.unfinished]: the app
   /// was closed mid-run (D51). The first step without an outcome becomes
-  /// partly done and every later one not reached. Returns how many runs
+  /// partly done, with the entry [linkEntry] gave it, and every later one
+  /// not reached. Returns how many runs
   /// were closed. The SQLite store calls it when it opens, on app start.
   Future<int> closeUnfinished();
 
@@ -162,18 +171,35 @@ final class InMemoryRoutineRuns implements RoutineRunRepository {
     final run = _open(runId);
     checkNextStep(run.outcomes, step);
     if (outcome.entryId case final entryId?) {
-      final entry = (await _history.entries())
-          .where((e) => e.id == entryId)
-          .firstOrNull;
-      if (entry?.exerciseId != run.steps[step].exerciseId) {
-        throw ArgumentError.value(
-          entryId,
-          'outcome.entryId',
-          'not a stored entry of ${run.steps[step].exerciseId}',
-        );
-      }
+      await _checkEntry(run, step, entryId, 'outcome.entryId');
     }
     run.outcomes[step] = outcome;
+  }
+
+  @override
+  Future<void> linkEntry(int runId, int step, int entryId) async {
+    final run = _open(runId);
+    checkNextStep(run.outcomes, step);
+    await _checkEntry(run, step, entryId, 'entryId');
+    run.linked[step] = entryId;
+  }
+
+  Future<void> _checkEntry(
+    _StoredRun run,
+    int step,
+    int entryId,
+    String name,
+  ) async {
+    final entry = (await _history.entries())
+        .where((e) => e.id == entryId)
+        .firstOrNull;
+    if (entry?.exerciseId != run.steps[step].exerciseId) {
+      throw ArgumentError.value(
+        entryId,
+        name,
+        'not a stored entry of ${run.steps[step].exerciseId}',
+      );
+    }
   }
 
   @override
@@ -199,7 +225,10 @@ final class InMemoryRoutineRuns implements RoutineRunRepository {
     for (final run in open) {
       final current = run.outcomes.indexOf(null);
       if (current >= 0) {
-        run.outcomes[current] = StepOutcome(StepResult.partlyDone);
+        run.outcomes[current] = StepOutcome(
+          StepResult.partlyDone,
+          entryId: run.linked[current],
+        );
       }
       _fill(run.outcomes, StepResult.notReached);
       run.endedEarly = true;
@@ -312,7 +341,8 @@ final class _StoredRun {
     required this.routineName,
     required this.startedAtUs,
     required this.steps,
-  }) : outcomes = List.filled(steps.length, null);
+  }) : outcomes = List.filled(steps.length, null),
+       linked = List.filled(steps.length, null);
 
   final int id;
   final int? routineId;
@@ -321,6 +351,10 @@ final class _StoredRun {
   final int startedAtUs;
   final List<RoutineStep> steps;
   final List<StepOutcome?> outcomes;
+
+  /// Each step's entry from [InMemoryRoutineRuns.linkEntry], before its
+  /// outcome.
+  final List<int?> linked;
   int? finishedAtUs;
   var endedEarly = false;
 

@@ -64,13 +64,41 @@ class NearSide(unittest.TestCase):
 
 
 class Wanted(unittest.TestCase):
-    def fixture(self, view, set_):
-        return {"header": {"cameraView": view, "dataset": {"set": set_}}}
+    def fixture(self, view, set_, exercise="split_squat"):
+        return {"header": {"cameraView": view, "exercise": exercise,
+                           "dataset": {"set": set_}}}
 
     def test_tuning_side_view_only(self):
         self.assertTrue(n.wanted(self.fixture("side", "tuning")))
         self.assertFalse(n.wanted(self.fixture("side", "held-out")))
         self.assertFalse(n.wanted(self.fixture("front", "tuning")))
+
+    def test_held_out_run_takes_that_exercise_held_out_side_view_only(self):
+        self.assertTrue(n.wanted(self.fixture("side", "held-out", "squat"),
+                                 "squat"))
+        self.assertFalse(n.wanted(self.fixture("side", "tuning", "squat"),
+                                  "squat"))
+        self.assertFalse(
+            n.wanted(self.fixture("side", "held-out", "split_squat"), "squat"))
+        self.assertFalse(n.wanted(self.fixture("front", "held-out", "squat"),
+                                  "squat"))
+
+
+class Args(unittest.TestCase):
+    def test_no_argument_is_the_tuning_run(self):
+        self.assertIsNone(n.parse_args([]))
+        self.assertEqual(n.out_path(None), n.OUT)
+
+    def test_held_out_squat_writes_its_own_file(self):
+        self.assertEqual(n.parse_args(["--held-out", "squat"]), "squat")
+        self.assertEqual(n.out_path("squat").name,
+                         "near_side_held_out_squat.csv")
+        self.assertNotEqual(n.out_path("squat"), n.OUT)
+
+    def test_other_arguments_are_refused(self):
+        for argv in (["--held-out"], ["--held-out", "lunge"], ["squat"]):
+            with self.assertRaises(SystemExit):
+                n.parse_args(argv)
 
 
 class RepFrames(unittest.TestCase):

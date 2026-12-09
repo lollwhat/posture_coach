@@ -127,3 +127,21 @@ Written with module D7, before the split squat or the wall slide's elbow measure
 - **Split squat figures.** `count` and `evaluate --rule partial_depth` with `assets/exercises/split_squat.json` as on `main`, leg-swap repair included as in the app. Incorrect reps are the positives (section 7, D50(d)).
 - **Wall slide's elbow measure, tuning subjects only (deviation from section 1).** Section 1 holds all 10 subjects out for the wall slide, but the same measurement is E2's first candidate cue (section 6), and persons 4, 7, 8, 9 and 10 are E2's held-out subjects. Running it on them now would show E2 held-out results before E2 chooses its threshold, so module D7 runs it on the Arm VW correct reps of persons 1, 2, 3, 5 and 6 only. The held-out subjects are not read for it.
 - **Wall slide's elbow measure, method.** `uneven_elbow_height` as written in `assets/exercises/wall_slide.json` (0.19 shoulder widths, 200 ms) on app-smoothed frames, inside each labelled correct rep's time window from `Segmentation.csv` (no wall slide rep counting and no rep phases, because the wall slide's rep levels were not made for Arm VW). A rep "fires" if the measurement stays above 0.19 on consecutive measurable frames for at least 200 ms within the window. The highest value held for 200 ms is also reported per rep. Arm VW is a similar movement, not the wall slide, and the report says so.
+
+### 8 Dec 2026: near sides of the held-out squats (proposed by module E1; confirmed by the developer on 9 Dec 2026, before any held-out run)
+
+Written with module E1, before any E1 measurement and before the developer's squat takes were recorded. What was seen first: module D6's accepted deviation (`rehab24-6-domain-gap.md`), whose first run of `near_side.py` read the held-out squats PM_038, PM_113, PM_118 and PM_126 and found the left side near in every frame. Nothing else has been computed on them.
+
+- **Why.** The app measures the near-side knee in a side view, and `evaluate` takes one near side per run (`--near-side`). The tuning squats' near sides are in `near_side.csv` from module D6; the held-out squats' are not, because that file holds tuning subjects only.
+- **Method.** The same as module D6's (section 8, D6 gate amendment, criterion 1): the facing direction from the mocap toes, majority over the frames of the labelled, kept reps, share of agreeing frames reported. `near_side.py --held-out squat` reads only held-out Ex6 side-view fixtures and writes `near_side_held_out_squat.csv`; `near_side.csv` is unchanged.
+- **When.** Once, after E1's rep levels and cue thresholds are committed (section 6, `analysis-tool.md`) and before the held-out `evaluate` run.
+- **Why this method, not module D8's.** Module D6's notes give this method to E1 (one option per module). D8's camera-position near sides (`o1_angles_all.csv`, all subjects) agreed with it on every recording both cover; the E1 evaluation note will list D8's side next to each held-out squat as a check, without using it.
+- **Use.** Each held-out squat recording is evaluated with its own near side. A recording with no near side (a tie, or no frame with a facing) is evaluated with the exercise's setup side (left), and listed with the reason in the E1 evaluation note.
+
+### 8 Dec 2026: how E1's trunk-lean candidate is read per rep (developer's decision, before any E1 data)
+
+Made before any squat landmark, joint or outcome was measured, and before the developer's squat takes were recorded. Section 6 names E1's candidate 2 as "trunk lean at the bottom: torso tilt from vertical". It does not say how a rep's value is taken.
+
+- **Decision.** The rep's value is its largest near-side hip-to-shoulder tilt from vertical (`segmentTilt`, rule evaluation `repMaximum`) over the descending, bottom and ascending phases, the same phases as partial depth. A rep is cued once, at its end (D34).
+- **Why.** The screening tool (`screen_candidates.dart`) reads a rep over those phases, so no tool change is needed; in a squat the largest forward tilt is expected near the bottom. The bottom phase alone would need a tool change, and a frame rule would need a minimum duration fixed without data.
+- **Difference from the wording.** Lean that peaks as the user starts to rise counts, which "at the bottom" taken literally would not. The E1 note reports this as a deviation from section 6's wording.

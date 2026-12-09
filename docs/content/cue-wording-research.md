@@ -109,6 +109,27 @@ The app measures the front knee angle. The current asset text is "Lower a little
 
 Copy check: none of these sentences names a cause, condition or cure, claims a posture change, or uses "you have"; they fit the NF-6 guard's patterns and intent.
 
+### 4.4 Squat: partial depth and trunk lean (sprint module E1, 8 Dec 2026)
+
+Proposed for the squat's two candidate cues (pre-registration section 6). A cue ships only if its rule passes the held-out criteria; otherwise its rule keeps `threshold: null` and the sentences are not spoken.
+
+**Partial depth.** The app measures the near-side knee angle at the rep's lowest point.
+
+| Use | Sentence | Words | Est. length | Notes |
+| --- | --- | --- | --- | --- |
+| **First correction (recommended)** | Wait, that one was shallow. Sit a little lower, if it's comfortable. | 12 | ~5.5 s | Same problem words as the split squat ("shallow"); "sit" matches the setup's "sit the hips back and down"; qualifier kept (rule 6) |
+| **Repeat** | Wait. Sit lower, if it's comfortable. | 6 | ~3.0 s | Rule 7 |
+
+**Trunk lean.** The app measures the tilt of the near-side hip-to-shoulder line from vertical; the rule uses the rep's largest tilt.
+
+| Use | Sentence | Words | Est. length | Notes |
+| --- | --- | --- | --- | --- |
+| **First correction (recommended)** | Wait, your chest tipped forward. Keep your chest up. | 9 | ~4.1 s | Names what the movement did, not the person; no comfort qualifier, since it does not ask for more range (rule 6) |
+| First correction (external variant, to test) | Wait, your chest tipped forward. Show your chest to the wall ahead. | 12 | ~5.3 s | External reference (rule 4); only works if a wall or object is ahead, which the setup does not promise |
+| **Repeat** | Wait. Keep your chest up. | 5 | ~2.5 s | Rule 7 |
+
+Confirmation: "That's it." (section 4.3). If both faults occur on one rep, the higher-priority rule speaks (rule 3); the proposed order is partial depth first, as in the split squat. Copy check: no cause, condition, cure or posture-outcome wording (NF-6).
+
 ## 5. Limitations
 
 - **No direct evidence on the attention word.** The case for "Wait" rests on indirect findings (hazard words, self-directed feedback, voice design guides). Whether it makes users pause, startles them, or annoys them over a session is untested. Check it in the iPhone evaluation (`docs/evaluation/`) by asking after the session and by watching whether the user stops at the start position.

@@ -411,7 +411,7 @@ Paste this, with the module ID:
 
 **Done when.** `flutter analyze` and `flutter test` pass and the device check is done.
 
-**As built (R4, 8 Dec).**
+**As built (R4, 8–9 Dec, PR #74).**
 - Developer's decisions, 8 Dec:
   - A preset card or a My routines row opens the routine in the builder; only the routine card on Home starts a run directly.
   - With no unsaved change, the builder's main button is Start, which goes to R3's first change-over. Once anything changes it is Save routine, which saves and returns to Home. A new routine shows only Save. Nothing unsaved ever runs.
@@ -429,6 +429,13 @@ Paste this, with the module ID:
 - The copy guard now also scans `assets/routines/` (preset names).
 - Layout: with two saved routines, Home fits above the tab bar at 390 × 844 with the iPhone's safe areas, measured with Manrope loaded in the test (about 10 pt to spare). The test font draws every glyph a full em wide, so the fit cannot be checked in it.
 - For later modules: the old Home's `BodyPartCard` and `ExerciseCard` (`lib/app/widgets/cards.dart`) are no longer used by any screen (U3 can remove them). The Exercises tab row reads its "Last time" line with the "·", where the old Home card read it as a comma (U2's row; R5 or U3). R7 can reuse `RoutineDraft.move` and the builder's `ReorderableListView`.
+- Developer's approvals, 9 Dec: the copy guard scanning `assets/routines/`; the two invalidation lines in `run_controller.dart` (R3's file); the three presets and their doses as drafted (still `provisional`). The session's own calls listed above were not separately approved; the developer's iPhone check of all of them passed.
+- Review fixes (fyp-reviewer, 8 Dec): a stored routine whose step names an exercise no longer in the library sends `/routines/:id` (and a preset's route) to Home instead of crashing (test in `builder_test.dart`); the name field counts runes, as `Routine` does, so any name it takes can be saved; Home waits only for the first load, and a refresh keeps the old list on screen.
+- Known, not fixed: two copies of one preset can share a name ("Upper body (copy)" twice; `Routine` allows duplicates); Home's weekday, date line and week strip do not roll over past midnight while the app stays open (they are read at build time); `lastTimeText`'s `spoken` parameter is unused, so the Exercises row reads "·" aloud (see the line above; R5 or a U-module).
+- iPhone check (developer, 9 Dec, release build): all 22 checks passed (Home fit and large text, builder for a new, a saved and a preset routine, runs from the routine card, Home updating after a finished, an ended-early and a single run, delete-all). **Install with `flutter run --release`, not `flutter install`:** `flutter install` uninstalls the app first and wipes its data (it did on 9 Dec), which loses the existing data R5's and C1's checks need.
+- For tests in later modules: R4 moved every navigation to an exercise through the Exercises tab (`openExerciseFromLibrary` in `test/support/test_content.dart`). The Exercises list builds rows lazily, so at large text a row below the fold does not exist until scrolled to; the helper uses `scrollUntilVisible` on `exercises_list` (U3's text-size tests failed without it once merged). Use the same for any lazily built list. Stored routines and runs for tests: `test/support/routine_data.dart` (`testStep`, `storeRoutine`, `storeRoutineRun`).
+- For E1–E4: Upper body and Lower body get their new exercises in `assets/routines/presets.json` (update its `source`). `test/features/home/presets_asset_test.dart` pins each preset's steps and doses, so it fails on purpose until updated with the new drafted doses; Home's fit test assumes three presets in the sideways row.
+- For R7: both places that start a run build the request with `routineRunRequest` (`lib/features/routines/routine_start.dart`) and push `Routes.run`: Home's routine card (`home_screen.dart`) and the builder's Start (`builder_screen.dart`). A "Ready" screen goes between these and `Routes.run`.
 
 ---
 

@@ -9,6 +9,7 @@ void main() {
     final scripts = await loadRecordingScripts(rootBundle);
     expect(scripts.map((s) => s.id), [
       'split_squat_side_v2',
+      'squat_side_v1',
       'wall_slide_front_v1',
     ]);
     for (final s in scripts) {

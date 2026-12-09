@@ -824,10 +824,12 @@ One module per exercise, one PR each, in this order. Each follows the same steps
   - the app counts 30 reps inside excluded half-profile reps, against 56 labelled reps compared (not compared, as pre-registered; report the number).
   - When a deviation drops dataset positives, also run the pooled `tune` and report both: for the squat's partial depth it chose the same 89.23° (J 0.20 against 1.00).
 - **The developer's ordinary reps vary between takes.** The squat's largest trunk tilt ran 45.8–54.9° in take 1 and 32.6–41.6° in take 5, more than the gap to the trunk-lean reps. Expect a pooled threshold to flag many ordinary reps for a trunk-angle cue.
-- **E1 is not finished.** Steps 5 to 11 remain:
-  - step 5: `near_side.py --held-out squat`, then `evaluate.dart count` and `evaluate` per rule on takes 2, 4, 6 and subjects 4, 7, 8, 9, 10;
-  - the developer's iPhone check that the near hip, knee and ankle stay tracked at the bottom with arms forward.
-  On tuning data both squat cues are above the 10% criterion (partial depth fires on 25% of dataset correct reps; trunk lean on 22% of ordinary reps), so the squat may ship with cues disabled; the exercise itself ships on its count.
+- **E1 is not finished.** Step 5 ran on 9 Dec (`docs/evaluation/o3-squat.md`, Held-out result; the held-out takes, tests and the change to `squat.json` are in PR #81): the squat counts 6 of 7 held-out recordings within ±1 and ships on its count; both cues fired on over 30% of held-out correct reps and fail, so they are to be disabled (`threshold: null`). On the developer's own held-out takes both cues worked: the failure is between people. Lessons for E2 to E4:
+  - a threshold from the developer's ordinary reps transfers badly when the measure is a body position people hold differently (squat depth, trunk tilt); check the dataset's correct reps on tuning data before relying on it, and expect a cue to fail when they already exceed the 10% criterion there;
+  - REHAB24-6 labels reps only correct or incorrect, without the mistake, and its incorrect squats were mostly deeper, not shallow: a cue's "caught" figure on the dataset is a lower bound and may say little; read `o3-squat.md` (What the dataset's "incorrect" squats are) before tuning a depth or tilt cue;
+  - REHAB24-6 has no Ex6 squat for subject 10, so the squat had 4 held-out dataset recordings, not 5: check each exercise's held-out recordings in `raw/Segmentation.csv` before the run;
+  - held-out take 6 counted two extra reps on the walk to the phone, as the split squat's take 6 did: "stand still until Stop" is not enough; stop from where you stand if you can, or expect the miscount.
+  Still to do: PR #81, steps 6 to 11, and the developer's iPhone check: 10 ordinary reps count 10, and the near hip, knee and ankle stay tracked at the bottom with arms forward.
 
 **Needs.** R0 (pre-registration), D5 and D6 (go or stop), and the exercise before it in the table; E4 also needs R6. E modules do not need the routines lane: an exercise is in the library as soon as it is in the catalogue and home content. Presets pick it up where R4 marks it.
 

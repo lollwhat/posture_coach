@@ -46,7 +46,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 3    | R3  | Routine runner, change-over, pause, routine summary                    | R1, R2, U1         | P0  | routines  | ✅ #68                            |
 | 3    | D6  | Domain-gap check (gate for E1–E4 on dataset data)                      | D3, D5             | P0  | data      | ✅ #70 go                        |
 | 3    | D8  | O1 angle accuracy against motion capture                               | D3                 | P0  | data      | ✅ #69                           |
-| 4    | R4  | Home, routine builder and presets                                      | R2, R3, U2         | P0  | routines  | ⬜                               |
+| 4    | R4  | Home, routine builder and presets                                      | R2, R3, U2         | P0  | routines  | ✅ #74                           |
 | 4    | D7  | Existing cues and rep levels tested on REHAB24-6                       | D5, D6             | P0  | data      | ✅ #73                           |
 | 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | 🟡 recording script (#71) |
 | 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ✅ #72                           |
@@ -447,6 +447,13 @@ Paste this, with the module ID:
 
 **From U3 (8 Dec, PR #72).** `delete_all_data.dart` now passes `primaryConfirm: true` to `showAppDialog`, so Delete is the black main button; a test in `u3_screens_test.dart` checks it at that call site. Keep it if History's delete-all moves. About opens from Home, not History.
 
+**From R4 (9 Dec, PR #74).**
+- `history_providers.dart` now has `savedRoutinesProvider` and `storedRunsProvider` (R4 added them in R5's folder); the Routines view can read runs from `storedRunsProvider`. The runner invalidates it when a run starts and ends, the builder invalidates `savedRoutinesProvider`, and `delete_all_data.dart` invalidates both: keep that if delete-all moves.
+- Home counts only **finished** runs (any kind, single exercises included) for "n sessions this week" and the week strip (`WeekActivity` in `coach_core`); keep History's wording consistent with that.
+- The Exercises row's "Last time" line reads "·" aloud (`lastTimeText`'s `spoken` parameter is unused); fix it here if the Exercises view reuses it.
+- Tests: Home has no History button any more; reach History with the `tab-History` tab. Stored routines and runs for tests: `test/support/routine_data.dart` (`testStep`, `storeRoutine`, `storeRoutineRun`). A lazily built list needs `scrollUntilVisible` before a tap at large text (see `openExerciseFromLibrary`).
+- iPhone check: install with `flutter run --release`, not `flutter install`, which uninstalls first and wipes the data this check needs.
+
 **Mockup.** `History.html`.
 
 **From U1 (8 Dec, PR #63).** Rep rows and rep bars sit on white, or a white inset on a grey panel, as the History mockup draws them (the amber dashed line is below 3:1 on the grey row). `muted` text only on the white page; on grey rows use the secondary colour. Old cards keep a thin edge until restyled here.
@@ -469,6 +476,8 @@ Paste this, with the module ID:
 
 **From U3 (8 Dec, PR #72).** U3 rebuilt `_SetupStep` and `_CameraDeniedStep` in `coaching_screen.dart` on `NotePage`/`NoteRow` (`lib/app/widgets/note_page.dart`); a setup step for the second side should use the same. `NotePage` keeps its action pinned at large text; only the disclaimer sets `actionScrollsAtLargeText`. Existing tests tap "I'm set up" without scrolling and rely on that.
 
+**From R4 (9 Dec, PR #74).** R4 added three lines to `run_controller.dart` (R3's file, approved by the developer): `_container.invalidate(storedRunsProvider)` after `startRun`, `finishRun` and `endEarly`, through a `ProviderContainer` captured in `build`, so Home refreshes after a run. Keep them; `home_screen_test.dart`'s runner-refresh test fails without them.
+
 **Why.** D53: per-side exercises are coached on both sides on camera. The split squat's right leg stays self-paced (D29) until M13 passes; this module is for new per-side exercises (standing hip abduction, E4) and any later one.
 
 **Do.**
@@ -485,6 +494,8 @@ Paste this, with the module ID:
 ## R7 Reorder before start
 
 **Priority.** P1 (cut 5th). **Needs.** R4. **Lane.** routines.
+
+**From R4 (9 Dec, PR #74).** Two places start a run, both by building a request with `routineRunRequest` (`lib/features/routines/routine_start.dart`) and pushing `Routes.run`: Home's routine card (`_RoutineCard` in `home_screen.dart`) and the builder's Start (`builder_screen.dart`; shown only when nothing is unsaved). The Ready screen goes between those and `Routes.run`. Reuse `RoutineDraft.move` and the builder's `ReorderableListView` with `onReorderItem` (`onReorder` is deprecated). A preset run passes its `presetId`; "Save this order" must stay off for a preset (a changed preset is saved as a "(copy)" in the builder).
 
 **Do.** Starting a routine from Home opens a short "Ready" screen: the list with drag handles and Start. A changed order is used for this run; a "Save this order" switch, off by default, writes it back to the routine (presets are never changed). If cut, Start goes straight to the first change-over and order is changed in the builder only.
 
@@ -739,6 +750,13 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 | E3 | Push-up (`push_up`) | Ex3 if filmed from the front, and the developer's takes | Shoulders and upper back | Front | Shoulder drop: shoulder midpoint height relative to the wrists, in shoulder widths (D53) | Leaning to one side (left–right shoulder-height difference); partial depth (the rep's lowest shoulder drop). The elbow angle is foreshortened from the front, so it is not used | No | P2 |
 | E4 | Standing hip abduction (`hip_abduction`) | Ex4 and the developer's takes | Hips and legs | Front | Tilt of the moving leg (hip–ankle segment) from vertical | Trunk leaning sideways (shoulder-midpoint to hip-midpoint tilt); bent knee on the moving leg (knee angle) | Yes, both sides on camera (R6) | P2 |
 
+**From R4 (9 Dec, PR #74).**
+- Presets live in `assets/routines/presets.json` (status `provisional`, a `source` per preset). Today Upper body is wall slide 2 × 10 · 30 s, Lower body split squat 1 × 10 · 30 s, and Full routine wall slide then split squat, 1 × 10 each. Add the new exercise to its preset as R4's Do step 3 lists, keep Full routine front-view first, and update the `source`.
+- `test/features/home/presets_asset_test.dart` pins each preset's exercises and doses, so it fails until updated with the new draft: that is a planned change, not a test edited to pass. A preset whose exercise is not in the home catalogue, or whose dose kind does not match, is left out silently (`PresetCatalogue.available`); the test checks all three are offered.
+- The copy guard now scans `assets/routines/` too.
+- Tests reach an exercise through the Exercises tab (`openExerciseFromLibrary` in `test/support/test_content.dart`), which scrolls the lazily built list; a new exercise lower in the list needs nothing more.
+- Home's fit test (`home_screen_test.dart`, Manrope, 390 × 844) has three presets in the sideways row; a longer preset size line ("4 exercises · 7 sets") should still fit, but re-run it.
+
 **Needs.** R0 (pre-registration), D5 and D6 (go or stop), and the exercise before it in the table; E4 also needs R6. E modules do not need the routines lane: an exercise is in the library as soon as it is in the catalogue and home content. Presets pick it up where R4 marks it.
 
 **Read first.** `assets/exercises/wall_slide.json` and `split_squat.json`, `docs/evaluation/o3-split-squat.md` (how levels were set from takes), `docs/recording-mode.md`, `docs/content/cue-wording-research.md`, `docs/content/exercise-evidence.md`, `docs/content/dosage-research.md`, `packages/coach_core/tool/make_demo.dart`, `assets/programme/`.
@@ -784,6 +802,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 **From D7 (8 Dec, PR #73).** For the report: D7's split squat figures on REHAB24-6 are weak evidence about the cue itself (`docs/evaluation/o3-rehab24-6.md`: the dataset's incorrect lunges are not shallow ones, and four recordings measure the back knee), and its 23% false cues on correct reps come mostly from one subject. No threshold or rep level was changed; any change is the developer's decision after the evaluation is written (D7 "Do not"). The PM_037 video check is done (9 Dec): the app merged two real reps and missed a third there; no figure changed.
 
 **From U3 (8 Dec, PR #72).** The disclaimer and the camera-privacy note show only on first use, so an install over existing data never shows them; U3's iPhone check did not reach them. To see them on the iPhone: Delete all my data (wipes history and routines) or a fresh install (`flutter install` uninstalls first and wipes data). Plan that check last, after anything that needs the stored data.
+
+**From R4 (9 Dec, PR #74).** Open for the developer at close-out: the presets are still `provisional` (approved as drafted, 9 Dec); R4's own calls (discard dialog, Delete in the builder's top bar, no "See all", solid Add exercise outline, group header wording) passed the iPhone check but were not approved one by one. Known and not fixed: two copies of one preset can share a name; Home's date and week strip do not roll over past midnight while the app stays open; the Exercises row reads "·" aloud (unless R5 fixes it). The smoke check's "installed over the previous one with data kept" means `flutter run --release`: `flutter install` uninstalls first and wipes the data.
 
 **Do.**
 1. **Docs:**

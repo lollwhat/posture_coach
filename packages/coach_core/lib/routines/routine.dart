@@ -107,8 +107,15 @@ final class Routine {
 List<int> viewChanges(
   Routine routine,
   CameraView Function(String exerciseId) viewOf,
+) => stepViewChanges(routine.steps, viewOf);
+
+/// [viewChanges] for a list of steps, such as a routine still being built
+/// (`RoutineDraft`), which may have none.
+List<int> stepViewChanges(
+  List<RoutineStep> steps,
+  CameraView Function(String exerciseId) viewOf,
 ) {
-  final views = [for (final s in routine.steps) viewOf(s.exerciseId)];
+  final views = [for (final s in steps) viewOf(s.exerciseId)];
   return [
     for (var i = 1; i < views.length; i++)
       if (views[i] != views[i - 1]) i,

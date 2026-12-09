@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
-import 'package:posture_coach/app/widgets/cards.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
@@ -157,96 +156,17 @@ void main() {
       onboarding: const OnboardingRecord(),
     );
     await tapText(tester, disclaimerAccept);
-    await openExerciseFromHome(
-      tester,
-      bodyPartLabel: _shoulders,
-      exerciseId: 'wall_slide',
-    );
+    await openExerciseFromLibrary(tester, exerciseId: 'wall_slide');
     expect(locationOf(container), Routes.exercise('wall_slide'));
     await tapKey(tester, 'start_exercise');
     expect(locationOf(container), Routes.coach('wall_slide'));
     expect(find.byType(CoachingScreen), findsOneWidget);
   });
 
-  group('home (D43(b))', () {
+  // R4 rebuilt Home (routines); the exercise rows and their Last time
+  // line (HO-1) are on the Exercises tab.
+  group('Exercises tab rows (HO-1)', () {
     Finder exerciseCard(String id) => find.byKey(ValueKey('exercise_$id'));
-
-    testWidgets('one card per body part, in the data order, all collapsed', (
-      tester,
-    ) async {
-      await pumpApp(tester);
-      final labels = [for (final p in shipped.home.bodyParts) p.label];
-      expect(labels, [_shoulders, _hips]);
-      final top = [for (final l in labels) tester.getTopLeft(find.text(l)).dy];
-      expect(top.first, lessThan(top.last));
-      expect(find.text('1 exercise'), findsNWidgets(2));
-      expect(exerciseCard('wall_slide'), findsNothing);
-      expect(exerciseCard('split_squat'), findsNothing);
-    });
-
-    testWidgets('tapping a card expands it to its exercises with name, '
-        'dosage and camera view; tapping again collapses it', (tester) async {
-      await pumpApp(tester);
-      await tapText(tester, _shoulders);
-      expect(exerciseCard('wall_slide'), findsOneWidget);
-      expect(exerciseCard('split_squat'), findsNothing);
-      for (final text in ['Wall slide', '1 set of 10 reps', 'Front view']) {
-        expect(
-          find.descendant(
-            of: exerciseCard('wall_slide'),
-            matching: find.text(text),
-          ),
-          findsOneWidget,
-          reason: text,
-        );
-      }
-
-      await tapText(tester, _hips);
-      for (final text in [
-        'Split squat',
-        '1 set of 10 reps on each side',
-        'Side view',
-      ]) {
-        expect(
-          find.descendant(
-            of: exerciseCard('split_squat'),
-            matching: find.text(text),
-          ),
-          findsOneWidget,
-          reason: text,
-        );
-      }
-
-      await tapText(tester, _shoulders);
-      expect(exerciseCard('wall_slide'), findsNothing);
-      expect(exerciseCard('split_squat'), findsOneWidget);
-    });
-
-    testWidgets('an expanded card stays expanded after scrolling out of '
-        'view and back (large text, small phone)', (tester) async {
-      useScreen(tester, smallPhone, textScale: 3);
-      await pumpApp(tester);
-      await scrollAndTap(tester, find.text(_shoulders));
-      await scrollAndTap(tester, find.text(_hips));
-      final list = find.byType(Scrollable).first;
-      await tester.scrollUntilVisible(
-        exerciseCard('split_squat'),
-        300,
-        scrollable: list,
-        maxScrolls: 300,
-      );
-      await tester.pumpAndSettle();
-      // The shoulders card is out of the lazy list's build range now.
-      expect(find.text(_shoulders), findsNothing);
-      await tester.scrollUntilVisible(
-        exerciseCard('wall_slide'),
-        -300,
-        scrollable: list,
-        maxScrolls: 300,
-      );
-      await tester.pumpAndSettle();
-      expect(exerciseCard('wall_slide'), findsOneWidget);
-    });
 
     group('Last time line (HO-1)', () {
       Finder lastTimeIn(String id) => find.descendant(
@@ -259,8 +179,7 @@ void main() {
 
       testWidgets('an exercise never done says so', (tester) async {
         await pumpApp(tester);
-        await tapText(tester, _shoulders);
-        await tapText(tester, _hips);
+        await tapKey(tester, 'tab-Exercises');
         expect(lastTimeOf(tester, 'wall_slide'), 'Not done yet');
         expect(lastTimeOf(tester, 'split_squat'), 'Not done yet');
       });
@@ -283,8 +202,7 @@ void main() {
         );
         await storeRun(store, 'split_squat', at: DateTime(2026, 11, 25, 9));
         await pumpApp(tester, store: store);
-        await tapText(tester, _shoulders);
-        await tapText(tester, _hips);
+        await tapKey(tester, 'tab-Exercises');
         expect(
           lastTimeOf(tester, 'wall_slide'),
           'Last time: 22 Nov \u00b7 2 of 3 reps without a form cue',
@@ -295,19 +213,17 @@ void main() {
         );
       });
 
-      testWidgets('is the last part of the card\'s label, spoken without '
-          'the dot', (tester) async {
+      testWidgets('is the last part of the row\'s label', (tester) async {
         final handle = tester.ensureSemantics();
         final store = InMemoryUserDataStore();
         await storeRun(store, 'wall_slide', at: DateTime(2026, 11, 20, 9));
         await pumpApp(tester, store: store);
-        await tapText(tester, _shoulders);
+        await tapKey(tester, 'tab-Exercises');
+        final label = tester.getSemantics(exerciseCard('wall_slide')).label;
+        expect(label, startsWith('Wall slide'));
         expect(
-          find.bySemanticsLabel(
-            'Wall slide. 1 set of 10 reps. Front view. '
-            'Last time: 20 Nov, 2 of 2 reps without a form cue.',
-          ),
-          findsOneWidget,
+          label,
+          endsWith('Last time: 20 Nov \u00b7 2 of 2 reps without a form cue'),
         );
         handle.dispose();
       });
@@ -317,7 +233,7 @@ void main() {
         final store = InMemoryUserDataStore();
         await storeRun(store, 'wall_slide', at: DateTime(2026, 11, 20, 9));
         final container = await pumpApp(tester, store: store);
-        await tapText(tester, _shoulders);
+        await tapKey(tester, 'tab-Exercises');
         expect(
           lastTimeOf(tester, 'wall_slide'),
           'Last time: 20 Nov \u00b7 2 of 2 reps without a form cue',
@@ -346,7 +262,7 @@ void main() {
       testWidgets('no line when the database could not be opened, so the '
           'empty history is not read as "Not done yet"', (tester) async {
         await pumpApp(tester, stored: const StoredAtStart(notSaved: true));
-        await tapText(tester, _shoulders);
+        await tapKey(tester, 'tab-Exercises');
         expect(exerciseCard('wall_slide'), findsOneWidget);
         expect(lastTimeIn('wall_slide'), findsNothing);
       });
@@ -361,30 +277,19 @@ void main() {
             ),
           ],
         );
-        await tapText(tester, _shoulders);
+        await tapKey(tester, 'tab-Exercises');
         expect(exerciseCard('wall_slide'), findsOneWidget);
         expect(lastTimeIn('wall_slide'), findsNothing);
       });
     });
 
-    testWidgets('the dosage shows the catalogue\'s sets (D52: no stored set '
-        'level)', (tester) async {
-      await pumpApp(tester);
-      await tapText(tester, _shoulders);
-      expect(find.text('1 set of 10 reps'), findsOneWidget);
-    });
-
-    testWidgets('the app bar opens History and About; there is no "Not sure '
-        'where to start?" (D43(c))', (tester) async {
+    testWidgets('Home opens About; History is its tab, with no History '
+        'button on Home (U2, R4); no "Not sure where to start?" (D43(c))', (
+      tester,
+    ) async {
       final container = await pumpApp(tester);
-      expect(find.byTooltip('History'), findsOneWidget);
-      expect(find.byTooltip('About'), findsOneWidget);
+      expect(find.byTooltip('History'), findsNothing);
       expect(find.textContaining('Not sure'), findsNothing);
-      await tester.tap(find.byTooltip('History'));
-      await tester.pumpAndSettle();
-      expect(locationOf(container), Routes.history);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('About'));
       await tester.pumpAndSettle();
       expect(locationOf(container), Routes.about);
@@ -411,11 +316,7 @@ void main() {
           'behind "Setup and how it\'s coached"', (tester) async {
         useScreen(tester, tallScreen);
         await pumpApp(tester);
-        await openExerciseFromHome(
-          tester,
-          bodyPartLabel: bodyPart,
-          exerciseId: id,
-        );
+        await openExerciseFromLibrary(tester, exerciseId: id);
         final exercise = shipped.exercises.exercises[id]!;
         final learn = exercise.learn!;
         final view = exercise.cameraView == CameraView.front
@@ -461,11 +362,7 @@ void main() {
     ) async {
       useScreen(tester, tallScreen);
       await pumpApp(tester);
-      await openExerciseFromHome(
-        tester,
-        bodyPartLabel: _hips,
-        exerciseId: 'split_squat',
-      );
+      await openExerciseFromLibrary(tester, exerciseId: 'split_squat');
       expect(
         find.textContaining(RegExp(r'\bright\b', caseSensitive: false)),
         findsNothing,
@@ -479,14 +376,14 @@ void main() {
     ) async {
       await pumpApp(tester, assets: placeholderHomeContent());
       expect(find.text('Content not ready'), findsOneWidget);
-      expect(find.byType(BodyPartCard), findsNothing);
+      expect(find.byKey(const ValueKey('routine_card')), findsNothing);
     });
 
     testWidgets('release build: the shipped content runs with no banner', (
       tester,
     ) async {
       await pumpApp(tester);
-      expect(find.text(_shoulders), findsOneWidget);
+      expect(find.byKey(const ValueKey('routine_card')), findsOneWidget);
       expect(find.textContaining('PLACEHOLDER'), findsNothing);
     });
 
@@ -498,7 +395,7 @@ void main() {
         assets: placeholderHomeContent(),
         allowPlaceholder: true,
       );
-      expect(find.text(_shoulders), findsOneWidget);
+      expect(find.byKey(const ValueKey('routine_card')), findsOneWidget);
       expect(find.textContaining('PLACEHOLDER CONTENT'), findsOneWidget);
     });
 

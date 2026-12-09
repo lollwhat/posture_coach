@@ -96,13 +96,7 @@ class CoachingRunDriver {
         speakerFactoryProvider.overrideWithValue(() => speaker),
       ],
     );
-    await openExerciseFromHome(
-      tester,
-      bodyPartLabel: exerciseId == 'wall_slide'
-          ? 'Shoulders and upper back'
-          : 'Hips and legs',
-      exerciseId: exerciseId,
-    );
+    await openExerciseFromLibrary(tester, exerciseId: exerciseId);
     expect(find.byType(ExerciseScreen), findsOneWidget);
     if (sets != 1) await setSets(tester, sets);
     return container;

@@ -1,5 +1,5 @@
-/// Accessibility of the disclaimer, home, the exercise screen, the content
-/// stop screens, History and About (NF-8; there is no separate
+/// Accessibility of the disclaimer, Home, the routine builder, the exercise
+/// screen, the content stop screens, History and About (NF-8; there is no separate
 /// accessibility requirement): screen-reader labels and order, large text,
 /// contrast and tap targets.
 ///
@@ -7,7 +7,6 @@
 library;
 
 import 'dart:async';
-import 'dart:ui' show Tristate;
 
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
@@ -23,13 +22,13 @@ import 'package:posture_coach/features/home/home_screen.dart';
 import 'package:posture_coach/features/onboarding/disclaimer_copy.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 
+import 'package:posture_coach/features/history/history_providers.dart';
+
 import '../support/accessibility.dart';
+import '../support/routine_data.dart';
 import '../support/test_content.dart';
 
 Finder _key(String key) => find.byKey(ValueKey(key));
-
-const _shoulders = 'Shoulders and upper back';
-const _hips = 'Hips and legs';
 
 AssetReader _brokenContent() => testAssetReader({homePath: '{"bodyParts": 3'});
 
@@ -39,11 +38,35 @@ Future<void> _openExercise(
   UserDataStore? store,
 }) async {
   await pumpApp(tester, store: store);
-  await scrollAndTap(
-    tester,
-    find.text(id == 'wall_slide' ? _shoulders : _hips),
-  );
+  await scrollAndTap(tester, _key('tab-Exercises'));
   await scrollAndTap(tester, _key('exercise_$id'));
+}
+
+/// Thursday 10 Dec 2026, as in the Home mockup.
+final _clock = clockProvider.overrideWithValue(() => DateTime(2026, 12, 10, 9));
+
+/// A store with two routines (one with a view change) and a run this week.
+Future<InMemoryUserDataStore> _withRoutines() async {
+  final store = InMemoryUserDataStore();
+  final morning = await storeRoutine(
+    store,
+    'Physio plan, morning',
+    ['wall_slide', 'split_squat', 'wall_slide'],
+    at: DateTime(2026, 12, 1),
+    sets: 2,
+  );
+  await storeRoutine(store, 'Evening legs', [
+    'split_squat',
+  ], at: DateTime(2026, 12, 2));
+  await storeRoutineRun(store, morning, at: DateTime(2026, 12, 8, 7));
+  return store;
+}
+
+Future<void> _openBuilder(WidgetTester tester, String location) async {
+  final store = await _withRoutines();
+  final container = await pumpApp(tester, store: store, overrides: [_clock]);
+  routerOf(container).go(location);
+  await tester.pumpAndSettle();
 }
 
 /// A screen in scope: how to get there, and the controls a user needs on it.
@@ -61,33 +84,28 @@ final _screens = <String, _Screen>{
   ),
   'home': (
     open: (tester) async {
-      await pumpApp(tester);
+      await pumpApp(tester, overrides: [_clock]);
     },
+    // In page order: the check scrolls down to each in turn.
     controls: [
-      find.text(_shoulders),
-      find.text(_hips),
-      find.byTooltip('History'),
       find.byTooltip('About'),
+      _key('routine_card_start'),
+      _key('preset_upper_body'),
+      _key('new_routine'),
     ],
   ),
-  'home: both cards expanded, developer tools': (
+  'home: two routines, a run this week, developer tools': (
     open: (tester) async {
-      await pumpApp(tester, devTools: true);
-      await scrollAndTap(tester, find.text(_shoulders));
-      await scrollAndTap(tester, find.text(_hips));
+      final store = await _withRoutines();
+      await pumpApp(tester, store: store, devTools: true, overrides: [_clock]);
     },
-    controls: [_key('exercise_wall_slide'), _key('exercise_split_squat')],
-  ),
-  'home: cards expanded, Last time lines (HO-1)': (
-    open: (tester) async {
-      final store = InMemoryUserDataStore();
-      await storeRun(store, 'wall_slide', at: DateTime(2026, 12, 1, 9));
-      await storeRun(store, 'split_squat', at: DateTime(2026, 12, 2, 9));
-      await pumpApp(tester, store: store);
-      await scrollAndTap(tester, find.text(_shoulders));
-      await scrollAndTap(tester, find.text(_hips));
-    },
-    controls: [_key('exercise_wall_slide'), _key('exercise_split_squat')],
+    controls: [
+      _key('routine_card_start'),
+      _key('new_routine'),
+      // Most recently saved first.
+      _key('routine_2'),
+      _key('routine_1'),
+    ],
   ),
   'home: placeholder banner': (
     open: (tester) async {
@@ -95,9 +113,35 @@ final _screens = <String, _Screen>{
         tester,
         assets: placeholderHomeContent(),
         allowPlaceholder: true,
+        overrides: [_clock],
       );
     },
-    controls: [find.text(_shoulders)],
+    controls: [_key('routine_card_start')],
+  ),
+  'builder: new routine': (
+    open: (tester) => _openBuilder(tester, Routes.newRoutine),
+    controls: [
+      _key('builder_cancel'),
+      _key('routine_name'),
+      _key('add_exercise'),
+      _key('builder_primary'),
+    ],
+  ),
+  'builder: saved routine with a view change': (
+    open: (tester) => _openBuilder(tester, Routes.routine(1)),
+    controls: [
+      _key('builder_cancel'),
+      _key('builder_delete'),
+      _key('step_0'),
+      _key('step_1'),
+      _key('step_2'),
+      _key('add_exercise'),
+      _key('builder_primary'),
+    ],
+  ),
+  'builder: preset': (
+    open: (tester) => _openBuilder(tester, Routes.preset('full_routine')),
+    controls: [_key('step_0'), _key('step_1'), _key('builder_primary')],
   ),
   'exercise: wall slide': (
     open: (tester) => _openExercise(tester, 'wall_slide'),
@@ -276,7 +320,9 @@ void main() {
 
     final headings = <String, List<String>>{
       'disclaimer': [disclaimerTitle],
-      'home': ['Choose an exercise'],
+      'home': ['Thursday', 'Presets', 'My routines'],
+      'builder: new routine': ['New routine'],
+      'builder: saved routine with a view change': ['Edit routine'],
       'exercise: wall slide': ['Wall slide'],
       'exercise: setup and how it\'s coached': [
         "Setup and how it's coached",
@@ -366,42 +412,48 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('home is read in card order; a card is one button that says '
-        'whether it is expanded, and its exercises follow it', (tester) async {
+    testWidgets('home is read top to bottom: the day, the week, the routine '
+        'card and Start, the presets, then My routines with New and each '
+        'routine', (tester) async {
       final handle = tester.ensureSemantics();
       useScreen(tester, tallScreen);
-      await pumpApp(tester);
-
-      final header = find.ancestor(
-        of: find.text(_shoulders),
-        matching: find.byKey(const ValueKey('body-part-header')),
-      );
-      final collapsed = semanticsOf(tester, header);
-      expect(collapsed.flagsCollection.isButton, isTrue);
-      expect(collapsed.flagsCollection.isExpanded, Tristate.isFalse);
-
-      await scrollAndTap(tester, find.text(_shoulders));
-      await scrollAndTap(tester, find.text(_hips));
-      expect(
-        semanticsOf(tester, header).flagsCollection.isExpanded,
-        Tristate.isTrue,
-      );
+      final store = await _withRoutines();
+      await pumpApp(tester, store: store, overrides: [_clock]);
       final order = readingOrder(tester);
       int at(Pattern p) => order.indexWhere((l) => l.contains(p));
-      expect(at('Choose an exercise'), lessThan(at(_shoulders)));
-      expect(at(_shoulders), lessThan(at('Wall slide.')));
-      expect(at('Wall slide.'), lessThan(at(_hips)));
-      expect(at(_hips), lessThan(at('Split squat.')));
-      // The "Last time" line is the last part of the card's label (HO-1).
+      expect(order, contains('Tuesday, session done'));
+      expect(order, contains('Thursday, today'));
+      expect(at('Thursday'), lessThan(at('1 session this week')));
+      expect(at('1 session this week'), lessThan(at('Monday')));
+      expect(at('Sunday'), lessThan(at('Last done Tue 8 Dec')));
+      expect(at('Last done Tue 8 Dec'), lessThan(order.indexOf('Start')));
+      expect(order.indexOf('Start'), lessThan(at('Presets')));
+      expect(at('Presets'), lessThan(at('Upper body')));
+      expect(at('Full routine'), lessThan(at('My routines')));
+      expect(at('My routines'), lessThan(at('New routine')));
+      expect(at('New routine'), lessThan(at('Evening legs')));
+      // The routine card names it too; the row is the last.
       expect(
-        order,
-        contains('Wall slide. 1 set of 10 reps. Front view. Not done yet.'),
+        at('Evening legs'),
+        lessThan(order.lastIndexWhere((l) => l.startsWith('Physio plan'))),
       );
       expect(
         order,
+        contains('Physio plan, morning\nWall slide, split squat and 1 more'),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a builder step is one button read as its name and dose in '
+        'words', (tester) async {
+      final handle = tester.ensureSemantics();
+      useScreen(tester, tallScreen);
+      await _openBuilder(tester, Routes.routine(1));
+      expect(
+        readingOrder(tester),
         contains(
-          'Split squat. 1 set of 10 reps on each side. Side view. '
-          'Not done yet.',
+          'Split squat, 2 sets of 10 reps on each side, 30 seconds rest '
+          'between sets',
         ),
       );
       handle.dispose();

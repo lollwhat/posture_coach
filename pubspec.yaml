@@ -76,6 +76,7 @@ flutter:
     - assets/exercises/
     - assets/programme/
     - assets/recording_scripts/
+    - assets/routines/
 
   # Bundled font (D56, amending D54): SIL Open Font License 1.1, the
   # licence text is next to it. Bundled, never fetched: no network use

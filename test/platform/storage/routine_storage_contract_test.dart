@@ -542,6 +542,110 @@ void _contract(_Factory create) {
         );
       },
     );
+
+    test('a step linked to its entry before its outcome keeps that entry '
+        'when the run is closed unfinished (D51)', () async {
+      final run = await store.routineRuns.startRun(_routine(), _t0);
+      await store.routineRuns.recordStep(
+        run,
+        0,
+        StepOutcome(StepResult.skipped),
+      );
+      // Its first set stored, the entry not finished: the app closes.
+      final entryId = await store.exerciseHistory.startEntry(
+        _set('side_plank', _t0),
+      );
+      await store.routineRuns.linkEntry(run, 1, entryId);
+      final open = (await store.routineRuns.runs()).single;
+      expect(open.status, RunStatus.inProgress);
+      expect(open.steps[1].outcome, isNull);
+
+      await store.routineRuns.closeUnfinished();
+
+      final closed = (await store.routineRuns.runs()).single;
+      expect(closed.status, RunStatus.unfinished);
+      expect(closed.steps.map(_stepValue), [
+        (_routine().steps[0], StepOutcome(StepResult.skipped), null),
+        (
+          _routine().steps[1],
+          StepOutcome(StepResult.partlyDone, entryId: entryId),
+          entryId,
+        ),
+        (_routine().steps[2], StepOutcome(StepResult.notReached), null),
+      ]);
+    });
+
+    test('linkEntry checks the run, the step and the entry as recordStep '
+        'does; the outcome then stores its own entry', () async {
+      final run = await store.routineRuns.startRun(_routine(), _t0);
+      final wall = await entry('wall_slide', _t0);
+      final plank = await entry('side_plank', _t0);
+      // Another exercise's entry, an unknown one, a later step, a
+      // missing run.
+      await expectLater(store.routineRuns.linkEntry(run, 0, plank), _argError);
+      await expectLater(store.routineRuns.linkEntry(run, 0, 999), _argError);
+      await expectLater(store.routineRuns.linkEntry(run, 1, plank), _argError);
+      await expectLater(store.routineRuns.linkEntry(999, 0, wall), _argError);
+
+      await store.routineRuns.linkEntry(run, 0, wall);
+      await store.routineRuns.recordStep(
+        run,
+        0,
+        StepOutcome(StepResult.done, entryId: wall),
+      );
+      // A step with an outcome can no longer be linked.
+      await expectLater(store.routineRuns.linkEntry(run, 0, wall), _argError);
+      await store.routineRuns.endEarly(run, _t0.add(_min(1)));
+      await expectLater(store.routineRuns.linkEntry(run, 1, plank), _argError);
+
+      final stored = (await store.routineRuns.runs()).single;
+      expect(stored.steps.map(_stepValue), [
+        (
+          _routine().steps[0],
+          StepOutcome(StepResult.done, entryId: wall),
+          wall,
+        ),
+        (_routine().steps[1], StepOutcome(StepResult.notReached), null),
+        (_routine().steps[2], StepOutcome(StepResult.notReached), null),
+      ]);
+    });
+  });
+
+  test('ending a run early without recording its linked step makes that '
+      'step not reached, without its entry, in both stores', () async {
+    final run = await store.routineRuns.startRun(_routine(), _t0);
+    final entryId = await store.exerciseHistory.startEntry(
+      _set('wall_slide', _t0),
+    );
+    await store.routineRuns.linkEntry(run, 0, entryId);
+    await store.routineRuns.endEarly(run, _t0.add(_min(1)));
+    final stored = (await store.routineRuns.runs()).single;
+    expect(stored.status, RunStatus.endedEarly);
+    expect(stored.steps.map(_stepValue), [
+      for (final step in _routine().steps)
+        (step, StepOutcome(StepResult.notReached), null),
+    ]);
+  });
+
+  test('a restart keeps a linked step\'s entry when it closes the run left '
+      'in progress (D51)', () async {
+    final reopen = subject.reopen;
+    if (reopen == null) return; // The fake does not outlive the process.
+    final run = await store.routineRuns.startRun(_routine(), _t0);
+    final entryId = await store.exerciseHistory.startEntry(
+      _set('wall_slide', _t0),
+    );
+    await store.routineRuns.linkEntry(run, 0, entryId);
+
+    final reopened = await reopen();
+
+    final closed = (await reopened.routineRuns.runs()).single;
+    expect(closed.status, RunStatus.unfinished);
+    expect(
+      closed.steps.first.outcome,
+      StepOutcome(StepResult.partlyDone, entryId: entryId),
+    );
+    expect(closed.steps.first.entry?.id, entryId);
   });
 
   test('a restart keeps routines and runs, and closes a run left in '

@@ -55,29 +55,9 @@ final class SqliteRoutineRuns implements RoutineRunRepository {
   Future<void> recordStep(int runId, int step, StepOutcome outcome) =>
       _db.transaction((txn) async {
         await _openRun(txn, runId);
-        final steps = await txn.query(
-          'run_steps',
-          columns: ['exercise_id', 'outcome', 'entry_id'],
-          where: 'run_id = ?',
-          whereArgs: [runId],
-          orderBy: 'position',
-        );
-        checkNextStep([for (final s in steps) _outcome(s)], step);
+        final steps = await _nextStep(txn, runId, step);
         if (outcome.entryId case final entryId?) {
-          final exerciseId = steps[step]['exercise_id'];
-          final entries = await txn.query(
-            'exercise_entries',
-            columns: ['exercise_id'],
-            where: 'id = ?',
-            whereArgs: [entryId],
-          );
-          if (entries.firstOrNull?['exercise_id'] != exerciseId) {
-            throw ArgumentError.value(
-              entryId,
-              'outcome.entryId',
-              'not a stored entry of $exerciseId',
-            );
-          }
+          await _checkEntry(txn, steps[step], entryId, 'outcome.entryId');
         }
         await txn.update(
           'run_steps',
@@ -86,6 +66,62 @@ final class SqliteRoutineRuns implements RoutineRunRepository {
           whereArgs: [runId, step],
         );
       });
+
+  @override
+  Future<void> linkEntry(int runId, int step, int entryId) =>
+      _db.transaction((txn) async {
+        await _openRun(txn, runId);
+        final steps = await _nextStep(txn, runId, step);
+        await _checkEntry(txn, steps[step], entryId, 'entryId');
+        // No outcome yet: the schema's CHECK allows an entry without one
+        // (NULL passes it), and closeUnfinished sets only the outcome.
+        await txn.update(
+          'run_steps',
+          {'entry_id': entryId},
+          where: 'run_id = ? AND position = ?',
+          whereArgs: [runId, step],
+        );
+      });
+
+  /// Run [runId]'s steps, after checking that [step] is the next to record.
+  static Future<List<Map<String, Object?>>> _nextStep(
+    Transaction txn,
+    int runId,
+    int step,
+  ) async {
+    final steps = await txn.query(
+      'run_steps',
+      columns: ['exercise_id', 'outcome', 'entry_id'],
+      where: 'run_id = ?',
+      whereArgs: [runId],
+      orderBy: 'position',
+    );
+    checkNextStep([for (final s in steps) _outcome(s)], step);
+    return steps;
+  }
+
+  /// Throws unless [entryId] is a stored entry of [step]'s exercise.
+  static Future<void> _checkEntry(
+    Transaction txn,
+    Map<String, Object?> step,
+    int entryId,
+    String name,
+  ) async {
+    final exerciseId = step['exercise_id'];
+    final entries = await txn.query(
+      'exercise_entries',
+      columns: ['exercise_id'],
+      where: 'id = ?',
+      whereArgs: [entryId],
+    );
+    if (entries.firstOrNull?['exercise_id'] != exerciseId) {
+      throw ArgumentError.value(
+        entryId,
+        name,
+        'not a stored entry of $exerciseId',
+      );
+    }
+  }
 
   @override
   Future<void> finishRun(int runId, DateTime at) =>
@@ -120,7 +156,8 @@ final class SqliteRoutineRuns implements RoutineRunRepository {
     );
     await txn.update(
       'run_steps',
-      {'outcome': StepResult.notReached.name},
+      // A linked step not recorded first loses its link, as in memory.
+      {'outcome': StepResult.notReached.name, 'entry_id': null},
       where: 'run_id = ? AND outcome IS NULL',
       whereArgs: [runId],
     );

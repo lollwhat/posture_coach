@@ -440,6 +440,56 @@ void main() {
     expect(stored.steps.single.outcome, StepOutcome(StepResult.partlyDone));
   });
 
+  testWidgets('the app closed after a set is stored: the run, closed as '
+      'unfinished on the next start, keeps the set (D51)', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'split_squat'], store: store);
+    await run.startStep();
+    await run.setUpAndPlay();
+    // The set summary: the set is stored, the step not yet closed.
+    expect(find.text('10 reps'), findsOneWidget);
+    final entry = (await store.exerciseHistory.entries()).single;
+    expect((await _onlyRun(store)).steps.first.outcome, isNull);
+
+    // The app is swiped away; the next start closes the run.
+    await store.routineRuns.closeUnfinished();
+
+    final stored = await _onlyRun(store);
+    expect(stored.status, RunStatus.unfinished);
+    expect(
+      stored.steps.first.outcome,
+      StepOutcome(StepResult.partlyDone, entryId: entry.id),
+    );
+    expect(stored.steps.first.entry?.totalReps, 10);
+    expect(stored.steps.last.outcome, StepOutcome(StepResult.notReached));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the split squat closed on its right-side prompt keeps its '
+      'left side in the run (D29, D51)', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(exerciseId: 'split_squat', store: store);
+    await run.start();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('other-side-prompt')), findsOneWidget);
+
+    await store.routineRuns.closeUnfinished();
+
+    final entry = (await store.exerciseHistory.entries()).single;
+    final stored = await _onlyRun(store);
+    expect(
+      stored.steps.single.outcome,
+      StepOutcome(StepResult.partlyDone, entryId: entry.id),
+    );
+    expect(stored.steps.single.entry?.sets.single.coachedSide, Side.left);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the run route without a run goes home', (tester) async {
     final container = await pumpApp(tester);
     routerOf(container).go(Routes.run);

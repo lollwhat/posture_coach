@@ -198,10 +198,25 @@ class RoutineRunController extends Notifier<RoutineRunView> {
     _apply(const StartStep());
   }
 
-  /// The current step's first set was stored as entry [id].
+  /// The current step's first set was stored as entry [id]. The stored
+  /// run is linked to it at once, so a run closed with the app keeps it
+  /// (D51).
   void entryStored(int id) {
     if (_run.state case Exercising() || Paused(previous: Exercising())) {
+      if (_entryId == id) return;
       _entryId = id;
+      final step = currentStepOf(_run);
+      if (step == null) return;
+      unawaited(
+        _enqueue(() async {
+          final runId = _runId;
+          // The run was not stored, or the step's outcome already was.
+          if (runId == null || _recorded != step) return;
+          // If this fails, the summary says saving failed, though the
+          // set itself was stored.
+          await _runs.linkEntry(runId, step, id);
+        }),
+      );
     }
   }
 

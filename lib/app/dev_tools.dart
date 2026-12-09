@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../features/coaching/coaching_providers.dart';
 import '../features/coaching/pose_spike/pose_spike_screen.dart';
+import '../features/history/history_providers.dart';
+import '../features/history/sample_history.dart';
 import '../features/recording/recording_screen.dart';
 import '../features/recording/timing_log_file.dart';
 import '../features/home/home_content.dart';
@@ -43,8 +45,8 @@ class DevToolsButton extends ConsumerWidget {
 }
 
 /// Developer screens: the Increment 1 pose spike, the U1 widget gallery, a
-/// sample routine run (R3's iPhone check until R4) and, in recording
-/// builds, fixture recording.
+/// sample routine run (R3's iPhone check until R4), sample history (R5's
+/// iPhone check) and, in recording builds, fixture recording.
 class DevHomeScreen extends StatelessWidget {
   const DevHomeScreen({super.key});
 
@@ -56,6 +58,27 @@ class DevHomeScreen extends StatelessWidget {
       container.read(homeContentGateProvider).value,
     );
     if (sample != null) context.push(Routes.run, extra: sample);
+  }
+
+  /// Adds [addSampleHistory]'s runs to the device store and refreshes the
+  /// screens that read it. Each tap adds another copy.
+  Future<void> _addSampleHistory(BuildContext context) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    String message;
+    try {
+      await addSampleHistory(
+        container.read(userDataStoreProvider),
+        container.read(clockProvider)(),
+      );
+      message = 'Sample history added';
+    } catch (e) {
+      message = 'Sample history not fully added: $e';
+    }
+    container
+      ..invalidate(storedRunsProvider)
+      ..invalidate(exerciseEntriesProvider);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -88,6 +111,11 @@ class DevHomeScreen extends StatelessWidget {
               key: const ValueKey('dev_sample_routine'),
               onPressed: () => _openSample(context),
               child: const Text('Sample routine (3 exercises)'),
+            ),
+            FilledButton(
+              key: const ValueKey('dev_sample_history'),
+              onPressed: () => _addSampleHistory(context),
+              child: const Text('Add sample history'),
             ),
             // Compile-time constant: absent from normal builds (D10, NF-4).
             if (kRecordingMode)

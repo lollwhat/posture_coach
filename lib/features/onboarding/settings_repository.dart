@@ -1,3 +1,4 @@
+import '../history/history_view_kind.dart';
 import 'onboarding_record.dart';
 
 /// Small app settings kept on the device. Providers depend on this
@@ -15,8 +16,14 @@ abstract interface class SettingsRepository {
 
   Future<void> savePrivacyMode(bool on);
 
+  /// Which History view shows (R5): the user's last choice, Routines until
+  /// they choose. A display setting only.
+  Future<HistoryView> loadHistoryView();
+
+  Future<void> saveHistoryView(HistoryView view);
+
   /// Removes every stored setting (HE-3). Loading afterwards gives the
-  /// empty record and privacy mode off.
+  /// empty record, privacy mode off and the Routines view.
   Future<void> clear();
 }
 
@@ -28,6 +35,7 @@ final class InMemorySettingsRepository implements SettingsRepository {
 
   OnboardingRecord _onboarding;
   var _privacyMode = false;
+  var _historyView = HistoryView.routines;
 
   @override
   Future<OnboardingRecord> loadOnboarding() async => _onboarding;
@@ -46,8 +54,17 @@ final class InMemorySettingsRepository implements SettingsRepository {
   }
 
   @override
+  Future<HistoryView> loadHistoryView() async => _historyView;
+
+  @override
+  Future<void> saveHistoryView(HistoryView view) async {
+    _historyView = view;
+  }
+
+  @override
   Future<void> clear() async {
     _onboarding = const OnboardingRecord();
     _privacyMode = false;
+    _historyView = HistoryView.routines;
   }
 }

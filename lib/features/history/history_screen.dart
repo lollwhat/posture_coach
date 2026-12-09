@@ -3,29 +3,185 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/accessible_layout.dart';
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
-import '../../app/widgets/buttons.dart';
+import '../../app/widgets/choice_group.dart' show Choice;
 import '../../app/widgets/history_chart.dart';
 import '../../app/widgets/rep_row.dart';
+import '../../app/widgets/segmented_toggle.dart';
 import '../../app/widgets/states.dart';
 import '../coaching/coaching_providers.dart' show exerciseTableProvider;
 import '../home/home_content.dart';
 import 'delete_all_data.dart';
 import 'history_providers.dart';
 import 'history_text.dart';
+import 'history_view.dart';
+import 'routine_run_repository.dart';
+import 'routines_history.dart';
 
-/// Past exercise runs (M10, HE-1): one section per exercise that has
-/// entries, in home-catalogue order, each with a small chart of reps without
-/// a form cue out of all reps over its last [historyChartEntries] entries,
-/// then its entries newest first. Also where the user deletes all their
-/// data (HE-3). About is reached from the home app bar only (developer's
-/// decision, M10).
+/// History (RO-6, R5, `History.html`): a Routines / Exercises toggle that
+/// remembers the last choice ([historyViewProvider]), the chosen view, a
+/// legend for the rep bars and rows, and "Delete all my data" (HE-3) at the
+/// end of the list. Both views read the same stored runs: Routines lists
+/// the runs ([RoutinesHistory]); Exercises lists each exercise's entries
+/// (M10, HE-1). About is reached from Home only (developer's decision,
+/// M10).
+class HistoryScreen extends ConsumerWidget {
+  const HistoryScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    // Until the stored choice is read (or if it cannot be), Routines.
+    final view =
+        ref.watch(historyViewProvider).asData?.value ?? HistoryView.routines;
+    final hasData = switch (view) {
+      HistoryView.routines => ref.watch(
+        storedRunsProvider.select(
+          (r) =>
+              r.asData?.value.any(
+                (run) => run.status != RunStatus.inProgress,
+              ) ??
+              false,
+        ),
+      ),
+      HistoryView.exercises => ref.watch(
+        exerciseEntriesProvider.select(
+          (e) => e.asData?.value.isNotEmpty ?? false,
+        ),
+      ),
+    };
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          key: const ValueKey('history_list'),
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.screen,
+            Spacing.l,
+            Spacing.screen,
+            Spacing.xl,
+          ),
+          children: [
+            ScreenHeading('History', style: text.headlineMedium),
+            const SizedBox(height: Spacing.l),
+            SegmentedToggle<HistoryView>(
+              key: const ValueKey('history_toggle'),
+              semanticsLabel: 'Show',
+              segments: const [
+                Choice(HistoryView.routines, 'Routines'),
+                Choice(HistoryView.exercises, 'Exercises'),
+              ],
+              selected: view,
+              onSelected: (v) =>
+                  ref.read(historyViewProvider.notifier).select(v),
+            ),
+            switch (view) {
+              HistoryView.routines => const RoutinesHistory(),
+              HistoryView.exercises => const Padding(
+                padding: EdgeInsets.only(top: Spacing.xl),
+                child: _ExercisesHistory(),
+              ),
+            },
+            if (hasData) ...[
+              const SizedBox(height: Spacing.l),
+              const RepLegend(key: ValueKey('rep_legend')),
+            ],
+            const SizedBox(height: Spacing.s),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _DeleteAllButton(
+                onPressed: () => confirmAndDeleteAllData(context, ref),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Delete all my data" (HE-3) as the mockup draws it: an underlined text
+/// button in the secondary colour, at the end of the list.
+class _DeleteAllButton extends StatelessWidget {
+  const _DeleteAllButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondary = theme.colorScheme.onSurfaceVariant;
+    return TextButton(
+      key: const ValueKey('delete_all'),
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: secondary,
+        minimumSize: const Size(Sizes.minTapTarget, Sizes.minTapTarget),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      child: Text(
+        'Delete all my data',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: secondary,
+          decoration: TextDecoration.underline,
+          decorationColor: secondary,
+        ),
+      ),
+    );
+  }
+}
+
+/// The key to the rep bars and rep rows (R5): a solid blue swatch for reps
+/// without a form cue, a dashed amber one for reps with one. Neither means
+/// good or bad (NF-6). On the white page, where the amber outline reaches
+/// 3:1. Read as its two labels.
+class RepLegend extends StatelessWidget {
+  const RepLegend({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final small = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    Widget item(bool cued, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: SizedBox(
+            width: 12,
+            child: RepBar(
+              key: ValueKey('legend_${cued ? 'with' : 'without'}_cue'),
+              withoutCue: cued ? 0 : 1,
+              withCue: cued ? 1 : 0,
+            ),
+          ),
+        ),
+        const SizedBox(width: Spacing.s),
+        Flexible(child: Text(label, style: small)),
+      ],
+    );
+    return Wrap(
+      spacing: Spacing.l,
+      runSpacing: Spacing.xs,
+      children: [
+        item(false, 'Without a form cue'),
+        item(true, 'With a form cue'),
+      ],
+    );
+  }
+}
+
+/// History's Exercises view (M10, HE-1), restyled for D54 (R5): one
+/// section per exercise that has entries, in home-catalogue order, each
+/// with a small chart of reps without a form cue out of all reps over its
+/// last [historyChartEntries] entries, then its entries newest first.
 ///
 /// Unfinished entries (a run left during the rest or set 2, or the app
 /// closed before the final summary was left) are listed with a note and
 /// counted in the chart: their reps were done (developer's decision, M10).
-class HistoryScreen extends ConsumerWidget {
-  const HistoryScreen({super.key});
+class _ExercisesHistory extends ConsumerWidget {
+  const _ExercisesHistory();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,57 +194,62 @@ class HistoryScreen extends ConsumerWidget {
       // Without the catalogue, sections follow their newest entry.
       _ => const <String>[],
     };
-    final deleteAll = SecondaryButton(
-      key: const ValueKey('delete_all'),
-      label: 'Delete all my data',
-      outlined: true,
-      onPressed: () => confirmAndDeleteAllData(context, ref),
-    );
-    // One scrolling page, so the delete button stays reachable at large
-    // text sizes.
-    Widget withDelete(Widget state) => CustomScrollView(
-      slivers: [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Column(
-            children: [
-              Expanded(child: state),
-              Padding(
-                padding: const EdgeInsets.all(Spacing.screen),
-                child: deleteAll,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-    return Scaffold(
-      appBar: AppBar(title: const AppBarTitle('History')),
-      body: SafeArea(
-        child: switch (history) {
-          AsyncData(:final value) when value.isEmpty => withDelete(
-            const EmptyState(
-              key: ValueKey('history_empty'),
-              message: 'Nothing here yet.',
+    return switch (history) {
+      AsyncData(:final value) when value.isEmpty => const EmptyState(
+        key: ValueKey('history_empty'),
+        message: 'Nothing here yet.',
+      ),
+      AsyncData(:final value) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final section in historySections(value, order))
+            _SectionView(section: section, table: table),
+        ],
+      ),
+      AsyncError() => ErrorState(
+        message: "Your history couldn't be read.",
+        onRetry: () => ref.invalidate(exerciseEntriesProvider),
+      ),
+      _ => const LoadingState(label: 'Loading your history'),
+    };
+  }
+}
+
+/// A grey panel (D54) with an optional white inset below its own lines.
+/// Rep rows, rep bars and the chart sit on the white inset: the amber
+/// dashed line is below 3:1 on the grey (U1).
+class _Panel extends StatelessWidget {
+  const _Panel({super.key, this.lines = const [], required this.inset});
+
+  final List<Widget> lines;
+  final Widget inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CoachColors.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: Spacing.s),
+      padding: const EdgeInsets.all(Spacing.l),
+      decoration: BoxDecoration(
+        color: colors.row,
+        borderRadius: BorderRadius.circular(Radii.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...lines,
+          if (lines.isNotEmpty) const SizedBox(height: Spacing.m),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(Radii.tile),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.m),
+              child: inset,
             ),
           ),
-          AsyncData(:final value) => ListView(
-            padding: const EdgeInsets.all(Spacing.screen),
-            children: [
-              for (final section in historySections(value, order))
-                _SectionView(section: section, table: table),
-              const SizedBox(height: Spacing.l),
-              deleteAll,
-            ],
-          ),
-          AsyncError() => withDelete(
-            ErrorState(
-              message: "Your history couldn't be read.",
-              onRetry: () => ref.invalidate(exerciseEntriesProvider),
-            ),
-          ),
-          _ => withDelete(const LoadingState(label: 'Loading your history')),
-        },
+        ],
       ),
     );
   }
@@ -103,7 +264,6 @@ class _SectionView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Padding(
       key: ValueKey('history_section_${section.exerciseId}'),
       padding: const EdgeInsets.only(bottom: Spacing.xl),
@@ -112,18 +272,17 @@ class _SectionView extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(section.exerciseName, style: text.titleLarge),
+            child: Text(
+              section.exerciseName,
+              style: SerifText.of(context).nameSmall,
+            ),
           ),
           const SizedBox(height: Spacing.m),
-          Card(
-            margin: const EdgeInsets.only(bottom: Spacing.l),
-            child: Padding(
-              padding: const EdgeInsets.all(Spacing.l),
-              child: HistoryChart(
-                key: ValueKey('history_chart_${section.exerciseId}'),
-                points: section.chart,
-                semanticsLabel: chartSemantics(section.chart),
-              ),
+          _Panel(
+            inset: HistoryChart(
+              key: ValueKey('history_chart_${section.exerciseId}'),
+              points: section.chart,
+              semanticsLabel: chartSemantics(section.chart),
             ),
           ),
           for (final e in section.entries) _EntryCard(entry: e, table: table),
@@ -144,41 +303,44 @@ class _EntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    // Secondary, not muted: muted is below 4.5:1 on the grey panel.
+    final small = text.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
     final numbered = entry.sets.length > 1;
-    return Card(
+    return _Panel(
       key: ValueKey('entry_${entry.id}'),
-      margin: const EdgeInsets.only(bottom: Spacing.m),
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.l),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(dateText(entry.startedAt), style: text.titleSmall),
-            Text(
-              setsDoneText(entry.sets.length),
-              key: ValueKey('sets_done_${entry.id}'),
-              style: text.bodySmall,
-            ),
-            if (!entry.isFinished)
-              Text(
-                unfinishedText,
-                key: ValueKey('unfinished_${entry.id}'),
-                style: text.bodySmall,
-              ),
-            if (entry.feelRating case final rating?)
-              Text(
-                'How it felt: ${feelRatingText(rating)}',
-                key: ValueKey('feel_${entry.id}'),
-                style: text.bodySmall,
-              ),
-            for (final (i, set) in entry.sets.indexed)
-              _SetView(
-                set: set,
-                title: numbered ? 'Set ${i + 1}' : null,
-                table: table,
-              ),
-          ],
+      lines: [
+        Text(dateText(entry.startedAt), style: text.titleSmall),
+        Text(
+          setsDoneText(entry.sets.length),
+          key: ValueKey('sets_done_${entry.id}'),
+          style: small,
         ),
+        if (!entry.isFinished)
+          Text(
+            unfinishedText,
+            key: ValueKey('unfinished_${entry.id}'),
+            style: small,
+          ),
+        if (entry.feelRating case final rating?)
+          Text(
+            'How it felt: ${feelRatingText(rating)}',
+            key: ValueKey('feel_${entry.id}'),
+            style: small,
+          ),
+      ],
+      inset: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, set) in entry.sets.indexed)
+            _SetView(
+              set: set,
+              title: numbered ? 'Set ${i + 1}' : null,
+              table: table,
+              first: i == 0,
+            ),
+        ],
       ),
     );
   }
@@ -187,15 +349,24 @@ class _EntryCard extends StatelessWidget {
 /// One set: reps or hold time, the rep row with its total line and cued
 /// reps (D44), and for a per-side set the self-reported side (D29).
 class _SetView extends StatelessWidget {
-  const _SetView({required this.set, this.title, this.table});
+  const _SetView({
+    required this.set,
+    this.title,
+    this.table,
+    required this.first,
+  });
 
   final CompletedSet set;
   final String? title;
   final ExerciseTable? table;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final small = text.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
     final row = RepRow.of(
       set.reps,
       (ruleId) =>
@@ -204,7 +375,7 @@ class _SetView extends StatelessWidget {
     );
     final other = historyOtherSideText(set);
     return Padding(
-      padding: const EdgeInsets.only(top: Spacing.m),
+      padding: EdgeInsets.only(top: first ? 0 : Spacing.m),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -217,9 +388,8 @@ class _SetView extends StatelessWidget {
             const SizedBox(height: Spacing.xs),
             RepRowView(row: row),
             const SizedBox(height: Spacing.xs),
-            Text(repRowTotalText(row), style: text.bodySmall),
-            for (final cued in row.cued)
-              Text(cuedRepsText(cued), style: text.bodySmall),
+            Text(repRowTotalText(row), style: small),
+            for (final cued in row.cued) Text(cuedRepsText(cued), style: small),
           ],
           if (other != null) Text(other),
         ],

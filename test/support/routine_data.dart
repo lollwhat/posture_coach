@@ -46,3 +46,48 @@ Future<int> storeRoutineRun(
   await runs.finishRun(id, end);
   return id;
 }
+
+/// How a stored test run ends (R5).
+enum TestRunEnd { finished, endedEarly, unfinished, inProgress }
+
+/// Stores a run of [routine] started at [at], recording [steps] in order:
+/// each its result and the sets of the entry it made (none: no entry).
+/// Then [end]: finished (every step must be given), ended early (later
+/// steps not reached), unfinished (the app was closed: the next step is
+/// partly done without an entry, later ones not reached) or left in
+/// progress. Returns the run id.
+Future<int> storeRunWithSteps(
+  UserDataStore store,
+  Routine routine, {
+  required DateTime at,
+  required List<(StepResult, List<CompletedSet>)> steps,
+  TestRunEnd end = TestRunEnd.finished,
+  String? presetId,
+}) async {
+  final runs = store.routineRuns;
+  final history = store.exerciseHistory;
+  final id = await runs.startRun(routine, at, presetId: presetId);
+  for (final (i, (result, sets)) in steps.indexed) {
+    int? entryId;
+    if (sets.isNotEmpty) {
+      entryId = await history.startEntry(sets.first);
+      for (final set in sets.skip(1)) {
+        await history.addSet(entryId, set);
+      }
+      await history.finishEntry(entryId, sets.last.finishedAt);
+    }
+    await runs.recordStep(id, i, StepOutcome(result, entryId: entryId));
+  }
+  final endAt = at.add(const Duration(minutes: 30));
+  switch (end) {
+    case TestRunEnd.finished:
+      await runs.finishRun(id, endAt);
+    case TestRunEnd.endedEarly:
+      await runs.endEarly(id, endAt);
+    case TestRunEnd.unfinished:
+      await runs.closeUnfinished();
+    case TestRunEnd.inProgress:
+      break;
+  }
+  return id;
+}

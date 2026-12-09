@@ -5,6 +5,7 @@ import '../../app/widgets/app_dialog.dart';
 import '../coaching/privacy_mode.dart';
 import '../onboarding/onboarding_controller.dart';
 import 'history_providers.dart';
+import 'history_view.dart';
 import 'user_data_store.dart';
 
 /// Deletes everything stored about the user and returns the app to the
@@ -20,6 +21,7 @@ final deleteAllDataProvider = Provider<Future<void> Function()>(
     ref.invalidate(savedRoutinesProvider);
     ref.invalidate(storedRunsProvider);
     ref.invalidate(privacyModeProvider);
+    ref.invalidate(historyViewProvider);
     // Last: the router then leaves the current screen for the disclaimer.
     ref.read(onboardingControllerProvider.notifier).reset();
   },

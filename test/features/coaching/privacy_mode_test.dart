@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/features/coaching/privacy_mode.dart';
+import 'package:posture_coach/features/history/history_view.dart';
 import 'package:posture_coach/features/onboarding/onboarding_controller.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import 'package:posture_coach/features/onboarding/settings_repository.dart';
@@ -31,6 +32,13 @@ class _Settings implements SettingsRepository {
   @override
   Future<void> saveOnboarding(OnboardingRecord record) =>
       _inner.saveOnboarding(record);
+
+  @override
+  Future<HistoryView> loadHistoryView() => _inner.loadHistoryView();
+
+  @override
+  Future<void> saveHistoryView(HistoryView view) =>
+      _inner.saveHistoryView(view);
 
   @override
   Future<void> clear() => _inner.clear();

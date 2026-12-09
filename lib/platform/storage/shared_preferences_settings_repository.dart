@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/history/history_view_kind.dart';
 import '../../features/onboarding/onboarding_record.dart';
 import '../../features/onboarding/settings_repository.dart';
 
@@ -20,6 +21,7 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
   static const _disclaimer = 'onboarding.disclaimerAccepted.v2';
   static const _privacy = 'onboarding.privacyAcknowledged';
   static const _privacyMode = 'coaching.privacyMode';
+  static const _historyView = 'history.view';
 
   final SharedPreferences _prefs;
 
@@ -41,6 +43,17 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
   @override
   Future<void> savePrivacyMode(bool on) async {
     await _prefs.setBool(_privacyMode, on);
+  }
+
+  /// A value this version does not know reads as the Routines view.
+  @override
+  Future<HistoryView> loadHistoryView() async =>
+      HistoryView.values.asNameMap()[_prefs.getString(_historyView)] ??
+      HistoryView.routines;
+
+  @override
+  Future<void> saveHistoryView(HistoryView view) async {
+    await _prefs.setString(_historyView, view.name);
   }
 
   /// Removes every key the app stored, not only the ones above, so a

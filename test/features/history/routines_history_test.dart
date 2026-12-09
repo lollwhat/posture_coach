@@ -1,0 +1,630 @@
+import 'dart:ui' show SemanticsFlags, Tristate;
+
+import 'package:coach_core/coach_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/app/routes.dart';
+import 'package:posture_coach/app/widgets/rep_row.dart';
+import 'package:posture_coach/features/history/history_providers.dart';
+import 'package:posture_coach/features/history/history_view.dart';
+import 'package:posture_coach/features/history/routine_run_repository.dart';
+import 'package:posture_coach/features/history/user_data_store.dart';
+import 'package:posture_coach/features/onboarding/disclaimer_copy.dart';
+import 'package:posture_coach/features/onboarding/settings_repository.dart';
+
+import '../../support/accessibility.dart';
+import '../../support/routine_data.dart';
+import '../../support/test_content.dart';
+
+Finder _key(String key) => find.byKey(ValueKey(key));
+
+/// Wednesday 9 Dec 2026, noon.
+final _now = DateTime(2026, 12, 9, 12);
+final _clock = clockProvider.overrideWithValue(() => _now);
+
+String _textOf(WidgetTester tester, Finder f) => tester.widget<Text>(f).data!;
+
+/// The runs of `History.html`, one per end state, plus one in progress.
+final class _Runs {
+  late int morning, single, evening, upper, old, now;
+}
+
+/// Stores [_Runs] in [store]. Entries made: wall slide 4, split squat 3.
+Future<_Runs> _storeRuns(UserDataStore store) async {
+  final ids = _Runs();
+  CompletedSet wall(DateTime at, List<List<String>> flags) =>
+      testSet('wall_slide', name: 'Wall slide', at: at, flags: flags);
+  CompletedSet split(DateTime at, List<List<String>> flags) => testSet(
+    'split_squat',
+    name: 'Split squat',
+    at: at,
+    flags: flags,
+    coachedSide: Side.left,
+  );
+
+  // This week: Tue 8 Dec, finished, with a partly done and a skipped step.
+  final tue = DateTime(2026, 12, 8, 7);
+  final morning = await storeRoutine(
+    store,
+    'Physio plan, morning',
+    ['wall_slide', 'split_squat', 'wall_slide', 'split_squat'],
+    at: DateTime(2026, 12, 1),
+    sets: 2,
+  );
+  ids.morning = await storeRunWithSteps(
+    store,
+    morning,
+    at: tue,
+    steps: [
+      (
+        StepResult.done,
+        [
+          wall(tue, [
+            [],
+            ['uneven_elbow_height'],
+            [],
+          ]),
+          wall(tue, [[], [], []]),
+        ],
+      ),
+      (
+        StepResult.partlyDone,
+        [
+          split(tue, [
+            ['partial_depth'],
+            [],
+          ]),
+        ],
+      ),
+      (StepResult.skipped, []),
+      (
+        StepResult.done,
+        [
+          split(tue, [[], []]),
+          split(tue, [[], []]),
+        ],
+      ),
+    ],
+  );
+
+  // This week: Mon 7 Dec, a single exercise.
+  final mon = DateTime(2026, 12, 7, 18);
+  ids.single = await storeRunWithSteps(
+    store,
+    Routine(name: 'Wall slide', steps: [testStep('wall_slide')]),
+    at: mon,
+    steps: [
+      (
+        StepResult.done,
+        [
+          wall(mon, [[], []]),
+        ],
+      ),
+    ],
+  );
+
+  // Last week: Thu 3 Dec, ended early after its first step.
+  final thu = DateTime(2026, 12, 3, 19);
+  final evening = await storeRoutine(store, 'Evening legs', [
+    'split_squat',
+    'wall_slide',
+  ], at: DateTime(2026, 12, 1));
+  ids.evening = await storeRunWithSteps(
+    store,
+    evening,
+    at: thu,
+    steps: [
+      (
+        StepResult.done,
+        [
+          split(thu, [[], []]),
+        ],
+      ),
+    ],
+    end: TestRunEnd.endedEarly,
+  );
+
+  // Last week: Tue 1 Dec, the app closed during its second step.
+  final dec1 = DateTime(2026, 12, 1, 8);
+  final upper = await storeRoutine(store, 'Upper body', [
+    'wall_slide',
+    'wall_slide',
+    'wall_slide',
+  ], at: DateTime(2026, 12, 1));
+  ids.upper = await storeRunWithSteps(
+    store,
+    upper,
+    at: dec1,
+    steps: [
+      (
+        StepResult.done,
+        [
+          wall(dec1, [[], []]),
+        ],
+      ),
+    ],
+    end: TestRunEnd.unfinished,
+  );
+
+  // The week of 16 Nov (the week of 23 Nov has none).
+  final nov18 = DateTime(2026, 11, 18, 9);
+  final old = await storeRoutine(store, 'Old plan', [
+    'wall_slide',
+  ], at: DateTime(2026, 11, 1));
+  ids.old = await storeRunWithSteps(
+    store,
+    old,
+    at: nov18,
+    steps: [
+      (
+        StepResult.done,
+        [
+          wall(nov18, [
+            [],
+            ['uneven_elbow_height'],
+          ]),
+        ],
+      ),
+    ],
+  );
+
+  // In progress now: not listed. Stored last, so closing the unfinished
+  // run above does not close it.
+  ids.now = await storeRunWithSteps(
+    store,
+    Routine(name: 'Now', steps: [testStep('wall_slide')]),
+    at: DateTime(2026, 12, 9, 11),
+    steps: const [],
+    end: TestRunEnd.inProgress,
+  );
+  return ids;
+}
+
+/// History's Routines view and the toggle (R5, RO-6).
+void main() {
+  late InMemoryUserDataStore store;
+  late SettingsRepository settings;
+
+  setUp(() {
+    store = InMemoryUserDataStore();
+    settings = InMemorySettingsRepository(completedOnboarding);
+  });
+
+  Future<ProviderContainer> launch(WidgetTester tester) async {
+    // A fresh widget tree, as after the app was closed.
+    await tester.pumpWidget(const SizedBox());
+    return pumpApp(
+      tester,
+      store: store,
+      settings: settings,
+      onboarding: await settings.loadOnboarding(),
+      overrides: [_clock],
+    );
+  }
+
+  Future<ProviderContainer> openHistory(WidgetTester tester) async {
+    useScreen(tester, tallScreen);
+    final container = await launch(tester);
+    await tapKey(tester, 'tab-History');
+    expect(locationOf(container), Routes.history);
+    return container;
+  }
+
+  Future<void> expand(WidgetTester tester, int runId) =>
+      tapKey(tester, 'run_header_$runId');
+
+  Finder inRun(int runId, Finder f) =>
+      find.descendant(of: _key('run_$runId'), matching: f);
+
+  group('empty', () {
+    testWidgets('both views say so, show no legend, and still offer delete '
+        'all (HE-3)', (tester) async {
+      await openHistory(tester);
+      expect(_key('runs_empty'), findsOneWidget);
+      expect(find.text('Nothing here yet.'), findsOneWidget);
+      expect(_key('rep_legend'), findsNothing);
+      expect(_key('delete_all'), findsOneWidget);
+
+      await tapKey(tester, 'segment-Exercises');
+      expect(_key('history_empty'), findsOneWidget);
+      expect(_key('rep_legend'), findsNothing);
+      expect(_key('delete_all'), findsOneWidget);
+    });
+
+    testWidgets('a run still in progress is not listed', (tester) async {
+      await storeRunWithSteps(
+        store,
+        Routine(name: 'Now', steps: [testStep('wall_slide')]),
+        at: DateTime(2026, 12, 9, 11),
+        steps: const [],
+        end: TestRunEnd.inProgress,
+      );
+      await openHistory(tester);
+      expect(_key('runs_empty'), findsOneWidget);
+      expect(find.text('Now'), findsNothing);
+    });
+  });
+
+  group('Routines view', () {
+    testWidgets('is the first view; each run that is over is a row with its '
+        'name and line; the run in progress is left out', (tester) async {
+      final ids = await _storeRuns(store);
+      await openHistory(tester);
+      expect(_key('runs_empty'), findsNothing);
+      String line(int id) => _textOf(tester, _key('run_line_$id'));
+      expect(line(ids.morning), 'Tue 8 Dec · 3 of 4 done, 1 skipped');
+      // A single exercise: its name and its reps.
+      expect(line(ids.single), 'Mon 7 Dec · 2 of 2 reps without a form cue');
+      expect(inRun(ids.single, find.text('Wall slide')), findsOneWidget);
+      expect(line(ids.evening), 'Thu 3 Dec · ended early, 1 of 2 done');
+      expect(line(ids.upper), 'Tue 1 Dec · unfinished, 1 of 3 done');
+      // A one-step routine reads as a single exercise does.
+      expect(line(ids.old), 'Wed 18 Nov · 1 of 2 reps without a form cue');
+      expect(_key('run_${ids.now}'), findsNothing);
+      expect(find.text('Now'), findsNothing);
+      // Collapsed at first: no steps shown.
+      expect(_key('run_${ids.morning}_step_0'), findsNothing);
+      expect(_key('rep_legend'), findsOneWidget);
+    });
+
+    testWidgets('grouped by week, newest first: This week, Last week, then '
+        'the date range; empty weeks get no heading', (tester) async {
+      final ids = await _storeRuns(store);
+      await openHistory(tester);
+      final thisWeek = find.text('This week');
+      final lastWeek = find.text('Last week');
+      final nov = find.text('16 – 22 Nov');
+      for (final f in [thisWeek, lastWeek, nov]) {
+        expect(f, findsOneWidget);
+      }
+      expect(find.text('23 – 29 Nov'), findsNothing);
+      double y(Finder f) => tester.getTopLeft(f).dy;
+      final order = [
+        thisWeek,
+        _key('run_${ids.morning}'),
+        _key('run_${ids.single}'),
+        lastWeek,
+        _key('run_${ids.evening}'),
+        _key('run_${ids.upper}'),
+        nov,
+        _key('run_${ids.old}'),
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(y(order[i - 1]), lessThan(y(order[i])), reason: '$i');
+      }
+    });
+
+    testWidgets('expanding a run lists its steps with dose and rep bar, '
+        'or why there is none (every step outcome)', (tester) async {
+      final ids = await _storeRuns(store);
+      await openHistory(tester);
+      for (final id in [ids.morning, ids.evening, ids.upper]) {
+        await expand(tester, id);
+      }
+      String step(int run, int i) => tester
+          .widgetList<Text>(
+            find.descendant(
+              of: _key('run_${run}_step_$i'),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((t) => t.data)
+          .join(' | ');
+
+      expect(
+        step(ids.morning, 0),
+        'Wall slide | 2 × 10 · 5 of 6 reps without a form cue',
+      );
+      // Partly done: fewer sets than the dose; the camera's side (D29).
+      expect(
+        step(ids.morning, 1),
+        'Split squat | 1 of 2 sets · left 1 of 2 reps without a form cue',
+      );
+      expect(step(ids.morning, 2), 'Wall slide | Skipped');
+      expect(
+        step(ids.morning, 3),
+        'Split squat | 2 × 10 each side · left 4 of 4 reps without a form '
+        'cue',
+      );
+      expect(step(ids.evening, 1), 'Wall slide | Not reached');
+      expect(step(ids.upper, 1), 'Wall slide | Ended before a set was saved');
+      expect(step(ids.upper, 2), 'Wall slide | Not reached');
+
+      // One bar per step with reps, with the counts of its entry.
+      final bars = tester
+          .widgetList<RepBar>(
+            find.descendant(
+              of: _key('run_${ids.morning}'),
+              matching: find.byType(RepBar),
+            ),
+          )
+          .map((b) => (b.withoutCue, b.withCue))
+          .toList();
+      expect(bars, [(5, 1), (1, 1), (4, 0)]);
+      expect(
+        find.descendant(
+          of: _key('run_${ids.evening}_step_1'),
+          matching: find.byType(RepBar),
+        ),
+        findsNothing,
+      );
+
+      // Rep bars sit on the white inset, not the grey row: the amber
+      // outline reaches 3:1 only on white (U1).
+      final inset = tester.widget<DecoratedBox>(
+        _key('run_steps_${ids.morning}'),
+      );
+      expect(
+        (inset.decoration as BoxDecoration).color,
+        Theme.of(
+          tester.element(_key('run_steps_${ids.morning}')),
+        ).colorScheme.surface,
+      );
+      expect(
+        find.descendant(
+          of: _key('run_steps_${ids.morning}'),
+          matching: find.byType(RepBar),
+        ),
+        findsNWidgets(3),
+      );
+
+      // Collapsing hides them again.
+      await expand(tester, ids.morning);
+      expect(_key('run_${ids.morning}_step_0'), findsNothing);
+    });
+
+    testWidgets('the run header is one button announced as collapsed or '
+        'expanded', (tester) async {
+      final handle = tester.ensureSemantics();
+      final ids = await _storeRuns(store);
+      await openHistory(tester);
+      final header = _key('run_header_${ids.morning}');
+      expect(tester.getSemantics(header).flagsCollection.isButton, isTrue);
+      expect(
+        tester.getSemantics(header).flagsCollection.isExpanded,
+        Tristate.isFalse,
+      );
+      await expand(tester, ids.morning);
+      expect(tester.getSemantics(header).flagsCollection.isButton, isTrue);
+      expect(
+        tester.getSemantics(header).flagsCollection.isExpanded,
+        Tristate.isTrue,
+      );
+      // Lines are read with a comma, not the dot (R4's note).
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'^Physio plan, morning\nTue 8 Dec, 3 of 4 done, 1 skipped'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'2 × 10, 5 of 6 reps without a form cue'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('·')), findsNothing);
+      // The bar's text alternative: counts only.
+      expect(
+        find.bySemanticsLabel('5 reps without a form cue, 1 with one'),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a renamed or deleted routine keeps the name it ran under', (
+      tester,
+    ) async {
+      final routine = await storeRoutine(store, 'Before', [
+        'wall_slide',
+      ], at: DateTime(2026, 12, 1));
+      final id = await storeRunWithSteps(
+        store,
+        routine,
+        at: DateTime(2026, 12, 8, 7),
+        steps: [(StepResult.skipped, const [])],
+      );
+      await store.routines.delete(routine.id);
+      await openHistory(tester);
+      expect(inRun(id, find.text('Before')), findsOneWidget);
+      expect(_textOf(tester, _key('run_line_$id')), 'Tue 8 Dec · skipped');
+    });
+
+    testWidgets('a read error says so and Try again reads again', (
+      tester,
+    ) async {
+      final failing = _FailingRuns(store.routineRuns);
+      useScreen(tester, tallScreen);
+      await pumpApp(
+        tester,
+        store: store,
+        settings: settings,
+        overrides: [
+          _clock,
+          routineRunRepositoryProvider.overrideWithValue(failing),
+        ],
+      );
+      await tapKey(tester, 'tab-History');
+      expect(find.text("Your history couldn't be read."), findsOneWidget);
+      expect(_key('delete_all'), findsOneWidget);
+      failing.fail = false;
+      await tapText(tester, 'Try again');
+      expect(_key('runs_empty'), findsOneWidget);
+    });
+  });
+
+  group('both views show the same stored runs (RO-6)', () {
+    testWidgets('every entry a run made is in the Exercises view, per '
+        'exercise', (tester) async {
+      await _storeRuns(store);
+      await openHistory(tester);
+      await tapKey(tester, 'segment-Exercises');
+      final entries = await store.exerciseHistory.entries();
+      expect(entries, hasLength(7));
+      for (final e in entries) {
+        expect(_key('entry_${e.id}'), findsOneWidget, reason: '${e.id}');
+      }
+      expect(
+        find.descendant(
+          of: _key('history_section_wall_slide'),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('entry_'),
+          ),
+        ),
+        findsNWidgets(4),
+      );
+      expect(
+        find.descendant(
+          of: _key('history_section_split_squat'),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('entry_'),
+          ),
+        ),
+        findsNWidgets(3),
+      );
+      await tester.scrollUntilVisible(_key('rep_legend'), 200);
+      expect(_key('rep_legend'), findsOneWidget);
+    });
+  });
+
+  group('the toggle (R5)', () {
+    testWidgets('remembers the last choice after the app is closed', (
+      tester,
+    ) async {
+      await openHistory(tester);
+      await tapKey(tester, 'segment-Exercises');
+      expect(_key('history_empty'), findsOneWidget);
+      expect(await settings.loadHistoryView(), HistoryView.exercises);
+
+      await launch(tester);
+      await tapKey(tester, 'tab-History');
+      expect(_key('history_empty'), findsOneWidget);
+      expect(_key('runs_empty'), findsNothing);
+
+      await tapKey(tester, 'segment-Routines');
+      await launch(tester);
+      await tapKey(tester, 'tab-History');
+      expect(_key('runs_empty'), findsOneWidget);
+    });
+
+    testWidgets('the selected view is announced as selected', (tester) async {
+      final handle = tester.ensureSemantics();
+      await openHistory(tester);
+      SemanticsFlags flags(String key) =>
+          tester.getSemantics(_key(key)).flagsCollection;
+      expect(flags('segment-Routines').isButton, isTrue);
+      expect(flags('segment-Routines').isSelected, Tristate.isTrue);
+      expect(flags('segment-Exercises').isSelected, Tristate.isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('delete all empties both views and resets the toggle to '
+        'Routines (HE-3)', (tester) async {
+      await _storeRuns(store);
+      final container = await openHistory(tester);
+      await tapKey(tester, 'segment-Exercises');
+      await scrollAndTap(tester, _key('delete_all'));
+      await tapText(tester, 'Delete');
+      expect(locationOf(container), Routes.disclaimer);
+      expect(await store.routineRuns.runs(), isEmpty);
+      expect(await settings.loadHistoryView(), HistoryView.routines);
+
+      await tapText(tester, disclaimerAccept);
+      await tapKey(tester, 'tab-History');
+      expect(_key('runs_empty'), findsOneWidget);
+      await tapKey(tester, 'segment-Exercises');
+      expect(_key('history_empty'), findsOneWidget);
+    });
+  });
+
+  group('accessibility (NF-8)', () {
+    Future<void> openExpanded(WidgetTester tester) async {
+      final ids = await _storeRuns(store);
+      await launch(tester);
+      await scrollAndTap(tester, _key('tab-History'));
+      for (final id in [
+        ids.morning,
+        ids.single,
+        ids.evening,
+        ids.upper,
+        ids.old,
+      ]) {
+        await scrollAndTap(tester, _key('run_header_$id'));
+      }
+    }
+
+    testWidgets(
+      'every run expanded: tap targets, labels and contrast',
+      (tester) async {
+        useScreen(tester, tallScreen);
+        await openExpanded(tester);
+        await expectMeetsGuidelines(tester);
+      },
+      variant: TargetPlatformVariant({
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }),
+    );
+
+    for (final scale in [1.0, 2.0, 3.0]) {
+      testWidgets('every run expanded on a small phone at text scale $scale: '
+          'nothing clipped, delete all reachable', (tester) async {
+        useScreen(tester, smallPhone, textScale: scale);
+        await openExpanded(tester);
+        await expectPageReadable(tester);
+        // In page order: the check only scrolls down.
+        await expectReachable(tester, _key('segment-Exercises'));
+        await expectReachable(tester, _key('delete_all'));
+      });
+    }
+
+    testWidgets('week headings are headings', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _storeRuns(store);
+      await openHistory(tester);
+      for (final title in [
+        'History',
+        'This week',
+        'Last week',
+        '16 – 22 Nov',
+      ]) {
+        expect(
+          tester
+              .getSemantics(
+                find.descendant(
+                  of: _key('history_list'),
+                  matching: find.text(title),
+                ),
+              )
+              .flagsCollection
+              .isHeader,
+          isTrue,
+          reason: title,
+        );
+      }
+      handle.dispose();
+    });
+  });
+}
+
+/// Runs that fail to read until [fail] is cleared.
+final class _FailingRuns implements RoutineRunRepository {
+  _FailingRuns(this._inner);
+
+  final RoutineRunRepository _inner;
+  var fail = true;
+
+  @override
+  Future<List<StoredRun>> runs() async {
+    if (fail) throw Exception('database locked');
+    return _inner.runs();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

@@ -14,7 +14,8 @@ import 'history_text.dart';
 import 'routine_run_repository.dart';
 
 /// History's Routines view (R5, RO-6, `History.html`): every run that is
-/// over, grouped by week ("This week", "Last week", then one group per
+/// over and has at least one saved set ([shownInHistory], developer's
+/// decision, 9 Dec), grouped by week ("This week", "Last week", then one group per
 /// earlier week), newest first. Each run is a row with its name, its day
 /// and how it went; expanding it lists its steps with their dose and rep
 /// bar, or why there is none. A single exercise is a one-step run named
@@ -52,7 +53,7 @@ class RoutinesHistory extends ConsumerWidget {
   ) {
     final runs = [
       for (final r in all)
-        if (r.status != RunStatus.inProgress) r,
+        if (shownInHistory(r)) r,
     ];
     if (runs.isEmpty) {
       return const EmptyState(
@@ -337,6 +338,11 @@ List<StepSummary> runStepSummaries(StoredRun run) => [
     ),
 ];
 
+/// Runs without a saved set are not listed ([shownInHistory]), so the list
+/// no longer reaches a one-step run's "skipped", "not started" or "ended
+/// before a set was saved", nor "0 of N done". They are kept on purpose:
+/// the line stays right for any run it is given.
+///
 /// A run's line under its name (R5, `History.html`): its day, then for a
 /// routine "3 of 4 done, 1 skipped", "ended early, 2 of 3 done" or
 /// "unfinished, 1 of 3 done" ("done" counts steps with stored sets, as the

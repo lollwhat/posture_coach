@@ -30,6 +30,10 @@ final class _Runs {
   late int morning, single, evening, upper, old, now;
 }
 
+/// A wall slide set at [at], one rep per item of [flags].
+CompletedSet _wall(DateTime at, List<List<String>> flags) =>
+    testSet('wall_slide', name: 'Wall slide', at: at, flags: flags);
+
 /// Stores [_Runs] in [store]. Entries made: wall slide 4, split squat 3.
 Future<_Runs> _storeRuns(UserDataStore store) async {
   final ids = _Runs();
@@ -423,12 +427,117 @@ void main() {
         store,
         routine,
         at: DateTime(2026, 12, 8, 7),
-        steps: [(StepResult.skipped, const [])],
+        // A saved set: a run without one is not listed (9 Dec).
+        steps: [
+          (
+            StepResult.done,
+            [
+              _wall(DateTime(2026, 12, 8, 7), [[], []]),
+            ],
+          ),
+        ],
       );
       await store.routines.delete(routine.id);
       await openHistory(tester);
       expect(inRun(id, find.text('Before')), findsOneWidget);
-      expect(_textOf(tester, _key('run_line_$id')), 'Tue 8 Dec · skipped');
+      expect(
+        _textOf(tester, _key('run_line_$id')),
+        'Tue 8 Dec · 2 of 2 reps without a form cue',
+      );
+    });
+
+    testWidgets('a run with no saved set is not listed, however it ended; '
+        'one with a set is, even unfinished (developer\'s decision, 9 Dec)', (
+      tester,
+    ) async {
+      final routine = await storeRoutine(store, 'Mixed', [
+        'wall_slide',
+        'split_squat',
+      ], at: DateTime(2026, 12, 1));
+      final day = DateTime(2026, 12, 8, 7);
+      final hidden = [
+        // Every step skipped, then finished.
+        await storeRunWithSteps(
+          store,
+          routine,
+          at: day,
+          steps: [
+            (StepResult.skipped, const []),
+            (StepResult.skipped, const []),
+          ],
+        ),
+        // Ended early before any set was saved (End routine mid-set).
+        await storeRunWithSteps(
+          store,
+          routine,
+          at: day,
+          steps: const [],
+          end: TestRunEnd.endedEarly,
+        ),
+        // The app closed mid-set: unfinished, no set saved.
+        await storeRunWithSteps(
+          store,
+          routine,
+          at: day,
+          steps: const [],
+          end: TestRunEnd.unfinished,
+        ),
+      ];
+      final shown = await storeRunWithSteps(
+        store,
+        routine,
+        at: day.add(const Duration(hours: 1)),
+        steps: [
+          (
+            StepResult.partlyDone,
+            [
+              _wall(day, [[]]),
+            ],
+          ),
+        ],
+        end: TestRunEnd.unfinished,
+      );
+      // Seeded last: storing an unfinished run closes runs in progress.
+      // Still in progress, with a set: listed only once it is over.
+      hidden.add(
+        await storeRunWithSteps(
+          store,
+          routine,
+          at: day,
+          steps: [
+            (
+              StepResult.done,
+              [
+                _wall(day, [[]]),
+              ],
+            ),
+          ],
+          end: TestRunEnd.inProgress,
+        ),
+      );
+      // All stay stored: hidden, not deleted (Home still reads them).
+      expect(await store.routineRuns.runs(), hasLength(5));
+      await openHistory(tester);
+      for (final id in hidden) {
+        expect(_key('run_line_$id'), findsNothing, reason: 'run $id');
+      }
+      expect(_key('run_line_$shown'), findsOneWidget);
+    });
+
+    testWidgets('only runs with no saved set: the empty state', (tester) async {
+      final routine = await storeRoutine(store, 'Empty', [
+        'wall_slide',
+      ], at: DateTime(2026, 12, 1));
+      await storeRunWithSteps(
+        store,
+        routine,
+        at: DateTime(2026, 12, 8, 7),
+        steps: [(StepResult.skipped, const [])],
+      );
+      await openHistory(tester);
+      expect(_key('runs_empty'), findsOneWidget);
+      // Hidden runs are still stored: delete-all must stay reachable.
+      expect(_key('delete_all'), findsOneWidget);
     });
 
     testWidgets('a read error says so and Try again reads again', (

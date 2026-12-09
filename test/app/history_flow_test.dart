@@ -276,6 +276,44 @@ void main() {
       expect(find.text('1: Shallow rep'), findsNWidgets(3));
     });
 
+    testWidgets('a set coached on both sides (R6) shows each side with its '
+        'own rep row, and no self-reported side', (tester) async {
+      final history = store.exerciseHistory;
+      final at = DateTime(2026, 11, 20, 9);
+      final id = await history.startEntry(
+        testSet(
+          'split_squat',
+          at: at,
+          flags: [
+            ['partial_depth'],
+            [],
+          ],
+          coachedSide: Side.left,
+        ),
+      );
+      await history.addSecondSide(
+        id,
+        testSet(
+          'split_squat',
+          at: at.add(const Duration(minutes: 1)),
+          flags: [
+            [],
+            [],
+            ['partial_depth'],
+          ],
+          coachedSide: Side.right,
+        ),
+      );
+      await openHistory(tester);
+      expect(find.text('Left side 2 reps (tracked)'), findsOneWidget);
+      expect(find.text('Right side 3 reps (tracked)'), findsOneWidget);
+      expect(find.byType(RepRowView), findsNWidgets(2));
+      expect(find.text('1: Shallow rep'), findsOneWidget);
+      expect(find.text('3: Shallow rep'), findsOneWidget);
+      expect(find.textContaining('not recorded'), findsNothing);
+      expect(find.textContaining('not tracked'), findsNothing);
+    });
+
     testWidgets('About is not linked from History (developer, M10)', (
       tester,
     ) async {

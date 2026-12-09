@@ -375,7 +375,10 @@ String spokenLine(String line) => line.replaceAll(' · ', ', ');
 /// "2 × 12 · 22 of 24 reps without a form cue", "1 of 2 sets · 9 of 10
 /// reps without a form cue", "1 × 20 s hold · held 0:20", for a per-side
 /// exercise "1 × 10 each side · left 8 of 10 reps without a form cue"
-/// (the camera's side, D29); or why nothing was: "Skipped", "Not reached",
+/// (the camera's side, D29) or, with both sides coached (R6), "1 × 10 each
+/// side · 18 of 20 reps without a form cue, left and right sides" (no
+/// side named if only some sets have their right side); or why
+/// nothing was: "Skipped", "Not reached",
 /// "Ended before a set was saved". Counts only (NF-6).
 String historyStepLineText(StepSummary s, {required bool perSide}) {
   switch (s.result) {
@@ -394,10 +397,19 @@ String historyStepLineText(StepSummary s, {required bool perSide}) {
   final sets = entry.sets.length == dose.sets
       ? doseText(dose, perSide: perSide)
       : '${entry.sets.length} of ${dose.sets} sets';
-  if (s.isHold) return '$sets · held ${clockText(s.held)}';
+  // Both sides coached on every set (R6): the counts are of both. With the
+  // right side on some sets only, no side is named, as for sets that
+  // tracked different sides.
+  final twoSided = entry.sets.map((set) => set.secondSide != null).toSet();
+  final both = perSide && twoSided.length == 1 && twoSided.single
+      ? ', left and right sides'
+      : '';
+  if (s.isHold) return '$sets · held ${clockText(s.held)}$both';
+  final reps = repsWithoutCueText(s.withoutCue, s.reps);
+  if (!perSide || both.isNotEmpty) return '$sets · $reps$both';
   final sides = {for (final set in entry.sets) set.coachedSide};
-  final side = perSide && sides.length == 1 && sides.single != null
+  final side = twoSided.length == 1 && sides.length == 1 && sides.single != null
       ? '${sides.single!.name} '
       : '';
-  return '$sets · $side${repsWithoutCueText(s.withoutCue, s.reps)}';
+  return '$sets · $side$reps';
 }

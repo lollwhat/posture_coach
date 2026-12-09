@@ -794,6 +794,39 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 
 **From R7 (9 Dec, PR #76).** `test/features/routines/ready_test.dart` uses the Full routine preset (wall slide then split squat) and expects it reordered to split squat, wall slide, then back in its own order next time; changing Full routine's steps makes that test fail until it is updated: a planned change, not a test edited to pass. Ready shows the "Then turn" lines from each exercise's `cameraView`; a new exercise needs nothing more there.
 
+**From E1 (9 Dec, PR #79; steps 1 to 4).** Findings the steps above do not cover. Details: `docs/evaluation/o3-squat.md`, the 9 Dec amendment in `docs/evaluation/rehab24-6-plan.md` and `fyp-external-data/developer-takes/squat_side_v1/README.txt`.
+- **Recording: check take 1 before the rest, and again after any setup change.** Look at its landmarks, not only its count. Two failures seen on the squat:
+  - after the phone was moved, ML Kit put the near ankle, heel and toe at knee height at the bottom of almost every rep, at about 0.98 likelihood, giving knee angles of 13–22°; the likelihood threshold does not catch it, so check the joint positions (e.g. ankle within 50 px of knee height in deep frames);
+  - a later framing put the near shoulder at or past the top edge when standing.
+  A good squat framing had the feet about 60 px above the bottom edge and the shoulder at least 76 px below the top. A bad setup cost a full set of six takes.
+- **Takes from the phone.**
+  - The developer left the notes field empty, so tools refuse the takes (`TakeSet` reads the set from the notes). Write "Take N of 6, tuning/held-out set (D26) …" plus "developer's take log" and "frames unchanged" into the header afterwards, by inserting the string into the phone's original text, so the file stays byte-identical otherwise; re-encoding changes the layout and size.
+  - AirDrop may rename a file (one arrived as `her.json`): identify takes by `header.recordedAt`.
+  - Move held-out takes outside the repository unopened; read only their headers.
+- **A tuning take whose count or faults do not fit the script is re-recorded, not edited** (developer's decision, 9 Dec): dropping a rep chosen from the data biases tuning and shifts every later label. A held-out take can only be checked at step 5, and one with a wrong count is listed there, not matched.
+- **Step 2 needs an exercise file.** `screen_candidates.dart screen` counts reps with the exercise's levels, so screen with working levels in a scratch copy of an existing exercise file, which needs:
+  - `id` changed and `rules` emptied;
+  - `historyLabels` emptied and `learn.mistakes` emptied (they name rules, and the file is refused otherwise);
+  - `leadingFoot` dropped.
+  Then set the real levels (step 3) and re-tune with them.
+- **Source wording the guards require.** An enabled rule's `source` must contain "baseline" followed by a date (`form_rule_evaluator_test.dart` and `test/features/coaching/debug_thresholds_test.dart`), and so must `movement.source` (`exercise_test.dart`). For data from the dataset too, write e.g. "Developer baseline and REHAB24-6 tuning subjects, 9 Dec 2026". The guards are unchanged; word the sources to fit them.
+- **Adding an exercise with enabled rules is a planned change in these tests,** not tests edited to pass:
+  - both enabled-rule lists (`form_rule_evaluator_test.dart` "only rules with a sourced threshold", `debug_thresholds_test.dart`);
+  - the smoke test's allowed rules and near side per exercise (`form_rule_evaluator_test.dart`);
+  - for a side-view script, its near side in `coaching_session_test.dart` (`nearSides`) and `landmark_smoother_test.dart` (`sideViewNear`).
+  Listing the file in `rule_table.json` alone does not show it in the app: Home and the Exercises tab need the catalogue and `home.json` entries (step 7). `ruleTableVersion` is still 0.1.0, and it is stored per history row: decide whether to raise it when an exercise first becomes visible (E1 step 7).
+- **A per-take fixture test pins counts and flags** (`recorded_squat_9dec_test.dart`, after `recorded_split_squat_28nov_test.dart`). It checks that only the tuning takes are committed, so committing the held-out takes after the threshold commit updates that test on purpose.
+- **Dataset, squat (Ex6), tuning subjects:**
+  - no incorrect rep is shallow, and correct reps bottom out as high as 106°, so partial depth was tuned on the developer's takes only;
+  - subject 5's incorrect reps lean less than their correct ones, the opposite of the trunk-lean mistake;
+  - the app counts 30 reps inside excluded half-profile reps, against 56 labelled reps compared (not compared, as pre-registered; report the number).
+  - When a deviation drops dataset positives, also run the pooled `tune` and report both: for the squat's partial depth it chose the same 89.23° (J 0.20 against 1.00).
+- **The developer's ordinary reps vary between takes.** The squat's largest trunk tilt ran 45.8–54.9° in take 1 and 32.6–41.6° in take 5, more than the gap to the trunk-lean reps. Expect a pooled threshold to flag many ordinary reps for a trunk-angle cue.
+- **E1 is not finished.** Steps 5 to 11 remain:
+  - step 5: `near_side.py --held-out squat`, then `evaluate.dart count` and `evaluate` per rule on takes 2, 4, 6 and subjects 4, 7, 8, 9, 10;
+  - the developer's iPhone check that the near hip, knee and ankle stay tracked at the bottom with arms forward.
+  On tuning data both squat cues are above the 10% criterion (partial depth fires on 25% of dataset correct reps; trunk lean on 22% of ordinary reps), so the squat may ship with cues disabled; the exercise itself ships on its count.
+
 **Needs.** R0 (pre-registration), D5 and D6 (go or stop), and the exercise before it in the table; E4 also needs R6. E modules do not need the routines lane: an exercise is in the library as soon as it is in the catalogue and home content. Presets pick it up where R4 marks it.
 
 **Read first.** `assets/exercises/wall_slide.json` and `split_squat.json`, `docs/evaluation/o3-split-squat.md` (how levels were set from takes), `docs/recording-mode.md`, `docs/content/cue-wording-research.md`, `docs/content/exercise-evidence.md`, `docs/content/dosage-research.md`, `packages/coach_core/tool/make_demo.dart`, `assets/programme/`.

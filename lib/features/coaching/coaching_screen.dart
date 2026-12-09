@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -48,12 +50,18 @@ class CoachingScreen extends StatelessWidget {
     this.totalSets = 1,
     this.onSetStarted,
     this.onSetEnded,
+    this.onSecondSideEnded,
     this.saveFailed = false,
     this.lastSetLabel = 'Done',
     this.onPause,
     this.paused = false,
     this.runKey,
   });
+
+  /// For a set coached on both sides (R6): called with the second side's
+  /// summary and side when that side ends. [onSetEnded] had the first.
+  final void Function(ExerciseSummary summary, Side coachedSide)?
+  onSecondSideEnded;
 
   /// Which set of the run this screen coaches, from 1, of [totalSets]
   /// (M9). A set after the first skips the setup step.
@@ -142,6 +150,7 @@ class CoachingScreen extends StatelessWidget {
       onFinished: onFinished,
       onSetStarted: onSetStarted,
       onSetEnded: onSetEnded,
+      onSecondSideEnded: onSecondSideEnded,
       saveFailed: saveFailed,
       lastSetLabel: lastSetLabel,
       onPause: onPause,
@@ -164,6 +173,7 @@ class _CoachingView extends ConsumerStatefulWidget {
     this.onFinished,
     this.onSetStarted,
     this.onSetEnded,
+    this.onSecondSideEnded,
     this.saveFailed = false,
     this.lastSetLabel = 'Done',
     this.onPause,
@@ -174,6 +184,8 @@ class _CoachingView extends ConsumerStatefulWidget {
   final int totalSets;
   final VoidCallback? onSetStarted;
   final void Function(ExerciseSummary summary, Side? coachedSide)? onSetEnded;
+  final void Function(ExerciseSummary summary, Side coachedSide)?
+  onSecondSideEnded;
   final bool saveFailed;
   final String lastSetLabel;
   final VoidCallback? onPause;
@@ -248,18 +260,22 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
       // the user answers for it.
       if (previous?.step != CoachingStep.otherSide &&
           next.step == CoachingStep.otherSide) {
-        if ((next.summary, next.nearSide) case (final s?, final side?)) {
+        if ((next.summary, next.coachedSide) case (final s?, final side?)) {
           widget.onCoachedSideDone?.call(s, side);
         }
       }
-      // M9: every set is reported when its coached part ends.
+      // M9: every set is reported when its coached part ends; R6: a
+      // second coached side when it ends, after the first.
       if (previous?.step == CoachingStep.live &&
           next.step != CoachingStep.live) {
-        if (next.summary case final s?) {
-          widget.onSetEnded?.call(
-            s,
-            next.step == CoachingStep.otherSide ? next.nearSide : null,
-          );
+        if ((next.summary, next.firstSideSummary, next.coachedSide) case (
+          final s?,
+          _?,
+          final side?,
+        )) {
+          widget.onSecondSideEnded?.call(s, side);
+        } else if (next.summary case final s?) {
+          widget.onSetEnded?.call(s, next.coachedSide);
         }
       }
       if (previous?.otherSide == null) {
@@ -288,6 +304,7 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
       CoachingStep.setup => _SetupStep(
         exercise: exercise,
         nearSide: state.nearSide,
+        coachedSide: state.coachedSide,
         onStart: _controller.startLive,
       ),
       CoachingStep.live when state.cameraDenied => _CameraDeniedStep(
@@ -300,6 +317,12 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
         args: widget.args,
         totalSets: widget.totalSets,
         onPause: widget.onPause,
+      ),
+      CoachingStep.switchSide => _SwitchSideStep(
+        exercise: exercise,
+        state: state,
+        paused: widget.paused,
+        onStart: () => _controller.startSecondSide(),
       ),
       CoachingStep.otherSide => _OtherSideStep(
         exercise: exercise,
@@ -339,11 +362,15 @@ class _SetupStep extends StatelessWidget {
     required this.exercise,
     required this.nearSide,
     required this.onStart,
+    this.coachedSide,
   });
 
   final ExerciseDefinition exercise;
   final Side? nearSide;
   final VoidCallback onStart;
+
+  /// The side being coached, for a per-side exercise (R6).
+  final Side? coachedSide;
 
   @override
   Widget build(BuildContext context) {
@@ -354,7 +381,10 @@ class _SetupStep extends StatelessWidget {
     final facts = [
       (Icons.videocam_outlined, _viewLabel(exercise.cameraView)),
       if (nearSide case final side?)
-        (Icons.switch_left, '${_cap(side.name)} side faces the phone'),
+        (Icons.switch_left, '${_cap(side.name)} side faces the phone')
+      // A front view says which side is coached (R6).
+      else if (coachedSide case final side?)
+        (Icons.switch_left, 'Coaching your ${side.name} side'),
       if (leading != null)
         (Icons.directions_walk, '${_cap(leading.name)} foot in front'),
       (Icons.stay_current_portrait, 'Phone upright, front camera'),
@@ -483,7 +513,7 @@ class _LiveStep extends ConsumerWidget {
       context,
     ).textTheme.labelMedium?.copyWith(color: colors.onCameraMuted);
     final setLine = [
-      if (args.perSide && nearSide != null) '${_cap(nearSide.name)} side',
+      if (state.coachedSide case final side?) '${_cap(side.name)} side',
       if (totalSets > 1) 'Set ${args.setNumber} of $totalSets',
     ].join(' · ');
     final topBar = LiveTopBar(
@@ -757,7 +787,7 @@ class _OtherSideStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final summary = state.summary!;
-    final coached = _cap(state.nearSide!.name);
+    final coached = _cap(state.coachedSide!.name);
     final isHold = summary.isHold;
     return PopScope(
       canPop: false,
@@ -816,6 +846,122 @@ class _OtherSideStep extends StatelessWidget {
   }
 }
 
+/// R6: the change-over between the two coached sides of a set. The camera
+/// is off. It says which side comes next and, in a side view, to turn
+/// round (the turn card); after [CoachingUi.switchSideFor], or on Start
+/// now, [onStart] turns the camera on for that side, and counting waits
+/// for the framing check, as for the first side. The countdown waits while
+/// the run is [paused] or the app is not in front.
+class _SwitchSideStep extends StatefulWidget {
+  const _SwitchSideStep({
+    required this.exercise,
+    required this.state,
+    required this.onStart,
+    this.paused = false,
+  });
+
+  final ExerciseDefinition exercise;
+  final CoachingState state;
+  final VoidCallback onStart;
+  final bool paused;
+
+  @override
+  State<_SwitchSideStep> createState() => _SwitchSideStepState();
+}
+
+class _SwitchSideStepState extends State<_SwitchSideStep> {
+  late int _left = CoachingUi.switchSideFor.inSeconds;
+  late final Timer _timer;
+  var _done = false;
+
+  bool get _waiting => switch (WidgetsBinding.instance.lifecycleState) {
+    // Null before the platform has reported a state: in front.
+    null || AppLifecycleState.resumed => widget.paused,
+    _ => true,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _waiting) return;
+      setState(() => _left--);
+      if (_left <= 0) _start();
+    });
+  }
+
+  void _start() {
+    if (_done || !mounted || widget.paused) return;
+    _done = true;
+    _timer.cancel();
+    widget.onStart();
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    final done = state.coachedSide!;
+    final next = done.other;
+    final summary = state.summary!;
+    return NotePage(
+      appBarTitle: widget.exercise.name,
+      heading: 'Switch to your ${next.name} side',
+      action: PrimaryButton(
+        key: const Key('switch-side-start'),
+        label: 'Start now',
+        onPressed: _start,
+      ),
+      children: [
+        NoteRow(
+          icon: Icons.check,
+          text: '${_cap(done.name)} side done: ${_resultText(summary)}',
+          textKey: const Key('switch-side-result'),
+        ),
+        if (widget.exercise.needsNearSide)
+          NoteRow(
+            icon: Icons.switch_left,
+            text: 'Turn round so your ${next.name} side faces the phone',
+            textKey: const Key('switch-side-turn'),
+            emphasis: true,
+          ),
+        NoteRow(
+          icon: Icons.videocam_outlined,
+          text:
+              'The camera turns on in $_left s. Counting starts once it '
+              'can see you.',
+          textKey: const Key('switch-side-countdown'),
+        ),
+      ],
+    );
+  }
+}
+
+/// The set summary's heading for a set coached on both sides (R6), left
+/// first: "10 reps each side" or "Held for 0:30 each side" when they are
+/// the same, otherwise "Left 10 · Right 8" or "Left 0:30 · Right 0:25".
+/// One line, so the summary still fits without scrolling.
+String twoSidesText(ExerciseSummary left, ExerciseSummary right) {
+  String value(ExerciseSummary s) =>
+      s.isHold ? _clock(s.held.inSeconds) : '${s.repCount}';
+  if (value(left) == value(right)) {
+    return left.isHold
+        ? 'Held for ${value(left)} each side'
+        : '${_resultText(left)} each side';
+  }
+  return 'Left ${value(left)} · Right ${value(right)}';
+}
+
+/// "10 reps", "1 rep" or "held for 0:30".
+String _resultText(ExerciseSummary s) => s.isHold
+    ? 'held for ${_clock(s.held.inSeconds)}'
+    : '${s.repCount} ${s.repCount == 1 ? 'rep' : 'reps'}';
+
 /// "Right side: done at your own pace, not tracked" or "Right side:
 /// skipped" (D29).
 String otherSideText(SelfReportedSide other) =>
@@ -829,7 +975,9 @@ const painNoteText =
     'professional.';
 
 /// FC-7: the set summary (M9). Reps (or hold time); the self-reported other
-/// side of a per-side exercise (D29); the rep row (D44): one marker per rep
+/// side of a per-side exercise (D29); for a set coached on both sides
+/// (R6), each side's count and rep row, under the side's name; the rep
+/// row (D44): one marker per rep
 /// saying whether it had a form cue, "N of M reps without a form cue" and
 /// the cued reps with their history labels; then the cues given. After the
 /// last set only: the pain note. "How did that feel?" (D30) is gone (D52).
@@ -865,12 +1013,56 @@ class _SummaryStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final summary = state.summary!;
-    final byRule = summary.flaggedRepsByRule;
+    // R6: both coached sides, first side first; otherwise just this set.
+    final sides = switch ((state.firstSideSummary, state.coachedSide)) {
+      (final first?, final side?) => [(side.other, first), (side, summary)],
+      _ => [(null, summary)],
+    };
+    final byRule = <String, int>{};
+    for (final (_, s) in sides) {
+      for (final MapEntry(:key, :value) in s.flaggedRepsByRule.entries) {
+        byRule[key] = (byRule[key] ?? 0) + value;
+      }
+    }
     final rulesById = {for (final r in exercise.rules) r.id: r};
-    final row = RepRow.of(
-      summary.reps,
-      (ruleId) => exercise.historyLabels[ruleId] ?? fallbackHistoryLabel,
-    );
+    List<Widget> repRow(Side? side, ExerciseSummary s) {
+      final row = RepRow.of(
+        s.reps,
+        (ruleId) => exercise.historyLabels[ruleId] ?? fallbackHistoryLabel,
+      );
+      if (s.isHold || row.total == 0) return const [];
+      final suffix = side == null ? '' : '-${side.name}';
+      return [
+        const SizedBox(height: Spacing.l),
+        if (side != null)
+          Semantics(
+            header: true,
+            child: Text(
+              '${_cap(side.name)} side',
+              key: Key('summary-side$suffix'),
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
+        if (side != null) const SizedBox(height: Spacing.s),
+        RepRowView(key: Key('rep-row$suffix'), row: row),
+        const SizedBox(height: Spacing.m),
+        Text(
+          repRowTotalText(row),
+          key: Key('rep-row-total$suffix'),
+          style: theme.textTheme.titleMedium,
+        ),
+        for (final group in row.cued)
+          Padding(
+            padding: const EdgeInsets.only(top: Spacing.xs),
+            child: Text(
+              cuedRepsText(group),
+              key: ValueKey('cued$suffix-${group.label}'),
+              style: theme.textTheme.bodyLarge,
+            ),
+          ),
+      ];
+    }
+
     final scrollActions = actionsScrollWithContent(context);
     final done = PrimaryButton(
       key: const Key('summary-done'),
@@ -913,7 +1105,9 @@ class _SummaryStep extends StatelessWidget {
                           style: theme.textTheme.labelLarge,
                         ),
                       ScreenHeading(
-                        summary.isHold
+                        sides.length == 2
+                            ? twoSidesText(sides[0].$2, sides[1].$2)
+                            : summary.isHold
                             ? 'Held for ${_clock(summary.held.inSeconds)}'
                             : '${summary.repCount} '
                                   '${summary.repCount == 1 ? 'rep' : 'reps'}',
@@ -936,25 +1130,7 @@ class _SummaryStep extends StatelessWidget {
                         const SizedBox(height: Spacing.m),
                         const _SaveFailedNote(),
                       ],
-                      if (!summary.isHold && row.total > 0) ...[
-                        const SizedBox(height: Spacing.l),
-                        RepRowView(key: const Key('rep-row'), row: row),
-                        const SizedBox(height: Spacing.m),
-                        Text(
-                          repRowTotalText(row),
-                          key: const Key('rep-row-total'),
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        for (final group in row.cued)
-                          Padding(
-                            padding: const EdgeInsets.only(top: Spacing.xs),
-                            child: Text(
-                              cuedRepsText(group),
-                              key: ValueKey('cued-${group.label}'),
-                              style: theme.textTheme.bodyLarge,
-                            ),
-                          ),
-                      ],
+                      for (final (side, s) in sides) ...repRow(side, s),
                       if (byRule.isNotEmpty) ...[
                         const SizedBox(height: Spacing.l),
                         Semantics(

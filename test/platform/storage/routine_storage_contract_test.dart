@@ -880,7 +880,7 @@ void _sqliteOnly() {
     await store.close();
 
     final db = await databaseFactoryFfi.openDatabase(path);
-    expect(await db.getVersion(), 10);
+    expect(await db.getVersion(), SqliteUserDataStore.schemaVersion);
     expect(
       await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE name = 'exercise_set_levels'",

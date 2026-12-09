@@ -20,7 +20,8 @@ final class HistoryChartPoint {
   /// Reps with no form rule flagged.
   final int withoutCue;
 
-  /// Reps the camera counted (coached side only for a per-side exercise).
+  /// Reps the camera counted, on every coached side (R6); never a
+  /// self-reported side (D29).
   final int total;
 
   /// Reps with at least one form cue.

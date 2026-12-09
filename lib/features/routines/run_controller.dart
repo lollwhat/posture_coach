@@ -186,6 +186,7 @@ class RoutineRunController extends Notifier<RoutineRunView> {
   /// The [CoachingRunArgs] of step [step], shared with its `StepRun`.
   CoachingRunArgs stepArgs(int step) => coachingRunArgs(
     request.exercises[step].catalogue,
+    request.exercises[step].exercise,
     request.routine.steps[step].dose,
     runKey: request,
     step: step,

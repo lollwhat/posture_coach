@@ -51,8 +51,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | 🟡 levels and thresholds (tuning) |
 | 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ✅ #72                           |
 | 5    | R5  | History: Routines and Exercises views                                  | R2, R3, U1         | P1  | routines  | ⬜                               |
-| 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | ⬜                               |
-| 5    | R7  | Reorder before start                                                   | R4                 | P1  | routines  | ⬜                               |
+| 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | ✅ #78 (iPhone check with E4)    |
+| 5    | R7  | Reorder before start                                                   | R4                 | P1  | routines  | ✅ #76 (iPhone check due)        |
 | 5    | E2  | New exercise: arm raise from a W to a V                                | E1                 | P1  | exercises | ⬜                               |
 | 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ⬜                               |
 | 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ⬜                               |
@@ -470,6 +470,10 @@ Paste this, with the module ID:
 
 ---
 
+**From R6 (9 Dec).** A set coached on both sides is one `CompletedSet` with its right side in `secondSide` (own reps, hold time and form events; `allReps`, `allHeld`). `ExerciseEntry.totalReps`/`cleanReps`, Last time, the chart's counts and the routine summary already count both sides. R6 changed no History screen (developer's decision): an entry's set list shows the first side only until R5 shows `secondSide`, e.g. a second rep row under the side's name, as the set summary does (`rep-row-left`/`rep-row-right`). No shipped exercise is two-sided yet, so nothing in History has one before E4.
+
+**From R7 (9 Dec, PR #76).** A run can be in a different order from its stored routine (Ready, "Save this order" off). The run keeps its own steps (`StoredRun.steps`, from the run's `Routine`): show a run's steps from the run, never from the stored routine of that id. Saving an order on Ready re-saves the routine, which changes its "most recently saved" place in My routines.
+
 ## R6 Second side of a per-side exercise coached on camera
 
 **Priority.** P1 (cut 6th). **Needs.** R3. **Lane.** routines.
@@ -489,7 +493,23 @@ Paste this, with the module ID:
 
 **Done when.** `dart test` and `flutter test` pass.
 
+**Done (9 Dec, PR #78).** `SetSides` (`coach_core/lib/routines/set_sides.dart`) decides the side order and when a set reaches its target; `CompletedSet.secondSide` holds the right side; schema 11 stores a row per side; the change-over is `_SwitchSideStep` in `coaching_screen.dart` (`CoachingStep.switchSide`, `CoachingController.startSecondSide`).
+- **Developer's decisions (9 Dec):** one storage row per side; side selectors `coached`/`uncoached`; a hands-free change-over (counting waits for the framing check); `coach_core` counting only, no History screen change.
+- **Session's calls, open to the developer:** the change-over lasts 5 s (`CoachingUi.switchSideFor`, reading time, not clinical); the two-sided summary heading is one line ("10 reps each side", "Left 10 · Right 8"); `coachedSides` may only be `["left"]` or `["left", "right"]`; a side view's `setup.nearSide` must be `left` when the file names `coachedSides`; a second side's start time is the first side's end (the change-over belongs to the set); the routine summary line says "(left and right sides)" for a two-sided step.
+- **Behaviour changes:** a split squat step ended before its right side was answered now counts as not done (RO-4's wording; before, done). A front-view per-side exercise with one coached side now gets the self-paced other-side step too (before, side views only); none ships.
+- **Files outside R6's area**, needed by the storage decision: `lib/platform/storage/` and `exercise_history_repository.dart` (R2), `run_text.dart`. The repository interface gained `addSecondSide`, so any new fake of it needs one.
+- **Not checked at load:** a file with `coachedSides` on an exercise whose catalogue entry is not `perSide` fails only when it is coached (`SetSides.of` throws, shown as "Could not load the exercise"); the home content gate does not compare them. E4 sets both.
+- **Known and kept:** in a single-exercise run, Back on the change-over leaves the run with the left side stored and the right side lost, as Back on the setup and live steps does.
+- **R7's note below:** R6 added no field to `RoutineRunRequest` or `RunExercise` (the step's exercise and `perSide` reach `CoachingRunArgs` from the existing `RunExercise`), so Ready needs no change.
+- **Found (tests):**
+  - In a debug or test build the set summary ends with the frame-rate report (about 240 pt + 16 pt padding); a release build does not show it, so a summary fit test must take it off (`second_side_test.dart` does).
+  - With Manrope loaded, `textContrastGuideline` reads the rep markers' digits at 3.19:1, though their colours are about 5:1 (`cueMarkerText` on white, a checked token pair): anti-aliasing. Run guideline checks before Manrope is loaded in a test file (the font stays loaded for the rest of the file) and fit checks with it.
+  - `WidgetsBinding.instance.lifecycleState` is null in widget tests: treat null as in front, or timers that wait for the app to be in front never run.
+  - Pumping a second `ProviderScope` in the same `testWidgets` keeps the first one's container and overrides: one scenario per test.
+
 ---
+
+**From R7 (9 Dec, PR #76).** Ready builds a new `RoutineRunRequest` in `_start` (`lib/features/routines/ready_screen.dart`) from only `routine`, `exercises` (looked up by exercise id) and `presetId`. If R6 adds a field to `RoutineRunRequest` or `RunExercise`, carry it there too, or Ready will silently drop it for every routine of more than one step. Ready reaches the run with `pushReplacement(Routes.run, …)`.
 
 ## R7 Reorder before start
 
@@ -502,6 +522,13 @@ Paste this, with the module ID:
 **Tests.** Widget tests for reorder, run order and saving or not saving the order.
 
 **Done when.** `flutter test` passes.
+
+**Done (9 Dec, PR #76).** `RoutineReadyScreen` (`lib/features/routines/ready_screen.dart`) on `Routes.ready`; both starts call `startRoutineRun` (`routine_start.dart`).
+- **Developer's decisions (9 Dec):** Ready opens from Home's card *and* the builder's Start; a one-step routine skips it and goes straight to the run; a preset shows no switch, only a note ("This order is for this run only. To keep a new order, change the preset in its builder to save your own copy."); if saving the order fails, a snackbar shows and the run does **not** start.
+- **Session's calls, not put to the developer one by one:** the order is saved when Start is tapped, not when the switch is turned on, and only if it changed; Cancel discards the order and the switch; the switch is not remembered between runs; Start replaces Ready with the run (`pushReplacement`), so Back never returns to Ready; doses cannot be changed on Ready (D52, that is the builder's job); there is no Ready mockup, so it follows the builder's style (title "Ready", hint "Drag to change the order for this run", switch subtitle "Use it next time too"). Saving the order updates the routine's saved time, so it moves to the top of Home's My routines.
+- **Refactor:** the builder's step row, "Then turn" line, top bar and `viewLabel` moved to `lib/features/routines/routine_widgets.dart` (`StepRow`, `TurnLine`, `RoutineTopBar`); `StepRow.onTap` is optional (no chevron, not a button, without it). Ready's Cancel reuses the key `builder_cancel`.
+- **Found:** in a widget test, a drag by the handle 20 px past the last row reorders in the builder but not on Ready; 60 px does. Ready's list has an empty footer (padding) when the actions are pinned; the cause was not pinned down. `ready_test.dart` drags 60 px. Check on the iPhone that dropping at the end does not feel sticky.
+- **Tests changed as planned:** four existing tests now pass through Ready (`home_screen_test` saved-routine run, `builder_test` Start for a saved routine and for a preset, `router_test` route count 13 → 14); their run-request assertions are unchanged.
 
 ---
 
@@ -750,12 +777,16 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 | E3 | Push-up (`push_up`) | Ex3 if filmed from the front, and the developer's takes | Shoulders and upper back | Front | Shoulder drop: shoulder midpoint height relative to the wrists, in shoulder widths (D53) | Leaning to one side (left–right shoulder-height difference); partial depth (the rep's lowest shoulder drop). The elbow angle is foreshortened from the front, so it is not used | No | P2 |
 | E4 | Standing hip abduction (`hip_abduction`) | Ex4 and the developer's takes | Hips and legs | Front | Tilt of the moving leg (hip–ankle segment) from vertical | Trunk leaning sideways (shoulder-midpoint to hip-midpoint tilt); bent knee on the moving leg (knee angle) | Yes, both sides on camera (R6) | P2 |
 
+**From R6 (9 Dec).** For E4 (both sides coached on camera, D53): in `assets/exercises/hip_abduction.json` add `"coachedSides": ["left", "right"]` (the only allowed lists are `["left"]` and `["left", "right"]`), set `"perSide": true` in the catalogue, and name the moving leg with `"side": "coached"` (the other leg `"uncoached"`) in the driver, rules and highlights: in a front view these resolve to the side being coached, and they are refused in a file without `coachedSides`. A side view needs no new names: the person turns round, so `near` is the coached side, and `setup.nearSide`, if given, must be `left`. The runner coaches the left side, shows "Switch to your right side" for 5 s (`CoachingUi.switchSideFor`) or until Start now, then coaches the right side; the set is done when both sides reach the dose (`SetSides`). Tune and hold out each side's takes separately if the two sides' levels may differ: one set of levels serves both sides.
+
 **From R4 (9 Dec, PR #74).**
 - Presets live in `assets/routines/presets.json` (status `provisional`, a `source` per preset). Today Upper body is wall slide 2 × 10 · 30 s, Lower body split squat 1 × 10 · 30 s, and Full routine wall slide then split squat, 1 × 10 each. Add the new exercise to its preset as R4's Do step 3 lists, keep Full routine front-view first, and update the `source`.
 - `test/features/home/presets_asset_test.dart` pins each preset's exercises and doses, so it fails until updated with the new draft: that is a planned change, not a test edited to pass. A preset whose exercise is not in the home catalogue, or whose dose kind does not match, is left out silently (`PresetCatalogue.available`); the test checks all three are offered.
 - The copy guard now scans `assets/routines/` too.
 - Tests reach an exercise through the Exercises tab (`openExerciseFromLibrary` in `test/support/test_content.dart`), which scrolls the lazily built list; a new exercise lower in the list needs nothing more.
 - Home's fit test (`home_screen_test.dart`, Manrope, 390 × 844) has three presets in the sideways row; a longer preset size line ("4 exercises · 7 sets") should still fit, but re-run it.
+
+**From R7 (9 Dec, PR #76).** `test/features/routines/ready_test.dart` uses the Full routine preset (wall slide then split squat) and expects it reordered to split squat, wall slide, then back in its own order next time; changing Full routine's steps makes that test fail until it is updated: a planned change, not a test edited to pass. Ready shows the "Then turn" lines from each exercise's `cameraView`; a new exercise needs nothing more there.
 
 **Needs.** R0 (pre-registration), D5 and D6 (go or stop), and the exercise before it in the table; E4 also needs R6. E modules do not need the routines lane: an exercise is in the library as soon as it is in the catalogue and home content. Presets pick it up where R4 marks it.
 
@@ -799,11 +830,15 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 
 **Priority.** P0. **Needs.** Everything that ships. **Lane.** all.
 
+**From R6 (9 Dec, PR #78).** iPhone check, once E4 ships a two-sided exercise (`flutter run --release`): the spoken "… Switch to your right side. Turn round …" finishes before the camera's greeting at 5 s; the camera restarts cleanly for the right side; in a side view the framing check accepts the turned person and counts the right side; leaving the app during the change-over stops its countdown; the set summary's two rep rows fit without scrolling. Until then, check that the split squat behaves as before (left coached, right Done/Skip), apart from the RO-4 change under R6 "Done".
+
 **From D7 (8 Dec, PR #73).** For the report: D7's split squat figures on REHAB24-6 are weak evidence about the cue itself (`docs/evaluation/o3-rehab24-6.md`: the dataset's incorrect lunges are not shallow ones, and four recordings measure the back knee), and its 23% false cues on correct reps come mostly from one subject. No threshold or rep level was changed; any change is the developer's decision after the evaluation is written (D7 "Do not"). The PM_037 video check is done (9 Dec): the app merged two real reps and missed a third there; no figure changed.
 
 **From U3 (8 Dec, PR #72).** The disclaimer and the camera-privacy note show only on first use, so an install over existing data never shows them; U3's iPhone check did not reach them. To see them on the iPhone: Delete all my data (wipes history and routines) or a fresh install (`flutter install` uninstalls first and wipes data). Plan that check last, after anything that needs the stored data.
 
 **From R4 (9 Dec, PR #74).** Open for the developer at close-out: the presets are still `provisional` (approved as drafted, 9 Dec); R4's own calls (discard dialog, Delete in the builder's top bar, no "See all", solid Add exercise outline, group header wording) passed the iPhone check but were not approved one by one. Known and not fixed: two copies of one preset can share a name; Home's date and week strip do not roll over past midnight while the app stays open; the Exercises row reads "·" aloud (unless R5 fixes it). The smoke check's "installed over the previous one with data kept" means `flutter run --release`: `flutter install` uninstalls first and wipes the data.
+
+**From R7 (9 Dec, PR #76).** iPhone check due (`flutter run --release`): Ready opens from Home's card and the builder's Start for a saved routine and for a preset, and a one-step routine skips it; a short drag just past the last row reorders (see R7 "Found"); with "Save this order" on, the order survives a relaunch, and with it off the routine keeps its old order; the preset note reads well; at large text the actions scroll with the list and nothing clips; Back during the run does not return to Ready. Open for the developer: R7's own calls listed under R7 "Done" (wording, save on Start, no Ready mockup).
 
 **Do.**
 1. **Docs:**

@@ -677,6 +677,12 @@ class _FailingHistory implements ExerciseHistoryRepository {
   }
 
   @override
+  Future<void> addSecondSide(int entryId, CompletedSet second) {
+    calls.add('addSecondSide');
+    return _inner.addSecondSide(entryId, second);
+  }
+
+  @override
   Future<void> finishEntry(int entryId, DateTime at) {
     calls.add('finishEntry');
     return _inner.finishEntry(entryId, at);

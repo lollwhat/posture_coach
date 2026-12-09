@@ -58,6 +58,7 @@ final class CompletedSet {
     required this.held,
     this.coachedSide,
     this.selfReported,
+    this.secondSide,
   }) : reps = List.unmodifiable(reps) {
     if (finishedAt.isBefore(startedAt)) {
       throw ArgumentError.value(finishedAt, 'finishedAt', 'before startedAt');
@@ -70,6 +71,22 @@ final class CompletedSet {
         'selfReported',
         'must be the side that was not coached',
       );
+    }
+    if (secondSide case final second?) {
+      if (coachedSide == null ||
+          second.coachedSide != coachedSide!.other ||
+          second.exerciseId != exerciseId ||
+          second.isHold != isHold ||
+          second.secondSide != null ||
+          second.selfReported != null ||
+          selfReported != null) {
+        throw ArgumentError.value(
+          secondSide,
+          'secondSide',
+          'must be the other coached side of the same exercise, with no '
+              'self-reported side',
+        );
+      }
     }
     for (var i = 0; i < this.reps.length; i++) {
       if (this.reps[i].number != i + 1) {
@@ -132,6 +149,13 @@ final class CompletedSet {
           '$type: "selfReported" must be an object',
         ),
       },
+      secondSide: switch (json['secondSide']) {
+        null => null,
+        final Map<String, Object?> m => CompletedSet.fromJson(m),
+        _ => throw const FormatException(
+          '$type: "secondSide" must be an object',
+        ),
+      },
     );
   }
 
@@ -151,10 +175,12 @@ final class CompletedSet {
 
   /// Every completed rep with the form rules that fired during it (FC-7),
   /// as the camera measured them. For a per-side exercise, these are the
-  /// coached side's only. Numbered from 1. Unmodifiable.
+  /// coached side's only ([coachedSide]); a second coached side's are in
+  /// [secondSide] ([allReps] has both). Numbered from 1. Unmodifiable.
   final List<RepResult> reps;
 
-  /// Time in position, for a hold, as measured (coached side only).
+  /// Time in position, for a hold, as measured ([coachedSide] only;
+  /// [allHeld] adds [secondSide]).
   final Duration held;
 
   /// For a per-side exercise, the side the camera coached (D29); null
@@ -165,6 +191,32 @@ final class CompletedSet {
   /// once the user tapped Done or Skip; null before that and for other
   /// exercises. Never measured: it adds no reps or form events above.
   final SelfReportedSide? selfReported;
+
+  /// For an exercise coached on both sides (R6, D53), the right side as
+  /// the camera coached it, once it ended: its own reps (numbered from 1),
+  /// hold time and form events, with [coachedSide] the other side. Null
+  /// before that and for other exercises. Never with [selfReported].
+  final CompletedSet? secondSide;
+
+  /// Reps on every coached side: [reps], then [secondSide]'s.
+  List<RepResult> get allReps => [...reps, ...?secondSide?.reps];
+
+  /// Time held on every coached side: [held] plus [secondSide]'s.
+  Duration get allHeld => held + (secondSide?.held ?? Duration.zero);
+
+  /// This set with its second coached side (R6).
+  CompletedSet withSecondSide(CompletedSet second) => CompletedSet(
+    exerciseId: exerciseId,
+    exerciseName: exerciseName,
+    startedAt: startedAt,
+    finishedAt: finishedAt,
+    isHold: isHold,
+    reps: reps,
+    held: held,
+    coachedSide: coachedSide,
+    selfReported: selfReported,
+    secondSide: second,
+  );
 
   /// This set with the other side as the user reported it (D29).
   CompletedSet withOtherSide(SelfReportedSide other) => CompletedSet(
@@ -177,6 +229,7 @@ final class CompletedSet {
     held: held,
     coachedSide: coachedSide,
     selfReported: other,
+    secondSide: secondSide,
   );
 
   /// The set as History shows it.
@@ -206,6 +259,7 @@ final class CompletedSet {
     ],
     'coachedSide': coachedSide?.name,
     'selfReported': selfReported?.toJson(),
+    'secondSide': secondSide?.toJson(),
   };
 }
 
@@ -275,13 +329,13 @@ final class ExerciseEntry {
 
   bool get isFinished => finishedAt != null;
 
-  /// Reps across all sets, as the camera counted them (coached side only
-  /// for a per-side exercise).
-  int get totalReps => sets.fold(0, (n, s) => n + s.reps.length);
+  /// Reps across all sets, as the camera counted them: every coached side
+  /// (R6), never a self-reported one (D29).
+  int get totalReps => sets.fold(0, (n, s) => n + s.allReps.length);
 
   /// Reps across all sets with no form rule flagged.
   int get cleanReps =>
-      sets.fold(0, (n, s) => n + s.reps.where((r) => !r.flagged).length);
+      sets.fold(0, (n, s) => n + s.allReps.where((r) => !r.flagged).length);
 
   ExerciseEntry copyWith({
     int? id,

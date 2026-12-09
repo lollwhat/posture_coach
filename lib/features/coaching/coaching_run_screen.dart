@@ -12,9 +12,11 @@ import 'coaching_run.dart';
 import 'coaching_screen.dart';
 
 /// The [CoachingRunArgs] of step [step] of a routine run [runKey]: the
-/// step's exercise at its dose (D52).
+/// step's exercise at its dose (D52), with its coaching data ([exercise])
+/// for the sides it coaches (R6).
 CoachingRunArgs coachingRunArgs(
   CatalogueExercise catalogue,
+  ExerciseDefinition exercise,
   Dose dose, {
   required Object runKey,
   required int step,
@@ -22,6 +24,8 @@ CoachingRunArgs coachingRunArgs(
   exerciseId: catalogue.id,
   exerciseName: catalogue.name,
   dose: dose,
+  perSide: catalogue.dosage.perSide,
+  exercise: exercise,
   runKey: runKey,
   step: step,
 );
@@ -124,6 +128,8 @@ class _StepRunState extends ConsumerState<StepRun> {
       onSetStarted: _run.setStarted,
       onSetEnded: (summary, coachedSide) =>
           unawaited(_setEnded(summary, coachedSide)),
+      onSecondSideEnded: (summary, side) =>
+          unawaited(_run.secondSideEnded(summary, side)),
       onOtherSide: _run.otherSide,
       onFinished: (_, _) {
         if (run.isLastSet) {

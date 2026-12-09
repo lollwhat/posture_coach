@@ -452,6 +452,10 @@ final class _FailingRead implements ExerciseHistoryRepository {
       _inner.addOtherSide(entryId, other);
 
   @override
+  Future<void> addSecondSide(int entryId, CompletedSet second) =>
+      _inner.addSecondSide(entryId, second);
+
+  @override
   Future<void> finishEntry(int entryId, DateTime at) =>
       _inner.finishEntry(entryId, at);
 

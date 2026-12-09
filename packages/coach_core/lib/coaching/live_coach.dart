@@ -161,11 +161,13 @@ final class LiveCoach {
   LiveCoach({
     required this.exercise,
     Side? nearSide,
+    Side? coachedSide,
     this.settings = const LiveCoachSettings(),
     double minLikelihood = PoseFrame.defaultMinLikelihood,
   }) : session = CoachingSession(
          exercise: exercise,
          nearSide: nearSide,
+         coachedSide: coachedSide,
          minLikelihood: minLikelihood,
          cueGap: settings.cueGap,
        );

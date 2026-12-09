@@ -79,6 +79,14 @@ final class StoredRun {
   String toString() => 'StoredRun($id, "$routineName", ${status.name}, $steps)';
 }
 
+/// Whether History's Routines view lists [run] (R5): it is over and at
+/// least one set was saved (developer's decision, 9 Dec: hide, not
+/// delete). A step's entry always holds a set, so a run counts once a step
+/// has one. A set cut off mid-set (End routine, leaving or closing the
+/// app) is never saved. Hidden runs stay stored: Home still reads them.
+bool shownInHistory(StoredRun run) =>
+    run.status != RunStatus.inProgress && run.steps.any((s) => s.entry != null);
+
 /// Routine runs (D51, RO-4): one row per run, with each step's dose and
 /// outcome ([StepOutcome]) and the exercise entry it made. Providers depend
 /// on this interface, never on a concrete store (D24, NF-4).

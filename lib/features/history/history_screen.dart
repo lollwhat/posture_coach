@@ -38,11 +38,7 @@ class HistoryScreen extends ConsumerWidget {
     final hasData = switch (view) {
       HistoryView.routines => ref.watch(
         storedRunsProvider.select(
-          (r) =>
-              r.asData?.value.any(
-                (run) => run.status != RunStatus.inProgress,
-              ) ??
-              false,
+          (r) => r.asData?.value.any(shownInHistory) ?? false,
         ),
       ),
       HistoryView.exercises => ref.watch(

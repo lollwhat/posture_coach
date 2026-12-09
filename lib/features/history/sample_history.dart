@@ -1,5 +1,6 @@
 import 'package:coach_core/coach_core.dart';
 
+import 'routine_run_repository.dart' show shownInHistory;
 import 'user_data_store.dart';
 
 /// Sample routine runs and exercise entries for the developer's iPhone
@@ -14,6 +15,11 @@ import 'user_data_store.dart';
 /// - two weeks back: a routine closed as unfinished;
 /// - three weeks back: a single exercise ended before a set was saved;
 /// - about six weeks back: a finished routine, its first entry rated.
+///
+/// Since 9 Dec the Routines view lists only runs with a saved set
+/// ([shownInHistory]): the skipped single exercise and the one ended
+/// before a set was saved are stored but not listed, which shows that
+/// rule on the phone. Home still counts them.
 ///
 /// Routines are not saved (id 0), so Home's routine list is unchanged.
 /// Closing the unfinished run also closes any other run still in progress,

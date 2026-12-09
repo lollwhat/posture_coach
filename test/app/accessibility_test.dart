@@ -143,6 +143,26 @@ final _screens = <String, _Screen>{
     open: (tester) => _openBuilder(tester, Routes.preset('full_routine')),
     controls: [_key('step_0'), _key('step_1'), _key('builder_primary')],
   ),
+  'ready: saved routine (R7)': (
+    open: (tester) async {
+      await _openBuilder(tester, Routes.routine(1));
+      await scrollAndTap(tester, _key('builder_primary'));
+      await tester.pumpAndSettle();
+    },
+    controls: [
+      _key('builder_cancel'),
+      _key('ready_save_order'),
+      _key('ready_start'),
+    ],
+  ),
+  'ready: preset (R7)': (
+    open: (tester) async {
+      await _openBuilder(tester, Routes.preset('full_routine'));
+      await scrollAndTap(tester, _key('builder_primary'));
+      await tester.pumpAndSettle();
+    },
+    controls: [_key('builder_cancel'), _key('ready_start')],
+  ),
   'exercise: wall slide': (
     open: (tester) => _openExercise(tester, 'wall_slide'),
     // In page order: the check scrolls down to each in turn.

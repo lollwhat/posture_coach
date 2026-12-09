@@ -251,11 +251,13 @@ void main() {
       expect(await store.routines.list(), hasLength(1));
     });
 
-    testWidgets('Start runs the stored routine from its first change-over '
-        '(R3)', (tester) async {
+    testWidgets('Start runs the stored routine, through Ready (R7), from its '
+        'first change-over (R3)', (tester) async {
       final container = await pump(tester);
       await tapKey(tester, 'routine_${routine.id}');
       await tapKey(tester, 'builder_primary');
+      expect(locationOf(container), Routes.ready);
+      await tapKey(tester, 'ready_start');
       expect(locationOf(container), Routes.run);
       final request = tester
           .widget<RoutineRunScreen>(find.byType(RoutineRunScreen))
@@ -370,6 +372,8 @@ void main() {
       );
       expect(_key('builder_delete'), findsNothing);
       await tapKey(tester, 'builder_primary');
+      expect(locationOf(container), Routes.ready);
+      await tapKey(tester, 'ready_start');
       expect(locationOf(container), Routes.run);
       final request = tester
           .widget<RoutineRunScreen>(find.byType(RoutineRunScreen))

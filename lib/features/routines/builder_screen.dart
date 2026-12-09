@@ -12,10 +12,10 @@ import '../../app/widgets/app_dialog.dart';
 import '../../app/widgets/buttons.dart';
 import '../exercise/dose_sheet.dart';
 import '../exercise/dose_text.dart';
-import '../exercise/exercise_figure.dart';
 import '../history/history_providers.dart';
 import '../home/home_text.dart';
 import 'routine_start.dart';
+import 'routine_widgets.dart';
 
 /// Keeps a name to [max] runes, as [Routine] counts them.
 class _RuneLimit extends TextInputFormatter {
@@ -63,10 +63,10 @@ final class PresetRoutine extends BuilderSubject {
 /// Save routine.
 ///
 /// With no unsaved change, a stored routine or a preset shows Start, which
-/// goes to the first change-over (R3); once something changes the button
-/// is Save routine, which saves and returns to Home (developer's decision,
-/// 8 Dec). Nothing unsaved ever runs. Cancel with unsaved changes, and
-/// Delete, ask first.
+/// goes to Ready (R7) or, for one step, the first change-over (R3); once
+/// something changes the button is Save routine, which saves and returns to
+/// Home (developer's decision, 8 Dec). Nothing unsaved ever runs. Cancel
+/// with unsaved changes, and Delete, ask first.
 ///
 /// Doses come from the user within [DoseLimits] (D52); the builder never
 /// suggests one beyond the catalogue default.
@@ -194,7 +194,7 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
       routine,
       presetId: presetId,
     );
-    if (request != null) context.push<void>(Routes.run, extra: request);
+    if (request != null) startRoutineRun(context, request);
   }
 
   Future<void> _delete() async {
@@ -293,7 +293,7 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
               spacing: Spacing.s,
               children: [
                 Text(
-                  _viewLabel(_exercise(steps.first.exerciseId).cameraView),
+                  viewLabel(_exercise(steps.first.exerciseId).cameraView),
                   style: text.bodySmall?.copyWith(color: secondary),
                 ),
                 Text(
@@ -328,7 +328,7 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              _TopBar(
+              RoutineTopBar(
                 title: switch (widget.subject) {
                   NewRoutine() => 'New routine',
                   SavedRoutine() => 'Edit routine',
@@ -357,10 +357,10 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (changes.contains(i))
-                            _TurnLine(
+                            TurnLine(
                               view: _exercise(step.exerciseId).cameraView,
                             ),
-                          _StepRow(
+                          StepRow(
                             key: ValueKey('step_$i'),
                             index: i,
                             name: _catalogue(step.exerciseId).name,
@@ -414,232 +414,6 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
       return 'Change anything to save your own copy';
     }
     return 'Tap an exercise to change its sets, reps and rest';
-  }
-
-  static String _viewLabel(CameraView view) => switch (view) {
-    CameraView.front => 'Facing the phone',
-    CameraView.side => 'Side-on to the phone',
-  };
-}
-
-/// Cancel, the title and, for a stored routine, Delete. At large text the
-/// title moves under the buttons, so neither is squeezed (NF-8).
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.title, required this.onCancel, this.onDelete});
-
-  final String title;
-  final VoidCallback onCancel;
-  final VoidCallback? onDelete;
-
-  /// Room for Cancel or Delete on each side, so the title stays centred.
-  static const _side = 96.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final secondary = Theme.of(context).colorScheme.onSurfaceVariant;
-    final cancel = TextButton(
-      key: const ValueKey('builder_cancel'),
-      style: TextButton.styleFrom(foregroundColor: secondary),
-      onPressed: onCancel,
-      child: const Text('Cancel'),
-    );
-    final delete = onDelete == null
-        ? null
-        : TextButton(
-            key: const ValueKey('builder_delete'),
-            style: TextButton.styleFrom(foregroundColor: secondary),
-            onPressed: onDelete,
-            child: const Text('Delete'),
-          );
-    if (actionsScrollWithContent(context)) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(Spacing.s, Spacing.s, Spacing.s, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              children: [cancel, ?delete],
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Spacing.m),
-              child: ScreenHeading(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Spacing.s, Spacing.s, Spacing.s, 0),
-      child: Row(
-        children: [
-          SizedBox(
-            width: _side,
-            child: Align(alignment: Alignment.centerLeft, child: cancel),
-          ),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Center(child: AppBarTitle(title)),
-            ),
-          ),
-          SizedBox(
-            width: _side,
-            child: delete == null
-                ? null
-                : Align(alignment: Alignment.centerRight, child: delete),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// "Then turn side-on" or "Then face the phone": the camera view changes
-/// before this step (R3's turn card shows here during the run).
-class _TurnLine extends StatelessWidget {
-  const _TurnLine({required this.view});
-
-  final CameraView view;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = CoachColors.of(context);
-    // Its own item: read before the step, not as part of it.
-    return Semantics(
-      container: true,
-      child: Padding(
-        padding: const EdgeInsets.only(top: Spacing.l, bottom: Spacing.m),
-        child: Row(
-          children: [
-            Icon(Icons.sync, size: 16, color: colors.accent),
-            const SizedBox(width: Spacing.s),
-            Expanded(
-              child: Text(
-                switch (view) {
-                  CameraView.side => 'Then turn side-on',
-                  CameraView.front => 'Then face the phone',
-                },
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One step: drag handle, figure tile, name and dose, chevron. Tapping it
-/// opens the dose sheet.
-class _StepRow extends StatelessWidget {
-  const _StepRow({
-    super.key,
-    required this.index,
-    required this.name,
-    required this.dose,
-    required this.doseSpoken,
-    required this.exercise,
-    required this.onTap,
-  });
-
-  final int index;
-  final String name;
-  final String dose;
-  final String doseSpoken;
-  final ExerciseDefinition exercise;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = CoachColors.of(context);
-    final theme = Theme.of(context);
-    // One button for screen readers: the name and the dose in words. Moving
-    // it is offered by the list's own Move up / Move down actions.
-    return Semantics(
-      container: true,
-      button: true,
-      label: '$name, $doseSpoken',
-      hint: 'Changes the dose',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Material(
-        color: colors.row,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(Radii.row)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 64),
-            child: Row(
-              children: [
-                ReorderableDragStartListener(
-                  index: index,
-                  child: ExcludeSemantics(
-                    child: SizedBox(
-                      width: 40,
-                      height: Sizes.minTapTarget,
-                      child: Icon(
-                        Icons.drag_indicator,
-                        size: Sizes.icon,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                ExcludeSemantics(
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(Radii.tile),
-                    ),
-                    alignment: Alignment.center,
-                    child: ExerciseFigure(exercise: exercise, size: 34),
-                  ),
-                ),
-                const SizedBox(width: Spacing.m),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: Spacing.m),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(name, style: SerifText.of(context).item),
-                        const SizedBox(height: 2),
-                        Text(
-                          dose,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: Spacing.s),
-                ExcludeSemantics(
-                  child: Icon(
-                    Icons.chevron_right,
-                    size: Sizes.icon,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(width: Spacing.m),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

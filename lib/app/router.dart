@@ -15,6 +15,7 @@ import '../features/onboarding/onboarding_screens.dart';
 import '../features/history/history_providers.dart';
 import '../features/home/presets_provider.dart';
 import '../features/routines/builder_screen.dart';
+import '../features/routines/ready_screen.dart';
 import '../features/routines/run_controller.dart';
 import '../features/routines/run_screen.dart';
 import 'app_shell.dart';
@@ -66,6 +67,7 @@ String? redirectFor({
     Routes.history,
     Routes.about,
     Routes.run,
+    Routes.ready,
     Routes.dev,
   };
   return known.contains(location) ? null : Routes.home;
@@ -238,6 +240,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           final RoutineRunRequest r when _runnable(content(), r) => _RunRoute(
             request: r,
           ),
+          _ => const _GoHome(),
+        },
+      ),
+      // Ready (R7): the order of a routine run, before it starts. Like the
+      // run, without a runnable request it goes home.
+      GoRoute(
+        path: Routes.ready,
+        builder: (_, state) => switch (state.extra) {
+          final RoutineRunRequest r when _runnable(content(), r) =>
+            RoutineReadyScreen(request: r),
           _ => const _GoHome(),
         },
       ),

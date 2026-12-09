@@ -11,6 +11,7 @@ Future<bool> showAppDialog(
   required String title,
   required String message,
   required String confirmLabel,
+  bool primaryConfirm = false,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
@@ -18,6 +19,7 @@ Future<bool> showAppDialog(
       title: title,
       message: message,
       confirmLabel: confirmLabel,
+      primaryConfirm: primaryConfirm,
       onConfirm: () => Navigator.of(context).pop(true),
       onCancel: () => Navigator.of(context).pop(false),
     ),
@@ -33,6 +35,7 @@ class AppDialog extends StatelessWidget {
     required this.confirmLabel,
     required this.onConfirm,
     required this.onCancel,
+    this.primaryConfirm = false,
   });
 
   final String title;
@@ -40,6 +43,10 @@ class AppDialog extends StatelessWidget {
   final String confirmLabel;
   final VoidCallback onConfirm;
   final VoidCallback onCancel;
+
+  /// Confirm is the black main button (D54) rather than the grey one:
+  /// delete all data, where the dialog exists only for that action (U3).
+  final bool primaryConfirm;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +68,10 @@ class AppDialog extends StatelessWidget {
             const SizedBox(height: Spacing.m),
             Text(message, style: theme.dialogTheme.contentTextStyle),
             const SizedBox(height: Spacing.xl),
-            SecondaryButton(label: confirmLabel, onPressed: onConfirm),
+            if (primaryConfirm)
+              PrimaryButton(label: confirmLabel, onPressed: onConfirm)
+            else
+              SecondaryButton(label: confirmLabel, onPressed: onConfirm),
             const SizedBox(height: Spacing.s),
             SecondaryButton(
               label: 'Cancel',

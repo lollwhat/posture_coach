@@ -38,6 +38,7 @@ Future<void> confirmAndDeleteAllData(
         'This removes your exercise history, your routines and your '
         'settings from this phone. It cannot be undone.',
     confirmLabel: 'Delete',
+    primaryConfirm: true,
   );
   if (!confirmed) return;
   try {

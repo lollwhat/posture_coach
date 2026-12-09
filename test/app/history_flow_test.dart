@@ -64,6 +64,8 @@ void main() {
       await tapKey(tester, 'tab-History');
       expect(locationOf(container), Routes.history);
       expect(find.byType(HistoryScreen), findsOneWidget);
+      // M10's list is History's Exercises view since R5.
+      await tapKey(tester, 'segment-Exercises');
       return container;
     }
 
@@ -300,6 +302,7 @@ void main() {
         ],
       );
       await tapKey(tester, 'tab-History');
+      await tapKey(tester, 'segment-Exercises');
       expect(find.text("Your history couldn't be read."), findsOneWidget);
       expect(find.byKey(const ValueKey('delete_all')), findsOneWidget);
       failing.fail = false;

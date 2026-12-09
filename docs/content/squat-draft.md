@@ -1,6 +1,6 @@
 # Squat content draft (sprint module E1, 8 Dec 2026)
 
-Text for `assets/exercises/squat.json`, its catalogue entry and its Home place, written before any squat data was measured. It is not loaded by the app. An exercise file needs rep levels (`topLevel`, `bottomLevel`), which come from tuning (E1 step 3), so `squat.json` is written then. That step copies this text in and deletes this file. Sources: [`exercise-evidence.md`](exercise-evidence.md) section 10, [`dosage-research.md`](dosage-research.md) section 3.5, [`cue-wording-research.md`](cue-wording-research.md) section 4.4.
+Text for `assets/exercises/squat.json`, its catalogue entry and its Home place, written before any squat data was measured. It is not loaded by the app. **9 Dec 2026 (E1 steps 3 and 4):** the setup, rules, cues, History labels and learn note below are now in `squat.json`, with rep levels and thresholds from tuning; that file is the one to edit. The catalogue entry and the Home place are still to be added (E1 step 7), after the held-out run; that step deletes this file. Sources: [`exercise-evidence.md`](exercise-evidence.md) section 10, [`dosage-research.md`](dosage-research.md) section 3.5, [`cue-wording-research.md`](cue-wording-research.md) section 4.4.
 
 ## Setup (near side left, as in `squat_side_v1`)
 

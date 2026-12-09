@@ -134,6 +134,10 @@ class RoutineRunController extends Notifier<RoutineRunView> {
   late final ExerciseHistoryRepository _history;
   late final DateTime Function() _clock;
 
+  /// Kept to refresh Home's runs ([storedRunsProvider]) after a save, even
+  /// one made once the runner has closed ([_leftBeforeTheEnd]).
+  late final ProviderContainer _container;
+
   Future<void> _queue = Future.value();
 
   /// The stored run, once [RoutineRunRepository.startRun] returned. Read
@@ -154,16 +158,14 @@ class RoutineRunController extends Notifier<RoutineRunView> {
     _runs = ref.read(routineRunRepositoryProvider);
     _history = ref.read(exerciseHistoryRepositoryProvider);
     _clock = ref.read(clockProvider);
+    _container = ref.container;
     final routine = request.routine;
     final at = _clock();
     unawaited(
-      _enqueue(
-        () async => _runId = await _runs.startRun(
-          routine,
-          at,
-          presetId: request.presetId,
-        ),
-      ),
+      _enqueue(() async {
+        _runId = await _runs.startRun(routine, at, presetId: request.presetId);
+        _container.invalidate(storedRunsProvider);
+      }),
     );
     ref.onDispose(_leftBeforeTheEnd);
     var run = RoutineRun(routine);
@@ -360,8 +362,10 @@ class RoutineRunController extends Notifier<RoutineRunView> {
         switch (over) {
           case RunFinished():
             await _runs.finishRun(id, at);
+            _container.invalidate(storedRunsProvider);
           case RunEndedEarly():
             await _runs.endEarly(id, at);
+            _container.invalidate(storedRunsProvider);
           default:
         }
       }),

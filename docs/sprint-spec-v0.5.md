@@ -409,6 +409,25 @@ Paste this, with the module ID:
 
 **Done when.** `flutter analyze` and `flutter test` pass and the device check is done.
 
+**As built (R4, 8 Dec).**
+- Developer's decisions, 8 Dec:
+  - A preset card or a My routines row opens the routine in the builder; only the routine card on Home starts a run directly.
+  - With no unsaved change, the builder's main button is Start, which goes to R3's first change-over. Once anything changes it is Save routine, which saves and returns to Home. A new routine shows only Save. Nothing unsaved ever runs.
+  - A preset opens under its own name. A change is saved as a new routine of the user's own, named "`<preset> (copy)`" unless the name was changed; the preset never changes.
+  - Home's count and week strip use **finished** runs of any kind, single exercises included. The routine card shows the most recent run (any end state) of a routine still stored or a preset still offered. It passes over single exercises and deleted routines, and with none shows the first preset ("Preset" in place of "Last done").
+  - All three presets ship now: Upper body and Lower body have one step each until E1–E4 add theirs (marked in the file's `source`).
+  - The exercise screen's Add to routine (U2) stays hidden: exercises are added from the builder only.
+- Session's own calls, open to the developer:
+  - Cancel with unsaved changes asks "Discard your changes?"; Delete asks "Delete this routine?" and keeps its runs (R2). Delete is in the builder's top bar for a stored routine.
+  - Home's "See all" (mockup) is left out: three presets fit the sideways row.
+  - The "Add exercise" outline is solid, not dashed.
+  - The builder's group header names the first camera view ("Facing the phone", "Side-on to the phone") with the whole routine's size; "Then turn side-on" / "Then face the phone" mark each change (`stepViewChanges`, a step-list form of R1's `viewChanges`).
+- Code: `coach_core` `WeekActivity` and `lastRoutineRun` (`routines/week.dart`) and `RoutineDraft` (`routines/routine_draft.dart`); app `lib/features/home/home_screen.dart`, `home_text.dart`, `presets_provider.dart`, `lib/features/routines/builder_screen.dart`, `routine_start.dart`. Routes `/routines/new`, `/routines/:id`, `/presets/:id` sit above the shell.
+- Home reads `savedRoutinesProvider` and `storedRunsProvider` (`history_providers.dart`). The runner invalidates the runs when a run starts and ends (`run_controller.dart`, one line each); the builder invalidates the routines after save and delete; delete-all invalidates both.
+- The copy guard now also scans `assets/routines/` (preset names).
+- Layout: with two saved routines, Home fits above the tab bar at 390 × 844 with the iPhone's safe areas, measured with Manrope loaded in the test (about 10 pt to spare). The test font draws every glyph a full em wide, so the fit cannot be checked in it.
+- For later modules: the old Home's `BodyPartCard` and `ExerciseCard` (`lib/app/widgets/cards.dart`) are no longer used by any screen (U3 can remove them). The Exercises tab row reads its "Last time" line with the "·", where the old Home card read it as a comma (U2's row; R5 or U3). R7 can reuse `RoutineDraft.move` and the builder's `ReorderableListView`.
+
 ---
 
 ## R5 History: Routines and Exercises views

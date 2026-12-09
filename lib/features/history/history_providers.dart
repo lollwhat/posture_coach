@@ -56,3 +56,17 @@ final storedAtStartProvider = Provider<StoredAtStart>(
 final exerciseEntriesProvider = FutureProvider<List<ExerciseEntry>>(
   (ref) => ref.watch(exerciseHistoryRepositoryProvider).entries(),
 );
+
+/// The user's saved routines, most recently saved first (RO-2, R4). The
+/// routine builder invalidates it after a save or delete, and delete-all
+/// after clearing the store.
+final savedRoutinesProvider = FutureProvider<List<Routine>>(
+  (ref) => ref.watch(routineRepositoryProvider).list(),
+);
+
+/// Every stored run, newest first (RO-4): Home's week strip, session count
+/// and routine card (R4). The runner invalidates it when a run starts and
+/// ends, and delete-all after clearing the store.
+final storedRunsProvider = FutureProvider<List<StoredRun>>(
+  (ref) => ref.watch(routineRunRepositoryProvider).runs(),
+);

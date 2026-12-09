@@ -139,14 +139,13 @@ Future<void> tapText(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens [exerciseId]'s exercise screen from home, as a user does: expands
-/// its body-part card and taps the exercise card.
-Future<void> openExerciseFromHome(
+/// Opens [exerciseId]'s exercise screen as a user does since R4 rebuilt
+/// Home: the Exercises tab, then the exercise's row.
+Future<void> openExerciseFromLibrary(
   WidgetTester tester, {
-  required String bodyPartLabel,
   required String exerciseId,
 }) async {
-  await tapText(tester, bodyPartLabel);
+  await tapKey(tester, 'tab-Exercises');
   await tapKey(tester, 'exercise_$exerciseId');
 }
 

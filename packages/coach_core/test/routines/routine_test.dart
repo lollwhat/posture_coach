@@ -112,5 +112,17 @@ void main() {
       expect(changes(['f1', 'f2', 's1', 's2', 'f1']), [2, 4]);
       expect(changes(['f1', 's1', 'f1', 's1']), [1, 2, 3]);
     });
+
+    test('stepViewChanges takes a list of steps, empty included', () {
+      expect(stepViewChanges([], (id) => views[id]!), isEmpty);
+      expect(
+        stepViewChanges([
+          _step('f1'),
+          _step('s1'),
+          _step('s2'),
+        ], (id) => views[id]!),
+        [1],
+      );
+    });
   });
 }

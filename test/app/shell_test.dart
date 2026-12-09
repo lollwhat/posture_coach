@@ -361,7 +361,8 @@ void main() {
         'and Start on screen without scrolling', (tester) async {
       useScreen(tester, const Size(390, 844));
       await pumpApp(tester);
-      await scrollAndTap(tester, find.text('Shoulders and upper back'));
+      await tester.tap(_tab('Exercises'));
+      await tester.pumpAndSettle();
       await scrollAndTap(
         tester,
         find.byKey(const ValueKey('exercise_wall_slide')),

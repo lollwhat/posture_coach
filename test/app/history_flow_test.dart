@@ -56,12 +56,12 @@ void main() {
   }
 
   group('history screen (M10)', () {
-    /// Opens History from the home app bar on a tall screen, so every
+    /// Opens History from the tab bar on a tall screen, so every
     /// section of the lazy list is built.
     Future<ProviderContainer> openHistory(WidgetTester tester) async {
       useScreen(tester, tallScreen);
       final container = await launch(tester);
-      await tapKey(tester, 'open_history');
+      await tapKey(tester, 'tab-History');
       expect(locationOf(container), Routes.history);
       expect(find.byType(HistoryScreen), findsOneWidget);
       return container;
@@ -299,7 +299,7 @@ void main() {
           exerciseHistoryRepositoryProvider.overrideWithValue(failing),
         ],
       );
-      await tapKey(tester, 'open_history');
+      await tapKey(tester, 'tab-History');
       expect(find.text("Your history couldn't be read."), findsOneWidget);
       expect(find.byKey(const ValueKey('delete_all')), findsOneWidget);
       failing.fail = false;
@@ -319,7 +319,7 @@ void main() {
         rating: FeelRating.tooEasy,
       );
       final container = await launch(tester);
-      await tapKey(tester, 'open_history');
+      await tapKey(tester, 'tab-History');
       await tapKey(tester, 'delete_all');
       expect(find.text('Delete all your data?'), findsOneWidget);
       return container;
@@ -359,11 +359,11 @@ void main() {
       expect(locationOf(restarted), Routes.disclaimer);
     });
 
-    testWidgets('the Last time line that home showed is gone afterwards '
-        '(HO-1)', (tester) async {
+    testWidgets('the Last time line that the Exercises tab showed is gone '
+        'afterwards (HO-1)', (tester) async {
       await storeRun(store, 'wall_slide', at: DateTime(2026, 11, 20, 9));
       final container = await launch(tester);
-      await tapText(tester, 'Shoulders and upper back');
+      await tapKey(tester, 'tab-Exercises');
       final card = find.byKey(const ValueKey('exercise_wall_slide'));
       Finder inCard(Finder f) => find.descendant(of: card, matching: f);
       // Home read the entry, so delete-all must clear what it holds.
@@ -374,15 +374,14 @@ void main() {
         findsOneWidget,
       );
 
-      await tapKey(tester, 'open_history');
+      await tapKey(tester, 'tab-History');
       await tapKey(tester, 'delete_all');
       await tapText(tester, 'Delete');
       expect(locationOf(container), Routes.disclaimer);
       await tapText(tester, disclaimerAccept);
       expect(locationOf(container), Routes.home);
-      // Home starts collapsed again after the disclaimer.
       expect(card, findsNothing);
-      await tapText(tester, 'Shoulders and upper back');
+      await tapKey(tester, 'tab-Exercises');
       expect(inCard(find.text('Not done yet')), findsOneWidget);
       expect(inCard(find.textContaining('Last time')), findsNothing);
     });

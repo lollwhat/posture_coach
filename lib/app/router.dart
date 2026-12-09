@@ -12,9 +12,13 @@ import '../features/home/home_content.dart';
 import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_controller.dart';
 import '../features/onboarding/onboarding_screens.dart';
+import '../features/history/history_providers.dart';
+import '../features/home/presets_provider.dart';
+import '../features/routines/builder_screen.dart';
 import '../features/routines/run_controller.dart';
 import '../features/routines/run_screen.dart';
 import 'app_shell.dart';
+import 'widgets/states.dart';
 import 'dev_tools.dart';
 import 'routes.dart';
 
@@ -26,6 +30,9 @@ import 'routes.dart';
 /// - The exercise and coaching routes open only for an exercise on a home
 ///   card that has coaching data (D16), and only once [content] is loaded
 ///   and allowed by the content gate (D19).
+/// - The routine builder (R4) opens only once the content gate allows the
+///   app to run, for a new routine, a positive routine id or a preset id;
+///   the builder itself goes home if that routine or preset is not there.
 /// - Anything else unknown goes home.
 ///
 /// The developer screens get no exemption.
@@ -45,6 +52,13 @@ String? redirectFor({
       return homeExercise(content, id) == null ? Routes.home : null;
     }
   }
+  if (location == Routes.newRoutine ||
+      location.startsWith(Routes.routinePrefix) ||
+      location.startsWith(Routes.presetPrefix)) {
+    return content is HomeContentReady && _builderPathAllowed(location)
+        ? null
+        : Routes.home;
+  }
   const known = {
     Routes.home,
     Routes.exercises,
@@ -55,6 +69,16 @@ String? redirectFor({
     Routes.dev,
   };
   return known.contains(location) ? null : Routes.home;
+}
+
+bool _builderPathAllowed(String location) {
+  if (location == Routes.newRoutine) return true;
+  if (location.startsWith(Routes.routinePrefix)) {
+    final id = int.tryParse(location.substring(Routes.routinePrefix.length));
+    return id != null && id > 0;
+  }
+  final id = location.substring(Routes.presetPrefix.length);
+  return id.isNotEmpty && !id.contains('/');
 }
 
 /// The content gate and [exerciseId]'s catalogue entry and coaching data,
@@ -147,6 +171,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       // Above the shell, with no tab bar.
+      GoRoute(
+        path: Routes.newRoutine,
+        builder: (_, _) => const _BuilderRoute(),
+      ),
+      GoRoute(
+        path: Routes.routinePattern,
+        builder: (_, state) => _BuilderRoute(
+          routineId: int.parse(state.pathParameters['routineId']!),
+        ),
+      ),
+      GoRoute(
+        path: Routes.presetPattern,
+        builder: (_, state) =>
+            _BuilderRoute(presetId: state.pathParameters['presetId']),
+      ),
       GoRoute(
         path: Routes.pickExercise,
         builder: (_, _) => const ExercisesScreen(pickMode: true),
@@ -280,6 +319,69 @@ class _SingleRunRouteState extends State<_SingleRunRoute> {
 
   @override
   Widget build(BuildContext context) => _RunRoute(request: _request);
+}
+
+/// The routine builder (R4) for a new routine, stored routine [routineId]
+/// or preset [presetId]. It waits for the routines to load, then keeps the
+/// builder it first opened: a save or delete reloads the list as the
+/// builder closes, which must not swap the screen under it. A routine or
+/// preset that is not there goes home.
+class _BuilderRoute extends ConsumerStatefulWidget {
+  const _BuilderRoute({this.routineId, this.presetId});
+
+  final int? routineId;
+  final String? presetId;
+
+  @override
+  ConsumerState<_BuilderRoute> createState() => _BuilderRouteState();
+}
+
+class _BuilderRouteState extends ConsumerState<_BuilderRoute> {
+  Widget? _screen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_screen case final s?) return s;
+    final gate = ref.watch(homeContentGateProvider).value;
+    // The redirect only lets this route open once the gate allows it.
+    if (gate is! HomeContentReady) return const _GoHome();
+    final BuilderSubject? subject;
+    if (widget.routineId case final id?) {
+      final routines = ref.watch(savedRoutinesProvider);
+      if (routines.isLoading && !routines.hasValue) {
+        return const Scaffold(body: LoadingState());
+      }
+      final found = routines.value?.where((r) => r.id == id).firstOrNull;
+      subject = found == null ? null : SavedRoutine(found);
+    } else if (widget.presetId case final id?) {
+      final catalogue = ref.watch(presetCatalogueProvider);
+      if (catalogue.isLoading && !catalogue.hasValue) {
+        return const Scaffold(body: LoadingState());
+      }
+      final found = ref
+          .watch(availablePresetsProvider)
+          .where((p) => p.id == id)
+          .firstOrNull;
+      subject = found == null ? null : PresetRoutine(found);
+    } else {
+      subject = const NewRoutine();
+    }
+    if (subject == null) return const _GoHome();
+    // A stored routine naming an exercise no longer in the library (content
+    // changed since it was saved) cannot be shown or run: go home.
+    final steps = switch (subject) {
+      SavedRoutine(:final routine) => routine.steps,
+      PresetRoutine(:final preset) => preset.routine.steps,
+      NewRoutine() => const <RoutineStep>[],
+    };
+    if (steps.any((s) => libraryExercise(gate.content, s.exerciseId) == null)) {
+      return const _GoHome();
+    }
+    return _screen = RoutineBuilderScreen(
+      content: gate.content,
+      subject: subject,
+    );
+  }
 }
 
 /// Goes home as soon as it is shown: a run route opened without a run.

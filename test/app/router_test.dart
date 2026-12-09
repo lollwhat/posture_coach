@@ -161,6 +161,47 @@ void main() {
       }
     });
 
+    test('the routine builder (R4) opens for a new routine, a positive '
+        'routine id or a preset id, once the content gate allows it', () {
+      final ready = HomeContentReady(shipped);
+      for (final location in [
+        Routes.newRoutine,
+        Routes.routine(1),
+        Routes.routine(42),
+        Routes.preset('upper_body'),
+        // Unknown ids open the builder route, which goes home itself.
+        Routes.preset('no_such_preset'),
+      ]) {
+        expect(
+          redirectFor(location: location, onboarding: done, content: ready),
+          isNull,
+          reason: location,
+        );
+        for (final gate in [null, const HomeContentNotReady()]) {
+          expect(
+            redirectFor(location: location, onboarding: done, content: gate),
+            Routes.home,
+            reason: '$location with $gate',
+          );
+        }
+      }
+      for (final location in [
+        '/routines/0',
+        '/routines/-3',
+        '/routines/abc',
+        '/routines/',
+        '/routines/1/more',
+        '/presets/',
+        '/presets/a/b',
+      ]) {
+        expect(
+          redirectFor(location: location, onboarding: done, content: ready),
+          Routes.home,
+          reason: location,
+        );
+      }
+    });
+
     test('an exercise in the catalogue with coaching data but on no home '
         'card does not open', () {
       final onlyShoulders = HomeContent(
@@ -260,11 +301,10 @@ void main() {
     });
 
     testWidgets('the routes are disclaimer, home, exercises, pick exercise, '
-        'exercise, coaching, routine run, history, about and dev', (
-      tester,
-    ) async {
+        'exercise, coaching, routine run, the routine builder (new, '
+        'routine, preset; R4), history, about and dev', (tester) async {
       final container = await pumpApp(tester, devTools: true);
-      expect(allRoutePaths(container), hasLength(10));
+      expect(allRoutePaths(container), hasLength(13));
       expect(allRoutePaths(container).toSet(), {
         Routes.disclaimer,
         Routes.home,
@@ -273,6 +313,9 @@ void main() {
         Routes.exercisePattern,
         Routes.coachPattern,
         Routes.run,
+        Routes.newRoutine,
+        Routes.routinePattern,
+        Routes.presetPattern,
         Routes.history,
         Routes.about,
         Routes.dev,

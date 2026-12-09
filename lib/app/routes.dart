@@ -4,8 +4,8 @@ abstract final class Routes {
   /// onboarding since M8.
   static const disclaimer = '/onboarding/disclaimer';
 
-  /// The Home tab (D51). Until R4, one card per body part, each expanding
-  /// to its exercises (D40, D43(b)).
+  /// The Home tab (D51, R4): the week, the routine card, presets and the
+  /// user's routines.
   static const home = '/';
 
   /// The Exercises tab: the library, filtered by body part (D51, HO-1).
@@ -41,6 +41,21 @@ abstract final class Routes {
   /// summary. The route's `extra` must be the `RoutineRunRequest`;
   /// without one it goes home.
   static const run = '/run';
+
+  /// The routine builder (R4) for a new routine, above the shell.
+  static const newRoutine = '/routines/new';
+
+  /// The routine builder for a stored routine: [routine] gives the path
+  /// for its id.
+  static const routinePattern = '/routines/:routineId';
+  static const routinePrefix = '/routines/';
+  static String routine(int id) => '$routinePrefix$id';
+
+  /// The routine builder for a preset (RO-3): [preset] gives the path for
+  /// its id. A change is saved as a copy.
+  static const presetPattern = '/presets/:presetId';
+  static const presetPrefix = '/presets/';
+  static String preset(String id) => '$presetPrefix$id';
 
   /// Developer screens; only registered in debug and recording builds.
   static const dev = '/dev';

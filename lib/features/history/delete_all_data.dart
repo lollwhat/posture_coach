@@ -17,6 +17,8 @@ final deleteAllDataProvider = Provider<Future<void> Function()>(
       ref.read(settingsRepositoryProvider),
     );
     ref.invalidate(exerciseEntriesProvider);
+    ref.invalidate(savedRoutinesProvider);
+    ref.invalidate(storedRunsProvider);
     ref.invalidate(privacyModeProvider);
     // Last: the router then leaves the current screen for the disclaimer.
     ref.read(onboardingControllerProvider.notifier).reset();

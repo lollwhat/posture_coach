@@ -10,6 +10,7 @@ import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/features/routines/builder_screen.dart';
 import 'package:posture_coach/features/routines/run_change_over.dart';
+import 'package:posture_coach/features/routines/ready_screen.dart';
 import 'package:posture_coach/features/routines/run_screen.dart';
 
 import '../../support/accessibility.dart';
@@ -120,7 +121,10 @@ void main() {
       expect(inCard(find.text('Physio plan, morning')), findsOneWidget);
       expect(inCard(find.text('2 exercises · 4 sets')), findsOneWidget);
 
+      // Two steps: Ready first, to reorder (R7).
       await tapKey(tester, 'routine_card_start');
+      expect(find.byType(RoutineReadyScreen), findsOneWidget);
+      await tapKey(tester, 'ready_start');
       final request = tester
           .widget<RoutineRunScreen>(find.byType(RoutineRunScreen))
           .request;

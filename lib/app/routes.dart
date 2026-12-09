@@ -42,6 +42,11 @@ abstract final class Routes {
   /// without one it goes home.
   static const run = '/run';
 
+  /// Ready (R7): a routine of more than one step, to reorder before
+  /// [run]. The route's `extra` must be the `RoutineRunRequest`; without
+  /// one it goes home. Start replaces it with [run].
+  static const ready = '/ready';
+
   /// The routine builder (R4) for a new routine, above the shell.
   static const newRoutine = '/routines/new';
 

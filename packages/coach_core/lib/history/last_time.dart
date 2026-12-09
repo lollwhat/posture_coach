@@ -17,8 +17,9 @@ final class LastTime {
   final int withoutCue;
 
   /// Coached reps across all the entry's sets. Zero for a hold, or for a run
-  /// left before the first rep. A per-side exercise counts the coached side
-  /// only: the self-reported side has no reps (D29).
+  /// left before the first rep. A per-side exercise counts its coached
+  /// sides (both, if both are coached, R6); a self-reported side has no
+  /// reps (D29).
   final int total;
 
   @override

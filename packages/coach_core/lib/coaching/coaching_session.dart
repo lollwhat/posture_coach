@@ -20,16 +20,21 @@ import 'plausibility.dart';
 /// fails the plausibility check (its depth order disagrees with [nearSide],
 /// e.g. a left/right swap) is not measurable and is kept out of the
 /// smoother, so it never leaks into the smoothed positions.
+///
+/// One session coaches one side of a per-side set (R6): rules that read
+/// the coached side ([SideSelector.coached]) read [nearSide] in a side
+/// view and `coachedSide` in a front view.
 final class CoachingSession {
   CoachingSession({
     required ExerciseDefinition exercise,
     Side? nearSide,
+    Side? coachedSide,
     LandmarkSmoother? smoother,
     double minLikelihood = PoseFrame.defaultMinLikelihood,
     Duration cueGap = Duration.zero,
   }) : this._(
          exercise,
-         _context(exercise, nearSide, minLikelihood),
+         _context(exercise, nearSide, coachedSide, minLikelihood),
          smoother ?? LandmarkSmoother(minLikelihood: minLikelihood),
          cueGap,
        );
@@ -168,6 +173,7 @@ final class CoachingSession {
   static MeasureContext _context(
     ExerciseDefinition exercise,
     Side? nearSide,
+    Side? coachedSide,
     double minLikelihood,
   ) {
     if (exercise.needsNearSide && nearSide == null) {
@@ -177,9 +183,19 @@ final class CoachingSession {
         '${exercise.id} is a side view and needs the near side from setup',
       );
     }
+    if (exercise.needsCoachedSide && coachedSide == null) {
+      throw ArgumentError.value(
+        coachedSide,
+        'coachedSide',
+        '${exercise.id} reads the coached side and needs it',
+      );
+    }
+    final near = exercise.needsNearSide ? nearSide : null;
+    // R6: a side view coaches its near side; a front view the side given.
     return MeasureContext(
       view: exercise.cameraView,
-      nearSide: exercise.needsNearSide ? nearSide : null,
+      nearSide: near,
+      coachedSide: near ?? coachedSide,
       minLikelihood: minLikelihood,
     );
   }

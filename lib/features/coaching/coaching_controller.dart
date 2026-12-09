@@ -15,8 +15,9 @@ import 'coaching_providers.dart';
 /// What to coach: the exercise, the side facing the camera (side views
 /// only; `null` uses the side the exercise data names), optionally the reps
 /// or held seconds after which the exercise ends by itself, and whether
-/// the dosage is per side ([perSide]: the other side follows, self-paced
-/// and not tracked, D29), and which set of the run this is ([setNumber],
+/// the dosage is per side ([perSide]: the other side follows, coached on
+/// camera if the exercise data says so (R6), otherwise self-paced and not
+/// tracked, D29), and which set of the run this is ([setNumber],
 /// from 1; M9). Each set has its own controller and camera source. A set
 /// after the first skips the setup step and turns the camera on as soon as
 /// the exercise data has loaded: the user set up for set 1, and the framing
@@ -44,6 +45,11 @@ enum CoachingStep {
   /// Camera on: framing check, then coaching.
   live,
 
+  /// Between the two coached sides of a per-side set (R6): camera off,
+  /// "Switch to your right side", then the live step again for that side
+  /// after [CoachingUi.switchSideFor] or on Start now.
+  switchSide,
+
   /// A per-side exercise's other side (D29): camera off, self-paced; the
   /// user taps Done or Skip.
   otherSide,
@@ -65,6 +71,12 @@ abstract final class CoachingUi {
   /// minimum time between two spoken framing prompts.
   static const promptAfter = Duration(seconds: 2);
   static const promptEvery = Duration(seconds: 8);
+
+  /// How long the change-over between two coached sides shows before the
+  /// camera turns on for the second side (R6). Time to read it and turn;
+  /// counting then waits for the framing check, as for the first side.
+  /// Not clinical: the developer's choice of reading time.
+  static const switchSideFor = Duration(seconds: 5);
 }
 
 /// Everything the coaching screen shows, except the per-frame skeleton and
@@ -76,6 +88,8 @@ class CoachingState {
     this.step = CoachingStep.setup,
     this.exercise,
     this.nearSide,
+    this.coachedSide,
+    this.firstSideSummary,
     this.error,
     this.cameraDenied = false,
     this.stage = CoachStage.framing,
@@ -99,6 +113,15 @@ class CoachingState {
   /// The side facing the camera (side views only), known once [exercise]
   /// has loaded.
   final Side? nearSide;
+
+  /// For a per-side exercise, the side the camera coaches now (R6, D29),
+  /// known once [exercise] has loaded; null otherwise. In a side view it
+  /// is [nearSide].
+  final Side? coachedSide;
+
+  /// For a set coached on both sides (R6): the first side's results, once
+  /// the second side has started. [summary] is then the second side's.
+  final ExerciseSummary? firstSideSummary;
 
   /// A load or camera error to show instead of the flow.
   final String? error;
@@ -136,6 +159,8 @@ class CoachingState {
     CoachingStep? step,
     ExerciseDefinition? exercise,
     Side? nearSide,
+    Side? coachedSide,
+    ExerciseSummary? firstSideSummary,
     String? Function()? error,
     bool? cameraDenied,
     CoachStage? stage,
@@ -146,13 +171,15 @@ class CoachingState {
     int? heldSeconds,
     String? Function()? cueText,
     int? processedFps,
-    ExerciseSummary? summary,
+    ExerciseSummary? Function()? summary,
     String? performance,
     SelfReportedSide? otherSide,
   }) => CoachingState(
     step: step ?? this.step,
     exercise: exercise ?? this.exercise,
     nearSide: nearSide ?? this.nearSide,
+    coachedSide: coachedSide ?? this.coachedSide,
+    firstSideSummary: firstSideSummary ?? this.firstSideSummary,
     error: error == null ? this.error : error(),
     cameraDenied: cameraDenied ?? this.cameraDenied,
     stage: stage ?? this.stage,
@@ -163,7 +190,7 @@ class CoachingState {
     heldSeconds: heldSeconds ?? this.heldSeconds,
     cueText: cueText == null ? this.cueText : cueText(),
     processedFps: processedFps ?? this.processedFps,
-    summary: summary ?? this.summary,
+    summary: summary == null ? this.summary : summary(),
     performance: performance ?? this.performance,
     otherSide: otherSide ?? this.otherSide,
   );
@@ -174,6 +201,8 @@ class CoachingState {
       other.step == step &&
       other.exercise == exercise &&
       other.nearSide == nearSide &&
+      other.coachedSide == coachedSide &&
+      other.firstSideSummary == firstSideSummary &&
       other.error == error &&
       other.cameraDenied == cameraDenied &&
       other.stage == stage &&
@@ -189,10 +218,12 @@ class CoachingState {
       other.otherSide == otherSide;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     step,
     exercise,
     nearSide,
+    coachedSide,
+    firstSideSummary,
     error,
     cameraDenied,
     stage,
@@ -206,7 +237,7 @@ class CoachingState {
     summary,
     performance,
     otherSide,
-  );
+  ]);
 }
 
 final coachingControllerProvider = NotifierProvider.autoDispose
@@ -241,6 +272,9 @@ class CoachingController extends Notifier<CoachingState> {
   late final Speaker _speaker;
   StreamSubscription<PipelineEvent>? _sub;
   LiveCoach? _coach;
+
+  /// How the set's sides are done (R6, D29), once the exercise has loaded.
+  SetSides? _sides;
 
   Duration? _cueUntil;
   Duration? _problemSince;
@@ -367,13 +401,19 @@ class CoachingController extends Notifier<CoachingState> {
       if (exercise == null) {
         throw FormatException('No coaching data for "${args.exerciseId}"');
       }
+      final sides = _sides = SetSides.of(exercise, perSide: args.perSide);
       final nearSide = exercise.needsNearSide
-          ? args.nearSide ?? exercise.setup.nearSide
+          ? args.nearSide ?? sides.first ?? exercise.setup.nearSide
           : null;
       if (exercise.needsNearSide && nearSide == null) {
         throw ArgumentError('${exercise.id} needs the side facing the camera');
       }
-      state = state.copyWith(exercise: exercise, nearSide: nearSide);
+      state = state.copyWith(
+        exercise: exercise,
+        nearSide: nearSide,
+        // A side view coaches the side facing the camera (R6).
+        coachedSide: sides.perSide ? nearSide ?? sides.first : null,
+      );
       if (args.setNumber > 1) unawaited(startLive());
     } on Object catch (e) {
       if (ref.mounted) {
@@ -391,7 +431,11 @@ class CoachingController extends Notifier<CoachingState> {
     final exercise = state.exercise;
     if (exercise == null || state.step != CoachingStep.setup) return;
     _timing?.cameraStartRequested(_timingClock.elapsed, trigger: 'setup');
-    _coach ??= LiveCoach(exercise: exercise, nearSide: state.nearSide);
+    _coach ??= LiveCoach(
+      exercise: exercise,
+      nearSide: state.nearSide,
+      coachedSide: state.coachedSide,
+    );
     state = state.copyWith(step: CoachingStep.live);
     await _startCameraAndGreet();
   }
@@ -487,8 +531,9 @@ class CoachingController extends Notifier<CoachingState> {
   }
 
   /// Ends the coached part and shows the summary (FC-7). For a per-side
-  /// exercise, the other side comes first (D29): its prompt is spoken after
-  /// [lead] (e.g. "8. Done."), which would otherwise be cut off.
+  /// exercise, the next coached side's change-over comes first (R6), or
+  /// the self-paced other side (D29): its prompt is spoken after [lead]
+  /// (e.g. "8. Done."), which would otherwise be cut off.
   Future<void> finish({String? lead}) async {
     final coach = _coach;
     if (coach == null || state.step != CoachingStep.live) return;
@@ -502,15 +547,23 @@ class CoachingController extends Notifier<CoachingState> {
     highlight.value = const {};
     latestFrame.value = null;
     targetOverlay.value = null;
-    final otherSide = args.perSide && state.nearSide != null;
+    final side = state.coachedSide;
+    final next = side == null ? null : _sides?.after(side);
+    final otherSide = next == null && side != null && _sides?.selfPaced != null;
     state = state.copyWith(
-      step: otherSide ? CoachingStep.otherSide : CoachingStep.summary,
-      summary: coach.summary(),
+      step: next != null
+          ? CoachingStep.switchSide
+          : otherSide
+          ? CoachingStep.otherSide
+          : CoachingStep.summary,
+      summary: () => coach.summary(),
       performance: report,
       cueText: () => null,
     );
     final spoken = [
       ?lead,
+      if (next != null)
+        switchSidePrompt(next, turn: coach.exercise.needsNearSide),
       if (otherSide)
         otherSidePrompt(isHold: coach.exercise.movement is HoldDefinition),
     ];
@@ -529,12 +582,50 @@ class CoachingController extends Notifier<CoachingState> {
   /// (D29). Nothing about it is measured; the coached side's summary stays
   /// as it was.
   void confirmOtherSide({required bool done}) {
-    final near = state.nearSide;
-    if (state.step != CoachingStep.otherSide || near == null) return;
+    final coached = state.coachedSide;
+    if (state.step != CoachingStep.otherSide || coached == null) return;
     state = state.copyWith(
       step: CoachingStep.summary,
-      otherSide: SelfReportedSide(side: near.other, done: done),
+      otherSide: SelfReportedSide(side: coached.other, done: done),
     );
+  }
+
+  /// The change-over between the coached sides ended (R6): a new coach for
+  /// the next side, the camera on, and the framing check before counting,
+  /// as for the first side. In a side view the next side faces the camera.
+  /// The first side's results move to [CoachingState.firstSideSummary].
+  Future<void> startSecondSide() async {
+    final exercise = state.exercise;
+    final side = state.coachedSide;
+    if (exercise == null ||
+        side == null ||
+        state.step != CoachingStep.switchSide) {
+      return;
+    }
+    final next = _sides?.after(side);
+    if (next == null) return;
+    final near = exercise.needsNearSide ? next : null;
+    _coach = LiveCoach(exercise: exercise, nearSide: near, coachedSide: next);
+    _cueUntil = null;
+    _problemSince = null;
+    _problemSpokenFor = FramingProblem.none;
+    _lastPromptAt = null;
+    state = state.copyWith(
+      step: CoachingStep.live,
+      nearSide: near,
+      coachedSide: next,
+      firstSideSummary: state.summary,
+      summary: () => null,
+      stage: CoachStage.framing,
+      problem: FramingProblem.none,
+      missing: const {},
+      phase: MovementPhase.waiting,
+      repCount: 0,
+      heldSeconds: 0,
+      cueText: () => null,
+    );
+    _timing?.cameraStartRequested(_timingClock.elapsed, trigger: 'side');
+    await _startCameraAndGreet();
   }
 
   void _onEvent(PipelineEvent event) {
@@ -737,6 +828,14 @@ String withoutAttentionWord(String text) {
   if (rest == text || rest.isEmpty) return text;
   return rest[0].toUpperCase() + rest.substring(1);
 }
+
+/// The words shown and spoken when a set switches to its second coached
+/// side (R6). [turn]: a side view, so the person turns round to put that
+/// side towards the phone.
+String switchSidePrompt(Side next, {required bool turn}) => [
+  'Switch to your ${next.name} side.',
+  if (turn) 'Turn round so your ${next.name} side faces the phone.',
+].join(' ');
 
 String otherSidePrompt({bool isHold = false}) => isHold
     ? 'Switch sides. Hold for the same time at your own pace. This side '

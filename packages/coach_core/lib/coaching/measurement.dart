@@ -20,14 +20,22 @@ enum Side {
 /// Which side a measurement reads, as written in exercise files.
 ///
 /// [near] and [far] are for side views only and resolve through
-/// [MeasureContext.nearSide], which the setup fixes (PP-1, D12). [mean]
+/// [MeasureContext.nearSide], which the setup fixes (PP-1, D12). [coached]
+/// and [uncoached] are for exercises whose file names their coached sides
+/// (`coachedSides`, R6) and resolve through [MeasureContext.coachedSide]:
+/// the side being coached in this part of the set, in any view. [mean]
 /// averages the left and right values and is not measurable unless both are.
 enum SideSelector {
   left,
   right,
   near,
   far,
+  coached,
+  uncoached,
   mean;
+
+  /// Whether this is [coached] or [uncoached].
+  bool get isCoachedOrNot => this == coached || this == uncoached;
 
   /// Throws [FormatException] for an unknown name.
   static SideSelector fromName(String name) =>
@@ -80,16 +88,28 @@ enum BodyPoint {
 
 /// What a measurement needs to know beyond the frame.
 final class MeasureContext {
+  ///
+  /// In a side view the side being coached is the side facing the camera
+  /// (R6: the person turns round for the other side), so [coachedSide]
+  /// defaults to [nearSide] there and must not differ from it.
   MeasureContext({
     required this.view,
     this.nearSide,
+    Side? coachedSide,
     this.minLikelihood = PoseFrame.defaultMinLikelihood,
-  }) {
+  }) : coachedSide = coachedSide ?? nearSide {
     if (view == CameraView.side && nearSide == null) {
       throw ArgumentError.value(
         nearSide,
         'nearSide',
         'is required for a side view',
+      );
+    }
+    if (view == CameraView.side && this.coachedSide != nearSide) {
+      throw ArgumentError.value(
+        coachedSide,
+        'coachedSide',
+        'must be the near side in a side view',
       );
     }
   }
@@ -100,6 +120,11 @@ final class MeasureContext {
   /// front view.
   final Side? nearSide;
 
+  /// The side being coached (R6), for [SideSelector.coached] and
+  /// [SideSelector.uncoached]: the near side in a side view; in a front
+  /// view, given by the session, or `null` when nothing reads it.
+  final Side? coachedSide;
+
   /// Landmarks below this likelihood are not measurable.
   final double minLikelihood;
 
@@ -109,8 +134,14 @@ final class MeasureContext {
     SideSelector.right => Side.right,
     SideSelector.near => _near(),
     SideSelector.far => _near().other,
+    SideSelector.coached => _coached(),
+    SideSelector.uncoached => _coached().other,
     SideSelector.mean => null,
   };
+
+  Side _coached() =>
+      coachedSide ??
+      (throw StateError('coached/uncoached used without a coached side'));
 
   Side _near() =>
       nearSide ??
@@ -166,6 +197,10 @@ sealed class Measurement {
   /// Whether this reads near or far sides, which only a side view has.
   bool get usesNearOrFar;
 
+  /// Whether this reads the coached or uncoached side (R6), which only an
+  /// exercise that names its coached sides has.
+  bool get usesCoachedSide;
+
   /// The joints this reads, for highlighting (FC-4).
   Set<Joint> joints(MeasureContext context);
 }
@@ -200,6 +235,9 @@ sealed class SidedMeasurement extends Measurement {
   @override
   bool get usesNearOrFar =>
       side == SideSelector.near || side == SideSelector.far;
+
+  @override
+  bool get usesCoachedSide => side?.isCoachedOrNot ?? false;
 
   @override
   Set<Joint> joints(MeasureContext context) {
@@ -280,6 +318,9 @@ final class LeftRightDifference extends Measurement {
 
   @override
   bool get usesNearOrFar => false;
+
+  @override
+  bool get usesCoachedSide => false;
 
   @override
   Set<Joint> joints(MeasureContext context) => {

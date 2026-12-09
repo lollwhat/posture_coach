@@ -29,6 +29,14 @@ abstract interface class ExerciseHistoryRepository {
   /// side.
   Future<void> addOtherSide(int entryId, SelfReportedSide other);
 
+  /// Adds [second], the second coached side (R6, D53), to the entry's last
+  /// set, a per-side set stored when its first coached side ended. Throws
+  /// [ArgumentError] if the entry does not exist or is finished, if its
+  /// last set has no coached side or a self-reported or second side
+  /// already, or if [second] is not that set's other side of the same
+  /// exercise ([CompletedSet.withSecondSide]).
+  Future<void> addSecondSide(int entryId, CompletedSet second);
+
   /// Marks the run ended at [at]: the entry takes no more sets. Throws
   /// [ArgumentError] if the entry does not exist, is already finished, or
   /// [at] is before its start.
@@ -107,6 +115,22 @@ final class InMemoryExerciseHistory implements ExerciseHistoryRepository {
       throw ArgumentError.value(other, 'other', 'already reported');
     }
     sets.last = jsonEncode(last.withOtherSide(other).toJson());
+  }
+
+  @override
+  Future<void> addSecondSide(int entryId, CompletedSet second) async {
+    final entry = _entry(entryId);
+    if (entry.finishedAtUs != null) {
+      throw ArgumentError.value(entryId, 'entryId', 'already finished');
+    }
+    final last = CompletedSet.fromJson(
+      jsonDecode(entry.sets.last) as Map<String, Object?>,
+    );
+    if (last.secondSide != null) {
+      throw ArgumentError.value(second, 'second', 'already stored');
+    }
+    // Checks the rest: a coached side, its other side, same exercise.
+    entry.sets.last = jsonEncode(last.withSecondSide(second).toJson());
   }
 
   @override

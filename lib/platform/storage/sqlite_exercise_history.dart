@@ -36,9 +36,11 @@ final class SqliteExerciseHistory implements ExerciseHistoryRepository {
         if (entry['finished_at_us'] != null) {
           throw ArgumentError.value(entryId, 'entryId', 'already finished');
         }
+        // R6: a set coached on both sides has a row per side.
         final count =
             (await txn.rawQuery(
-                  'SELECT COUNT(*) AS n FROM entry_sets WHERE entry_id = ?',
+                  'SELECT COUNT(DISTINCT position) AS n FROM entry_sets '
+                  'WHERE entry_id = ?',
                   [entryId],
                 )).single['n']!
                 as int;
@@ -97,16 +99,20 @@ final class SqliteExerciseHistory implements ExerciseHistoryRepository {
   Future<void> addOtherSide(int entryId, SelfReportedSide other) =>
       _db.transaction((txn) async {
         await _entryRow(txn, entryId);
-        final last = (await txn.query(
+        final rows = await txn.query(
           'entry_sets',
           columns: ['id', 'coached_side'],
-          where: 'entry_id = ?',
-          whereArgs: [entryId],
-          orderBy: 'position DESC',
-          limit: 1,
-        )).single;
+          where:
+              'entry_id = ? AND position = '
+              '(SELECT MAX(position) FROM entry_sets WHERE entry_id = ?)',
+          whereArgs: [entryId, entryId],
+        );
+        final last = rows.first;
         final coached = last['coached_side'];
-        if (coached is! String || coached == other.side.name) {
+        // R6: a set with a second coached side has no self-paced side.
+        if (rows.length > 1 ||
+            coached is! String ||
+            coached == other.side.name) {
           throw ArgumentError.value(
             other,
             'other',
@@ -125,6 +131,45 @@ final class SqliteExerciseHistory implements ExerciseHistoryRepository {
           }
           rethrow;
         }
+      });
+
+  @override
+  Future<void> addSecondSide(int entryId, CompletedSet second) =>
+      _db.transaction((txn) async {
+        final entry = await _entryRow(txn, entryId);
+        if (entry['finished_at_us'] != null) {
+          throw ArgumentError.value(entryId, 'entryId', 'already finished');
+        }
+        final rows = await txn.query(
+          'entry_sets',
+          columns: ['id', 'position', 'coached_side', 'is_hold'],
+          where:
+              'entry_id = ? AND position = '
+              '(SELECT MAX(position) FROM entry_sets WHERE entry_id = ?)',
+          whereArgs: [entryId, entryId],
+        );
+        final coached = rows.first['coached_side'];
+        final hasOther = (await txn.query(
+          'entry_other_sides',
+          where: 'set_id = ?',
+          whereArgs: [rows.first['id']],
+        )).isNotEmpty;
+        if (rows.length > 1 ||
+            hasOther ||
+            coached is! String ||
+            second.coachedSide?.name == coached ||
+            second.coachedSide == null ||
+            second.secondSide != null ||
+            second.selfReported != null ||
+            (second.isHold ? 1 : 0) != rows.first['is_hold'] ||
+            second.exerciseId != entry['exercise_id']) {
+          throw ArgumentError.value(
+            second,
+            'second',
+            'not the other coached side of the last set, or already stored',
+          );
+        }
+        await _insertSet(txn, entryId, rows.first['position']! as int, second);
       });
 
   @override
@@ -230,7 +275,8 @@ final class SqliteExerciseHistory implements ExerciseHistoryRepository {
       'entry_sets',
       where: 'entry_id IN ($idQuery)',
       whereArgs: args,
-      orderBy: 'entry_id, position',
+      // A set's first coached side was stored first (R6).
+      orderBy: 'entry_id, position, id',
     );
     final reps = await txn.rawQuery(
       'SELECT r.* FROM entry_reps r '
@@ -282,25 +328,34 @@ final class SqliteExerciseHistory implements ExerciseHistoryRepository {
       for (final e in rows) e['id']! as int: e['exercise_id']! as String,
     };
     final setsByEntry = <int, List<CompletedSet>>{};
+    int? lastEntry, lastPosition;
     for (final s in sets) {
       final id = s['id']! as int;
       final entryId = s['entry_id']! as int;
-      (setsByEntry[entryId] ??= []).add(
-        CompletedSet(
-          exerciseId: exerciseOf[entryId]!,
-          exerciseName: s['exercise_name']! as String,
-          startedAt: _time(s['started_at_us']),
-          finishedAt: _time(s['finished_at_us']),
-          isHold: s['is_hold'] == 1,
-          held: Duration(microseconds: s['held_us']! as int),
-          reps: repsBySet[id] ?? const [],
-          coachedSide: switch (s['coached_side']) {
-            final String name => Side.fromName(name),
-            _ => null,
-          },
-          selfReported: otherBySet[id],
-        ),
+      final position = s['position']! as int;
+      final set = CompletedSet(
+        exerciseId: exerciseOf[entryId]!,
+        exerciseName: s['exercise_name']! as String,
+        startedAt: _time(s['started_at_us']),
+        finishedAt: _time(s['finished_at_us']),
+        isHold: s['is_hold'] == 1,
+        held: Duration(microseconds: s['held_us']! as int),
+        reps: repsBySet[id] ?? const [],
+        coachedSide: switch (s['coached_side']) {
+          final String name => Side.fromName(name),
+          _ => null,
+        },
+        selfReported: otherBySet[id],
       );
+      final entrySets = setsByEntry[entryId] ??= [];
+      // R6: a second row at the same position is the set's second side.
+      if (entryId == lastEntry && position == lastPosition) {
+        entrySets.last = entrySets.last.withSecondSide(set);
+      } else {
+        entrySets.add(set);
+      }
+      lastEntry = entryId;
+      lastPosition = position;
     }
     return [
       for (final e in rows)

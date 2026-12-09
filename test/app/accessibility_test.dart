@@ -236,6 +236,8 @@ final _screens = <String, _Screen>{
       final container = await pumpApp(tester, store: store);
       unawaited(routerOf(container).push<void>(Routes.history));
       await tester.pumpAndSettle();
+      // M10's list is History's Exercises view since R5.
+      await scrollAndTap(tester, _key('segment-Exercises'));
     },
     controls: [
       _key('history_chart_wall_slide'),

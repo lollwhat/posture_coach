@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/features/history/history_view.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import 'package:posture_coach/platform/storage/shared_preferences_settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,5 +49,31 @@ void main() {
     expect(record.isComplete, isFalse);
     // The camera note was about the same camera use; it stays seen.
     expect(record.privacyAcknowledged, isTrue);
+  });
+
+  group('History view (R5)', () {
+    test('Routines until chosen; a choice is read back by a new '
+        'repository', () async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = await SharedPreferencesSettingsRepository.open();
+      expect(await repo.loadHistoryView(), HistoryView.routines);
+      await repo.saveHistoryView(HistoryView.exercises);
+      final reopened = await SharedPreferencesSettingsRepository.open();
+      expect(await reopened.loadHistoryView(), HistoryView.exercises);
+    });
+
+    test('an unknown stored value reads as Routines', () async {
+      SharedPreferences.setMockInitialValues({'history.view': 'calendar'});
+      final repo = await SharedPreferencesSettingsRepository.open();
+      expect(await repo.loadHistoryView(), HistoryView.routines);
+    });
+
+    test('delete-all resets it to Routines (HE-3)', () async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = await SharedPreferencesSettingsRepository.open();
+      await repo.saveHistoryView(HistoryView.exercises);
+      await repo.clear();
+      expect(await repo.loadHistoryView(), HistoryView.routines);
+    });
   });
 }

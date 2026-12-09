@@ -27,6 +27,7 @@ export 'geometry/geometry.dart';
 export 'history/history_records.dart';
 export 'history/history_sections.dart';
 export 'history/last_time.dart';
+export 'history/run_groups.dart';
 export 'pose/joint.dart';
 export 'pose/landmark.dart';
 export 'pose/landmark_smoother.dart';

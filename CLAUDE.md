@@ -6,7 +6,7 @@ Guidance for Claude Code working in this repository. Read this before making cha
 
 Final Year Project (APU, solo developer: Lee). A Flutter app, Formly (D48), that coaches the form of people who already know which exercises to do, from a physiotherapist, a coach or their own plan (D51). Flow (v0.5, D51, D52): disclaimer with safety advice → tab bar (Home, Exercises, History) → a single exercise, a custom routine or a preset routine, each run as a routine → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → set summary → routine summary → History (routine runs and exercises). The user picks the exercises and sets the dose; the app never chooses for them (D51, D52). There is no intake questionnaire, generated programme, red-flag routing or age check (D41, D43, D47). The posture check was dropped after its multi-day repeatability run failed (D39) and its code is removed (D43, tag `posture-check-final`); only the head-below-hips rule moves into coaching.
 
-The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the ordered list of remaining stages, with UAT last and no dated targets (D35; no feature freeze, D25), and section 0 lists the decisions (D1–D54). The final sprint's modules are in [`docs/sprint-spec-v0.5.md`](docs/sprint-spec-v0.5.md). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
+The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the ordered list of remaining stages, with UAT last and no dated targets (D35; no feature freeze, D25), and section 0 lists the decisions (D1–D57). The final sprint's modules are in [`docs/sprint-spec-v0.5.md`](docs/sprint-spec-v0.5.md). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
 
 ## Hard rules
 
@@ -104,7 +104,7 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 - Posture check: dropped (D39) and its code removed (D43), except the head-below-hips rule, which moves into coaching. The multi-day run gave MDC95 6.4°, a fail under the rule fixed before data; results in `docs/spikes/posture-repeatability.md`. Do not bring back posture grading, bands or posture-driven exercise choice
 - Product flow: decided (D51, superseding D40 and D43(b)). Everything is a routine; a single exercise is a one-step routine. During a run the user can skip, end early and pause; closing the app ends the run as unfinished. No red flags (D41); no recommendation of what to do (D47; code at tag `programme-engine-final`)
 - Dose: decided (D52). The user sets sets, reps or hold, and rest within input limits (sets 1–5, reps 1–30, hold 5–60 s, rest 0–180 s in 15 s steps); defaults come from the catalogue. D30's set offer and the "How did that feel?" question are dropped; the stop note stays. Form cues and camera results never change a dose
-- Visual design: decided (D54), mockups in `docs/design/v0.5-mockups/`
+- Visual design: decided (D54, amended by D55 and D56), mockups in `docs/design/v0.5-mockups/`
 
 ## Test devices
 

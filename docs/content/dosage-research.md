@@ -97,6 +97,17 @@ Prescribing the left leg only (with `perSide: false`) would not match any publis
 
 **Disagreement and gaps.** The published W exercises are done **prone** (lying face down) or supported, not standing. Lynch's Y-to-W is done on an exercise ball [8], and NCT07841652 uses prone Y/T/W raises [9]. A standing W-pull without a band has much less resistance, so these doses are an extrapolation, not a direct source. No dose for the standing, bodyweight version was found. Lynch's population was competitive swimmers aged about 19, not sedentary adults.
 
+### 3.5 Squat (hips and legs, sprint module E1, 8 Dec 2026)
+
+| Item | Recommendation | Source |
+| --- | --- | --- |
+| Default dose (catalogue) | **1 × 10 reps** (developer's choice, 8 Dec 2026) | ACSM novice 8–12 reps, a single set enough to start [1, 2]; same default as the wall slide and split squat |
+| Rest | Global catalogue value (30 s) | ACSM 2009, under 1 min for endurance sets [1] |
+| Per side | **No**: both legs work together | |
+| Lower body preset (R4 draft: 2 × 10 · 45 s) | **2 × 10, 45 s rest** | 1–3 sets of 8–12 for novices and rest under 1 min for endurance sets [1]; KMPT's "two sets" [12]. The 45 s is the R4 draft's figure, within ACSM's under-1-minute range; no source gives 45 s itself |
+
+**Disagreement.** The KMPT handout [12] gives "two sets of 15 to 24 repetitions" for squats (page read 8 Dec 2026, now at kentmedwaymentalhealth.nhs.uk, dated April 2020 with a range to April 2021). That is more than the default; the user can set up to 5 sets and 30 reps (D52). Trials of bodyweight squats use very different doses: in 13 sedentary young women, 6 did 6 weeks of progressive bodyweight lower-limb movements (from two-legged to one-legged) twice a week, and both they and a barbell squat group gained knee strength and muscle thickness [14], while 100 bodyweight squats a day for 4 months did not raise strength in 25 older adults [15]. Neither gives a per-session dose the app could copy, so the default rests on [1, 2].
+
 ## 4. Summary table (same shape as `dosage` in `exercise_catalogue.json`, without the set count since D47)
 
 Recommended starting values, for the developer to copy after choosing. The `holdSeconds` exercise uses `sets` as the number of holds.
@@ -114,6 +125,7 @@ Recommended starting values, for the developer to copy after choosing. The `hold
 | split_squat | 2 | 1 | 10 | – | true | [1, 2, 12] | → 2 × 12 → 3 × 12 per leg | 2–3 |
 | hip_flexor_stretch | 2 | 1 | – | 30 | true | [2, 4, 5, 13] | → 5 days/week → 3 × 30 s | ≥ 2–3, daily better |
 | scapular_retraction | 2 | 1 | 10 | – | false | [1, 2, 8, 9] | → 3 × 10 → 3 × 12 | 2–3 |
+| squat (E1, 8 Dec) | 1 | – | 10 | – | false | [1, 2]; KMPT [12] gives 2 × 15–24 | – | – |
 
 Alternatives the developer could choose instead, all inside the sources:
 - 3 sets from the start for wall slide and W-pull (Lynch [8], NCT07841652 [9]). This costs about 1 extra minute per exercise.
@@ -151,6 +163,7 @@ The model has no time for switching sides on per-side exercises. For the split s
 - [11] full text read (methods 2.3–2.4, table 1).
 - [12] web page read.
 - [13] full text read (methods).
+- [14], [15] abstracts read in Europe PMC (8 Dec 2026). [12] squat section read 8 Dec 2026 for E1.
 - Considered and not used for dosage: Winters et al. 2004, a passive vs active hip flexor stretching RCT. Its dose was not available in what was read.
 
 ## References
@@ -168,6 +181,8 @@ The model has no time for switching sides on per-side exercises. For the split s
 11. Cavaggioni L, Gilardini L, Redaelli G, Croci M, Capodaglio P, Gobbi M, Bertoli S. Effects of a randomized home-based quality of movement protocol on function, posture and strength in outpatients with obesity. *Healthcare (Basel)*. 2021;9(11):1451. doi:10.3390/healthcare9111451. https://pmc.ncbi.nlm.nih.gov/articles/PMC8618132/
 12. Kent and Medway NHS and Social Care Partnership Trust (KMPT) Physiotherapists. Physiotherapy strength exercise guide: squats and lunges. KMPT; April 2020. https://kmpt.nhs.uk/pdf-documents/coronavirus-documents/coronavirus-page-documents/physiotherapy-strength-exercise-guide/introduction/squats-and-lunges
 13. González-de-la-Flor Á, Cotteret C, García-Pérez-de-Sevilla G, Domínguez-Balmaseda D, del-Blanco-Muñiz JÁ. Comparison of two different stretching strategies to improve hip extension mobility in healthy and active adults: a crossover clinical trial. *BMC Musculoskeletal Disorders*. 2024;25:853. doi:10.1186/s12891-024-07988-9. https://link.springer.com/article/10.1186/s12891-024-07988-9
+14. Wei W, Zhu J, Ren S, Jan YK, Zhang W, Su R, He L. Effects of progressive body-weight versus barbell back squat training on strength, hypertrophy and body fat among sedentary young women. *Scientific Reports*. 2023;13:13505. doi:10.1038/s41598-023-40319-x
+15. Hirono T, Kunugi S, Yoshimura A, Ueda S, Goto R, Akatsu H, Watanabe K. Effects of home-based bodyweight squat training on neuromuscular properties in community-dwelling older adults. *Aging Clinical and Experimental Research*. 2023;35(5):1043–1053. doi:10.1007/s40520-023-02370-6
 
 ## Open questions for the developer
 

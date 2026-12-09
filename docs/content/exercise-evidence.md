@@ -192,6 +192,28 @@ Two suggestions, neither made here:
 - Bibliographic details were checked against Crossref or Europe PMC records on 26 Nov.
 - Not used: figures seen only in search-engine summaries (for example per-exercise %MVIC values attributed to Neto 2020 and Ekstrom 2007), and an unverified Iranian lower-crossed-syndrome study.
 
+## 10. Squat (sprint module E1, 8 Dec 2026)
+
+Added for the squat (`squat`, D53), a bodyweight squat on two legs coached from the side. Searched in Europe PMC on 8 Dec 2026 for EMG studies of bilateral squats, unloaded where possible. Abstracts only; no full text was read.
+
+**What it trains.**
+
+- Slater and Hart 2017 [34]: 28 healthy adults, bilateral squats with surface EMG normalised to MVIC on vastus lateralis, vastus medialis, rectus femoris, biceps femoris and gastrocnemius. The quadriceps were active through the squat cycle and their activity changed when the knee was deliberately pushed out of line. The abstract does not state a load. Gluteal muscles were not measured.
+- Caterisano et al. 2002 [35]: 10 experienced lifters, barbell squats at 100–125% of body weight. The gluteus maximus share of activity in the rising phase grew with depth: 16.9% (partial), 28.0% (parallel), 35.4% (full). The vasti's share did not change with depth.
+- O'Neill and Psycharakis 2024 [36]: 10 women, light squats (23% and 38% of body weight) to 90° and 125° knee angles. Depth had a significant effect on vastus lateralis and gluteus maximus activity.
+- Searched for and not found: an EMG study of an unloaded bilateral squat that reports gluteus maximus as %MVIC. The gluteal evidence above comes from loaded squats; that is a limitation.
+
+**Learn note "works".** Front of the thighs (quadriceps) [34, 35, 36] and buttocks (glutes) [35, 36], worded as in the split squat note. Hamstrings left out: the cited abstracts make no hamstring claim for a correctly done squat.
+
+**The mistakes the candidate cues watch for** (pre-registration section 6; whether each cue ships is decided by the data).
+
+- **Partial depth.** In loaded squats, shallower reps showed less gluteus maximus activity [35, 36] and, in [36], less vastus lateralis activity. These studies measured muscle activity, not training effect. This is a statement about the rep, not about the person.
+- **Trunk lean at the bottom.** Trunk angle shifts the work between the hip and knee extensors (100 adults, motion capture and force plates, Graber et al. 2023 [37]). Some forward lean is part of a normal squat, so only lean beyond the tuned threshold would be cued. D26 found trunk lean not measurable in the split squat; for the squat the data decides (E1).
+
+**Posture claims.** None. Like the split squat (section 4), the squat is a general lower-limb strengthening exercise; no posture, pelvic tilt or pain claim is made (NF-6, D32).
+
+**Source notes.** Abstracts read in Europe PMC on 8 Dec 2026: [34], [35], [36], [37]. Considered and not used: Neto et al. 2020 [28] (it covers loaded exercises only; its very high band names the belt squat and a modified single-leg squat, not a bilateral bodyweight squat); Macadam and Feser 2019 (bodyweight hip-extension review, full text not available through Europe PMC, so no squat figure could be checked).
+
 ## References
 
 1. Khorramroo F, Rostami M, Bafrouei MJ. Corrective exercises strongly improve posture but fail to produce consistent clinical or functional benefits in patients with upper crossed syndrome: a systematic review and meta-analysis of randomized controlled trials. *BMC Sports Science, Medicine and Rehabilitation*. 2026. doi:10.1186/s13102-026-01707-8 (PMID 42210327).
@@ -227,3 +249,7 @@ Two suggestions, neither made here:
 31. Cools AM, Dewitte V, Lanszweert F, et al. Rehabilitation of scapular muscle balance: which exercises to prescribe? *American Journal of Sports Medicine*. 2007;35(10):1744–1751. doi:10.1177/0363546507303560
 32. Borstad JD, Ludewig PM. Comparison of three stretches for the pectoralis minor muscle. *Journal of Shoulder and Elbow Surgery*. 2006;15(3):324–330. doi:10.1016/j.jse.2005.08.011
 33. Rosa DP, Borstad JD, Pogetti LS, Camargo PR. Effects of a stretching protocol for the pectoralis minor on muscle length, function, and scapular kinematics in individuals with and without shoulder pain. *Journal of Hand Therapy*. 2017;30(1):20–29. doi:10.1016/j.jht.2016.06.006
+34. Slater LV, Hart JM. Muscle activation patterns during different squat techniques. *Journal of Strength and Conditioning Research*. 2017;31(3):667–676. doi:10.1519/JSC.0000000000001323
+35. Caterisano A, Moss RF, Pellinger TK, Woodruff K, Lewis VC, Booth W, Khadra T. The effect of back squat depth on the EMG activity of 4 superficial hip and thigh muscles. *Journal of Strength and Conditioning Research*. 2002;16(3):428–432. doi:10.1519/1533-4287(2002)016<0428:TEOBSD>2.0.CO;2
+36. O'Neill KE, Psycharakis SG. The effect of back squat depth and load on lower body muscle activity in group exercise participants. *Sports Biomechanics*. 2024;23(5):555–566. doi:10.1080/14763141.2021.1875034
+37. Graber KA, Halverstadt AL, Gill SV, Kulkarni VS, Lewis CL. The effect of trunk and shank position on the hip-to-knee moment ratio in a bilateral squat. *Physical Therapy in Sport*. 2023;61:102–107. doi:10.1016/j.ptsp.2023.03.005

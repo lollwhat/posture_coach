@@ -11,16 +11,21 @@ the mean over both feet of (toe base x - foot x) in the mocap 2D joints. A
 person facing image right shows the camera their right side; the videos are
 not mirrored (module D3). The recording's near side is the majority over the
 frames of its labelled, kept reps (the mocap fixture's reps), and the share
-of frames that agree is written next to it. Tuning subjects only.
+of frames that agree is written next to it. Tuning subjects only, unless
+--held-out <exercise> is given: then only that exercise's held-out side-view
+recordings, written to their own file, for an E module's held-out run (module
+E1, pre-registration section 8, amendment of 8 Dec on held-out near sides).
+Run --held-out only after the exercise's thresholds are committed.
 
 It only reads from and writes to ~/Desktop/fyp-external-data/ (outside the
 repository): the mocap fixtures written by convert.py and the dataset's 30 fps
 2D joints. Output: rehab24-6/fixtures/near_side.csv, read by
-packages/coach_core/tool/datasets/rehab24_6/domain_gap.dart.
+packages/coach_core/tool/datasets/rehab24_6/domain_gap.dart; with
+--held-out <exercise>, rehab24-6/fixtures/near_side_held_out_<exercise>.csv.
 
 Usage (from the repository root, with the D1 environment):
   ~/Desktop/fyp-external-data/venv/bin/python -I \\
-      tool/datasets/rehab24_6/near_side.py
+      tool/datasets/rehab24_6/near_side.py [--held-out squat]
 Tests (synthetic input, no dataset files; not in CI):
   python3 -I tool/datasets/rehab24_6/test_near_side.py
 
@@ -85,11 +90,32 @@ def near_side(facings: list[int | None]) -> tuple[str | None, int, int]:
     return None, 0, known
 
 
-def wanted(fixture: dict) -> bool:
+def wanted(fixture: dict, held_out_exercise: str | None = None) -> bool:
     """Tuning-subject side-view fixtures only (module D6 measures tuning
-    subjects only, pre-registration section 5)."""
+    subjects only, pre-registration section 5). With [held_out_exercise],
+    held-out side-view fixtures of that exercise only (module E1)."""
     h = fixture["header"]
-    return h["cameraView"] == "side" and h["dataset"]["set"] == "tuning"
+    if h["cameraView"] != "side":
+        return False
+    if held_out_exercise is None:
+        return h["dataset"]["set"] == "tuning"
+    return (h["dataset"]["set"] == "held-out"
+            and h["exercise"] == held_out_exercise)
+
+
+def parse_args(argv: list[str]) -> str | None:
+    """The --held-out exercise, or None for the tuning run."""
+    if not argv:
+        return None
+    if len(argv) == 2 and argv[0] == "--held-out" and argv[1] in ("squat",):
+        return argv[1]
+    raise SystemExit("usage: near_side.py [--held-out squat]")
+
+
+def out_path(held_out_exercise: str | None) -> Path:
+    if held_out_exercise is None:
+        return OUT
+    return OUT.with_name(f"near_side_held_out_{held_out_exercise}.csv")
 
 
 def rep_frame_indices(fixture: dict) -> list[int]:
@@ -110,12 +136,17 @@ def joints_path(fixture: dict) -> Path:
 
 
 def main(argv: list[str]) -> int:
+    held_out = parse_args(argv)
     import numpy as np  # D1 environment only
 
+    out = out_path(held_out)
+    if held_out is not None:
+        print(f"held-out run for {held_out}: run only after its thresholds "
+              "are committed (pre-registration section 8)")
     rows_out = []
     for path in sorted(MOCAP.glob("*.json")):
         fixture = json.loads(path.read_text())
-        if not wanted(fixture):
+        if not wanted(fixture, held_out):
             continue
         d = fixture["header"]["dataset"]
         offset = int(_OFFSET.search(d["landmarkSource"]).group(1))
@@ -134,11 +165,14 @@ def main(argv: list[str]) -> int:
             "share_agree": f"{agree / known:.4f}" if known else "",
         })
         print(f"{path.stem}: near side {side}, {agree}/{known} frames agree")
-    with OUT.open("w", newline="") as fh:
+    if not rows_out:
+        print("no matching side-view fixtures; nothing written")
+        return 1
+    with out.open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows_out[0]))
         w.writeheader()
         w.writerows(rows_out)
-    print(f"wrote {OUT} ({len(rows_out)} recordings)")
+    print(f"wrote {out} ({len(rows_out)} recordings)")
     return 0
 
 

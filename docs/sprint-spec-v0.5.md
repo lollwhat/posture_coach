@@ -47,7 +47,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 3    | D6  | Domain-gap check (gate for E1–E4 on dataset data)                      | D3, D5             | P0  | data      | ✅ #70 go                        |
 | 3    | D8  | O1 angle accuracy against motion capture                               | D3                 | P0  | data      | ✅ #69                           |
 | 4    | R4  | Home, routine builder and presets                                      | R2, R3, U2         | P0  | routines  | ⬜                               |
-| 4    | D7  | Existing cues and rep levels tested on REHAB24-6                       | D5, D6             | P0  | data      | ⬜                               |
+| 4    | D7  | Existing cues and rep levels tested on REHAB24-6                       | D5, D6             | P0  | data      | ✅ #73                           |
 | 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | 🟡 recording script (#71) |
 | 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ✅ #72                           |
 | 5    | R5  | History: Routines and Exercises views                                  | R2, R3, U1         | P1  | routines  | ⬜                               |
@@ -694,11 +694,15 @@ Either way, the developer's iPhone check in each E module is the final word.
 
 **Done when.** The note and progress rows are on `main`.
 
+**As built (D7, 8 Dec, #73).** Method pre-registered before the run in `docs/evaluation/rehab24-6-plan.md` section 8 (developer's decisions): every dataset subject is held out for `split_squat` and `wall_slide` (`TakeSet.forExercise` in `evaluate` and `count`); near sides from D8's `near` column; the app's near knee with the depth check on, so where the right leg leads the **back** knee is measured (the far knee cannot be measured with the check on); the wall slide's elbow measure on **tuning subjects only** (persons 4, 7, 8, 9, 10 are E2's held-out subjects for the same measure; deviation from plan section 1), over labelled correct-rep windows (`lib/evaluation/window_rule.dart`, `tool/datasets/rehab24_6/elbow_on_arm_vw.dart`). Results in `docs/evaluation/o3-rehab24-6.md`. Every lunge recording has the left side near, so "leading leg near" and "left leg leading" are the same split, and no recording shows a right leg leading with the right side near: the dataset says nothing directly about the right leg (M13). Left open: PM_037's reps that overlap more than one labelled rep (dataset reps 3, 6, 7, 9, 10) have not been checked against the video.
+
 ---
 
 ## E1–E4 New exercises
 
 One module per exercise, one PR each, in this order. Each follows the same steps; the table gives what differs.
+
+**From D7 (8 Dec, PR #73).** (1) **A dataset "incorrect" rep is not the cue's mistake.** REHAB24-6's physiotherapist gave each subject a different mistake, and on the lunges the incorrect reps went *deeper* than the correct ones (lowest knee angle median 80.1° against 98.2°); the split squat's `partial_depth` caught 2/45. Step 4's Youden's J with incorrect reps as positives may therefore tune on whatever mistakes a subject happened to make. Before tuning, look on tuning data only at what each subject's incorrect reps do on the candidate measure, and weigh the developer's mistake-on-purpose takes; if the dataset positives do not show the cue's mistake, stop and ask the developer how to tune. (2) **Dataset "correct" is not the developer's depth:** one subject's correct lunges bottomed at 115–120° (person 9, held out); E1 should expect correct squats of varied depth. (3) **E2's held-out Arm VW data is untouched by D7:** D7 read the elbow measure only on tuning subjects 1, 2, 3, 5, 6 (correct reps; highest value held 200 ms 0.07–0.17 shoulder widths; D6 saw 0.08–0.19 without the 200 ms). `sustainedPeaks` in `lib/evaluation/window_rule.dart` reads a frame rule inside labelled windows, if E2 needs that. (4) **Do not add a new exercise id to `existingCueExercises`:** `TakeSet.forExercise` makes every dataset subject held-out for those ids, so `tune` and `screen` would refuse all dataset data. (5) **Header-first:** D6's and D7's tools `jsonDecode` the whole file before skipping a held-out one by its header; no frame is turned into a pose frame or measured. Do the same or better.
 
 **From U3 (8 Dec, PR #72).** About is a `NotePage`: add the REHAB24-6 credit as another `NoteRow` under the Credits heading (`about_screen.dart`). The reading-order test in `test/app/accessibility_test.dart` lists About's items in order ('Back', 'About and credits', 'Credits', the font credit, then the tabs), so it needs the new credit added; that is a planned change, not a test edited to pass.
 
@@ -750,6 +754,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 ## C1 Close-out
 
 **Priority.** P0. **Needs.** Everything that ships. **Lane.** all.
+
+**From D7 (8 Dec, PR #73).** For the report: D7's split squat figures on REHAB24-6 are weak evidence about the cue itself (`docs/evaluation/o3-rehab24-6.md`: the dataset's incorrect lunges are not shallow ones, and four recordings measure the back knee), and its 23% false cues on correct reps come mostly from one subject. No threshold or rep level was changed; any change is the developer's decision after the evaluation is written (D7 "Do not"). The PM_037 video check is still open.
 
 **From U3 (8 Dec, PR #72).** The disclaimer and the camera-privacy note show only on first use, so an install over existing data never shows them; U3's iPhone check did not reach them. To see them on the iPhone: Delete all my data (wipes history and routines) or a fresh install (`flutter install` uninstalls first and wipes data). Plan that check last, after anything that needs the stored data.
 

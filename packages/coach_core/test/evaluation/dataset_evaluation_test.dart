@@ -198,6 +198,55 @@ void main() {
     });
   });
 
+  group('TakeSet.forExercise (module D7)', () {
+    final tuningSubject = fixture(person: 3, set: EvaluationSet.tuning);
+
+    test('an existing exercise reads every dataset subject as held-out', () {
+      for (final id in existingCueExercises) {
+        expect(TakeSet.forExercise(tuningSubject, id), TakeSet.heldOut);
+        expect(TakeSet.forExercise(fixture(), id), TakeSet.heldOut);
+      }
+    });
+
+    test('a new exercise keeps the subject split', () {
+      expect(TakeSet.forExercise(tuningSubject, 'squat'), TakeSet.tuning);
+      expect(TakeSet.forExercise(fixture(), 'squat'), TakeSet.heldOut);
+    });
+
+    test('the header is still checked against the split', () {
+      expect(
+        () => TakeSet.forExercise(
+          fixture(person: 4, set: EvaluationSet.tuning),
+          'split_squat',
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('the developer\'s takes still use their notes', () {
+      final f = PoseFixture.decode(
+        File(
+          'test/fixtures/recorded/'
+          'split_squat_side_v2_front_developer_20261128T093940Z.json',
+        ).readAsStringSync(),
+      );
+      // Take 1 of 6, a tuning take: the developer's own split stays.
+      expect(TakeSet.forExercise(f, 'split_squat'), TakeSet.tuning);
+    });
+
+    test('observeTake reports the set it was read in', () {
+      final t = observeTake(
+        name: 'synthetic',
+        exercise: splitSquat,
+        rule: partialDepth,
+        fixture: tuningSubject,
+        nearSide: Side.right,
+        targetFault: 'partial_depth',
+      );
+      expect(t.set, TakeSet.heldOut);
+    });
+  });
+
   group('tools on dataset fixtures (run as a process)', () {
     late Directory dir;
     late String tuning, heldOut, newExercise;
@@ -329,14 +378,12 @@ void main() {
     });
 
     test('`count` refuses the other set, both ways', () async {
-      for (final (set, file) in [
-        ('held-out', ssTuning),
-        ('tuning', ssHeldOut),
-      ]) {
+      // A new exercise: an existing one reads every subject as held-out.
+      for (final (set, file) in [('held-out', tuning), ('tuning', heldOut)]) {
         final r = await evaluate([
           'count',
           '--exercise',
-          splitSquat,
+          newExercise,
           '--set',
           set,
           '--near-side',
@@ -367,6 +414,39 @@ void main() {
         ...files,
       ]);
     }
+
+    // Module D7: an existing exercise was tuned on the developer, so every
+    // dataset subject is held out for it, tuning-split subjects included.
+    test('`evaluate` reads a tuning-split subject as held-out for an '
+        'existing exercise', () async {
+      final r = await evaluate(cue('evaluate', splitSquat, [ssTuning]));
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      expect(
+        r.stdout,
+        contains('| ss_tuning_p3.json | rehab24-6:3 | held-out |'),
+      );
+    });
+
+    test('`count` reads every subject as held-out for an existing exercise, '
+        'and refuses them as tuning', () async {
+      Future<ProcessResult> count(String set) => evaluate([
+        'count',
+        '--exercise',
+        splitSquat,
+        '--set',
+        set,
+        '--near-side',
+        'right',
+        ssTuning,
+        ssHeldOut,
+      ]);
+      final held = await count('held-out');
+      expect(held.exitCode, 0, reason: '${held.stderr}');
+      expect(held.stdout, contains('| ss_tuning_p3.json | rehab24-6:3 | 3 |'));
+      final tuned = await count('tuning');
+      expect(tuned.exitCode, 64, reason: '${tuned.stdout}');
+      expect(tuned.stderr, contains('ss_tuning_p3.json is held-out'));
+    });
 
     test('`screen` refuses a held-out subject', () async {
       final r = await screen(newExercise, [tuning, heldOut]);

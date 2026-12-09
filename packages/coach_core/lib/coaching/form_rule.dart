@@ -184,6 +184,11 @@ final class FormRule {
       highlight.any(
         (h) => h.side == SideSelector.near || h.side == SideSelector.far,
       );
+
+  /// Whether the rule reads the coached or uncoached side (R6).
+  bool get usesCoachedSide =>
+      measurement.usesCoachedSide ||
+      highlight.any((h) => h.side.isCoachedOrNot);
 }
 
 String? _optionalString(Map<String, Object?> json, String key, String t) =>

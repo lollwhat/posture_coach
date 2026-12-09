@@ -48,6 +48,10 @@ final class _FailingHistory implements ExerciseHistoryRepository {
       throw Exception('disk full');
 
   @override
+  Future<void> addSecondSide(int entryId, CompletedSet second) async =>
+      throw Exception('disk full');
+
+  @override
   Future<void> finishEntry(int entryId, DateTime at) async =>
       throw Exception('disk full');
 

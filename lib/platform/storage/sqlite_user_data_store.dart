@@ -348,6 +348,69 @@ final class SqliteUserDataStore implements UserDataStore {
     // gone, so the per-exercise set levels are dropped with their rows.
     // Entries and their ratings are kept.
     ['DROP TABLE exercise_set_levels'],
+    // 11: R6 (D53). A set coached on both sides has one row per side, at
+    // the same position: entry_sets is rebuilt without UNIQUE (entry_id,
+    // position), children with it, rows kept, as in schema 9. A unique
+    // index allows each position once per side, and once only for a set
+    // with no coached side.
+    [
+      'CREATE TABLE entry_sets_v11 ( '
+          'id INTEGER PRIMARY KEY, '
+          'entry_id INTEGER NOT NULL '
+          'REFERENCES exercise_entries (id) ON DELETE CASCADE, '
+          'position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 5), '
+          'exercise_name TEXT NOT NULL, '
+          'started_at_us INTEGER NOT NULL, '
+          'finished_at_us INTEGER NOT NULL, '
+          'is_hold INTEGER NOT NULL CHECK (is_hold IN (0, 1)), '
+          'held_us INTEGER NOT NULL, '
+          'coached_side TEXT '
+          "CHECK (coached_side IN ('left', 'right')) "
+          ')',
+      'INSERT INTO entry_sets_v11 (id, entry_id, position, exercise_name, '
+          'started_at_us, finished_at_us, is_hold, held_us, coached_side) '
+          'SELECT id, entry_id, position, exercise_name, started_at_us, '
+          'finished_at_us, is_hold, held_us, coached_side FROM entry_sets',
+      'CREATE TABLE entry_reps_v11 ( '
+          'set_id INTEGER NOT NULL '
+          'REFERENCES entry_sets_v11 (id) ON DELETE CASCADE, '
+          'number INTEGER NOT NULL, '
+          'completed_at_us INTEGER NOT NULL, '
+          'PRIMARY KEY (set_id, number) '
+          ')',
+      'INSERT INTO entry_reps_v11 (set_id, number, completed_at_us) '
+          'SELECT set_id, number, completed_at_us FROM entry_reps',
+      'CREATE TABLE entry_form_events_v11 ( '
+          'set_id INTEGER NOT NULL, '
+          'rep_number INTEGER NOT NULL, '
+          'position INTEGER NOT NULL, '
+          'rule_id TEXT NOT NULL, '
+          'PRIMARY KEY (set_id, rep_number, position), '
+          'FOREIGN KEY (set_id, rep_number) '
+          'REFERENCES entry_reps_v11 (set_id, number) ON DELETE CASCADE '
+          ')',
+      'INSERT INTO entry_form_events_v11 (set_id, rep_number, position, '
+          'rule_id) SELECT set_id, rep_number, position, rule_id '
+          'FROM entry_form_events',
+      'CREATE TABLE entry_other_sides_v11 ( '
+          'set_id INTEGER PRIMARY KEY '
+          'REFERENCES entry_sets_v11 (id) ON DELETE CASCADE, '
+          "side TEXT NOT NULL CHECK (side IN ('left', 'right')), "
+          'done INTEGER NOT NULL CHECK (done IN (0, 1)) '
+          ')',
+      'INSERT INTO entry_other_sides_v11 (set_id, side, done) '
+          'SELECT set_id, side, done FROM entry_other_sides',
+      'DROP TABLE entry_form_events',
+      'DROP TABLE entry_other_sides',
+      'DROP TABLE entry_reps',
+      'DROP TABLE entry_sets',
+      'ALTER TABLE entry_sets_v11 RENAME TO entry_sets',
+      'ALTER TABLE entry_reps_v11 RENAME TO entry_reps',
+      'ALTER TABLE entry_form_events_v11 RENAME TO entry_form_events',
+      'ALTER TABLE entry_other_sides_v11 RENAME TO entry_other_sides',
+      "CREATE UNIQUE INDEX entry_set_sides ON entry_sets "
+          "(entry_id, position, IFNULL(coached_side, ''))",
+    ],
   ];
 
   static int get schemaVersion => migrations.length;

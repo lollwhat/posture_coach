@@ -19,7 +19,10 @@ final class ExerciseDefinition {
     Map<String, String> cues = const {},
     Map<String, String> historyLabels = const {},
     this.learn,
+    List<Side>? coachedSides,
   }) : name = name ?? id,
+       declaresCoachedSides = coachedSides != null,
+       coachedSides = List.unmodifiable(coachedSides ?? const [Side.left]),
        setup = setup ?? SetupGuide(),
        rules = List.unmodifiable(rules),
        cues = Map.unmodifiable(cues),
@@ -57,6 +60,28 @@ final class ExerciseDefinition {
     if (front && movement.driver.usesNearOrFar) {
       throw FormatException(
         'Exercise $id: a front view has no near or far side',
+      );
+    }
+    // R6: the left side first, then optionally the right (D53).
+    if (!const [
+      [Side.left],
+      [Side.left, Side.right],
+    ].any((c) => _sameSides(c, this.coachedSides))) {
+      throw FormatException(
+        'Exercise $id: "coachedSides" must be ["left"] or ["left", "right"]',
+      );
+    }
+    if (this.setup.nearSide case final near?
+        when declaresCoachedSides && near != this.coachedSides.first) {
+      throw FormatException(
+        'Exercise $id: the near side must be the first coached side',
+      );
+    }
+    if (!declaresCoachedSides &&
+        (movement.driver.usesCoachedSide ||
+            this.rules.any((r) => r.usesCoachedSide))) {
+      throw FormatException(
+        'Exercise $id: reads the coached side but has no "coachedSides"',
       );
     }
     final ids = <String>{};
@@ -151,8 +176,22 @@ final class ExerciseDefinition {
         final Map<String, Object?> m => LearnNotes.fromJson(m),
         _ => throw const FormatException('Exercise: "learn" must be a map'),
       },
+      coachedSides: json.containsKey('coachedSides')
+          ? [
+              for (final s in readList(json, 'coachedSides', 'Exercise'))
+                switch (s) {
+                  final String name => Side.fromName(name),
+                  _ => throw const FormatException(
+                    'Exercise: "coachedSides" must be side names',
+                  ),
+                },
+            ]
+          : null,
     );
   }
+
+  static bool _sameSides(List<Side> a, List<Side> b) =>
+      a.length == b.length && a.indexed.every((e) => b[e.$1] == e.$2);
 
   /// Stable identifier, e.g. `wall_slide`; matches the file name.
   final String id;
@@ -182,8 +221,25 @@ final class ExerciseDefinition {
   /// Every exercise on the home screen must have one ([HomeContent]).
   final LearnNotes? learn;
 
+  /// For a per-side exercise (the catalogue's `perSide`), the sides the
+  /// camera coaches, in order (R6, D53): `[left]`, with the right side
+  /// self-paced (D29), unless the file says `"coachedSides": ["left",
+  /// "right"]`. In a side view the person turns round for the right side,
+  /// so the coached side is always the near side. Unmodifiable.
+  final List<Side> coachedSides;
+
+  /// Whether the file names [coachedSides]; only then may it read the
+  /// coached or uncoached side ([SideSelector.coached]).
+  final bool declaresCoachedSides;
+
   /// Whether a session needs a near side from setup.
   bool get needsNearSide => cameraView == CameraView.side;
+
+  /// Whether a front-view session needs the side being coached: the driver
+  /// or a rule reads it. A side view's coached side is its near side.
+  bool get needsCoachedSide =>
+      cameraView == CameraView.front &&
+      (movement.driver.usesCoachedSide || rules.any((r) => r.usesCoachedSide));
 
   /// The joints that must be measurable before coaching starts (PP-2) and
   /// while it runs (PP-5): everything the driver reads, everything the form

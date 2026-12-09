@@ -8,7 +8,8 @@
 /// feel ratings (D30; per-exercise set levels went in schema 10, D52),
 /// delete-all with
 /// settings and the privacy-mode flag (HE-3, NF-5, D43(h)), and the upgrade
-/// from schema 6.
+/// from schema 6. R6: a second coached side of a per-side set (D53), and
+/// the upgrade from schema 10.
 library;
 
 import 'dart:io';
@@ -318,6 +319,126 @@ void _contract(_Factory create) {
     });
   });
 
+  group('second coached side of a per-side set (R6, D53)', () {
+    CompletedSet right(DateTime end, {String id = 'split_squat'}) => _set(
+      id,
+      end,
+      flags: const [
+        [],
+        ['partial_depth'],
+      ],
+      coachedSide: Side.right,
+    );
+
+    test('is stored on the last set, with its own reps and form events, '
+        'and the next set follows it', () async {
+      final id = await history.startEntry(_leftCoached(_t0));
+      await history.addSecondSide(id, right(_t0.add(_min(1))));
+      await history.addSet(id, _leftCoached(_t0.add(_min(3))));
+      final entry = (await history.entries()).single;
+      expect(entry.sets, hasLength(2));
+      final first = entry.sets.first;
+      expect(first.coachedSide, Side.left);
+      expect(first.reps, hasLength(3));
+      expect(first.secondSide!.coachedSide, Side.right);
+      expect(first.secondSide!.reps, hasLength(2));
+      expect(first.secondSide!.reps.last.flaggedRules, ['partial_depth']);
+      expect(first.secondSide!.finishedAt, _t0.add(_min(1)));
+      expect(entry.sets.last.secondSide, isNull);
+      expect(entry.totalReps, 3 + 2 + 3);
+      expect(
+        (await history.latestFinishedEntry('split_squat')),
+        isNull,
+        reason: 'not finished yet',
+      );
+      await history.finishEntry(id, _t0.add(_min(4)));
+      expect(
+        (await history.latestFinishedEntry('split_squat'))!.toJson(),
+        (await history.entries()).single.toJson(),
+      );
+    });
+
+    test('a set of five with both sides each still has five sets', () async {
+      final id = await history.startEntry(_leftCoached(_t0));
+      await history.addSecondSide(id, right(_t0));
+      for (var i = 1; i < DoseLimits.maxSets; i++) {
+        await history.addSet(id, _leftCoached(_t0.add(_min(i))));
+        await history.addSecondSide(id, right(_t0.add(_min(i))));
+      }
+      final entry = (await history.entries()).single;
+      expect(entry.sets, hasLength(DoseLimits.maxSets));
+      expect(entry.sets.every((s) => s.secondSide != null), isTrue);
+      await expectLater(
+        history.addSet(id, _leftCoached(_t0.add(_min(9)))),
+        _argError,
+      );
+    });
+
+    test('the same side, a second time, after a self-reported side, on a '
+        'set with no coached side, of another exercise, on a finished or '
+        'unknown entry is an ArgumentError', () async {
+      final plain = await history.startEntry(_set('wall_slide', _t0));
+      await expectLater(history.addSecondSide(plain, right(_t0)), _argError);
+
+      final perSide = await history.startEntry(_leftCoached(_t0));
+      await expectLater(
+        history.addSecondSide(perSide, _leftCoached(_t0)),
+        _argError,
+      );
+      await expectLater(
+        history.addSecondSide(perSide, right(_t0, id: 'wall_slide')),
+        _argError,
+      );
+      await history.addSecondSide(perSide, right(_t0));
+      await expectLater(history.addSecondSide(perSide, right(_t0)), _argError);
+
+      final reported = await history.startEntry(_leftCoached(_t0));
+      await history.addOtherSide(reported, _done);
+      await expectLater(history.addSecondSide(reported, right(_t0)), _argError);
+
+      // A hold side on a rep set; a self-paced side after a second side.
+      final both = await history.startEntry(_leftCoached(_t0));
+      await expectLater(
+        history.addSecondSide(
+          both,
+          CompletedSet(
+            exerciseId: 'split_squat',
+            exerciseName: 'Split squat',
+            startedAt: _t0,
+            finishedAt: _t0,
+            isHold: true,
+            held: const Duration(seconds: 5),
+            reps: const [],
+            coachedSide: Side.right,
+          ),
+        ),
+        _argError,
+      );
+      await history.addSecondSide(both, right(_t0));
+      await expectLater(history.addOtherSide(both, _done), _argError);
+      expect(
+        (await history.entries())
+            .firstWhere((e) => e.id == both)
+            .sets
+            .single
+            .secondSide
+            ?.reps,
+        hasLength(2),
+      );
+
+      final finished = await history.startEntry(_leftCoached(_t0));
+      await history.finishEntry(finished, _t0);
+      await expectLater(history.addSecondSide(finished, right(_t0)), _argError);
+      await expectLater(history.addSecondSide(9999, right(_t0)), _argError);
+
+      final byId = {for (final e in await history.entries()) e.id: e};
+      expect(byId[plain]!.sets.single.secondSide, isNull);
+      expect(byId[perSide]!.sets.single.secondSide!.reps, hasLength(2));
+      expect(byId[reported]!.sets.single.secondSide, isNull);
+      expect(byId[finished]!.sets.single.secondSide, isNull);
+    });
+  });
+
   group('finish and rating (D30)', () {
     test('finish is stored for that entry only', () async {
       final a = await history.startEntry(_set('wall_slide', _t0));
@@ -546,6 +667,129 @@ void _sqliteOnly() {
     expect(tables, isNot(contains('posture_checks')));
     expect(tables, isNot(contains('posture_values')));
     expect(tables, SqliteUserDataStore.tables.toSet());
+    await db.close();
+  });
+
+  test('a version-10 database is upgraded to 11 (R6): sets, reps, form '
+      'events and other sides are kept, and a set takes a second coached '
+      'side', () async {
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 10,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, _) async {
+          for (final step in SqliteUserDataStore.migrations.take(10)) {
+            for (final sql in step) {
+              await db.execute(sql);
+            }
+          }
+        },
+      ),
+    );
+    final entryId = await old.insert('exercise_entries', {
+      'exercise_id': 'split_squat',
+      'exercise_name': 'Split squat',
+      'started_at_us': _t0.microsecondsSinceEpoch,
+    });
+    final setId = await old.insert('entry_sets', {
+      'entry_id': entryId,
+      'position': 1,
+      'exercise_name': 'Split squat',
+      'started_at_us': _t0.microsecondsSinceEpoch,
+      'finished_at_us': _t0.add(_min(1)).microsecondsSinceEpoch,
+      'is_hold': 0,
+      'held_us': 0,
+      'coached_side': 'left',
+    });
+    await old.insert('entry_reps', {
+      'set_id': setId,
+      'number': 1,
+      'completed_at_us': 1000000,
+    });
+    await old.insert('entry_form_events', {
+      'set_id': setId,
+      'rep_number': 1,
+      'position': 0,
+      'rule_id': 'partial_depth',
+    });
+    await old.insert('entry_other_sides', {
+      'set_id': setId,
+      'side': 'right',
+      'done': 1,
+    });
+    final plainId = await old.insert('exercise_entries', {
+      'exercise_id': 'wall_slide',
+      'exercise_name': 'Wall slide',
+      'started_at_us': _t0.add(_min(5)).microsecondsSinceEpoch,
+    });
+    await old.insert('entry_sets', {
+      'entry_id': plainId,
+      'position': 1,
+      'exercise_name': 'Wall slide',
+      'started_at_us': _t0.add(_min(5)).microsecondsSinceEpoch,
+      'finished_at_us': _t0.add(_min(6)).microsecondsSinceEpoch,
+      'is_hold': 0,
+      'held_us': 0,
+    });
+    await old.close();
+
+    final store = await open();
+    final byId = {
+      for (final e in await store.exerciseHistory.entries()) e.id: e,
+    };
+    final kept = byId[entryId]!.sets.single;
+    expect(kept.coachedSide, Side.left);
+    expect(kept.reps.single.flaggedRules, ['partial_depth']);
+    expect(kept.selfReported, _done);
+    expect(byId[plainId]!.sets.single.coachedSide, isNull);
+    // A new per-side set takes its second side.
+    final id = await store.exerciseHistory.startEntry(_leftCoached(_t0));
+    await store.exerciseHistory.addSecondSide(
+      id,
+      _set('split_squat', _t0, coachedSide: Side.right),
+    );
+    expect(
+      (await store.exerciseHistory.entries())
+          .firstWhere((e) => e.id == id)
+          .sets
+          .single
+          .secondSide
+          ?.coachedSide,
+      Side.right,
+    );
+    await store.close();
+
+    final db = await databaseFactoryFfi.openDatabase(path);
+    expect(await db.getVersion(), SqliteUserDataStore.schemaVersion);
+    expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+    await db.close();
+  });
+
+  test('the database allows one row per set position and side (R6)', () async {
+    final store = await open();
+    final plain = await store.exerciseHistory.startEntry(
+      _set('wall_slide', _t0),
+    );
+    final perSide = await store.exerciseHistory.startEntry(_leftCoached(_t0));
+    await store.close();
+    final db = await databaseFactoryFfi.openDatabase(path);
+    Map<String, Object?> row(int entry, String? side) => {
+      'entry_id': entry,
+      'position': 1,
+      'exercise_name': 'x',
+      'started_at_us': 0,
+      'finished_at_us': 0,
+      'is_hold': 0,
+      'held_us': 0,
+      'coached_side': side,
+    };
+    Future<void> rejects(Future<Object?> f) =>
+        expectLater(f, throwsA(isA<DatabaseException>()));
+    await rejects(db.insert('entry_sets', row(plain, null)));
+    await rejects(db.insert('entry_sets', row(perSide, 'left')));
+    await db.insert('entry_sets', row(perSide, 'right'));
+    await rejects(db.insert('entry_sets', row(perSide, 'right')));
     await db.close();
   });
 

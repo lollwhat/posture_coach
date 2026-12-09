@@ -255,6 +255,7 @@ void _sqliteOnly() {
       'runs_by_start',
       'runs_by_routine',
       'run_steps_by_entry',
+      'entry_set_sides',
     });
     await db.close();
   });

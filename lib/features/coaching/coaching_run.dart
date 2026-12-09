@@ -54,21 +54,26 @@ final class CoachingRunState {
   int get hashCode => Object.hash(totalSets, setNumber, resting, saveFailed);
 }
 
-/// What a step's coaching needs to know: its exercise and dose, and which
-/// run and step it belongs to ([runKey], [step]), so two steps of the same
-/// exercise never share a controller.
+/// What a step's coaching needs to know: its exercise and dose, whether
+/// the exercise is per side (the catalogue's `perSide`) with its coaching
+/// data ([exercise], for its coached sides, R6), and which run and step it
+/// belongs to ([runKey], [step]), so two steps of the same exercise never
+/// share a controller.
 typedef CoachingRunArgs = ({
   String exerciseId,
   String exerciseName,
   Dose dose,
+  bool perSide,
+  ExerciseDefinition exercise,
   Object runKey,
   int step,
 });
 
 /// How a step's coaching ended, once every save was tried ([saved]).
 /// [entryId] is the stored entry, or null if no set was stored. [complete]
-/// is true when every set reached its target reps or hold time and, for a
-/// per-side exercise, the other side of every set was reported done (RO-4).
+/// is true when every set reached its target reps or hold time on every
+/// coached side (R6) and, for a per-side exercise with a self-paced side,
+/// that side of every set was reported done (RO-4, [SetSides]).
 typedef StepCoachingResult = ({bool saved, int? entryId, bool complete});
 
 final coachingRunProvider = NotifierProvider.autoDispose
@@ -82,9 +87,10 @@ final coachingRunProvider = NotifierProvider.autoDispose
 ///
 /// Storage (M6): the entry is stored when the first set ends
 /// ([ExerciseHistoryRepository.startEntry]), so a step left during its
-/// first set leaves nothing; later sets are added when they end; the other
-/// side of a per-side set when the user reports it (D29); and the entry is
-/// finished by [finish]. A step left before that stays unfinished.
+/// first set leaves nothing; later sets are added when they end; a second
+/// coached side when it ends (R6); the other side of a per-side set when
+/// the user reports it (D29); and the entry is finished by [finish]. A
+/// step left before that stays unfinished.
 ///
 /// Saves run one after another in the order they were asked for. A failed
 /// save sets [CoachingRunState.saveFailed]; what is on screen stays.
@@ -110,13 +116,14 @@ class CoachingRunController extends Notifier<CoachingRunState> {
   Future<StepCoachingResult>? _finishing;
   bool _anyFailed = false;
 
-  /// Sets ended so far, and whether each reached its target (other side
-  /// included).
-  int _setsEnded = 0;
-  bool _allReached = true;
+  /// How each set's sides are done (R6), and the sets ended so far, as
+  /// stored or asked to be, for [finish] to judge.
+  late final SetSides _sides;
+  final _sets = <CompletedSet>[];
 
   @override
   CoachingRunState build() {
+    _sides = SetSides.of(args.exercise, perSide: args.perSide);
     _repository = ref.read(exerciseHistoryRepositoryProvider);
     _clock = ref.read(clockProvider);
     _setStartedAt = _clock();
@@ -131,7 +138,7 @@ class CoachingRunController extends Notifier<CoachingRunState> {
   void setStarted() => _setStartedAt = _clock();
 
   /// The coached part of the current set ended (for a per-side exercise,
-  /// its coached side: [coachedSide], D29). Stores it.
+  /// its first coached side: [coachedSide], D29, R6). Stores it.
   Future<void> setEnded(ExerciseSummary summary, {Side? coachedSide}) {
     final now = _clock();
     final set = CompletedSet.of(
@@ -141,9 +148,8 @@ class CoachingRunController extends Notifier<CoachingRunState> {
       finishedAt: now,
       coachedSide: coachedSide,
     );
-    _setsEnded++;
-    if (!_reachedTarget(summary)) _allReached = false;
-    final first = _setsEnded == 1;
+    _sets.add(set);
+    final first = _sets.length == 1;
     return _enqueue(() async {
       _lastSetStored = false;
       if (first) {
@@ -158,17 +164,35 @@ class CoachingRunController extends Notifier<CoachingRunState> {
     });
   }
 
-  bool _reachedTarget(ExerciseSummary summary) => switch (args.dose) {
-    Dose(:final holdSeconds?) => summary.held.inSeconds >= holdSeconds,
-    Dose(:final reps) => summary.repCount >= (reps ?? 0),
-  };
+  /// The second coached side ([coachedSide]) of the set just stored ended
+  /// (R6, D53). Stored with that set. Its start is taken as the end of the
+  /// first side: the change-over between them belongs to the set.
+  Future<void> secondSideEnded(ExerciseSummary summary, Side coachedSide) {
+    if (_sets.isEmpty) return Future.value();
+    final now = _clock();
+    final second = CompletedSet.of(
+      summary,
+      exerciseName: args.exerciseName,
+      startedAt: _sets.last.finishedAt,
+      finishedAt: now,
+      coachedSide: coachedSide,
+    );
+    _sets.last = _sets.last.withSecondSide(second);
+    return _enqueue(() async {
+      final id = _entryId;
+      // The first side was not stored: the run already says so.
+      if (id == null || !_lastSetStored) return;
+      await _repository.addSecondSide(id, second);
+    });
+  }
 
   /// The user reported the other side of the per-side set just stored
   /// (D29). Done and Skip are both stored with the set (developer's
   /// decision, M10), so History tells a skipped side from one never
   /// answered ("not recorded").
   Future<void> otherSide(SelfReportedSide other) {
-    if (!other.done) _allReached = false;
+    if (_sets.isEmpty) return Future.value();
+    _sets.last = _sets.last.withOtherSide(other);
     return _enqueue(() async {
       final id = _entryId;
       // The coached side was not stored: the run already says so.
@@ -204,8 +228,8 @@ class CoachingRunController extends Notifier<CoachingRunState> {
       saved: !_anyFailed,
       entryId: _entryId,
       complete:
-          _allReached &&
-          _setsEnded >= args.dose.sets &&
+          _sets.length >= args.dose.sets &&
+          _sets.every((s) => _sides.reachedTarget(s, args.dose)) &&
           _entryId != null &&
           !_anyFailed,
     );

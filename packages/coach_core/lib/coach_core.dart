@@ -39,6 +39,7 @@ export 'routines/routine.dart';
 export 'routines/routine_draft.dart';
 export 'routines/routine_run.dart';
 export 'routines/run_summary.dart';
+export 'routines/set_sides.dart';
 export 'routines/week.dart';
 export 'rules/content_status.dart' show ContentStatus;
 export 'rules/feel_rating.dart';

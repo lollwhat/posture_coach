@@ -67,10 +67,14 @@ String stepLineText(StepSummary s, {required bool perSide}) {
   final what = s.isHold
       ? 'held ${_clock(s.held.inSeconds)}'
       : repsWithoutCueText(s.withoutCue, s.reps);
-  final coached = entry.sets.first.coachedSide;
-  final side = perSide && coached != null
-      ? ' (${coached.name} side; ${coached.other.name} side at your own pace)'
-      : '';
+  final first = entry.sets.first;
+  final coached = first.coachedSide;
+  final side = !perSide || coached == null
+      ? ''
+      // R6: both sides coached, and both counted above.
+      : first.secondSide != null
+      ? ' (${coached.name} and ${coached.other.name} sides)'
+      : ' (${coached.name} side; ${coached.other.name} side at your own pace)';
   final setsPart = entry.sets.length == s.step.dose.sets ? dose : sets;
   return '$setsPart · $what$side';
 }

@@ -19,17 +19,17 @@ final class StepSummary {
   /// Sets stored.
   int get sets => entry?.sets.length ?? 0;
 
-  /// Reps the camera counted, across the sets (coached side only for a
-  /// per-side exercise).
+  /// Reps the camera counted, across the sets and every coached side (R6);
+  /// never a self-reported side (D29).
   int get reps => entry?.totalReps ?? 0;
 
   /// Reps with no form cue, and with one (D44).
   int get withoutCue => entry?.cleanReps ?? 0;
   int get withCue => reps - withoutCue;
 
-  /// Time held across the sets, for a hold.
+  /// Time held across the sets and coached sides, for a hold.
   Duration get held =>
-      entry?.sets.fold<Duration>(Duration.zero, (t, s) => t + s.held) ??
+      entry?.sets.fold<Duration>(Duration.zero, (t, s) => t + s.allHeld) ??
       Duration.zero;
 
   /// Whether the step's exercise is a hold (from its dose).
@@ -121,7 +121,7 @@ final class RoutineRunSummary {
     final counts = <(String, String), int>{};
     for (final s in steps) {
       for (final set in s.entry?.sets ?? const <CompletedSet>[]) {
-        for (final rep in set.reps) {
+        for (final rep in set.allReps) {
           for (final rule in rep.flaggedRules.toSet()) {
             final key = (s.step.exerciseId, rule);
             counts[key] = (counts[key] ?? 0) + 1;

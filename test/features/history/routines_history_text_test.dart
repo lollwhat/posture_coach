@@ -98,6 +98,47 @@ void main() {
     });
   });
 
+  test('a step coached on both sides (R6) counts both and says so', () {
+    CompletedSet twoSided(int left, int right, {int cued = 0}) => set(
+      reps: left,
+      side: Side.left,
+    ).withSecondSide(set(reps: right, cued: cued, side: Side.right));
+    final e = entry([twoSided(10, 10, cued: 1), twoSided(10, 8)]);
+    expect(
+      historyStepLineText(step(StepResult.done, e: e), perSide: true),
+      '2 × 10 each side · 37 of 38 reps without a form cue, '
+      'left and right sides',
+    );
+  });
+
+  test('a two-sided hold says its time is of both sides (R6)', () {
+    final e = entry([
+      set(
+        hold: true,
+        heldSeconds: 20,
+        side: Side.left,
+      ).withSecondSide(set(hold: true, heldSeconds: 21, side: Side.right)),
+    ]);
+    expect(
+      historyStepLineText(
+        step(StepResult.done, dose: hold, e: e),
+        perSide: true,
+      ),
+      '1 × 20 s hold each side · held 0:41, left and right sides',
+    );
+  });
+
+  test('a step with the right side on some sets only names no side (R6)', () {
+    final e = entry([
+      set(side: Side.left).withSecondSide(set(side: Side.right)),
+      set(side: Side.left),
+    ]);
+    expect(
+      historyStepLineText(step(StepResult.partlyDone, e: e), perSide: true),
+      '2 × 10 each side · 6 of 6 reps without a form cue',
+    );
+  });
+
   group('runLineText', () {
     StoredRun run(RunStatus status, List<StepSummary> steps) => StoredRun(
       id: 1,

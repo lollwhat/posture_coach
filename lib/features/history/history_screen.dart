@@ -347,7 +347,9 @@ class _EntryCard extends StatelessWidget {
 }
 
 /// One set: reps or hold time, the rep row with its total line and cued
-/// reps (D44), and for a per-side set the self-reported side (D29).
+/// reps (D44), and for a per-side set the self-reported side (D29). A set
+/// coached on both sides (R6) shows each side in turn, left then right,
+/// with its own rep row, as the set summary does.
 class _SetView extends StatelessWidget {
   const _SetView({
     required this.set,
@@ -363,37 +365,65 @@ class _SetView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final small = text.bodySmall?.copyWith(
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
-    final row = RepRow.of(
-      set.reps,
-      (ruleId) =>
-          table?.historyLabelFor(set.exerciseId, ruleId) ??
-          fallbackHistoryLabel,
-    );
     final other = historyOtherSideText(set);
+    final sides = [set, ?set.secondSide];
     return Padding(
       padding: EdgeInsets.only(top: first ? 0 : Spacing.m),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title == null
-                ? completedSetText(set)
-                : '$title: ${completedSetText(set)}',
-          ),
-          if (!set.isHold && row.total > 0) ...[
-            const SizedBox(height: Spacing.xs),
-            RepRowView(row: row),
-            const SizedBox(height: Spacing.xs),
-            Text(repRowTotalText(row), style: small),
-            for (final cued in row.cued) Text(cuedRepsText(cued), style: small),
-          ],
+          for (final (i, side) in sides.indexed)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : Spacing.s),
+              child: _SideView(
+                side: side,
+                title: i == 0 ? title : null,
+                table: table,
+              ),
+            ),
           if (other != null) Text(other),
         ],
       ),
+    );
+  }
+}
+
+/// One coached side of a set (the whole set, unless it is per side): its
+/// reps or hold time and its rep row.
+class _SideView extends StatelessWidget {
+  const _SideView({required this.side, this.title, this.table});
+
+  final CompletedSet side;
+  final String? title;
+  final ExerciseTable? table;
+
+  @override
+  Widget build(BuildContext context) {
+    final small = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    final row = RepRow.of(
+      side.reps,
+      (ruleId) =>
+          table?.historyLabelFor(side.exerciseId, ruleId) ??
+          fallbackHistoryLabel,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title == null
+              ? completedSetText(side)
+              : '$title: ${completedSetText(side)}',
+        ),
+        if (!side.isHold && row.total > 0) ...[
+          const SizedBox(height: Spacing.xs),
+          RepRowView(row: row),
+          const SizedBox(height: Spacing.xs),
+          Text(repRowTotalText(row), style: small),
+          for (final cued in row.cued) Text(cuedRepsText(cued), style: small),
+        ],
+      ],
     );
   }
 }
@@ -440,8 +470,9 @@ String setText(ExerciseSummary s) {
 }
 
 /// [set] as history shows it: "8 reps", or for a per-side exercise the
-/// tracked side, "Left side 8 reps (tracked)" (D29). The self-reported side
-/// is [historyOtherSideText].
+/// tracked side, "Left side 8 reps (tracked)" (D29). The first side only:
+/// a set's second coached side (R6) is a [CompletedSet] of its own, shown
+/// the same way. The self-reported side is [historyOtherSideText].
 String completedSetText(CompletedSet set) {
   final coached = set.coachedSide ?? set.selfReported?.side.other;
   if (coached == null) return setText(set.summary);
@@ -452,8 +483,9 @@ String completedSetText(CompletedSet set) {
 /// tracked", "Right side skipped", or "Right side not recorded" when it was
 /// never answered (the app closed first). Skip is stored since M10, so a
 /// skipped side stored before M10 also reads "not recorded". Null for a
-/// set that is not per side.
+/// set that is not per side, and for one coached on both sides (R6).
 String? historyOtherSideText(CompletedSet set) {
+  if (set.secondSide != null) return null;
   final coached = set.coachedSide ?? set.selfReported?.side.other;
   if (coached == null) return null;
   final other = switch (set.selfReported) {

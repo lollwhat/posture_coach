@@ -63,10 +63,16 @@ Future<int> storeRunWithSteps(
   required List<(StepResult, List<CompletedSet>)> steps,
   TestRunEnd end = TestRunEnd.finished,
   String? presetId,
+  bool single = false,
 }) async {
   final runs = store.routineRuns;
   final history = store.exerciseHistory;
-  final id = await runs.startRun(routine, at, presetId: presetId);
+  final id = await runs.startRun(
+    routine,
+    at,
+    presetId: presetId,
+    single: single,
+  );
   for (final (i, (result, sets)) in steps.indexed) {
     int? entryId;
     if (sets.isNotEmpty) {

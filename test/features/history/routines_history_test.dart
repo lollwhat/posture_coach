@@ -524,6 +524,59 @@ void main() {
       expect(_key('run_line_$shown'), findsOneWidget);
     });
 
+    testWidgets('a single exercise is not listed; a one-step routine of '
+        'the same exercise is (D57)', (tester) async {
+      final day = DateTime(2026, 12, 8, 7);
+      final steps = [
+        (
+          StepResult.done,
+          [
+            _wall(day, [[], []]),
+          ],
+        ),
+      ];
+      final single = await storeRunWithSteps(
+        store,
+        Routine(name: 'Wall slide', steps: [testStep('wall_slide')]),
+        at: day,
+        steps: steps,
+        single: true,
+      );
+      final routine = await storeRunWithSteps(
+        store,
+        Routine(name: 'Wall slide', steps: [testStep('wall_slide')]),
+        at: day,
+        steps: steps,
+      );
+      await openHistory(tester);
+      expect(_key('run_line_$single'), findsNothing);
+      expect(_key('run_line_$routine'), findsOneWidget);
+    });
+
+    testWidgets('only single exercises: the empty state, and they stay in '
+        'the Exercises view (D57)', (tester) async {
+      final day = DateTime(2026, 12, 8, 7);
+      await storeRunWithSteps(
+        store,
+        Routine(name: 'Wall slide', steps: [testStep('wall_slide')]),
+        at: day,
+        steps: [
+          (
+            StepResult.done,
+            [
+              _wall(day, [[], []]),
+            ],
+          ),
+        ],
+        single: true,
+      );
+      await openHistory(tester);
+      expect(_key('runs_empty'), findsOneWidget);
+      await tapKey(tester, 'segment-Exercises');
+      expect(find.text('Wall slide'), findsWidgets);
+      expect(_key('history_empty'), findsNothing);
+    });
+
     testWidgets('only runs with no saved set: the empty state', (tester) async {
       final routine = await storeRoutine(store, 'Empty', [
         'wall_slide',

@@ -13,13 +13,14 @@ import 'history_providers.dart';
 import 'history_text.dart';
 import 'routine_run_repository.dart';
 
-/// History's Routines view (R5, RO-6, `History.html`): every run that is
-/// over and has at least one saved set ([shownInHistory], developer's
-/// decision, 9 Dec), grouped by week ("This week", "Last week", then one group per
-/// earlier week), newest first. Each run is a row with its name, its day
-/// and how it went; expanding it lists its steps with their dose and rep
-/// bar, or why there is none. A single exercise is a one-step run named
-/// after its exercise, and its row gives its reps instead of a step count.
+/// History's Routines view (R5, RO-6, `History.html`): every routine or
+/// preset run that is over and has at least one saved set
+/// ([shownInHistory]; developer's decision, 9 Dec, and D57: a single
+/// exercise is in the Exercises view only), grouped by week ("This week",
+/// "Last week", then one group per earlier week), newest first. Each run
+/// is a row with its name, its day and how it went; expanding it lists its
+/// steps with their dose and rep bar, or why there is none. A one-step
+/// routine's row gives its reps instead of a step count.
 ///
 /// A run still in progress is left out: History cannot be opened during a
 /// run, and an app closed mid-run closes it as unfinished on the next

@@ -93,6 +93,8 @@ void main() {
     expect(run.sources, isEmpty);
     // Stored as soon as it starts, in progress.
     expect((await _onlyRun(store)).status, RunStatus.inProgress);
+    // A routine, not a single exercise (D57).
+    expect((await _onlyRun(store)).single, isFalse);
 
     await run.startStep();
     await run.setUpAndPlay();
@@ -423,6 +425,8 @@ void main() {
     expect(stored.routineName, 'Wall slide');
     expect(stored.routineId, isNull);
     expect(stored.steps.single.outcome?.result, StepResult.done);
+    // Stored as a single exercise: History lists it under Exercises only.
+    expect(stored.single, isTrue);
   });
 
   testWidgets('a single exercise left with Back is stored as ended early', (

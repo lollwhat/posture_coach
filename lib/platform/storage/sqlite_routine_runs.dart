@@ -17,8 +17,14 @@ final class SqliteRoutineRuns implements RoutineRunRepository {
   final Database _db;
 
   @override
-  Future<int> startRun(Routine routine, DateTime at, {String? presetId}) async {
+  Future<int> startRun(
+    Routine routine,
+    DateTime at, {
+    String? presetId,
+    bool single = false,
+  }) async {
     checkPresetId(routine, presetId);
+    checkSingle(routine, single: single);
     return _db.transaction((txn) async {
       if (routine.id != 0) {
         final rows = await txn.query(
@@ -36,6 +42,7 @@ final class SqliteRoutineRuns implements RoutineRunRepository {
         'preset_id': presetId,
         'routine_name': routine.name,
         'started_at_us': at.microsecondsSinceEpoch,
+        'single': single ? 1 : 0,
       });
       final batch = txn.batch();
       for (final (i, step) in routine.steps.indexed) {
@@ -235,6 +242,7 @@ final class SqliteRoutineRuns implements RoutineRunRepository {
             finished: r['finished_at_us'] != null,
             endedEarly: r['ended_early'] == 1,
           ),
+          single: r['single'] == 1,
           steps: stepsByRun[r['id']! as int] ?? const [],
         ),
     ];

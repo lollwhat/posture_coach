@@ -52,7 +52,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ✅ #72                           |
 | 5    | R5  | History: Routines and Exercises views                                  | R2, R3, U1         | P1  | routines  | ⬜                               |
 | 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | ⬜                               |
-| 5    | R7  | Reorder before start                                                   | R4                 | P1  | routines  | ⬜                               |
+| 5    | R7  | Reorder before start                                                   | R4                 | P1  | routines  | ✅ #76 (iPhone check due)        |
 | 5    | E2  | New exercise: arm raise from a W to a V                                | E1                 | P1  | exercises | ⬜                               |
 | 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ⬜                               |
 | 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ⬜                               |
@@ -470,6 +470,8 @@ Paste this, with the module ID:
 
 ---
 
+**From R7 (9 Dec, PR #76).** A run can be in a different order from its stored routine (Ready, "Save this order" off). The run keeps its own steps (`StoredRun.steps`, from the run's `Routine`): show a run's steps from the run, never from the stored routine of that id. Saving an order on Ready re-saves the routine, which changes its "most recently saved" place in My routines.
+
 ## R6 Second side of a per-side exercise coached on camera
 
 **Priority.** P1 (cut 6th). **Needs.** R3. **Lane.** routines.
@@ -491,6 +493,8 @@ Paste this, with the module ID:
 
 ---
 
+**From R7 (9 Dec, PR #76).** Ready builds a new `RoutineRunRequest` in `_start` (`lib/features/routines/ready_screen.dart`) from only `routine`, `exercises` (looked up by exercise id) and `presetId`. If R6 adds a field to `RoutineRunRequest` or `RunExercise`, carry it there too, or Ready will silently drop it for every routine of more than one step. Ready reaches the run with `pushReplacement(Routes.run, …)`.
+
 ## R7 Reorder before start
 
 **Priority.** P1 (cut 5th). **Needs.** R4. **Lane.** routines.
@@ -502,6 +506,13 @@ Paste this, with the module ID:
 **Tests.** Widget tests for reorder, run order and saving or not saving the order.
 
 **Done when.** `flutter test` passes.
+
+**Done (9 Dec, PR #76).** `RoutineReadyScreen` (`lib/features/routines/ready_screen.dart`) on `Routes.ready`; both starts call `startRoutineRun` (`routine_start.dart`).
+- **Developer's decisions (9 Dec):** Ready opens from Home's card *and* the builder's Start; a one-step routine skips it and goes straight to the run; a preset shows no switch, only a note ("This order is for this run only. To keep a new order, change the preset in its builder to save your own copy."); if saving the order fails, a snackbar shows and the run does **not** start.
+- **Session's calls, not put to the developer one by one:** the order is saved when Start is tapped, not when the switch is turned on, and only if it changed; Cancel discards the order and the switch; the switch is not remembered between runs; Start replaces Ready with the run (`pushReplacement`), so Back never returns to Ready; doses cannot be changed on Ready (D52, that is the builder's job); there is no Ready mockup, so it follows the builder's style (title "Ready", hint "Drag to change the order for this run", switch subtitle "Use it next time too"). Saving the order updates the routine's saved time, so it moves to the top of Home's My routines.
+- **Refactor:** the builder's step row, "Then turn" line, top bar and `viewLabel` moved to `lib/features/routines/routine_widgets.dart` (`StepRow`, `TurnLine`, `RoutineTopBar`); `StepRow.onTap` is optional (no chevron, not a button, without it). Ready's Cancel reuses the key `builder_cancel`.
+- **Found:** in a widget test, a drag by the handle 20 px past the last row reorders in the builder but not on Ready; 60 px does. Ready's list has an empty footer (padding) when the actions are pinned; the cause was not pinned down. `ready_test.dart` drags 60 px. Check on the iPhone that dropping at the end does not feel sticky.
+- **Tests changed as planned:** four existing tests now pass through Ready (`home_screen_test` saved-routine run, `builder_test` Start for a saved routine and for a preset, `router_test` route count 13 → 14); their run-request assertions are unchanged.
 
 ---
 
@@ -757,6 +768,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 - Tests reach an exercise through the Exercises tab (`openExerciseFromLibrary` in `test/support/test_content.dart`), which scrolls the lazily built list; a new exercise lower in the list needs nothing more.
 - Home's fit test (`home_screen_test.dart`, Manrope, 390 × 844) has three presets in the sideways row; a longer preset size line ("4 exercises · 7 sets") should still fit, but re-run it.
 
+**From R7 (9 Dec, PR #76).** `test/features/routines/ready_test.dart` uses the Full routine preset (wall slide then split squat) and expects it reordered to split squat, wall slide, then back in its own order next time; changing Full routine's steps makes that test fail until it is updated: a planned change, not a test edited to pass. Ready shows the "Then turn" lines from each exercise's `cameraView`; a new exercise needs nothing more there.
+
 **Needs.** R0 (pre-registration), D5 and D6 (go or stop), and the exercise before it in the table; E4 also needs R6. E modules do not need the routines lane: an exercise is in the library as soon as it is in the catalogue and home content. Presets pick it up where R4 marks it.
 
 **Read first.** `assets/exercises/wall_slide.json` and `split_squat.json`, `docs/evaluation/o3-split-squat.md` (how levels were set from takes), `docs/recording-mode.md`, `docs/content/cue-wording-research.md`, `docs/content/exercise-evidence.md`, `docs/content/dosage-research.md`, `packages/coach_core/tool/make_demo.dart`, `assets/programme/`.
@@ -804,6 +817,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 **From U3 (8 Dec, PR #72).** The disclaimer and the camera-privacy note show only on first use, so an install over existing data never shows them; U3's iPhone check did not reach them. To see them on the iPhone: Delete all my data (wipes history and routines) or a fresh install (`flutter install` uninstalls first and wipes data). Plan that check last, after anything that needs the stored data.
 
 **From R4 (9 Dec, PR #74).** Open for the developer at close-out: the presets are still `provisional` (approved as drafted, 9 Dec); R4's own calls (discard dialog, Delete in the builder's top bar, no "See all", solid Add exercise outline, group header wording) passed the iPhone check but were not approved one by one. Known and not fixed: two copies of one preset can share a name; Home's date and week strip do not roll over past midnight while the app stays open; the Exercises row reads "·" aloud (unless R5 fixes it). The smoke check's "installed over the previous one with data kept" means `flutter run --release`: `flutter install` uninstalls first and wipes the data.
+
+**From R7 (9 Dec, PR #76).** iPhone check due (`flutter run --release`): Ready opens from Home's card and the builder's Start for a saved routine and for a preset, and a one-step routine skips it; a short drag just past the last row reorders (see R7 "Found"); with "Save this order" on, the order survives a relaunch, and with it off the routine keeps its old order; the preset note reads well; at large text the actions scroll with the list and nothing clips; Back during the run does not return to Ready. Open for the developer: R7's own calls listed under R7 "Done" (wording, save on Start, no Ready mockup).
 
 **Do.**
 1. **Docs:**

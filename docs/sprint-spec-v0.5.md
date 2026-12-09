@@ -493,6 +493,20 @@ Paste this, with the module ID:
 
 **Done when.** `dart test` and `flutter test` pass.
 
+**Done (9 Dec, PR #78).** `SetSides` (`coach_core/lib/routines/set_sides.dart`) decides the side order and when a set reaches its target; `CompletedSet.secondSide` holds the right side; schema 11 stores a row per side; the change-over is `_SwitchSideStep` in `coaching_screen.dart` (`CoachingStep.switchSide`, `CoachingController.startSecondSide`).
+- **Developer's decisions (9 Dec):** one storage row per side; side selectors `coached`/`uncoached`; a hands-free change-over (counting waits for the framing check); `coach_core` counting only, no History screen change.
+- **Session's calls, open to the developer:** the change-over lasts 5 s (`CoachingUi.switchSideFor`, reading time, not clinical); the two-sided summary heading is one line ("10 reps each side", "Left 10 · Right 8"); `coachedSides` may only be `["left"]` or `["left", "right"]`; a side view's `setup.nearSide` must be `left` when the file names `coachedSides`; a second side's start time is the first side's end (the change-over belongs to the set); the routine summary line says "(left and right sides)" for a two-sided step.
+- **Behaviour changes:** a split squat step ended before its right side was answered now counts as not done (RO-4's wording; before, done). A front-view per-side exercise with one coached side now gets the self-paced other-side step too (before, side views only); none ships.
+- **Files outside R6's area**, needed by the storage decision: `lib/platform/storage/` and `exercise_history_repository.dart` (R2), `run_text.dart`. The repository interface gained `addSecondSide`, so any new fake of it needs one.
+- **Not checked at load:** a file with `coachedSides` on an exercise whose catalogue entry is not `perSide` fails only when it is coached (`SetSides.of` throws, shown as "Could not load the exercise"); the home content gate does not compare them. E4 sets both.
+- **Known and kept:** in a single-exercise run, Back on the change-over leaves the run with the left side stored and the right side lost, as Back on the setup and live steps does.
+- **R7's note below:** R6 added no field to `RoutineRunRequest` or `RunExercise` (the step's exercise and `perSide` reach `CoachingRunArgs` from the existing `RunExercise`), so Ready needs no change.
+- **Found (tests):**
+  - In a debug or test build the set summary ends with the frame-rate report (about 240 pt + 16 pt padding); a release build does not show it, so a summary fit test must take it off (`second_side_test.dart` does).
+  - With Manrope loaded, `textContrastGuideline` reads the rep markers' digits at 3.19:1, though their colours are about 5:1 (`cueMarkerText` on white, a checked token pair): anti-aliasing. Run guideline checks before Manrope is loaded in a test file (the font stays loaded for the rest of the file) and fit checks with it.
+  - `WidgetsBinding.instance.lifecycleState` is null in widget tests: treat null as in front, or timers that wait for the app to be in front never run.
+  - Pumping a second `ProviderScope` in the same `testWidgets` keeps the first one's container and overrides: one scenario per test.
+
 ---
 
 **From R7 (9 Dec, PR #76).** Ready builds a new `RoutineRunRequest` in `_start` (`lib/features/routines/ready_screen.dart`) from only `routine`, `exercises` (looked up by exercise id) and `presetId`. If R6 adds a field to `RoutineRunRequest` or `RunExercise`, carry it there too, or Ready will silently drop it for every routine of more than one step. Ready reaches the run with `pushReplacement(Routes.run, …)`.
@@ -815,6 +829,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 ## C1 Close-out
 
 **Priority.** P0. **Needs.** Everything that ships. **Lane.** all.
+
+**From R6 (9 Dec, PR #78).** iPhone check, once E4 ships a two-sided exercise (`flutter run --release`): the spoken "… Switch to your right side. Turn round …" finishes before the camera's greeting at 5 s; the camera restarts cleanly for the right side; in a side view the framing check accepts the turned person and counts the right side; leaving the app during the change-over stops its countdown; the set summary's two rep rows fit without scrolling. Until then, check that the split squat behaves as before (left coached, right Done/Skip), apart from the RO-4 change under R6 "Done".
 
 **From D7 (8 Dec, PR #73).** For the report: D7's split squat figures on REHAB24-6 are weak evidence about the cue itself (`docs/evaluation/o3-rehab24-6.md`: the dataset's incorrect lunges are not shallow ones, and four recordings measure the back knee), and its 23% false cues on correct reps come mostly from one subject. No threshold or rep level was changed; any change is the developer's decision after the evaluation is written (D7 "Do not"). The PM_037 video check is done (9 Dec): the app merged two real reps and missed a third there; no figure changed.
 

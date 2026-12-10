@@ -6,6 +6,10 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>The camera is used to track your movement during exercises. Video stays on this device and is never recorded or sent.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>If you turn on voice commands, the microphone hears commands such as "pause" during a workout. Nothing you say is recorded or sent.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Voice commands are turned into words on this iPhone, so you can pause or start without touching the phone. Nothing you say is saved or sent.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

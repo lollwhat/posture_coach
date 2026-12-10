@@ -6,14 +6,14 @@ Guidance for Claude Code working in this repository. Read this before making cha
 
 Final Year Project (APU, solo developer: Lee). A Flutter app, Formly (D48), that coaches the form of people who already know which exercises to do, from a physiotherapist, a coach or their own plan (D51). Flow (v0.5, D51, D52): disclaimer with safety advice → tab bar (Home, Exercises, History) → a single exercise, a custom routine or a preset routine, each run as a routine → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → set summary → routine summary → History (routine runs and exercises). The user picks the exercises and sets the dose; the app never chooses for them (D51, D52). There is no intake questionnaire, generated programme, red-flag routing or age check (D41, D43, D47). The posture check was dropped after its multi-day repeatability run failed (D39) and its code is removed (D43, tag `posture-check-final`); only the head-below-hips rule moves into coaching.
 
-The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the ordered list of remaining stages, with UAT last and no dated targets (D35; no feature freeze, D25), and section 0 lists the decisions (D1–D57). The final sprint's modules are in [`docs/sprint-spec-v0.5.md`](docs/sprint-spec-v0.5.md). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
+The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the ordered list of remaining stages, with UAT last and no dated targets (D35; no feature freeze, D25), and section 0 lists the decisions (D1–D58). The final sprint's modules are in [`docs/sprint-spec-v0.5.md`](docs/sprint-spec-v0.5.md). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
 
 ## Hard rules
 
 - **No diagnosis or treatment claims.** The app never names a cause, condition or cure, and never grades the user's posture or body (no good/bad, no bands). It never outputs "you have X". Flag any copy, feature or code that drifts toward diagnosis.
 - **Safety advice is always shown.** There are no red-flag questions (D41, developer's decision, superseding NF-7). The disclaimer must say the app does not diagnose or treat and does not replace a health professional, advise checking with a doctor or physiotherapist before starting any new exercise programme, and advise stopping if an exercise causes pain, dizziness or feels wrong (D43). Every exercise keeps its stop-and-see-a-professional note if it causes pain (D30). Do not remove or weaken that advice.
-- **On-device only.** In normal builds, camera frames and landmark streams are never stored or sent anywhere (NF-4). No network calls during coaching. The one exception is the testing and evaluation recording mode in `docs/requirements.md` section 8.1 (D10): build-flag only, never reachable in a normal build, and never uploads anything.
-- **Rule-based only.** Pose estimation (ML Kit) is the only ML component. Do not propose or add ML recommenders, classifiers or adaptive models.
+- **On-device only.** In normal builds, camera frames, landmark streams and microphone audio are never stored or sent anywhere (NF-4). Speech for voice commands is recognised on the device only (D58). No network calls during coaching. The one exception is the testing and evaluation recording mode in `docs/requirements.md` section 8.1 (D10): build-flag only, never reachable in a normal build, and never uploads anything.
+- **Rule-based only.** Pose estimation (ML Kit) is the only ML component that looks at the user. The OS's on-device speech recognizer is allowed as an input method only, turning voice commands into words (D58); it never judges form, changes a dose or recommends. Do not propose or add ML recommenders, classifiers or adaptive models.
 - **No invented clinical thresholds.** Form-rule thresholds come from the developer's measured baseline, cited literature, or a cited public dataset tuned and held-out tested (D50); no physiotherapist is available (D21). If a threshold is needed and unknown, leave it as a clearly marked placeholder (`// TODO(threshold): source needed`) and say so.
 
 ## Architecture
@@ -26,11 +26,12 @@ packages/coach_core/   # pure Dart: NO Flutter, NO plugin imports
   lib/content/         # home catalogue, exercise catalogue and content gate
   lib/history/         # exercise entries and set records
   lib/routines/        # routine model and run rules (D51)
+  lib/voice/           # voice command phrase rules (D58)
   lib/rules/           # set progression (D30), content status
   lib/demo/, lib/fixtures/, lib/evaluation/, lib/timing/   # demonstration clips, landmark fixtures, evaluation and timing (dev and tests)
 lib/                   # Flutter app
   app/                 # router (go_router), theme, shared widgets, root providers
-  features/            # onboarding/, home/, exercise/, routines/, coaching/, history/, about/, recording/ (dev only) (UI + Riverpod providers)
+  features/            # onboarding/, home/, exercise/, routines/, coaching/, history/, about/, voice/, recording/ (dev only) (UI + Riverpod providers)
   platform/            # camera, ML Kit adapter, TTS, storage implementations
 ```
 
@@ -105,6 +106,7 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 - Product flow: decided (D51, superseding D40 and D43(b)). Everything is a routine; a single exercise is a one-step routine. During a run the user can skip, end early and pause; closing the app ends the run as unfinished. No red flags (D41); no recommendation of what to do (D47; code at tag `programme-engine-final`)
 - Dose: decided (D52). The user sets sets, reps or hold, and rest within input limits (sets 1–5, reps 1–30, hold 5–60 s, rest 0–180 s in 15 s steps); defaults come from the catalogue. D30's set offer and the "How did that feel?" question are dropped; the stop note stays. Form cues and camera results never change a dose
 - Visual design: decided (D54, amended by D55 and D56), mockups in `docs/design/v0.5-mockups/`
+- Voice commands: decided (D58). "I'm ready", "pause" and "add N seconds" during a run, recognised on the device, asked once; the rest between sets runs on the set summary. Skip and end stay buttons
 
 ## Test devices
 

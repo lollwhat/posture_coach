@@ -13,6 +13,8 @@ import '../coaching/coaching_run_screen.dart';
 import 'run_change_over.dart';
 import 'run_controller.dart';
 import 'run_summary_view.dart';
+import '../voice/voice_host.dart';
+import '../voice/voice_providers.dart';
 
 /// Runs a routine, or a single exercise as a one-step routine (R3, D51,
 /// RO-1): the change-over before each step, the step's coaching
@@ -102,6 +104,21 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
   bool _pausedNow() =>
       ref.read(routineRunProvider(_request)).run.state is Paused;
 
+  /// The step started by "I'm ready" on its change-over (D58): its first
+  /// set skips the setup step.
+  int? _startLive;
+
+  /// The step after [step] and its rest, counted down on [step]'s last set
+  /// summary (D58); `null` on the last step.
+  ({String name, int restSeconds})? _nextUp(int step) {
+    final next = step + 1;
+    if (next >= _request.routine.steps.length) return null;
+    return (
+      name: _request.exercises[next].catalogue.name,
+      restSeconds: _request.routine.steps[next].dose.restSeconds,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = ref.watch(routineRunProvider(_request));
@@ -140,6 +157,12 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
         paused: paused,
         isPaused: _pausedNow,
         onStart: _controller.startStep,
+        onReady: () {
+          // "I'm ready" here means the phone is propped: coach at once
+          // (D58).
+          _startLive = step;
+          _controller.startStep();
+        },
         onSkip: () => unawaited(_controller.skip()),
         onEnd: () => unawaited(_confirmEnd()),
       ),
@@ -158,9 +181,13 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
         onEntryStored: _controller.entryStored,
         onSetEnded: _controller.setEnded,
         onStepOver: _controller.stepOver,
+        nextUp: _nextUp(step),
+        startLive: _startLive == step,
       ),
       _ => const SizedBox.shrink(),
     };
+    final voiceAvailable = ref.watch(voiceListenerProvider) != null;
+    final voiceOn = ref.watch(voiceCommandsOnProvider);
     return PopScope(
       // A single exercise leaves on Back, as it always has; a routine
       // pauses instead, so End routine is confirmed.
@@ -170,33 +197,43 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
         // summary's Back is its Done).
         if (!didPop && !_request.single) _controller.pause();
       },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          body,
-          if (paused) ...[
-            ModalBarrier(
-              // A tap on the scrim must not pop the route behind the sheet.
-              dismissible: false,
-              color: CoachColors.of(context).scrim,
-            ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: _PauseSheet(
-                single: _request.single,
-                stepHasSets: view.stepHasSets,
-                lastStep: switch (shown) {
-                  ChangeOver(:final step) || Exercising(:final step) =>
-                    step == _request.routine.steps.length - 1,
-                  _ => true,
-                },
-                onResume: _controller.resume,
-                onSkip: () => unawaited(_controller.skip()),
-                onEnd: () => unawaited(_confirmEnd()),
+      child: VoiceCommandHost(
+        active: !run.isOver,
+        isPaused: _pausedNow,
+        onPause: _controller.pause,
+        onResume: _controller.resume,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            body,
+            if (paused) ...[
+              ModalBarrier(
+                // A tap on the scrim must not pop the route behind the sheet.
+                dismissible: false,
+                color: CoachColors.of(context).scrim,
               ),
-            ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: _PauseSheet(
+                  single: _request.single,
+                  stepHasSets: view.stepHasSets,
+                  lastStep: switch (shown) {
+                    ChangeOver(:final step) || Exercising(:final step) =>
+                      step == _request.routine.steps.length - 1,
+                    _ => true,
+                  },
+                  onResume: _controller.resume,
+                  onSkip: () => unawaited(_controller.skip()),
+                  onEnd: () => unawaited(_confirmEnd()),
+                  voice: voiceAvailable ? voiceOn : null,
+                  onVoice: (on) => unawaited(
+                    ref.read(voiceCommandsProvider.notifier).choose(on),
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -216,7 +253,14 @@ class _PauseSheet extends StatelessWidget {
     required this.onResume,
     required this.onSkip,
     required this.onEnd,
+    this.voice,
+    this.onVoice,
   });
+
+  /// Whether voice commands are on (D58); `null` hides the switch, where
+  /// this build has none.
+  final bool? voice;
+  final ValueChanged<bool>? onVoice;
 
   final bool single;
   final bool stepHasSets;
@@ -258,6 +302,19 @@ class _PauseSheet extends StatelessWidget {
               label: single ? 'End exercise' : 'End routine',
               onPressed: onEnd,
             ),
+            if (voice case final on?) ...[
+              const SizedBox(height: Spacing.s),
+              SwitchListTile(
+                key: const Key('pause-voice'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Voice commands'),
+                subtitle: const Text(
+                  'Say "pause", "I\'m ready" or "add 30 seconds".',
+                ),
+                value: on,
+                onChanged: onVoice,
+              ),
+            ],
           ],
         ),
       ),

@@ -52,7 +52,6 @@ void main() {
     await run.play();
 
     // Set 2: a new screen and camera source.
-    await run.leaveSummary();
     await run.startNow();
     expect(run.sources, hasLength(2));
     expect(run.source.running, isTrue);

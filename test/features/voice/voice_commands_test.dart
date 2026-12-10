@@ -1,0 +1,399 @@
+/// Voice commands in a run (D58): the first-run question, listening only
+/// while a run shows, and what "I'm ready", "pause" and "add 30 seconds"
+/// do on each screen. The speech recognizer is a fake: what the phone
+/// actually hears is checked on the iPhone, not here.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:posture_coach/app/widgets/app_dialog.dart';
+import 'package:posture_coach/features/onboarding/settings_repository.dart';
+import 'package:posture_coach/features/routines/run_change_over.dart';
+import 'package:posture_coach/features/voice/voice_host.dart';
+import 'package:posture_coach/features/voice/voice_providers.dart';
+import 'package:posture_coach/platform/speech/voice_listener.dart';
+
+import '../../support/accessibility.dart';
+import '../../support/coaching_run_driver.dart';
+import '../../support/test_content.dart';
+
+class FakeVoiceListener implements VoiceListener {
+  VoiceAccess access = VoiceAccess.allowed;
+  var prepared = 0;
+  var listening = false;
+  var restarts = 0;
+  void Function(String words)? _onWords;
+
+  @override
+  Future<VoiceAccess> prepare() async {
+    prepared++;
+    return access;
+  }
+
+  @override
+  Future<void> start(
+    void Function(String words) onWords, {
+    void Function()? onUnavailable,
+  }) async {
+    _onWords = onWords;
+    _onUnavailable = onUnavailable;
+    listening = true;
+  }
+
+  void Function()? _onUnavailable;
+
+  /// The phone turns out not to recognise on the device.
+  void unavailable() {
+    listening = false;
+    _onWords = null;
+    _onUnavailable?.call();
+  }
+
+  @override
+  Future<void> restart() async => restarts++;
+
+  @override
+  Future<void> stop() async {
+    listening = false;
+    _onWords = null;
+  }
+
+  void hear(String words) => _onWords?.call(words);
+}
+
+Finder _key(String key) => find.byKey(Key(key));
+
+void main() {
+  late FakeVoiceListener voice;
+  late CoachingRunDriver run;
+
+  setUp(() => voice = FakeVoiceListener());
+
+  /// A routine run with voice commands [on] (`null`: not asked yet).
+  Future<void> open(
+    WidgetTester tester,
+    List<String> ids, {
+    bool? on = true,
+    int sets = 1,
+  }) async {
+    final settings = InMemorySettingsRepository(completedOnboarding);
+    if (on != null) await settings.saveVoiceCommands(on);
+    run = CoachingRunDriver(tester);
+    await run.openRoutine(
+      ids,
+      sets: sets,
+      settings: settings,
+      overrides: [voiceListenerProvider.overrideWithValue(voice)],
+    );
+  }
+
+  /// The user says [words]; lets the app act, then lets the repeat gap
+  /// pass so the next command counts.
+  Future<void> say(WidgetTester tester, String words) async {
+    voice.hear(words);
+    await tester.pump();
+    await run.settleLoad();
+    await tester.pump(VoiceCommandHost.repeatGap);
+  }
+
+  group('the first run asks once', () {
+    testWidgets('Not now keeps voice off: no microphone', (tester) async {
+      await open(tester, ['wall_slide'], on: null);
+      expect(find.text('Use voice commands?'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppDialog),
+          matching: find.text('Not now'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(voice.prepared, 0);
+      expect(voice.listening, isFalse);
+      expect(run.container.read(voiceCommandsProvider).value, isFalse);
+    });
+
+    testWidgets('Use voice asks the phone for access and listens', (
+      tester,
+    ) async {
+      await open(tester, ['wall_slide'], on: null);
+      await tester.tap(find.text('Use voice'));
+      await tester.pumpAndSettle();
+      expect(voice.prepared, greaterThan(0));
+      expect(voice.listening, isTrue);
+      expect(run.container.read(voiceCommandsProvider).value, isTrue);
+    });
+
+    testWidgets('access refused leaves voice off, with a note', (tester) async {
+      voice.access = VoiceAccess.denied;
+      await open(tester, ['wall_slide'], on: null);
+      await tester.tap(find.text('Use voice'));
+      await tester.pump();
+      await tester.pump();
+      expect(voice.listening, isFalse);
+      expect(run.container.read(voiceCommandsProvider).value, isFalse);
+      expect(find.textContaining('You can allow them in Settings'), findsOne);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('answered once, it is not asked again', (tester) async {
+      await open(tester, ['wall_slide']);
+      expect(find.text('Use voice commands?'), findsNothing);
+      expect(voice.listening, isTrue);
+    });
+
+    testWidgets('a build without a listener never asks', (tester) async {
+      run = CoachingRunDriver(tester);
+      await run.openRoutine(['wall_slide']);
+      expect(find.text('Use voice commands?'), findsNothing);
+      expect(_key('pause-voice'), findsNothing);
+    });
+  });
+
+  testWidgets('"I\'m ready" on the change-over starts coaching with no setup '
+      'step: the phone is propped', (tester) async {
+    await open(tester, ['wall_slide']);
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    await say(tester, "OK I'm ready");
+    expect(find.text('Set up'), findsNothing);
+    expect(run.sources, hasLength(1));
+    expect(run.source.running, isTrue);
+    expect(voice.restarts, greaterThan(0));
+  });
+
+  testWidgets('"I\'m ready" on the setup step starts counting', (tester) async {
+    await open(tester, ['wall_slide']);
+    await run.startStep();
+    expect(find.text('Set up'), findsOneWidget);
+    await say(tester, 'ready');
+    expect(find.text('Set up'), findsNothing);
+    expect(run.source.running, isTrue);
+  });
+
+  testWidgets('"pause" mid-set pauses the run; "I\'m ready" carries on '
+      'counting with no tap', (tester) async {
+    await open(tester, ['wall_slide']);
+    await say(tester, "let's go");
+    expect(run.source.running, isTrue);
+
+    await say(tester, 'pause for a bit');
+    expect(_key('pause-sheet'), findsOneWidget);
+    expect(run.source.running, isFalse);
+    expect(run.speaker.said, contains('Paused.'));
+    // Still listening while paused, so it can be resumed by voice.
+    expect(voice.listening, isTrue);
+
+    await say(tester, 'I can continue');
+    expect(_key('pause-sheet'), findsNothing);
+    expect(find.text('Set up'), findsNothing);
+    expect(run.sources.last.running, isTrue);
+  });
+
+  testWidgets('"add 30 seconds" lengthens the rest on the summary; '
+      '"I\'m ready" starts the next set', (tester) async {
+    await open(tester, ['wall_slide'], sets: 2);
+    await say(tester, 'ready');
+    await run.play();
+    expect(find.text('Set 2 of 2 starts in 0:30'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    voice.hear('add thirty more seconds');
+    await tester.pump();
+    expect(find.text('Set 2 of 2 starts in 0:50'), findsOneWidget);
+    await tester.pump(VoiceCommandHost.repeatGap);
+    expect(run.speaker.said, contains('Rest extended by 30 seconds.'));
+
+    await say(tester, "I'm ready");
+    expect(_key('summary-rest'), findsNothing);
+    expect(run.sources, hasLength(2));
+    expect(run.source.running, isTrue);
+  });
+
+  testWidgets('a paused run takes no "add" or "ready" for the rest, only '
+      'resume', (tester) async {
+    await open(tester, ['wall_slide'], sets: 2);
+    await say(tester, 'ready');
+    await run.play();
+    await say(tester, 'take a break');
+    expect(_key('pause-sheet'), findsOneWidget);
+    await say(tester, 'add a minute');
+    expect(find.text('Set 2 of 2 starts in 0:30'), findsOneWidget);
+    await say(tester, 'ready');
+    expect(_key('pause-sheet'), findsNothing);
+    // Resumed only: the rest goes on.
+    expect(_key('summary-rest'), findsOneWidget);
+  });
+
+  testWidgets('words heard while the app speaks are not commands', (
+    tester,
+  ) async {
+    await open(tester, ['wall_slide']);
+    final activity = run.container.read(speechActivityProvider);
+    activity.value = true;
+    await say(tester, 'ready');
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    activity.value = false;
+    // Just after it speaks, the end of its voice is not heard either.
+    voice.hear('ready');
+    await tester.pump();
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    await tester.pump(VoiceCommandHost.echoGap);
+    await say(tester, 'ready');
+    expect(find.byType(ChangeOverView), findsNothing);
+  });
+
+  testWidgets('"not ready" and other words do nothing', (tester) async {
+    await open(tester, ['wall_slide']);
+    await say(tester, "I'm not ready yet");
+    await say(tester, 'that looks hard');
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    expect(voice.restarts, 0);
+  });
+
+  testWidgets('the pause sheet switch turns voice off and on', (tester) async {
+    await open(tester, ['wall_slide']);
+    await say(tester, 'pause');
+    expect(_key('pause-voice'), findsOneWidget);
+    await tester.tap(_key('pause-voice'));
+    await tester.pump();
+    await tester.pump();
+    expect(voice.listening, isFalse);
+    expect(run.container.read(voiceCommandsProvider).value, isFalse);
+    await tester.tap(_key('pause-voice'));
+    await tester.pump();
+    await tester.pump();
+    expect(voice.listening, isTrue);
+  });
+
+  testWidgets('listening stops when the routine summary shows', (tester) async {
+    await open(tester, ['wall_slide']);
+    await say(tester, 'ready');
+    await run.play();
+    await run.leaveSummary();
+    await tester.pumpAndSettle();
+    expect(find.text('See summary'), findsNothing);
+    expect(voice.listening, isFalse);
+  });
+
+  testWidgets('a phone that cannot recognise on the device turns voice '
+      'off, with a note', (tester) async {
+    await open(tester, ['wall_slide']);
+    expect(voice.listening, isTrue);
+    voice.unavailable();
+    await tester.pump();
+    await tester.pump();
+    expect(run.container.read(voiceCommandsProvider).value, isFalse);
+    expect(find.textContaining('cannot recognise speech'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('"I\'m ready" behind the End routine dialog does nothing; the '
+      'dialog is answered by tap', (tester) async {
+    await open(tester, ['wall_slide', 'split_squat']);
+    await tester.pump(ChangeOverView.tapGuard);
+    await tester.tap(_key('change-over-end'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppDialog), findsOneWidget);
+    await say(tester, "I'm ready");
+    expect(find.byType(AppDialog), findsOneWidget);
+    expect(run.sources, isEmpty);
+  });
+
+  testWidgets('"add" stops at the longest rest and says what it added', (
+    tester,
+  ) async {
+    await open(tester, ['wall_slide'], sets: 2);
+    await say(tester, 'ready');
+    await run.play();
+    voice.hear('add 3 minutes');
+    await tester.pump();
+    expect(find.text('Set 2 of 2 starts in 3:00'), findsOneWidget);
+    expect(run.speaker.said, contains('Rest extended by 150 seconds.'));
+    // One second ticks away during the gap; "another minute" can only add
+    // that second back, and says so.
+    await tester.pump(VoiceCommandHost.repeatGap);
+    voice.hear('another minute');
+    await tester.pump();
+    expect(find.text('Set 2 of 2 starts in 3:00'), findsOneWidget);
+    expect(run.speaker.said, contains('Rest extended by 1 second.'));
+    await tester.pump(VoiceCommandHost.shownFor);
+  });
+
+  group('accessibility (NF-8)', () {
+    for (final scale in [2.0, 3.0]) {
+      testWidgets('the pause sheet with the voice switch at text scale '
+          '$scale on a small phone: nothing clipped, every control reachable', (
+        tester,
+      ) async {
+        useScreen(tester, const Size(375, 667), textScale: scale);
+        await open(tester, ['wall_slide', 'split_squat']);
+        await say(tester, 'pause');
+        expect(_key('pause-sheet'), findsOneWidget);
+        await expectPageReadable(tester);
+        for (final k in ['pause-skip', 'pause-end', 'pause-voice']) {
+          await expectReachable(tester, _key(k));
+        }
+      });
+
+      testWidgets('the first-run question at text scale $scale', (
+        tester,
+      ) async {
+        useScreen(tester, const Size(375, 667), textScale: scale);
+        await open(tester, ['wall_slide'], on: null);
+        await expectPageReadable(tester);
+        await expectReachable(tester, find.text('Use voice'));
+        await expectReachable(tester, find.text('Not now'));
+      });
+    }
+
+    testWidgets('guidelines: the pause sheet with the voice switch, and a '
+        'heard command', (tester) async {
+      useScreen(tester, tallScreen);
+      await open(tester, ['wall_slide']);
+      // Mid-set, as the other pause-sheet check: the dimmed change-over
+      // text behind a scrim is not what is checked here.
+      await say(tester, 'ready');
+      voice.hear('pause');
+      await tester.pump();
+      expect(_key('voice-heard'), findsOneWidget);
+      // The chip's own text (it covers the top bar for 2 s, so the bar's
+      // text is checked once it has gone).
+      final handle = tester.ensureSemantics();
+      await expectLater(
+        tester,
+        meetsGuideline(
+          CustomMinimumContrastGuideline(
+            finder: find.descendant(
+              of: _key('voice-heard'),
+              matching: find.byType(Text),
+            ),
+          ),
+        ),
+      );
+      handle.dispose();
+      await tester.pump(VoiceCommandHost.shownFor);
+      await expectMeetsGuidelines(tester);
+    });
+
+    testWidgets('guidelines: the first-run question', (tester) async {
+      useScreen(tester, tallScreen);
+      await open(tester, ['wall_slide'], on: null);
+      // The dialog's own text and buttons; the screen behind its barrier
+      // is dimmed on purpose.
+      final handle = tester.ensureSemantics();
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(
+        tester,
+        meetsGuideline(
+          CustomMinimumContrastGuideline(
+            finder: find.descendant(
+              of: find.byType(AppDialog),
+              matching: find.byType(Text),
+            ),
+          ),
+        ),
+      );
+      handle.dispose();
+    });
+  });
+}

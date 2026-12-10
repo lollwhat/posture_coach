@@ -13,7 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
-import 'package:posture_coach/features/coaching/coaching_run_screen.dart';
+import 'package:posture_coach/features/coaching/run_countdown.dart';
 import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
 import 'package:posture_coach/features/exercises/library.dart';
@@ -110,12 +110,14 @@ class CoachingRunDriver {
     int sets = 1,
     String name = 'Morning',
     UserDataStore? store,
+    SettingsRepository? settings,
     List<Override> overrides = const [],
   }) async {
     rootBundle.clear();
     container = await pumpApp(
       tester,
       store: store,
+      settings: settings,
       overrides: [
         ...overrides,
         poseSourceFactoryProvider.overrideWithValue(() {
@@ -213,14 +215,19 @@ class CoachingRunDriver {
     await tester.pumpAndSettle();
   }
 
-  /// Taps the summary's main button.
-  Future<void> leaveSummary() => tapKey(tester, 'summary-done');
+  /// Taps the summary's main button. On a summary with its rest running
+  /// (D58) that is Start now, which ignores taps just after it opens.
+  Future<void> leaveSummary() async {
+    if (find.byKey(const Key('summary-rest')).evaluate().isNotEmpty) {
+      await tester.pump(RunCountdown.tapGuard);
+    }
+    await tapKey(tester, 'summary-done');
+  }
 
-  /// Start now on the rest step, then waits for set 2's camera.
+  /// Start now on the summary's running rest (D58), then waits for set
+  /// 2's camera.
   Future<void> startNow() async {
-    // Start now ignores taps just after the rest opens.
-    await tester.pump(RestStep.tapGuard);
-    await tapKey(tester, 'rest-start-now');
+    await leaveSummary();
     await settleLoad();
   }
 }

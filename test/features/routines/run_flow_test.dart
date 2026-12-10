@@ -99,17 +99,19 @@ void main() {
     await run.startStep();
     await run.setUpAndPlay();
     expect(find.text('10 reps'), findsOneWidget);
-    await tapText(tester, 'Next exercise');
+    // D58: the next step's rest runs on the last set summary at once.
+    expect(find.text('Next: Split squat, in 0:30'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Next: Split squat, in 0:27'), findsOneWidget);
+    await run.leaveSummary();
 
-    // The second change-over: the view changes, so the turn card shows,
-    // and the step's rest counts down.
+    // The second change-over: the view changes, so the turn card shows;
+    // the rest is over, so there is no second countdown.
     expect(find.text('Exercise 2 of 2'), findsOneWidget);
     expect(_key('change-over-turn'), findsOneWidget);
     expect(find.text('Turn side-on, left side nearest'), findsOneWidget);
-    expect(find.text('0:30 rest left'), findsOneWidget);
+    expect(_key('change-over-rest'), findsNothing);
     expect(_key('change-over-then'), findsNothing);
-    await tester.pump(const Duration(seconds: 3));
-    expect(find.text('0:27 rest left'), findsOneWidget);
 
     await run.startStep();
     await tester.tap(find.text("I'm set up"));
@@ -163,23 +165,24 @@ void main() {
     await run.openRoutine(['wall_slide', 'wall_slide']);
     await run.startStep();
     await run.setUpAndPlay();
-    await tapText(tester, 'Next exercise');
+    await run.leaveSummary();
     expect(find.text('Exercise 2 of 2'), findsOneWidget);
     expect(_key('change-over-turn'), findsNothing);
   });
 
-  testWidgets('the change-over countdown opens the setup when it ends', (
-    tester,
-  ) async {
+  testWidgets('the rest on the last set summary ends by itself and opens '
+      'the next change-over, which waits for Start now (D58)', (tester) async {
     final run = CoachingRunDriver(tester);
     await run.openRoutine(['wall_slide', 'wall_slide']);
     await run.startStep();
     await run.setUpAndPlay();
-    await tapText(tester, 'Next exercise');
-    expect(find.byType(ChangeOverView), findsOneWidget);
     await tester.pump(const Duration(seconds: 30));
     await run.settleLoad();
-    expect(find.byType(ChangeOverView), findsNothing);
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    expect(find.text('Exercise 2 of 2'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 60));
+    expect(find.byType(ChangeOverView), findsOneWidget);
+    await run.startStep();
     expect(find.text('Set up'), findsOneWidget);
   });
 
@@ -330,12 +333,11 @@ void main() {
     expect(_key('pause-sheet'), findsNothing);
   });
 
-  testWidgets('a paused change-over stops its countdown', (tester) async {
+  testWidgets('a paused run stops the rest on the summary', (tester) async {
     final run = CoachingRunDriver(tester);
     await run.openRoutine(['wall_slide', 'wall_slide']);
     await run.startStep();
     await run.setUpAndPlay();
-    await tapText(tester, 'Next exercise');
     tester.binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
@@ -347,11 +349,10 @@ void main() {
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(_key('pause-sheet'), findsOneWidget);
-    expect(find.byType(ChangeOverView), findsOneWidget);
-    expect(find.text('0:30 rest left'), findsOneWidget);
+    expect(find.text('Next: Wall slide, in 0:30'), findsOneWidget);
     await tapText(tester, 'Resume');
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('0:29 rest left'), findsOneWidget);
+    expect(find.text('Next: Wall slide, in 0:29'), findsOneWidget);
   });
 
   testWidgets('Back in a routine pauses instead of leaving', (tester) async {
@@ -393,7 +394,6 @@ void main() {
       );
       await run.startStep();
       await run.setUpAndPlay();
-      await tapText(tester, 'Rest before set 2');
       await run.startNow();
       await tapKey(tester, 'live-pause');
       expect(find.text('Skip this exercise'), findsNothing);
@@ -528,20 +528,37 @@ void main() {
     expect(run.source.starts, 1);
   });
 
-  testWidgets("Back on a step's last set summary moves on, as Done does, "
-      'and leaves the run unpaused', (tester) async {
+  testWidgets("Back on a step's last set summary while its rest runs "
+      'pauses the run, rest and all (D58)', (tester) async {
     final store = InMemoryUserDataStore();
     final run = CoachingRunDriver(tester);
     await run.openRoutine(['wall_slide', 'split_squat'], store: store);
     await run.startStep();
     await run.setUpAndPlay();
-    expect(find.text('Next exercise'), findsOneWidget);
+    expect(find.text('Next: Split squat, in 0:30'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(_key('pause-sheet'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Next: Split squat, in 0:30'), findsOneWidget);
+    await tapText(tester, 'Resume');
+    await run.leaveSummary();
     expect(find.byType(ChangeOverView), findsOneWidget);
-    expect(_key('pause-sheet'), findsNothing);
     final stored = await _onlyRun(store);
     expect(stored.steps.first.outcome?.result, StepResult.done);
+  });
+
+  testWidgets("Back on the last summary of a routine's last step moves on, "
+      'as Done does', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide'], store: store);
+    await run.startStep();
+    await run.setUpAndPlay();
+    expect(find.text('See summary'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(RoutineSummaryView), findsOneWidget);
   });
 
   testWidgets("a tap on the pause sheet's scrim does not leave the run", (
@@ -587,7 +604,7 @@ void main() {
     );
     await run.startStep();
     await run.setUpAndPlay();
-    await tapText(tester, 'Next exercise');
+    await run.leaveSummary();
     await tapKey(tester, 'change-over-end');
     await _confirm(tester, 'End routine');
     expect(find.byType(RoutineSummaryView), findsOneWidget);
@@ -656,7 +673,7 @@ void main() {
       await run.openRoutine(['wall_slide', 'split_squat']);
       await run.startStep();
       await run.setUpAndPlay();
-      await tapText(tester, 'Next exercise');
+      await run.leaveSummary();
       expect(_key('change-over-turn'), findsOneWidget);
       await expectMeetsGuidelines(tester);
     });
@@ -678,7 +695,7 @@ void main() {
       await run.openRoutine(['wall_slide', 'split_squat']);
       await run.startStep();
       await run.setUpAndPlay();
-      await tapText(tester, 'Next exercise');
+      await run.leaveSummary();
       await tapKey(tester, 'change-over-end');
       await _confirm(tester, 'End routine');
       expect(find.byType(RoutineSummaryView), findsOneWidget);

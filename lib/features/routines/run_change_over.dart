@@ -7,23 +7,22 @@ import '../../app/accessible_layout.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/widgets/buttons.dart';
-import '../../app/widgets/rest_timer.dart';
 import '../exercise/dose_text.dart';
 import '../exercise/exercise_figure.dart';
+import '../voice/voice_targets.dart';
 import 'run_controller.dart';
 import 'run_text.dart';
 
 /// The change-over before a routine step (R3, mockup `ChangeOver.html`):
 /// "Exercise n of N" with progress segments and End routine; "Up next"
-/// with the exercise, its dose and its figure inside the rest ring; the
-/// turn card when the camera view changes, and the "Then …" line; Skip
-/// and Start now.
+/// with the exercise, its dose and its figure inside a ring; the turn card
+/// when the camera view changes, and the "Then …" line; Skip and Start
+/// now.
 ///
-/// The ring counts down the step's own rest (D52); before the first step,
-/// or with no rest, there is no countdown and Start now starts it. When
-/// the countdown ends, [onStart] opens the step's setup. The countdown
-/// waits while [paused] and while the app is suspended (ticks of one
-/// second).
+/// It has no countdown (D58): the rest before a step runs on the last set
+/// summary of the step before, so by the time this shows the rest is over.
+/// Start now opens the step's setup ([onStart]); "I'm ready" starts the
+/// step with no setup step ([onReady]), since the phone is propped.
 ///
 /// Skip and Start now take no taps for [tapGuard] after the screen opens:
 /// they sit where the set summary's button was.
@@ -36,9 +35,14 @@ class ChangeOverView extends StatefulWidget {
     required this.onStart,
     required this.onSkip,
     required this.onEnd,
+    this.onReady,
     this.paused = false,
     this.isPaused,
   });
+
+  /// "I'm ready" (D58): the phone is propped, so the step starts with no
+  /// setup step. Defaults to [onStart].
+  final VoidCallback? onReady;
 
   final RoutineRunRequest request;
   final int step;
@@ -62,11 +66,6 @@ class ChangeOverView extends StatefulWidget {
 }
 
 class _ChangeOverViewState extends State<ChangeOverView> {
-  late final int _rest = widget.step == 0
-      ? 0
-      : widget.request.routine.steps[widget.step].dose.restSeconds;
-  late int _left = _rest;
-  Timer? _timer;
   late final Timer _guard;
   var _guarded = true;
   var _done = false;
@@ -77,20 +76,18 @@ class _ChangeOverViewState extends State<ChangeOverView> {
   void initState() {
     super.initState();
     _guard = Timer(ChangeOverView.tapGuard, () => _guarded = false);
-    if (_rest > 0) {
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || _paused) return;
-        setState(() => _left--);
-        if (_left <= 0) _start();
-      });
-    }
   }
 
-  void _start() {
+  void _start({bool ready = false}) {
     if (_done || !mounted) return;
     _done = true;
-    _timer?.cancel();
-    widget.onStart();
+    (ready ? widget.onReady ?? widget.onStart : widget.onStart)();
+  }
+
+  /// "I'm ready" (D58).
+  void _sayReady() {
+    if (_paused) return;
+    _start(ready: true);
   }
 
   void _tapStart() {
@@ -101,14 +98,12 @@ class _ChangeOverViewState extends State<ChangeOverView> {
   void _tapSkip() {
     if (_guarded || _paused || _done) return;
     _done = true;
-    _timer?.cancel();
     widget.onSkip();
   }
 
   @override
   void dispose() {
     _guard.cancel();
-    _timer?.cancel();
     super.dispose();
   }
 
@@ -204,23 +199,7 @@ class _ChangeOverViewState extends State<ChangeOverView> {
         ),
       ),
       const SizedBox(height: Spacing.l),
-      Center(
-        child: _RestRing(
-          exercise: exercise.exercise,
-          left: _left,
-          total: _rest,
-        ),
-      ),
-      if (_rest > 0) ...[
-        const SizedBox(height: Spacing.s),
-        Center(
-          child: Text(
-            restLeftText(restClock(Duration(seconds: _left))),
-            key: const Key('change-over-rest'),
-            style: text.titleMedium,
-          ),
-        ),
-      ],
+      Center(child: _FigureRing(exercise: exercise.exercise)),
       if (widget.turn) ...[
         const SizedBox(height: Spacing.l),
         _TurnCard(exercise: exercise.exercise),
@@ -231,35 +210,38 @@ class _ChangeOverViewState extends State<ChangeOverView> {
       ],
     ];
 
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Spacing.screen,
-            Spacing.m,
-            Spacing.screen,
-            Spacing.l,
+    return VoiceTarget(
+      onReady: _sayReady,
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Spacing.screen,
+              Spacing.m,
+              Spacing.screen,
+              Spacing.l,
+            ),
+            // At large text the whole screen scrolls, header included, so
+            // nothing is squeezed out of view.
+            child: scrollActions
+                ? ListView(
+                    children: [
+                      ...head,
+                      ...body,
+                      const SizedBox(height: Spacing.l),
+                      actions,
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ...head,
+                      Expanded(child: ListView(children: body)),
+                      const SizedBox(height: Spacing.m),
+                      actions,
+                    ],
+                  ),
           ),
-          // At large text the whole screen scrolls, header included, so
-          // nothing is squeezed out of view.
-          child: scrollActions
-              ? ListView(
-                  children: [
-                    ...head,
-                    ...body,
-                    const SizedBox(height: Spacing.l),
-                    actions,
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ...head,
-                    Expanded(child: ListView(children: body)),
-                    const SizedBox(height: Spacing.m),
-                    actions,
-                  ],
-                ),
         ),
       ),
     );
@@ -301,47 +283,24 @@ class _Segments extends StatelessWidget {
   }
 }
 
-/// The exercise's figure inside the rest ring. The ring empties as the
-/// rest runs out; with no countdown it is a plain track.
-class _RestRing extends StatelessWidget {
-  const _RestRing({
-    required this.exercise,
-    required this.left,
-    required this.total,
-  });
+/// The exercise's figure in a plain ring (mockup `ChangeOver.html`).
+class _FigureRing extends StatelessWidget {
+  const _FigureRing({required this.exercise});
 
   final ExerciseDefinition exercise;
-  final int left;
-  final int total;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final colors = CoachColors.of(context);
-    return Semantics(
+    return SizedBox.square(
       key: const Key('change-over-ring'),
-      container: true,
-      label: total > 0
-          ? 'Rest timer, ${restClock(Duration(seconds: left))} left'
-          : null,
-      child: ExcludeSemantics(
-        child: SizedBox.square(
-          dimension: 180,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              SizedBox.expand(
-                child: CircularProgressIndicator(
-                  value: total > 0 ? (left / total).clamp(0.0, 1.0) : 0,
-                  strokeWidth: 6,
-                  color: scheme.primary,
-                  backgroundColor: colors.line,
-                ),
-              ),
-              ExerciseFigure(exercise: exercise, size: 120),
-            ],
-          ),
+      dimension: 180,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: colors.line, width: 6),
         ),
+        child: Center(child: ExerciseFigure(exercise: exercise, size: 120)),
       ),
     );
   }

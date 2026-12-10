@@ -28,7 +28,13 @@ const _allowedDependencies = {
   // Local SQLite database for history (D24): platform channels to the
   // system SQLite, no network.
   'sqflite',
+  // Voice commands (D58): the OS speech recognizer, used only with
+  // on-device recognition (checked below).
+  'speech_to_text',
 };
+
+/// The one file that may use `speech_to_text` (D58).
+const _speechListener = 'lib/platform/speech/voice_listener.dart';
 
 /// APIs that open network connections (`dart:io`, `dart:html`).
 final _networkApi = RegExp(
@@ -183,6 +189,23 @@ void main() {
         }
       }
       expect(violations, isEmpty);
+    });
+
+    test('speech is recognised on the device only (D58)', () {
+      // Only the listener uses the package, and every listen it starts
+      // requires on-device recognition, so audio never goes to a server.
+      expect([
+        for (final s in sources)
+          if (s.path != _speechListener &&
+              s.packages.contains('speech_to_text'))
+            s.path,
+      ], isEmpty);
+      final code = sources.firstWhere((s) => s.path == _speechListener).code;
+      final listens = RegExp(r'\.listen\(').allMatches(code).length;
+      final onDevice = RegExp(r'\bonDevice:\s*true\b').allMatches(code).length;
+      expect(listens, greaterThan(0));
+      expect(onDevice, listens);
+      expect(code, isNot(contains(RegExp(r'\bonDevice:\s*false\b'))));
     });
 
     test('Android release manifest requests no INTERNET permission', () {

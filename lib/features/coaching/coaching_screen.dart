@@ -14,6 +14,7 @@ import '../../app/widgets/cue_banner.dart';
 import '../../app/widgets/note_page.dart';
 import '../../app/widgets/rep_counter.dart';
 import '../../app/widgets/rep_row.dart';
+import '../../app/widgets/rest_timer.dart';
 import '../../app/widgets/safety_note.dart';
 import 'camera_privacy_note.dart';
 import 'coaching_controller.dart';
@@ -21,7 +22,9 @@ import 'debug_thresholds.dart';
 import 'live_top_bar.dart';
 import 'skeleton_painter.dart';
 import 'privacy_mode.dart';
+import 'run_countdown.dart';
 import 'target_guide_painter.dart';
+import '../voice/voice_targets.dart';
 
 /// Coaches one exercise live: setup guidance (PP-1), framing check (PP-2),
 /// skeleton overlay with reps or hold time (FC-1, FC-6), cues (FC-4, FC-5),
@@ -55,8 +58,24 @@ class CoachingScreen extends StatelessWidget {
     this.lastSetLabel = 'Done',
     this.onPause,
     this.paused = false,
+    this.isPaused,
+    this.rest,
+    this.startLive = false,
     this.runKey,
   });
+
+  /// Reads whether the run is paused now, for the summary's rest countdown
+  /// (asked on each tick, so it stops while the app is hidden).
+  final ValueGetter<bool>? isPaused;
+
+  /// The rest counted down on this set's summary (D58); `null` for none:
+  /// the summary's button then leaves it.
+  final SummaryRest? rest;
+
+  /// Skip the setup step and start the live step at once ("I'm ready" on
+  /// the change-over, D58). The camera note still shows first if it has not
+  /// been seen.
+  final bool startLive;
 
   /// For a set coached on both sides (R6): called with the second side's
   /// summary and side when that side ends. [onSetEnded] had the first.
@@ -155,8 +174,21 @@ class CoachingScreen extends StatelessWidget {
       lastSetLabel: lastSetLabel,
       onPause: onPause,
       paused: paused,
+      isPaused: isPaused,
+      rest: rest,
+      startLive: startLive,
     ),
   );
+}
+
+/// The rest counted down on a set's summary (D58): [seconds] long, with
+/// [text] saying what starts when it ends, given the time left as m:ss.
+@immutable
+class SummaryRest {
+  const SummaryRest({required this.seconds, required this.text});
+
+  final int seconds;
+  final String Function(String clock) text;
 }
 
 /// What [CoachingScreen.onFinished] gets: the coached (measured) side, and
@@ -178,8 +210,14 @@ class _CoachingView extends ConsumerStatefulWidget {
     this.lastSetLabel = 'Done',
     this.onPause,
     this.paused = false,
+    this.isPaused,
+    this.rest,
+    this.startLive = false,
   });
 
+  final ValueGetter<bool>? isPaused;
+  final SummaryRest? rest;
+  final bool startLive;
   final CoachingArgs args;
   final int totalSets;
   final VoidCallback? onSetStarted;
@@ -214,7 +252,13 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
     ref.read(privacyModeProvider);
     // FrameGeometry assumes a portrait-up UI (D23).
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    _startLiveOnSetup = widget.startLive;
   }
+
+  /// "I'm ready" on the change-over (D58): start counting as soon as the
+  /// set reaches its setup step, once. If the camera note shows first, the
+  /// user goes on by hand.
+  var _startLiveOnSetup = false;
 
   @override
   void didUpdateWidget(_CoachingView oldWidget) {
@@ -256,6 +300,16 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
   @override
   Widget build(BuildContext context) {
     ref.listen(coachingControllerProvider(widget.args), (previous, next) {
+      if (_startLiveOnSetup && next.exercise != null) {
+        if (next.step == CoachingStep.setup && !widget.paused) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !widget.paused) _controller.startLive();
+          });
+        }
+        if (next.step != CoachingStep.setup || !widget.paused) {
+          _startLiveOnSetup = false;
+        }
+      }
       // D29: the coached side is reported when it ends, the other side when
       // the user answers for it.
       if (previous?.step != CoachingStep.otherSide &&
@@ -301,11 +355,17 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
         exercise: exercise,
         onContinue: _controller.acknowledgeCameraPrivacy,
       ),
-      CoachingStep.setup => _SetupStep(
-        exercise: exercise,
-        nearSide: state.nearSide,
-        coachedSide: state.coachedSide,
-        onStart: _controller.startLive,
+      CoachingStep.setup => VoiceTarget(
+        onReady: () {
+          if (!widget.paused) _controller.startLive();
+        },
+        readyAfterResume: true,
+        child: _SetupStep(
+          exercise: exercise,
+          nearSide: state.nearSide,
+          coachedSide: state.coachedSide,
+          onStart: _controller.startLive,
+        ),
       ),
       CoachingStep.live when state.cameraDenied => _CameraDeniedStep(
         exercise: exercise,
@@ -318,11 +378,16 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
         totalSets: widget.totalSets,
         onPause: widget.onPause,
       ),
-      CoachingStep.switchSide => _SwitchSideStep(
-        exercise: exercise,
-        state: state,
-        paused: widget.paused,
-        onStart: () => _controller.startSecondSide(),
+      CoachingStep.switchSide => VoiceTarget(
+        onReady: () {
+          if (!widget.paused) _controller.startSecondSide();
+        },
+        child: _SwitchSideStep(
+          exercise: exercise,
+          state: state,
+          paused: widget.paused,
+          onStart: () => _controller.startSecondSide(),
+        ),
       ),
       CoachingStep.otherSide => _OtherSideStep(
         exercise: exercise,
@@ -330,23 +395,51 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
         onDone: () => _controller.confirmOtherSide(done: true),
         onSkip: () => _controller.confirmOtherSide(done: false),
       ),
-      CoachingStep.summary => _SummaryStep(
+      CoachingStep.summary => _summary(state, exercise),
+    };
+  }
+
+  Widget _summary(CoachingState state, ExerciseDefinition exercise) {
+    void done() {
+      final summary = state.summary!;
+      if (widget.onFinished case final f?) {
+        f(summary, state.otherSide);
+      } else {
+        Navigator.of(context).pop(summary);
+      }
+    }
+
+    final rest = widget.rest;
+    if (rest == null) {
+      return VoiceTarget(
+        // "I'm ready" moves on as the button does.
+        onReady: done,
+        child: _SummaryStep(
+          exercise: exercise,
+          state: state,
+          setNumber: widget.args.setNumber,
+          totalSets: widget.totalSets,
+          saveFailed: widget.saveFailed,
+          lastSetLabel: widget.lastSetLabel,
+          onDone: done,
+        ),
+      );
+    }
+    return RunCountdown(
+      seconds: rest.seconds,
+      isPaused: () => widget.paused || (widget.isPaused?.call() ?? false),
+      onOver: done,
+      builder: (context, left, total, startNow) => _SummaryStep(
         exercise: exercise,
         state: state,
         setNumber: widget.args.setNumber,
         totalSets: widget.totalSets,
         saveFailed: widget.saveFailed,
         lastSetLabel: widget.lastSetLabel,
-        onDone: () {
-          final summary = state.summary!;
-          if (widget.onFinished case final f?) {
-            f(summary, state.otherSide);
-          } else {
-            Navigator.of(context).pop(summary);
-          }
-        },
+        onDone: startNow,
+        rest: (left: left, total: total, text: rest.text(restClock(left))),
       ),
-    };
+    );
   }
 }
 
@@ -997,11 +1090,16 @@ class _SummaryStep extends StatelessWidget {
     this.totalSets = 1,
     this.saveFailed = false,
     this.lastSetLabel = 'Done',
+    this.rest,
   });
 
   final ExerciseDefinition exercise;
   final CoachingState state;
   final VoidCallback onDone;
+
+  /// The rest running on this summary (D58): its time left, its total and
+  /// what starts when it ends. The button then starts that now.
+  final ({Duration left, Duration total, String text})? rest;
   final int setNumber;
   final int totalSets;
   final bool saveFailed;
@@ -1064,24 +1162,47 @@ class _SummaryStep extends StatelessWidget {
     }
 
     final scrollActions = actionsScrollWithContent(context);
+    final rest = this.rest;
     final done = PrimaryButton(
       key: const Key('summary-done'),
-      label: _last ? lastSetLabel : 'Rest before set ${setNumber + 1}',
+      label: rest != null
+          ? 'Start now'
+          : _last
+          ? lastSetLabel
+          : 'Start set ${setNumber + 1}',
       onPressed: onDone,
     );
+    final actions = rest == null
+        ? done
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _SummaryRestRow(
+                left: rest.left,
+                total: rest.total,
+                text: rest.text,
+              ),
+              const SizedBox(height: Spacing.m),
+              done,
+            ],
+          );
     // System Back (Android) counts as Done, so the set is kept for every
     // exercise, as a per-side set already is from the moment its coached
     // side ends (D29). On iOS, canPop: false turns the edge swipe off here,
-    // as on the other-side step, so Done is the way out.
+    // as on the other-side step, so Done is the way out. While a rest runs
+    // here the set is already kept, and Back works as it did on the rest
+    // screen: it leaves a single exercise, and pauses a routine (the
+    // routine runner stops the pop).
     return PopScope(
-      canPop: false,
+      canPop: rest != null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) onDone();
+        if (!didPop && rest == null) onDone();
       },
       child: Scaffold(
         appBar: AppBar(
           title: AppBarTitle(exercise.name),
-          automaticallyImplyLeading: false,
+          automaticallyImplyLeading: rest != null,
         ),
         body: SafeArea(
           child: Padding(
@@ -1168,18 +1289,69 @@ class _SummaryStep extends StatelessWidget {
                         ),
                       if (scrollActions) ...[
                         const SizedBox(height: Spacing.l),
-                        done,
+                        actions,
                       ],
                     ],
                   ),
                 ),
                 if (!scrollActions) ...[
                   const SizedBox(height: Spacing.m),
-                  done,
+                  actions,
                 ],
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The rest running on a set's summary (D58): a small ring that empties as
+/// the rest runs out, and what starts when it ends, e.g. "Set 2 of 3 starts
+/// in 0:45". Screen readers hear the text, not every tick.
+class _SummaryRestRow extends StatelessWidget {
+  const _SummaryRestRow({
+    required this.left,
+    required this.total,
+    required this.text,
+  });
+
+  final Duration left;
+  final Duration total;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fraction = total.inMilliseconds <= 0
+        ? 0.0
+        : (left.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
+    return Semantics(
+      key: const Key('summary-rest'),
+      container: true,
+      label: text,
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: 40,
+              child: CircularProgressIndicator(
+                value: fraction,
+                strokeWidth: 5,
+                color: theme.colorScheme.primary,
+                backgroundColor: theme.colorScheme.outlineVariant,
+              ),
+            ),
+            const SizedBox(width: Spacing.m),
+            Expanded(
+              child: Text(
+                text,
+                key: const Key('summary-rest-text'),
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+          ],
         ),
       ),
     );

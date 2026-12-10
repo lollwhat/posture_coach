@@ -27,15 +27,6 @@ Future<InMemoryUserDataStore> _twoSetStore() async {
 
 Finder _key(String key) => find.byKey(ValueKey(key));
 
-/// Taps [key] on a lazily built list, scrolling until it is built.
-Future<void> _scrollAndTapKey(WidgetTester tester, String key) async {
-  final finder = _key(key);
-  if (finder.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(finder, 200);
-  }
-  await tapKey(tester, key);
-}
-
 /// "I'm set up", then the recorded take up to the first form cue: the live
 /// step with a cue card, the rep ring part filled and, in a two-set run,
 /// the set line.
@@ -96,16 +87,8 @@ final _screens = <String, _Screen>{
       await run.start();
       await run.setUpAndPlay();
     },
-    controls: [_key('summary-done')],
-  ),
-  'rest': (
-    open: (run) async {
-      await run.openExercise(store: await _twoSetStore(), sets: 2);
-      await run.start();
-      await run.setUpAndPlay();
-      await _scrollAndTapKey(run.tester, 'summary-done');
-    },
-    controls: [_key('rest-start-now'), find.byType(BackButton)],
+    // D58: the rest runs on this summary, with Back to leave.
+    controls: [_key('summary-done'), find.byType(BackButton)],
   ),
   'final summary': (
     open: (run) async {
@@ -199,7 +182,7 @@ void main() {
   });
 
   testWidgets('the rep row is one item for a screen reader, and the rest '
-      'timer says the time left', (tester) async {
+      'on the summary says what starts and when (D58)', (tester) async {
     useScreen(tester, tallScreen);
     final handle = tester.ensureSemantics();
     final run = CoachingRunDriver(tester);
@@ -210,8 +193,7 @@ void main() {
     );
     // The markers' numbers are not read one by one.
     expect(find.bySemanticsLabel('7'), findsNothing);
-    await tapKey(tester, 'summary-done');
-    expect(find.bySemanticsLabel('Rest timer, 0:30 left'), findsOneWidget);
+    expect(find.bySemanticsLabel('Set 2 of 2 starts in 0:30'), findsOneWidget);
     expect(find.bySemanticsLabel('0:30'), findsNothing);
     handle.dispose();
   });

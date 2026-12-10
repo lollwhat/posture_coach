@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 /// Speaks short prompts aloud, so a person away from the screen knows what
@@ -18,23 +19,77 @@ abstract interface class SpeechStartReporter {
   set onSpeechStart(void Function(String text)? callback);
 }
 
+/// Whether the app is speaking now (D58). Voice commands ignore what is
+/// heard while it is, and start listening afresh after, so the app's own
+/// voice ("Start", "Carry on") is never taken as a command.
+class SpeechActivity extends ValueNotifier<bool> {
+  SpeechActivity() : super(false);
+}
+
 /// [Speaker] backed by the platform's text-to-speech engine. On iOS this is
 /// `AVSpeechSynthesizer`, which runs on the device.
+///
+/// While [shareMicrophone] is on (voice commands, D58), it uses the same
+/// iOS audio setup as the speech recognizer, play-and-record through the
+/// loudspeaker, so speaking never stops the microphone mid-command.
+/// Otherwise it plays only. Both play through the silent switch and mix
+/// with other audio. [activity] is told when it speaks.
+///
+/// `flutter_tts` sends every engine callback to the newest `FlutterTts`, so
+/// the app keeps one [TtsSpeaker] for coaching and voice replies alike
+/// (`ttsSpeakerProvider`); a second live one would take the first one's
+/// end-of-speech reports and so drop its rep counts.
 class TtsSpeaker implements Speaker, SpeechStartReporter {
-  TtsSpeaker() {
-    // Play through the silent switch, and mix with other audio.
-    _ready = _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [
-      IosTextToSpeechAudioCategoryOptions.mixWithOthers,
-    ]);
+  TtsSpeaker({SpeechActivity? activity})
+    // ignore: prefer_initializing_formals, a private field from a named one
+    : _activity = activity {
+    _ready = _useMicrophoneSetup(false);
     // Only the end of the current utterance clears the flag. Cancels come
     // only from our own stop() in say(), and a late cancel callback for the
     // utterance being replaced must not mark the new one as finished.
     _tts
       ..setStartHandler(() {
+        _activity?.value = true;
         if (_currentText case final text?) _onSpeechStart?.call(text);
       })
-      ..setCompletionHandler(() => _speakingSince = null)
-      ..setErrorHandler((_) => _speakingSince = null);
+      ..setCompletionHandler(() {
+        _speakingSince = null;
+        _activity?.value = false;
+      })
+      ..setErrorHandler((_) {
+        _speakingSince = null;
+        _activity?.value = false;
+      });
+  }
+
+  final SpeechActivity? _activity;
+
+  bool? _sharing;
+
+  /// Switches the iOS audio setup for voice commands [on] or off.
+  void shareMicrophone(bool on) {
+    if (_sharing == on) return;
+    _ready = _ready.then((_) => _useMicrophoneSetup(on));
+  }
+
+  Future<void> _useMicrophoneSetup(bool on) async {
+    _sharing = on;
+    if (on) {
+      await _tts
+          .setIosAudioCategory(IosTextToSpeechAudioCategory.playAndRecord, [
+            IosTextToSpeechAudioCategoryOptions.defaultToSpeaker,
+            IosTextToSpeechAudioCategoryOptions.mixWithOthers,
+            IosTextToSpeechAudioCategoryOptions.allowBluetooth,
+            IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
+          ]);
+    } else {
+      await _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [
+        IosTextToSpeechAudioCategoryOptions.mixWithOthers,
+      ]);
+    }
+    // While the recognizer shares the audio session, the end of an
+    // utterance must not close it.
+    await _tts.autoStopSharedSession(!on);
   }
 
   final _tts = FlutterTts();
@@ -86,5 +141,45 @@ class TtsSpeaker implements Speaker, SpeechStartReporter {
   }
 
   @override
-  Future<void> dispose() => _tts.stop();
+  Future<void> dispose() async {
+    await _tts.stop();
+    _activity?.value = false;
+  }
+
+  /// A [Speaker] for one owner (a set's coaching, the voice replies) that
+  /// speaks through this one. Its dispose stops only speech it started, and
+  /// clears only the speech-start report it set, so an owner closing late
+  /// never cuts off the next one.
+  Speaker handle() => _SpeakerHandle(this);
+
+  Object? _lastSpeaker;
+  Object? _reportOwner;
+}
+
+class _SpeakerHandle implements Speaker, SpeechStartReporter {
+  _SpeakerHandle(this._tts);
+
+  final TtsSpeaker _tts;
+  var _closed = false;
+
+  @override
+  Future<void> say(String text, {bool interrupt = true}) async {
+    if (_closed) return;
+    _tts._lastSpeaker = this;
+    await _tts.say(text, interrupt: interrupt);
+  }
+
+  @override
+  set onSpeechStart(void Function(String text)? callback) {
+    if (callback == null && !identical(_tts._reportOwner, this)) return;
+    _tts._reportOwner = callback == null ? null : this;
+    _tts.onSpeechStart = callback;
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (_closed) return;
+    _closed = true;
+    if (identical(_tts._lastSpeaker, this)) await _tts.dispose();
+  }
 }

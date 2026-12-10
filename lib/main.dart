@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +10,8 @@ import 'features/history/user_data_store.dart';
 import 'features/onboarding/onboarding_controller.dart';
 import 'features/onboarding/onboarding_record.dart';
 import 'features/onboarding/settings_repository.dart';
+import 'features/voice/voice_providers.dart';
+import 'platform/speech/voice_listener.dart';
 import 'platform/storage/shared_preferences_settings_repository.dart';
 import 'platform/storage/sqlite_user_data_store.dart';
 
@@ -53,6 +56,10 @@ Future<void> main() async {
         initialStoredDataProvider.overrideWithValue(stored),
         // O2 timing log: `null` (none) unless a recording build (D10).
         timingLogSinkProvider.overrideWithValue(devTimingLogSink()),
+        // D58: voice commands, recognised on the phone (iOS only for now:
+        // Android work is deferred, D36).
+        if (defaultTargetPlatform == TargetPlatform.iOS)
+          voiceListenerProvider.overrideWithValue(SpeechToTextListener()),
       ],
       child: const PostureCoachApp(),
     ),

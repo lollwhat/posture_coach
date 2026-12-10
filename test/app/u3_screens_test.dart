@@ -33,7 +33,7 @@ void _iPhoneSafeArea(WidgetTester tester) =>
     tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
 
 /// How to reach a screen, a text only it shows, and its main action (for
-/// About, which has none, its last item: the font credit).
+/// About and its pages, which have none, the last item).
 typedef _Screen = ({
   Future<void> Function(WidgetTester tester) open,
   String marker,
@@ -56,7 +56,25 @@ final _screens = <String, _Screen>{
       );
     },
     marker: 'Credits',
-    action: find.byKey(const ValueKey('font_licence')),
+    action: find.byKey(const ValueKey('about_licences')),
+  ),
+  'about: safety advice': (
+    open: (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(theme: buildAppTheme(), home: const AboutSafetyScreen()),
+      );
+    },
+    marker: 'Safety advice',
+    action: find.text(disclaimerPoints.last),
+  ),
+  'about: privacy': (
+    open: (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(theme: buildAppTheme(), home: const AboutPrivacyScreen()),
+      );
+    },
+    marker: 'Privacy',
+    action: find.text(aboutStorageStatement),
   ),
   'camera-privacy note': (
     open: (tester) async {

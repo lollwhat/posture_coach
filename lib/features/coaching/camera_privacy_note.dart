@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import '../../app/widgets/buttons.dart';
 import '../../app/widgets/note_page.dart';
 
+/// Where camera frames go (NF-4). Also shown on About.
+const cameraPrivacyStatement =
+    'Camera frames are processed on this phone. They are never stored and '
+    'never sent anywhere.';
+
 /// ON-3: how the camera is used, shown once before the first camera
 /// permission request (D28), before coaching. D54 white page (U3).
 class CameraPrivacyNote extends StatelessWidget {
@@ -36,12 +41,7 @@ class CameraPrivacyNote extends StatelessWidget {
     ),
     children: [
       NoteRow(text: purpose, icon: Icons.videocam_outlined),
-      const NoteRow(
-        text:
-            'Camera frames are processed on this phone. They are never '
-            'stored and never sent anywhere.',
-        icon: Icons.lock_outline,
-      ),
+      const NoteRow(text: cameraPrivacyStatement, icon: Icons.lock_outline),
       NoteRow(
         text:
             'Your phone will ask you to allow camera access when '

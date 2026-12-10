@@ -303,6 +303,10 @@ final class ExerciseSummary {
 
   int get repCount => reps.length;
 
+  /// Nothing was done: no rep and no hold time. The set summary and
+  /// [CompletedSet.isEmpty] use this one rule (polish, 10 Dec).
+  bool get nothingDone => reps.isEmpty && held == Duration.zero;
+
   /// Number of reps each rule flagged, by rule id; rules that flagged no
   /// rep are absent.
   Map<String, int> get flaggedRepsByRule {

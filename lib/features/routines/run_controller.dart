@@ -327,9 +327,11 @@ class RoutineRunController extends Notifier<RoutineRunView> {
     if (!result.saved) state = state.copyWith(saveFailed: true);
     final event = switch (result.entryId) {
       final id? => StepDone(entryId: id, complete: result.complete),
-      // Every save of the step failed, so it has no entry to name. The run
+      // No entry to name: every set was stopped before anything was done
+      // (not stored, developer's decision 10 Dec), or every save failed
+      // (then saveFailed is set above and the summary says so). The run
       // has no "partly done without an entry" short of ending; it moves on
-      // with the step skipped, and the summary says saving failed.
+      // with the step skipped.
       null => const SkipStep(),
     };
     _apply(event, resume: resume);

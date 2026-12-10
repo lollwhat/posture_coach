@@ -204,6 +204,15 @@ final class CompletedSet {
   /// Time held on every coached side: [held] plus [secondSide]'s.
   Duration get allHeld => held + (secondSide?.held ?? Duration.zero);
 
+  /// Nothing was done in this set: no rep or hold time on any coached side,
+  /// and no side reported done (a Skip does not count). Such a set is not
+  /// stored (polish, developer's decision 10 Dec), so History never lists
+  /// a set the user stopped before its first rep.
+  bool get isEmpty =>
+      summary.nothingDone &&
+      (secondSide?.summary.nothingDone ?? true) &&
+      !(selfReported?.done ?? false);
+
   /// This set with its second coached side (R6).
   CompletedSet withSecondSide(CompletedSet second) => CompletedSet(
     exerciseId: exerciseId,

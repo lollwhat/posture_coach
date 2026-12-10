@@ -85,9 +85,12 @@ final coachingRunProvider = NotifierProvider.autoDispose
 /// (M9, HE-1, D43(e)): set 1 → set summary → rest → set 2 → … → the last
 /// set's summary.
 ///
-/// Storage (M6): the entry is stored when the first set ends
-/// ([ExerciseHistoryRepository.startEntry]), so a step left during its
-/// first set leaves nothing; later sets are added when they end; a second
+/// Storage (M6): the entry is stored when the first set with something
+/// done ends ([ExerciseHistoryRepository.startEntry]), so a step left
+/// during its first set leaves nothing; a set of an exercise without sides
+/// stopped before its first rep or hold is never stored (developer's
+/// decision, 10 Dec; a per-side set is stored as before, D29); later sets
+/// are added when they end; a second
 /// coached side when it ends (R6); the other side of a per-side set when
 /// the user reports it (D29); and the entry is finished by [finish]. A
 /// step left before that stays unfinished.
@@ -111,6 +114,10 @@ class CoachingRunController extends Notifier<CoachingRunState> {
   /// The last set asked for was stored, so its other side has a set to
   /// join. Read and written only inside the queue.
   bool _lastSetStored = false;
+
+  /// The entry was asked for (its first stored set), whether or not that
+  /// save worked. Read and written only inside the queue.
+  bool _entryRequested = false;
 
   DateTime? _setStartedAt;
   Future<StepCoachingResult>? _finishing;
@@ -149,19 +156,29 @@ class CoachingRunController extends Notifier<CoachingRunState> {
       coachedSide: coachedSide,
     );
     _sets.add(set);
-    final first = _sets.length == 1;
     return _enqueue(() async {
       _lastSetStored = false;
-      if (first) {
-        _entryId = await _repository.startEntry(set);
-      } else {
-        final id = _entryId;
-        // The first set was not stored: the run already says so.
-        if (id == null) return;
-        await _repository.addSet(id, set);
-      }
-      _lastSetStored = true;
+      // Nothing done in a set without sides: not stored, so History never
+      // lists a set stopped before its first rep (developer's decision,
+      // 10 Dec). A per-side set is stored as before (D29, M10).
+      if (set.isEmpty && set.coachedSide == null) return;
+      await _store(set);
     });
+  }
+
+  /// Stores [set]: the entry with it as its first set, or one more set.
+  /// Runs inside the queue.
+  Future<void> _store(CompletedSet set) async {
+    if (!_entryRequested) {
+      _entryRequested = true;
+      _entryId = await _repository.startEntry(set);
+    } else {
+      final id = _entryId;
+      // The first stored set failed: the run already says so.
+      if (id == null) return;
+      await _repository.addSet(id, set);
+    }
+    _lastSetStored = true;
   }
 
   /// The second coached side ([coachedSide]) of the set just stored ended

@@ -82,7 +82,13 @@ class _Home extends ConsumerWidget {
     // A refresh after a save keeps the old value: only the first load waits.
     final loaded = routines.hasValue && runs.hasValue;
     final saved = routines.value ?? const <Routine>[];
-    final stored = runs.value ?? const <StoredRun>[];
+    // Only runs with a saved set count, as in History (R5, #83): a run
+    // stopped before its first rep saved nothing (developer's decision,
+    // 10 Dec), so it is not a session or the card's "Last done".
+    final stored = [
+      for (final r in runs.value ?? const <StoredRun>[])
+        if (shownInHistory(r)) r,
+    ];
     final week = WeekActivity.of(now, [
       for (final r in stored)
         if (r.status == RunStatus.finished) ?r.finishedAt,

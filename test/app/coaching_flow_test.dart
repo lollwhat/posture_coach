@@ -525,6 +525,57 @@ void main() {
     expect(await container.read(exerciseEntriesProvider.future), hasLength(2));
   });
 
+  testWidgets('a wall slide stopped before its first rep says so and saves '
+      'nothing (developer\'s decision, 10 Dec)', (tester) async {
+    final store = InMemoryUserDataStore();
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(store: store);
+    await run.start();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stopped before the first rep'), findsOneWidget);
+    expect(find.text(emptySetNote), findsOneWidget);
+    expect(find.text('0 reps'), findsNothing);
+    // The stop note stays (D30).
+    expect(find.text(painNoteText), findsOneWidget);
+    expect(await store.exerciseHistory.entries(), isEmpty);
+
+    await run.leaveSummary();
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    expect(await store.exerciseHistory.entries(), isEmpty);
+  });
+
+  testWidgets('a 2-set wall slide: set 1 stopped before its first rep is not '
+      'saved; set 2 starts the entry on its own', (tester) async {
+    final store = await twoSetStore();
+    final before = (await store.exerciseHistory.entries()).single.id;
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(store: store, sets: 2);
+    await run.start();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Set 1 of 2'), findsOneWidget);
+    expect(find.text('Stopped before the first rep'), findsOneWidget);
+    expect(await runEntries(store, 'wall_slide', before: before), isEmpty);
+
+    await tapText(tester, 'Rest before set 2');
+    await run.startNow();
+    await run.play();
+    expect(find.text('10 reps'), findsOneWidget);
+    final entry = (await runEntries(
+      store,
+      'wall_slide',
+      before: before,
+    )).single;
+    expect(entry.sets, hasLength(1));
+    expect(entry.sets.single.reps, hasLength(10));
+  });
+
   testWidgets('a run left during its first set leaves no entry (M6)', (
     tester,
   ) async {

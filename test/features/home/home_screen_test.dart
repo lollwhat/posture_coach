@@ -250,7 +250,7 @@ void main() {
       '10 December · 1 session this week',
     );
     expect(_dayLabel(tester, 3), 'Thursday, today, session done');
-    expect(find.text('Last done Thu 10 Dec'), findsOneWidget);
+    expect(find.text('Last done today'), findsOneWidget);
     expect(_textOf(tester, _key('routine_card_name')), 'Upper body');
     handle.dispose();
   });

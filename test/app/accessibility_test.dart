@@ -545,9 +545,15 @@ void main() {
         'about': [
           'Back',
           'About and credits',
+          'Version 1.0.0',
+          // Rows that open the safety advice and privacy pages (polish).
+          'Safety advice',
+          'Privacy',
           'Credits',
           // V1: the bundled fonts' licence credit (visual design spec 3).
           startsWith('Font: Manrope'),
+          startsWith('Pose detection: Google ML Kit'),
+          'Open-source licences',
           // About is in the Home tab: the tab bar follows the page (D51).
           'Home',
           'Exercises',

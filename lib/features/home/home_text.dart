@@ -45,10 +45,15 @@ String homeDateLineText(DateTime t, int sessions) {
       '${countText(sessions, 'session')} this week';
 }
 
-/// "Last done Tue 8 Dec", in local time.
-String lastDoneText(DateTime t) {
+/// "Last done Tue 8 Dec", or "Last done today" when [t] falls on the same
+/// local day as [now].
+String lastDoneText(DateTime t, DateTime now) {
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   final l = t.toLocal();
+  final n = now.toLocal();
+  if (l.year == n.year && l.month == n.month && l.day == n.day) {
+    return 'Last done today';
+  }
   return 'Last done ${weekdays[l.weekday - 1]} ${shortDateText(l)}';
 }
 

@@ -268,6 +268,12 @@ class CoachingController extends Notifier<CoachingState> {
   /// coaching stage (no smoothed frame), a hold, or not measurable.
   final ValueNotifier<TargetGuide?> targetOverlay = ValueNotifier(null);
 
+  /// How many target hits there have been in this exercise (target mode,
+  /// D61): goes up by one on the frame a rep first reaches the target
+  /// ([CoachUpdate.targetHit]), so the screen can burst once per hit. Never
+  /// shown, spoken or stored as a number (NF-6).
+  final ValueNotifier<int> targetHits = ValueNotifier(0);
+
   late final PoseSource _source;
   late final Speaker _speaker;
   StreamSubscription<PipelineEvent>? _sub;
@@ -322,6 +328,7 @@ class CoachingController extends Notifier<CoachingState> {
       latestFrame.dispose();
       highlight.dispose();
       targetOverlay.dispose();
+      targetHits.dispose();
     });
     unawaited(_load());
     // ON-3, D28: the camera-privacy explanation comes before the setup step,
@@ -665,14 +672,8 @@ class CoachingController extends Notifier<CoachingState> {
   void _onFrame(LiveCoach coach, Duration at, PoseFrame? frame) {
     latestFrame.value = frame;
     final update = coach.addFrame(at, frame);
-    targetOverlay.value = switch (update.result?.smoothed) {
-      final smoothed? => targetGuide(
-        coach.exercise,
-        coach.session.context,
-        smoothed,
-      ),
-      null => null,
-    };
+    targetOverlay.value = update.target;
+    if (update.targetHit) targetHits.value++;
     // Upside down first: an inverted pose has every required joint, and
     // turning the phone is the fix to ask for before anything else (M1).
     final problem = update.framing.upsideDown

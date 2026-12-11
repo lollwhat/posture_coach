@@ -100,8 +100,9 @@ abstract final class D54 {
   static const overlayLine = Color(0xFF3AAFCB);
 
   /// Reached state of the target guide: the same colour as [overlayLine];
-  /// reaching is shown by [Strokes.overlayReached] and a tick (M11), never
-  /// by colour alone (developer's decision for V1).
+  /// reaching is shown by [Strokes.overlayReached], a tick (M11) and, since
+  /// target mode (D61), markers that fill and grow; never by colour alone
+  /// (developer's decision for V1).
   static const overlayReached = overlayLine;
 
   /// Saving or loading failures only, never the user's form. Near-black
@@ -206,6 +207,11 @@ abstract final class Motion {
   /// Expand and collapse; none when reduce-motion is on.
   static const expand = Duration(milliseconds: 200);
   static const expandCurve = Curves.easeOut;
+
+  /// Target mode's burst when a rep reaches the target (D61): a flash and
+  /// an expanding ring; none when reduce-motion is on.
+  static const targetBurst = Duration(milliseconds: 450);
+  static const targetBurstCurve = Curves.easeOut;
 }
 
 /// A foreground/background pair the theme uses, with the contrast it must

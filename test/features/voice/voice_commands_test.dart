@@ -4,6 +4,8 @@
 /// actually hears is checked on the iPhone, not here.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/widgets/app_dialog.dart';
@@ -21,7 +23,7 @@ class FakeVoiceListener implements VoiceListener {
   VoiceAccess access = VoiceAccess.allowed;
   var prepared = 0;
   var listening = false;
-  var restarts = 0;
+  var forgets = 0;
   void Function(String words)? _onWords;
 
   @override
@@ -49,13 +51,17 @@ class FakeVoiceListener implements VoiceListener {
     _onUnavailable?.call();
   }
 
+  /// While set, a stop lets go of the microphone only when it completes.
+  Completer<void>? letGo;
+
   @override
-  Future<void> restart() async => restarts++;
+  void forget() => forgets++;
 
   @override
   Future<void> stop() async {
     listening = false;
     _onWords = null;
+    await letGo?.future;
   }
 
   void hear(String words) => _onWords?.call(words);
@@ -157,7 +163,7 @@ void main() {
     expect(find.text('Set up'), findsNothing);
     expect(run.sources, hasLength(1));
     expect(run.source.running, isTrue);
-    expect(voice.restarts, greaterThan(0));
+    expect(voice.forgets, greaterThan(0));
   });
 
   testWidgets('"I\'m ready" on the setup step starts counting', (tester) async {
@@ -240,12 +246,46 @@ void main() {
     expect(find.byType(ChangeOverView), findsNothing);
   });
 
+  testWidgets('a command and the app speaking only make the listener forget '
+      'what it heard: the microphone keeps running', (tester) async {
+    // On iOS, stopping or starting the recognizer cuts off speech.
+    await open(tester, ['wall_slide']);
+    final activity = run.container.read(speechActivityProvider);
+    await say(tester, 'pause');
+    expect(voice.forgets, 1);
+    expect(voice.listening, isTrue);
+    activity
+      ..value = true
+      ..value = false;
+    await tester.pump(VoiceCommandHost.echoGap);
+    expect(voice.forgets, 2);
+    expect(voice.listening, isTrue);
+    expect(activity.microphoneBusy, isFalse);
+  });
+
+  testWidgets('nothing is said while the microphone is being let go', (
+    tester,
+  ) async {
+    await open(tester, ['wall_slide']);
+    final activity = run.container.read(speechActivityProvider);
+    await say(tester, 'pause');
+    voice.letGo = Completer<void>();
+    await tester.tap(_key('pause-voice'));
+    await tester.pump();
+    await tester.pump();
+    expect(voice.listening, isFalse);
+    expect(activity.microphoneBusy, isTrue);
+    voice.letGo!.complete();
+    await tester.pump();
+    expect(activity.microphoneBusy, isFalse);
+  });
+
   testWidgets('"not ready" and other words do nothing', (tester) async {
     await open(tester, ['wall_slide']);
     await say(tester, "I'm not ready yet");
     await say(tester, 'that looks hard');
     expect(find.byType(ChangeOverView), findsOneWidget);
-    expect(voice.restarts, 0);
+    expect(voice.forgets, 0);
   });
 
   testWidgets('the pause sheet switch turns voice off and on', (tester) async {

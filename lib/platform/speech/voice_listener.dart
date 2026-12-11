@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:coach_core/coach_core.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -25,20 +26,22 @@ abstract interface class VoiceListener {
   Future<VoiceAccess> prepare();
 
   /// Listens until [stop], starting a new listening session whenever one
-  /// ends. [onWords] gets the words heard so far in the current session,
-  /// each time they change; words from an ended session are never passed
-  /// on. [onUnavailable] is called, and listening stops, if the phone turns
+  /// ends. [onWords] gets the words heard in the current session since it
+  /// last forgot ([forget]), each time they change; words from an ended
+  /// session are never passed on. [onUnavailable] is called, and listening stops, if the phone turns
   /// out not to recognise speech on the device.
   Future<void> start(
     void Function(String words) onWords, {
     void Function()? onUnavailable,
   });
 
-  /// Drops the words heard so far: ends the session at once (its late
-  /// results are dropped) and starts a new one if still listening. Called after each command, so it is not acted on
-  /// twice, and after the app speaks, so its own voice is not taken as a
-  /// command.
-  Future<void> restart();
+  /// Ignores the words heard so far in this session, without stopping the
+  /// microphone. Called after each command, so it is not acted on twice,
+  /// and after the app speaks, so its own voice is not taken as a command.
+  /// The microphone keeps running: on iOS, stopping or starting the
+  /// recognizer cuts off whatever the app is saying (a rep count heard as
+  /// "tw…").
+  void forget();
 
   /// Stops listening (and stops using the microphone) until [start].
   Future<void> stop();
@@ -60,8 +63,7 @@ class SpeechToTextListener implements VoiceListener {
 
   /// Counts sessions. Results carry the number of the session they came
   /// from, and only the current one's are passed on: a result already on
-  /// its way when [restart] ends a session must not act (the app's own
-  /// "Start" heard just before it).
+  /// its way when [stop] or a failure ends a session must not act.
   var _session = 0;
   var _failures = 0;
   var _unsupported = false;
@@ -72,7 +74,9 @@ class SpeechToTextListener implements VoiceListener {
   static const _sessionLength = Duration(seconds: 50);
 
   /// A session with no speech for this long ends, and a new one starts.
-  static const _silence = Duration(seconds: 10);
+  /// Long, since each new session starts the microphone again, which cuts
+  /// off speech (see [forget]).
+  static const _silence = Duration(seconds: 30);
 
   /// The wait before the next session, and after repeated failures.
   static const _shortWait = Duration(milliseconds: 300);
@@ -120,14 +124,13 @@ class SpeechToTextListener implements VoiceListener {
     await _listen();
   }
 
+  /// The words of the current session so far, and those of them to
+  /// ignore ([forget]).
+  var _latest = '';
+  var _ignored = '';
+
   @override
-  Future<void> restart() async {
-    if (!_wanted) return;
-    _session++;
-    _again?.cancel();
-    await _speech.cancel();
-    _later(_shortWait);
-  }
+  void forget() => _ignored = _latest;
 
   @override
   Future<void> stop() async {
@@ -142,12 +145,16 @@ class SpeechToTextListener implements VoiceListener {
   Future<void> _listen() async {
     if (!_wanted || _unsupported || _speech.isListening) return;
     final session = ++_session;
+    _latest = '';
+    _ignored = '';
     try {
       await _speech.listen(
         onResult: (result) {
           if (session != _session) return;
           _failures = 0;
-          _onWords?.call(result.recognizedWords);
+          _latest = result.recognizedWords;
+          final fresh = wordsAfter(_latest, _ignored);
+          if (fresh.isNotEmpty) _onWords?.call(fresh);
         },
         listenOptions: SpeechListenOptions(
           // D58, NF-4: recognise on the phone only, never on a server.

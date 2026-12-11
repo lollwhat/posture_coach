@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -20,10 +22,35 @@ abstract interface class SpeechStartReporter {
 }
 
 /// Whether the app is speaking now (D58). Voice commands ignore what is
-/// heard while it is, and start listening afresh after, so the app's own
+/// heard while it is, and forget what was heard after, so the app's own
 /// voice ("Start", "Carry on") is never taken as a command.
+///
+/// It also keeps speech and the microphone apart: when the speech
+/// recognizer lets go of the microphone, iOS turns the audio session off
+/// and cuts off whatever is playing (a rep count heard as "tw…"). Voice
+/// commands report each such stop with [microphoneStopping], and the
+/// speaker waits for [microphoneSettled] before it speaks.
 class SpeechActivity extends ValueNotifier<bool> {
   SpeechActivity() : super(false);
+
+  var _settled = Future<void>.value();
+  var _stopping = 0;
+
+  /// Whether a reported stop of the microphone is still under way.
+  bool get microphoneBusy => _stopping > 0;
+
+  /// Completes once every stop reported so far has finished, failed or
+  /// not.
+  Future<void> get microphoneSettled => _settled;
+
+  /// Reports that the recognizer is letting go of the microphone until
+  /// [stopping] completes.
+  void microphoneStopping(Future<void> stopping) {
+    _stopping++;
+    final done = stopping.then<void>((_) {}, onError: (Object _) {});
+    unawaited(done.whenComplete(() => _stopping--));
+    _settled = Future.wait([_settled, done]).then((_) {});
+  }
 }
 
 /// [Speaker] backed by the platform's text-to-speech engine. On iOS this is
@@ -109,6 +136,10 @@ class TtsSpeaker implements Speaker, SpeechStartReporter {
   /// playing. Set before speak() so a call made straight after also sees it.
   DateTime? _speakingSince;
 
+  /// The longest wait for the microphone to settle before speaking, so a
+  /// stop that never reports back cannot silence the coaching.
+  static const _longestMicrophoneWait = Duration(milliseconds: 500);
+
   /// Longer than any cue takes to say. If the engine never reports the end
   /// of an utterance, the flag is treated as stale after this, so counts
   /// are never dropped for the rest of a set.
@@ -123,6 +154,12 @@ class TtsSpeaker implements Speaker, SpeechStartReporter {
   @override
   Future<void> say(String text, {bool interrupt = true}) async {
     await _ready;
+    if (_activity case final activity? when activity.microphoneBusy) {
+      await activity.microphoneSettled.timeout(
+        _longestMicrophoneWait,
+        onTimeout: () {},
+      );
+    }
     if (!interrupt && _speaking) return;
     await _tts.stop();
     final started = _speakingSince = DateTime.now();

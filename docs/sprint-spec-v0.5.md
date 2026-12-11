@@ -876,7 +876,7 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 
 **Do.**
 1. `coach_core/lib/voice/`: `matchVoiceCommand`, a rule-based phrase table: ready, pause, add rest (spoken numbers, seconds and minutes, cut to 180 s), negations ignored. Unit tests.
-2. `lib/platform/speech/voice_listener.dart`: the `VoiceListener` interface and `SpeechToTextListener` (on-device only, sessions restarted as they end). `TtsSpeaker` shares the recognizer's iOS audio setup while voice is on and reports when it speaks.
+2. `lib/platform/speech/voice_listener.dart`: the `VoiceListener` interface and `SpeechToTextListener` (on-device only, sessions restarted as they end). `TtsSpeaker` shares the recognizer's iOS audio setup while voice is on and reports when it speaks. After a command, and after the app has spoken, the listener forgets what it has heard (`wordsAfter` in `coach_core`) and keeps the microphone running: on iOS, stopping or starting the recognizer cuts off whatever is playing. A session with no speech ends after 30 s; the speaker waits (500 ms at most) for a reported stop of the microphone before it speaks.
 3. `lib/features/voice/`: the choice (asked once, stored, pause-sheet switch), `VoiceCommandHost` around the run, `VoiceTarget` for each screen part that takes "ready" or "add".
 4. The rest between sets moves onto the set summary; the last summary of a routine step counts down the next step's rest; the change-over loses its countdown. "I'm ready" on the change-over skips the setup step.
 5. NF-4 guard: `speech_to_text` allowed, only in the listener, only with `onDevice: true` (the one exception to "no new package dependency", D58). iOS usage strings for the microphone and speech recognition. Its Swift package pins `CwlCatchException` (build time only), recorded in the two `Package.resolved` files.
@@ -893,8 +893,15 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 - the orange microphone dot shows only during a run;
 - recognition with gym noise or music, and when out of breath;
 - after "pause" then "I'm ready" mid-set, rep counts are still spoken;
-- the recognizer restarting after each spoken rep does not cut counts or "Paused.", and music does not glitch or duck;
+- counts and "Paused." are never cut off, and music does not glitch or duck;
 - the phone's language and region support on-device recognition (otherwise the app says so and turns voice off).
+
+**Found on the iPhone (11 Dec, profile build with temporary logging).**
+- Rep counts were cut off ("tw…"), the second rep and those after a pause most. The listener restarted after every spoken rep and every command, and the plugin's stop turns the iOS audio session off (`setActive(false)`) while its start rebuilds the audio engine. Fixed: forget instead of restart (Do 2). The developer then heard no cut-off counts.
+- The first fix of the word rule dropped a spoken "pause": iOS starts its words afresh after a gap in speech ("I'm ready", then "Pause"). Fixed in `wordsAfter`; voice pause and resume mid-set then worked.
+- Passed on the iPhone: "I'm ready" on the setup step, "pause" and "I'm ready" mid-set with counts spoken after, "add 30 seconds" on a summary.
+- On the first run, voice was saved as off although both iOS permissions were allowed; the cause was not seen (that build had no logging). Turning it on from the pause sheet worked. Watch for this on a fresh install.
+- Known limits: the plugin still ends a session itself (30 s without speech, 50 s in all, or an error), and its restart can cut off a count then. A command said twice with nothing heard in between is read as the recognizer rewriting its words, and dropped; the app replies to each command, which moves this on.
 
 ## C1 Close-out
 

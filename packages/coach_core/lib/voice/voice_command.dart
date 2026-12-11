@@ -80,7 +80,8 @@ final class AddRestCommand extends VoiceCommand {
 /// "already" is not "ready". A command word with a negation just before it
 /// ("I'm not ready", "don't pause") is ignored. When several commands are
 /// in the text, the first one said wins: the app acts on each command as
-/// soon as it is heard and then starts listening afresh.
+/// soon as it is heard and then forgets what it has heard so far
+/// ([wordsAfter]).
 VoiceCommand? matchVoiceCommand(String transcript) {
   final words = _words(transcript);
   if (words.isEmpty) return null;
@@ -103,6 +104,37 @@ class _Match {
   const _Match(this.start, this.command);
   final int start;
   final VoiceCommand command;
+}
+
+/// The words of [transcript], what the speech recognizer has heard so
+/// far, that came after [forgotten], what it had heard when the app last
+/// forgot (after a command, and after the app has spoken, so its own voice
+/// is not taken as a command, D58). Words are compared as
+/// [matchVoiceCommand] reads them, case and punctuation ignored, and come
+/// back in that form.
+///
+/// - [transcript] goes on from [forgotten]: only the words after it.
+/// - No word in the same place as in [forgotten]: iOS starts its words
+///   afresh after a gap in speech ("I'm ready" is followed by "Pause", not
+///   "I'm ready pause"), so all of [transcript] is new.
+/// - Otherwise the recognizer rewrote earlier words ("Five 678" becoming
+///   "Five 78", "Kit into position" becoming "Get into position"): as many
+///   words are skipped as [forgotten] had.
+///
+/// So the same words said again with nothing heard in between ("add 30
+/// seconds", then "add 60 seconds") read as a rewrite and are dropped. In
+/// a run the app replies to every command it acts on, and that reply moves
+/// [forgotten] on.
+String wordsAfter(String transcript, String forgotten) {
+  final all = _words(transcript);
+  final skip = _words(forgotten);
+  if (skip.isEmpty) return all.join(' ');
+  var same = 0;
+  for (var i = 0; i < all.length && i < skip.length; i++) {
+    if (all[i] == skip[i]) same++;
+  }
+  if (same == 0) return all.join(' ');
+  return all.skip(skip.length).join(' ');
 }
 
 /// Lower case words, apostrophes dropped ("I'm" is "im"), any other

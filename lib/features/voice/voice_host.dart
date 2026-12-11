@@ -23,8 +23,10 @@ import 'voice_targets.dart';
 ///   newest [VoiceTarget] is waiting for;
 /// * "add 30 seconds": lengthens the countdown showing, if any.
 ///
-/// What is heard while the app is speaking is ignored, and listening starts
-/// afresh after, so the app's own voice is never a command. Each command
+/// What is heard while the app is speaking, and just after, is ignored and
+/// then forgotten (`wordsAfter`), so the app's own voice is not taken as a
+/// command. The microphone keeps running meanwhile: on iOS, stopping it
+/// cuts off whatever the app is saying. Each command
 /// shows briefly at the top of the screen; pausing and added rest are also
 /// said aloud, in words that are not commands.
 class VoiceCommandHost extends ConsumerStatefulWidget {
@@ -91,7 +93,7 @@ class _VoiceCommandHostState extends ConsumerState<VoiceCommandHost>
     _afterSpeech?.cancel();
     _hideHeard?.cancel();
     _recent?.cancel();
-    if (_listening) unawaited(_listener?.stop());
+    if (_listening) _letGo(_listener?.stop());
     unawaited(_speaker?.dispose());
     super.dispose();
   }
@@ -173,7 +175,7 @@ class _VoiceCommandHostState extends ConsumerState<VoiceCommandHost>
       unawaited(_start(listener));
     } else if (!_wanted && _listening) {
       _listening = false;
-      unawaited(listener.stop());
+      _letGo(listener.stop());
     }
   }
 
@@ -202,12 +204,19 @@ class _VoiceCommandHostState extends ConsumerState<VoiceCommandHost>
       'This phone cannot recognise speech by itself, so voice commands are '
       'off.';
 
+  /// Tells the speaker the microphone is being let go, so nothing is said
+  /// until it is: iOS would cut it off.
+  void _letGo(Future<void>? stopping) {
+    if (stopping == null) return;
+    _activity.microphoneStopping(stopping);
+  }
+
   void _speakingChanged() {
     if (!_listening) return;
     _afterSpeech?.cancel();
     if (_activity.value) return;
     _afterSpeech = Timer(VoiceCommandHost.echoGap, () {
-      if (_listening) unawaited(_listener?.restart());
+      if (_listening) _listener?.forget();
     });
   }
 
@@ -218,7 +227,7 @@ class _VoiceCommandHostState extends ConsumerState<VoiceCommandHost>
     if (command == null) return;
     if (_recent?.isActive ?? false) return;
     _recent = Timer(VoiceCommandHost.repeatGap, () {});
-    unawaited(_listener?.restart());
+    _listener?.forget();
     _act(command);
   }
 

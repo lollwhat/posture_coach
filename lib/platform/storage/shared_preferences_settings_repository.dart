@@ -21,6 +21,7 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
   static const _disclaimer = 'onboarding.disclaimerAccepted.v2';
   static const _privacy = 'onboarding.privacyAcknowledged';
   static const _privacyMode = 'coaching.privacyMode';
+  static const _voiceCommands = 'coaching.voiceCommands';
   static const _historyView = 'history.view';
 
   final SharedPreferences _prefs;
@@ -43,6 +44,14 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
   @override
   Future<void> savePrivacyMode(bool on) async {
     await _prefs.setBool(_privacyMode, on);
+  }
+
+  @override
+  Future<bool?> loadVoiceCommands() async => _prefs.getBool(_voiceCommands);
+
+  @override
+  Future<void> saveVoiceCommands(bool on) async {
+    await _prefs.setBool(_voiceCommands, on);
   }
 
   /// A value this version does not know reads as the Routines view.

@@ -33,9 +33,6 @@ String? thenText(List<String> names, int step) {
   return 'Then ${names[next]}$last';
 }
 
-/// "0:24 rest left".
-String restLeftText(String clock) => '$clock rest left';
-
 /// "Finished Thu 10 Dec" or "Ended Thu 10 Dec", in local time.
 String runEndText(DateTime at, {required bool endedEarly}) {
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

@@ -5,14 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../history/exercise_history_repository.dart';
 import '../history/history_providers.dart';
 
-/// Where the coaching of one routine step is (M9, R3): which set, and
-/// whether it is resting before the next one.
+/// Where the coaching of one routine step is (M9, R3): which set. The rest
+/// between sets runs on the set's summary (D58), so it has no state here.
 @immutable
 final class CoachingRunState {
   const CoachingRunState({
     required this.totalSets,
     this.setNumber = 1,
-    this.resting = false,
     this.saveFailed = false,
   });
 
@@ -22,36 +21,28 @@ final class CoachingRunState {
   /// The set being coached or summarised, from 1.
   final int setNumber;
 
-  /// Between sets: the rest countdown is showing (camera off).
-  final bool resting;
-
   /// Something in this step could not be stored. The screen still shows
   /// the results; History does not have them.
   final bool saveFailed;
 
   bool get isLastSet => setNumber >= totalSets;
 
-  CoachingRunState copyWith({
-    int? setNumber,
-    bool? resting,
-    bool? saveFailed,
-  }) => CoachingRunState(
-    totalSets: totalSets,
-    setNumber: setNumber ?? this.setNumber,
-    resting: resting ?? this.resting,
-    saveFailed: saveFailed ?? this.saveFailed,
-  );
+  CoachingRunState copyWith({int? setNumber, bool? saveFailed}) =>
+      CoachingRunState(
+        totalSets: totalSets,
+        setNumber: setNumber ?? this.setNumber,
+        saveFailed: saveFailed ?? this.saveFailed,
+      );
 
   @override
   bool operator ==(Object other) =>
       other is CoachingRunState &&
       other.totalSets == totalSets &&
       other.setNumber == setNumber &&
-      other.resting == resting &&
       other.saveFailed == saveFailed;
 
   @override
-  int get hashCode => Object.hash(totalSets, setNumber, resting, saveFailed);
+  int get hashCode => Object.hash(totalSets, setNumber, saveFailed);
 }
 
 /// What a step's coaching needs to know: its exercise and dose, whether
@@ -218,16 +209,11 @@ class CoachingRunController extends Notifier<CoachingRunState> {
     });
   }
 
-  /// The user left the summary of a set that is not the last: rest.
-  void startRest() {
-    if (state.isLastSet || state.resting) return;
-    state = state.copyWith(resting: true);
-  }
-
-  /// The rest ended (countdown or Start now): the next set.
-  void endRest() {
-    if (!state.resting) return;
-    state = state.copyWith(resting: false, setNumber: state.setNumber + 1);
+  /// The rest on the summary of a set that is not the last ended
+  /// (countdown, Start now or "I'm ready", D58): the next set.
+  void nextSet() {
+    if (state.isLastSet) return;
+    state = state.copyWith(setNumber: state.setNumber + 1);
   }
 
   /// The step is over: after the last set's summary, or cut short (pause

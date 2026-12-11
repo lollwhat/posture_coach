@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/app/widgets/rep_row.dart';
-import 'package:posture_coach/features/coaching/coaching_run_screen.dart';
+import 'package:posture_coach/features/coaching/run_countdown.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
 import 'package:posture_coach/features/history/exercise_history_repository.dart';
@@ -183,20 +183,20 @@ void main() {
     var entries = await runEntries(store, 'wall_slide', before: before);
     expect(entries.single.sets, hasLength(1));
 
-    await tapText(tester, 'Rest before set 2');
-    expect(find.byType(RestStep), findsOneWidget);
-    expect(find.text('0:30'), findsOneWidget);
-    expect(find.bySemanticsLabel('Rest timer, 0:30 left'), findsOneWidget);
+    // D58: the rest runs on the summary as soon as it shows, with no tap.
+    expect(find.text('Set 2 of 2 starts in 0:30'), findsOneWidget);
+    expect(find.bySemanticsLabel('Set 2 of 2 starts in 0:30'), findsOneWidget);
+    expect(find.text('Start now'), findsOneWidget);
     // Camera off during the rest (developer's decision, 6 Dec).
     expect(run.sources, hasLength(1));
     expect(run.sources.single.running, isFalse);
-    expect(run.sources.single.disposed, isTrue);
 
     await tester.pump(const Duration(seconds: 5));
-    expect(find.text('0:25'), findsOneWidget);
+    expect(find.text('Set 2 of 2 starts in 0:25'), findsOneWidget);
 
     await run.startNow();
-    expect(find.byType(RestStep), findsNothing);
+    expect(find.byKey(const Key('summary-rest')), findsNothing);
+    expect(run.sources.first.disposed, isTrue);
     // A new camera source, started without the setup step; the framing
     // check runs again.
     expect(find.text('Set up'), findsNothing);
@@ -223,22 +223,20 @@ void main() {
     expect(entries.single.finishedAt, isNotNull);
   });
 
-  testWidgets('the rest ends by itself after 30 s and set 2 starts', (
-    tester,
-  ) async {
+  testWidgets('the rest on the summary ends by itself after 30 s and set 2 '
+      'starts (D58)', (tester) async {
     final run = CoachingRunDriver(tester);
     await run.openExercise(store: await twoSetStore(), sets: 2);
     await run.start();
     await run.setUpAndPlay();
-    await tapText(tester, 'Rest before set 2');
     for (var s = 0; s < 29; s++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.text('0:01'), findsOneWidget);
+    expect(find.text('Set 2 of 2 starts in 0:01'), findsOneWidget);
     expect(run.sources, hasLength(1));
     await tester.pump(const Duration(seconds: 1));
     await run.settleLoad();
-    expect(find.byType(RestStep), findsNothing);
+    expect(find.byKey(const Key('summary-rest')), findsNothing);
     expect(run.sources, hasLength(2));
     expect(run.source.running, isTrue);
   });
@@ -350,7 +348,6 @@ void main() {
     await run.start();
     await run.setUpAndPlay();
     expect(find.byKey(const Key('summary-save-failed')), findsNothing);
-    await tapText(tester, 'Rest before set 2');
     await run.startNow();
     await run.play();
     expect(find.text('Set 2 of 2'), findsOneWidget);
@@ -359,24 +356,24 @@ void main() {
     expect(entries.single.sets, hasLength(1));
   });
 
-  testWidgets('a quick second tap on "Rest before set 2" does not skip the '
-      'rest', (tester) async {
+  testWidgets('Start now on the summary takes no taps just after it opens, '
+      'so a quick second tap on Finish does not skip the rest (D58)', (
+    tester,
+  ) async {
     final run = CoachingRunDriver(tester);
     await run.openExercise(store: await twoSetStore(), sets: 2);
     await run.start();
-    await run.setUpAndPlay();
-    final button = find.byKey(const Key('summary-done'));
-    await tester.ensureVisible(button);
-    await tester.pumpAndSettle();
-    final at = tester.getCenter(button);
-    await tester.tapAt(at);
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    // Finish ends the set by hand; Start now takes its place.
+    await tester.tap(find.text('Stop'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byKey(const Key('rest-start-now')), findsOneWidget);
-    // Start now sits where the summary's button was.
-    await tester.tap(find.byKey(const Key('rest-start-now')));
+    final startNow = find.byKey(const Key('summary-done'));
+    expect(find.byKey(const Key('summary-rest')), findsOneWidget);
+    await tester.tap(startNow, warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(find.byType(RestStep), findsOneWidget);
+    expect(find.byKey(const Key('summary-rest')), findsOneWidget);
     expect(run.sources, hasLength(1));
   });
 
@@ -385,13 +382,13 @@ void main() {
     await run.openExercise(store: await twoSetStore(), sets: 2);
     await run.start();
     await run.setUpAndPlay();
-    await tapText(tester, 'Rest before set 2');
-    await tester.pump(RestStep.tapGuard);
-    final startNow = find.byKey(const Key('rest-start-now'));
+    await tester.pump(RunCountdown.tapGuard);
+    final startNow = find.byKey(const Key('summary-done'));
+    await tester.ensureVisible(startNow);
     await tester.tap(startNow);
     await tester.tap(startNow, warnIfMissed: false);
     await run.settleLoad();
-    expect(find.byType(RestStep), findsNothing);
+    expect(find.byKey(const Key('summary-rest')), findsNothing);
     expect(run.sources, hasLength(2));
     expect(find.text('Getting ready'), findsOneWidget);
   });
@@ -434,7 +431,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('other-side-skip')));
     await tester.pumpAndSettle();
-    await tapText(tester, 'Rest before set 2');
     await run.startNow();
     await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
@@ -473,7 +469,6 @@ void main() {
     await run.start();
     await run.setUpAndPlay();
     expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
-    await tapText(tester, 'Rest before set 2');
     await run.startNow();
     await run.play();
     await run.leaveSummary();
@@ -495,7 +490,6 @@ void main() {
     );
     await run.start();
     await run.setUpAndPlay();
-    await tapText(tester, 'Rest before set 2');
     await run.startNow();
     await run.play();
     expect(tester.takeException(), isA<StateError>());
@@ -519,7 +513,6 @@ void main() {
     expect(await container.read(exerciseEntriesProvider.future), hasLength(1));
     await run.start();
     await run.setUpAndPlay();
-    await tapText(tester, 'Rest before set 2');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(await container.read(exerciseEntriesProvider.future), hasLength(2));
@@ -563,7 +556,7 @@ void main() {
     expect(find.text('Stopped before the first rep'), findsOneWidget);
     expect(await runEntries(store, 'wall_slide', before: before), isEmpty);
 
-    await tapText(tester, 'Rest before set 2');
+    // The rest runs on the summary (D58): Start now ends it.
     await run.startNow();
     await run.play();
     expect(find.text('10 reps'), findsOneWidget);
@@ -599,7 +592,6 @@ void main() {
     final container = await run.openExercise(store: store, sets: 2);
     await run.start();
     await run.setUpAndPlay();
-    await tapText(tester, 'Rest before set 2');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(locationOf(container), Routes.exercise('wall_slide'));
@@ -649,15 +641,22 @@ void main() {
     );
   });
 
-  testWidgets('Android Back on a set summary that is not the last goes to '
-      'the rest', (tester) async {
+  testWidgets('Android Back on a set summary with its rest running leaves '
+      'the exercise and keeps set 1, as Back during the rest did (D58)', (
+    tester,
+  ) async {
+    final store = await twoSetStore();
+    final before = (await store.exerciseHistory.entries()).single.id;
     final run = CoachingRunDriver(tester);
-    await run.openExercise(store: await twoSetStore(), sets: 2);
+    final container = await run.openExercise(store: store, sets: 2);
     await run.start();
     await run.setUpAndPlay();
+    expect(find.byKey(const Key('summary-rest')), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(RestStep), findsOneWidget);
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    final entries = await runEntries(store, 'wall_slide', before: before);
+    expect(entries.single.sets, hasLength(1));
   });
 
   testWidgets('a quick double tap on Start opens coaching once', (

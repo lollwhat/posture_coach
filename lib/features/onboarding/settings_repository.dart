@@ -16,6 +16,12 @@ abstract interface class SettingsRepository {
 
   Future<void> savePrivacyMode(bool on);
 
+  /// Whether voice commands are on (D58): the user's answer, or `null`
+  /// until they are asked.
+  Future<bool?> loadVoiceCommands();
+
+  Future<void> saveVoiceCommands(bool on);
+
   /// Which History view shows (R5): the user's last choice, Routines until
   /// they choose. A display setting only.
   Future<HistoryView> loadHistoryView();
@@ -23,7 +29,8 @@ abstract interface class SettingsRepository {
   Future<void> saveHistoryView(HistoryView view);
 
   /// Removes every stored setting (HE-3). Loading afterwards gives the
-  /// empty record, privacy mode off and the Routines view.
+  /// empty record, privacy mode off, voice commands not asked and the
+  /// Routines view.
   Future<void> clear();
 }
 
@@ -35,6 +42,7 @@ final class InMemorySettingsRepository implements SettingsRepository {
 
   OnboardingRecord _onboarding;
   var _privacyMode = false;
+  bool? _voiceCommands;
   var _historyView = HistoryView.routines;
 
   @override
@@ -54,6 +62,14 @@ final class InMemorySettingsRepository implements SettingsRepository {
   }
 
   @override
+  Future<bool?> loadVoiceCommands() async => _voiceCommands;
+
+  @override
+  Future<void> saveVoiceCommands(bool on) async {
+    _voiceCommands = on;
+  }
+
+  @override
   Future<HistoryView> loadHistoryView() async => _historyView;
 
   @override
@@ -65,6 +81,7 @@ final class InMemorySettingsRepository implements SettingsRepository {
   Future<void> clear() async {
     _onboarding = const OnboardingRecord();
     _privacyMode = false;
+    _voiceCommands = null;
     _historyView = HistoryView.routines;
   }
 }

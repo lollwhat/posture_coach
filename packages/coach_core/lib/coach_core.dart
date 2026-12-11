@@ -45,3 +45,4 @@ export 'routines/week.dart';
 export 'rules/content_status.dart' show ContentStatus;
 export 'rules/feel_rating.dart';
 export 'timing/timing_log.dart';
+export 'voice/voice_command.dart';

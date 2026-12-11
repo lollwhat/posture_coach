@@ -4,10 +4,6 @@ import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/accessible_layout.dart';
-import '../../app/theme/tokens.dart';
-import '../../app/widgets/buttons.dart';
-import '../../app/widgets/rest_timer.dart';
 import 'coaching_run.dart';
 import 'coaching_screen.dart';
 
@@ -31,14 +27,22 @@ CoachingRunArgs coachingRunArgs(
 );
 
 /// The coaching of one routine step (M9, R3) at its dose (D52): its sets,
-/// reps or hold time and rest; `perSide` from the catalogue (D29); a rest
-/// countdown between sets; saved to History as one entry (HE-1, D43(e)).
-/// The routine runner (`RoutineRunScreen`) shows one for each step.
+/// reps or hold time and rest; `perSide` from the catalogue (D29); saved to
+/// History as one entry (HE-1, D43(e)). The routine runner
+/// (`RoutineRunScreen`) shows one for each step.
+///
+/// The rest between sets runs on the set's summary as soon as it shows
+/// (D58): when it ends the next set starts, its camera on and its framing
+/// check first. With [nextUp], the last set's summary counts down the next
+/// exercise's rest the same way, then [onStepOver] moves the routine on to
+/// that exercise's change-over.
 ///
 /// [onEntryStored] is called with the entry's id once its first set is
 /// stored. [onStepOver] is called after the last set's summary, once every
-/// save has been tried. [paused] stops the camera and the rest countdown;
-/// [onPause] shows Pause on the live step.
+/// save has been tried. [paused] stops the camera and the countdowns;
+/// [onPause] shows Pause on the live step. With [startLive], the first set
+/// skips its setup step and starts at once ("I'm ready" on the change-over,
+/// D58), unless the camera note must show first.
 class StepRun extends ConsumerStatefulWidget {
   const StepRun({
     super.key,
@@ -51,12 +55,21 @@ class StepRun extends ConsumerStatefulWidget {
     this.onPause,
     this.paused = false,
     this.isPaused,
+    this.nextUp,
+    this.startLive = false,
   });
 
   final CoachingRunArgs args;
   final bool perSide;
   final String lastSetLabel;
+
   final ValueChanged<StepCoachingResult> onStepOver;
+
+  /// The next exercise of the routine and its rest (D52), counted down on
+  /// the last set's summary; `null` on the last step or a single exercise.
+  final ({String name, int restSeconds})? nextUp;
+
+  final bool startLive;
   final ValueChanged<int>? onEntryStored;
 
   /// A set's coached part ended (before it is stored).
@@ -64,7 +77,8 @@ class StepRun extends ConsumerStatefulWidget {
   final VoidCallback? onPause;
   final bool paused;
 
-  /// Passed to [RestStep.isPaused].
+  /// Reads whether the run is paused now, for the countdowns: asked on each
+  /// tick, so they stop even while the app is hidden and draws no frames.
   final ValueGetter<bool>? isPaused;
 
   @override
@@ -100,17 +114,21 @@ class _StepRunState extends ConsumerState<StepRun> {
   Widget build(BuildContext context) {
     final run = ref.watch(coachingRunProvider(_args));
     final dose = _args.dose;
-    if (run.resting) {
-      return RestStep(
-        title: _args.exerciseName,
-        nextSet: run.setNumber + 1,
-        totalSets: run.totalSets,
-        seconds: dose.restSeconds,
-        paused: widget.paused,
-        isPaused: widget.isPaused,
-        onDone: _run.endRest,
-      );
-    }
+    final next = widget.nextUp;
+    final rest = run.isLastSet
+        ? (next == null || next.restSeconds <= 0
+              ? null
+              : SummaryRest(
+                  seconds: next.restSeconds,
+                  text: (clock) => 'Next: ${next.name}, in $clock',
+                ))
+        : dose.restSeconds <= 0
+        ? null
+        : SummaryRest(
+            seconds: dose.restSeconds,
+            text: (clock) =>
+                'Set ${run.setNumber + 1} of ${run.totalSets} starts in $clock',
+          );
     return CoachingScreen(
       // A new screen, controller and camera source for each set.
       key: ValueKey('set-${run.setNumber}'),
@@ -125,6 +143,9 @@ class _StepRunState extends ConsumerState<StepRun> {
       lastSetLabel: widget.lastSetLabel,
       onPause: widget.onPause,
       paused: widget.paused,
+      isPaused: widget.isPaused,
+      rest: rest,
+      startLive: widget.startLive && run.setNumber == 1,
       onSetStarted: _run.setStarted,
       onSetEnded: (summary, coachedSide) =>
           unawaited(_setEnded(summary, coachedSide)),
@@ -135,142 +156,9 @@ class _StepRunState extends ConsumerState<StepRun> {
         if (run.isLastSet) {
           unawaited(_leave());
         } else {
-          _run.startRest();
+          _run.nextSet();
         }
       },
-    );
-  }
-}
-
-/// The rest between sets (M9): a countdown from [seconds], then [onDone].
-/// Start now ends it early (developer's decision, 6 Dec). The camera is off
-/// (developer's decision, 6 Dec): the last set's screen has closed, and the
-/// next set turns it on again and runs the framing check.
-///
-/// The countdown counts ticks of one second, so it waits while the app is
-/// suspended, and while [paused] (R3). Start now takes no taps for [RestStep.tapGuard] after the
-/// step opens: it sits where the summary's button was, so a quick second
-/// tap there must not skip the rest.
-class RestStep extends StatefulWidget {
-  const RestStep({
-    super.key,
-    required this.title,
-    required this.nextSet,
-    required this.totalSets,
-    required this.seconds,
-    required this.onDone,
-    this.paused = false,
-    this.isPaused,
-  });
-
-  final String title;
-  final int nextSet;
-  final int totalSets;
-  final int seconds;
-  final VoidCallback onDone;
-  final bool paused;
-
-  /// Reads whether the run is paused now. The countdown asks it on each
-  /// tick, so it stops even while the app is hidden and draws no frames
-  /// (the [paused] flag only arrives with the next build).
-  final ValueGetter<bool>? isPaused;
-
-  /// How long Start now ignores taps after the step opens.
-  static const tapGuard = Duration(milliseconds: 600);
-
-  @override
-  State<RestStep> createState() => _RestStepState();
-}
-
-class _RestStepState extends State<RestStep> {
-  late int _left = widget.seconds;
-  Timer? _timer;
-  var _done = false;
-  late final Timer _guard;
-  var _guarded = true;
-
-  bool get _paused => widget.paused || (widget.isPaused?.call() ?? false);
-
-  @override
-  void initState() {
-    super.initState();
-    _guard = Timer(RestStep.tapGuard, () => _guarded = false);
-    if (_left <= 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _end());
-    } else {
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || _paused) return;
-        setState(() => _left--);
-        if (_left <= 0) _end();
-      });
-    }
-  }
-
-  void _end() {
-    if (_done || !mounted) return;
-    _done = true;
-    _timer?.cancel();
-    widget.onDone();
-  }
-
-  void _startNow() {
-    if (_guarded || _paused) return;
-    _end();
-  }
-
-  @override
-  void dispose() {
-    _guard.cancel();
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scrollActions = actionsScrollWithContent(context);
-    final start = PrimaryButton(
-      key: const Key('rest-start-now'),
-      label: 'Start now',
-      onPressed: _startNow,
-    );
-    return Scaffold(
-      appBar: AppBar(title: AppBarTitle(widget.title)),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(Spacing.screen),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: ListView(
-                  children: [
-                    ScreenHeading('Rest', style: text.headlineMedium),
-                    const SizedBox(height: Spacing.s),
-                    Text(
-                      'Set ${widget.nextSet} of ${widget.totalSets} starts '
-                      'when the timer ends. The camera is off while you rest.',
-                      style: text.bodyLarge,
-                    ),
-                    const SizedBox(height: Spacing.xl),
-                    Center(
-                      child: RestTimer(
-                        remaining: Duration(seconds: _left),
-                        total: Duration(seconds: widget.seconds),
-                      ),
-                    ),
-                    if (scrollActions) ...[
-                      const SizedBox(height: Spacing.xl),
-                      start,
-                    ],
-                  ],
-                ),
-              ),
-              if (!scrollActions) ...[const SizedBox(height: Spacing.l), start],
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

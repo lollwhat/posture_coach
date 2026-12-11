@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../platform/pose/live_pose_source.dart';
 import '../../platform/pose/pose_source.dart';
 import '../../platform/speech/speaker.dart';
+import '../voice/voice_providers.dart';
 import 'debug_thresholds.dart';
 
 const _exerciseDir = 'assets/exercises';
@@ -46,9 +47,24 @@ final poseSourceFactoryProvider = Provider<PoseSource Function()>(
   (ref) => LivePoseSource.new,
 );
 
-/// Makes the speaker a coaching run owns. Overridden in tests.
+/// The app's one text-to-speech engine (see [TtsSpeaker] for why one). It
+/// tells [speechActivityProvider] when it speaks, and follows the
+/// voice-command choice for its audio setup (D58).
+final ttsSpeakerProvider = Provider<TtsSpeaker>((ref) {
+  final speaker = TtsSpeaker(activity: ref.read(speechActivityProvider));
+  ref.listen(
+    voiceCommandsOnProvider,
+    (_, on) => speaker.shareMicrophone(on),
+    fireImmediately: true,
+  );
+  return speaker;
+});
+
+/// Makes the speaker a coaching run (or the voice replies) owns: a handle
+/// on the one engine. Overridden in tests.
 final speakerFactoryProvider = Provider<Speaker Function()>(
-  (ref) => TtsSpeaker.new,
+  (ref) =>
+      () => ref.read(ttsSpeakerProvider).handle(),
 );
 
 /// Saves an O2 timing log (JSON text) on the device. Implemented only in

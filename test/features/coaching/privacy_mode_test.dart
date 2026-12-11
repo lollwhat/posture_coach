@@ -34,6 +34,12 @@ class _Settings implements SettingsRepository {
       _inner.saveOnboarding(record);
 
   @override
+  Future<bool?> loadVoiceCommands() => _inner.loadVoiceCommands();
+
+  @override
+  Future<void> saveVoiceCommands(bool on) => _inner.saveVoiceCommands(on);
+
+  @override
   Future<HistoryView> loadHistoryView() => _inner.loadHistoryView();
 
   @override

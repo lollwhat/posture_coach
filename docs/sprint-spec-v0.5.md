@@ -56,6 +56,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 5    | E2  | New exercise: arm raise from a W to a V                                | E1                 | P1  | exercises | ⬜                               |
 | 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ⬜                               |
 | 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ⬜                               |
+| 5    | H1  | Hands-free voice commands (D58)                                        | R3, R6             | P1  | routines  | ✅ #87                           |
 | last | C1  | Close-out: docs, iPhone routine run, freeze on 13 Dec                  | everything shipped | P0  | all       | ⬜                               |
 
 **Lanes** (one session per lane, each in its own worktree; two sessions never edit the same files at the same time):
@@ -126,7 +127,7 @@ Paste this, with the module ID:
      - **Three ways to use it:** a single exercise, a custom routine (built from library exercises, each with its own dose), or a preset routine (2–3, drafted by Claude and approved by the developer).
      - **One runner:** a single exercise is run as a one-step routine.
      - **During a run** the user can skip an exercise, end the routine early, and pause (a pause button, or leaving the app). Closing the app ends the run as unfinished. The order can be changed before starting.
-     - **Change-over:** a screen between exercises shows what is next, the rest countdown and, when the camera view changes, how to turn.
+     - **Change-over:** a screen between exercises shows what is next, the rest countdown and, when the camera view changes, how to turn. *(D58, 10 Dec: the rest now counts down on the set summary; the change-over has no countdown.)*
      - **History** has two views with a toggle: routine runs, and exercises.
      - **Navigation:** a bottom tab bar (Home, Exercises, History).
      - Supersedes D40 and D43(b) (home by body part, the user picks one exercise at a time) and the target user in section 3. Trade-off for the report: the app now serves people who already have a plan, not people looking for what to do; this follows D47 (no recommendation). **The supervisor is told about the change of target user.**
@@ -302,7 +303,7 @@ Paste this, with the module ID:
 1. **`RoutineRunController`** (Riverpod) drives R1's state machine and chains one `CoachingRunController` per step at that step's dose. It stores each step through R2. A single exercise uses the same controller with a one-step routine.
 2. **Change-over screen** (between steps, and before the first one):
    - "Exercise n of N", progress segments and an End routine button.
-   - "Up next" with the exercise name, its dose and its figure inside the rest ring. The ring counts down the next exercise's rest (D52); before the first step there is no countdown.
+   - "Up next" with the exercise name, its dose and its figure inside the rest ring. The ring counts down the next exercise's rest (D52); before the first step there is no countdown. *(Superseded by D58 and H1: the rest runs on the last set summary; the ring frames the figure only.)*
    - The turn card when the camera view changes (from `viewChanges`, with the side that should face the phone), and one "Then …" line naming the exercise after it.
    - Skip and Start now. When the countdown ends, setup for the next exercise opens (the existing camera-setup guidance).
 3. **Pause.**
@@ -869,11 +870,44 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 
 ---
 
+## H1 Hands-free voice commands (D58)
+
+**Priority.** P1. **Needs.** R3, R6. **Lane.** routines (added 10 Dec, after E1's findings, as the developer's choice for the remaining days).
+
+**Do.**
+1. `coach_core/lib/voice/`: `matchVoiceCommand`, a rule-based phrase table: ready, pause, add rest (spoken numbers, seconds and minutes, cut to 180 s), negations ignored. Unit tests.
+2. `lib/platform/speech/voice_listener.dart`: the `VoiceListener` interface and `SpeechToTextListener` (on-device only, sessions restarted as they end). `TtsSpeaker` shares the recognizer's iOS audio setup while voice is on and reports when it speaks. After a command, and after the app has spoken, the listener forgets what it has heard (`wordsAfter` in `coach_core`) and keeps the microphone running: on iOS, stopping or starting the recognizer cuts off whatever is playing. A session with no speech ends after 30 s; the speaker waits (500 ms at most) for a reported stop of the microphone before it speaks.
+3. `lib/features/voice/`: the choice (asked once, stored, pause-sheet switch), `VoiceCommandHost` around the run, `VoiceTarget` for each screen part that takes "ready" or "add".
+4. The rest between sets moves onto the set summary; the last summary of a routine step counts down the next step's rest; the change-over loses its countdown. "I'm ready" on the change-over skips the setup step.
+5. NF-4 guard: `speech_to_text` allowed, only in the listener, only with `onDevice: true` (the one exception to "no new package dependency", D58). iOS usage strings for the microphone and speech recognition. Its Swift package pins `CwlCatchException` (build time only), recorded in the two `Package.resolved` files.
+
+**Done when.** Tests as above pass; the iPhone check below passes.
+
+**iPhone check** (`flutter run --release`; passed, developer, 11 Dec, release build of `73a17e5` for the last items):
+- the first run asks; iOS asks for the microphone and speech recognition once;
+- "I'm ready" on the first change-over starts counting from 2 m, phone propped;
+- "pause" mid-set pauses; "I'm ready" carries on counting;
+- "add 30 seconds" on a summary adds to the rest; the next set starts when it ends;
+- the app's own cues ("Start", "Carry on", rep counts) are not taken as commands;
+- spoken cues still play through the loudspeaker at normal volume with voice on, and with it off;
+- the orange microphone dot shows only during a run;
+- recognition with gym noise or music, and when out of breath;
+- after "pause" then "I'm ready" mid-set, rep counts are still spoken;
+- counts and "Paused." are never cut off, and music does not glitch or duck;
+- the phone's language and region support on-device recognition (otherwise the app says so and turns voice off).
+
+**Found on the iPhone (11 Dec, profile build with temporary logging).**
+- Rep counts were cut off ("tw…"), the second rep and those after a pause most. The listener restarted after every spoken rep and every command, and the plugin's stop turns the iOS audio session off (`setActive(false)`) while its start rebuilds the audio engine. Fixed: forget instead of restart (Do 2). The developer then heard no cut-off counts.
+- The first fix of the word rule dropped a spoken "pause": iOS starts its words afresh after a gap in speech ("I'm ready", then "Pause"). Fixed in `wordsAfter`; voice pause and resume mid-set then worked.
+- Passed on the iPhone: "I'm ready" on the setup step, "pause" and "I'm ready" mid-set with counts spoken after, "add 30 seconds" on a summary.
+- On the first run, voice was saved as off although both iOS permissions were allowed; the cause was not seen (that build had no logging). Turning it on from the pause sheet worked. Watch for this on a fresh install.
+- Known limits: the plugin still ends a session itself (30 s without speech, 50 s in all, or an error), and its restart can cut off a count then. A command said twice with nothing heard in between is read as the recognizer rewriting its words, and dropped; the app replies to each command, which moves this on.
+
 ## C1 Close-out
 
 **Priority.** P0. **Needs.** Everything that ships. **Lane.** all.
 
-**From R6 (9 Dec, PR #78).** iPhone check, once E4 ships a two-sided exercise (`flutter run --release`): the spoken "… Switch to your right side. Turn round …" finishes before the camera's greeting at 5 s; the camera restarts cleanly for the right side; in a side view the framing check accepts the turned person and counts the right side; leaving the app during the change-over stops its countdown; the set summary's two rep rows fit without scrolling. Until then, check that the split squat behaves as before (left coached, right Done/Skip), apart from the RO-4 change under R6 "Done".
+**From R6 (9 Dec, PR #78).** iPhone check, once E4 ships a two-sided exercise (`flutter run --release`): the spoken "… Switch to your right side. Turn round …" finishes before the camera's greeting at 5 s; the camera restarts cleanly for the right side; in a side view the framing check accepts the turned person and counts the right side; leaving the app during the rest on the summary stops its countdown (was the change-over's, before D58); the set summary's two rep rows fit without scrolling. Until then, check that the split squat behaves as before (left coached, right Done/Skip), apart from the RO-4 change under R6 "Done".
 
 **From D7 (8 Dec, PR #73).** For the report: D7's split squat figures on REHAB24-6 are weak evidence about the cue itself (`docs/evaluation/o3-rehab24-6.md`: the dataset's incorrect lunges are not shallow ones, and four recordings measure the back knee), and its 23% false cues on correct reps come mostly from one subject. No threshold or rep level was changed; any change is the developer's decision after the evaluation is written (D7 "Do not"). The PM_037 video check is done (9 Dec): the app merged two real reps and missed a third there; no figure changed.
 

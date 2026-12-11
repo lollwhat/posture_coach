@@ -6,6 +6,8 @@ import 'exercise.dart';
 import 'measurement.dart';
 import 'movement.dart';
 import 'plausibility.dart';
+import 'target_guide.dart';
+import 'target_hit.dart';
 
 /// Whether one frame shows what the exercise needs (PP-2, PP-5).
 final class FramingCheck {
@@ -130,6 +132,8 @@ final class CoachUpdate {
     required this.framing,
     this.event,
     this.result,
+    this.target,
+    this.targetHit = false,
   });
 
   /// The stage after this frame.
@@ -139,6 +143,17 @@ final class CoachUpdate {
 
   /// The rep engine's result, only for frames it processed (while coaching).
   final FrameResult? result;
+
+  /// The good-rep target to draw for this frame ([targetGuide], D42, M4),
+  /// measured on [result]'s smoothed frame and the session's context, so
+  /// its [TargetGuide.reached] agrees with the depth cue. `null` outside
+  /// the coaching stage, for a frame that was not measurable, and for a
+  /// hold.
+  final TargetGuide? target;
+
+  /// Whether this frame is the first of its rep to reach [target]
+  /// ([TargetHitTracker], target mode, D61): at most once per rep.
+  final bool targetHit;
 }
 
 /// One exercise coached live (PP-2, PP-5, FC-6, FC-7): gates a
@@ -178,6 +193,8 @@ final class LiveCoach {
 
   CoachStage get stage => _stage;
   CoachStage _stage = CoachStage.framing;
+
+  final _hits = TargetHitTracker();
 
   /// Start of the current unbroken run of good frames (framing, paused) or
   /// bad frames (coaching).
@@ -250,11 +267,20 @@ final class LiveCoach {
       _stage = CoachStage.coaching;
       _runStart = null;
     }
+    final target = switch (result?.smoothed) {
+      final smoothed? => targetGuide(exercise, session.context, smoothed),
+      null => null,
+    };
+    // Paused or not processed: the tracker is not fed, and a pause sends the
+    // counter back to waiting, which arms it again for the next rep.
+    final hit = result != null && _hits.update(target, result.phase);
     return CoachUpdate(
       stage: _stage,
       framing: framing,
       event: event,
       result: result,
+      target: target,
+      targetHit: hit,
     );
   }
 

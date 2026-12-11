@@ -36,7 +36,11 @@ final _frame = ValueNotifier<PoseFrame?>(
   ),
 );
 
-_RecordingCanvas _paint(TargetGuide? guide, {bool mirror = false}) {
+_RecordingCanvas _paint(
+  TargetGuide? guide, {
+  bool mirror = false,
+  double? burst,
+}) {
   final canvas = _RecordingCanvas();
   TargetGuidePainter(
     ValueNotifier(guide),
@@ -44,9 +48,29 @@ _RecordingCanvas _paint(TargetGuide? guide, {bool mirror = false}) {
     mirrorDisplay: mirror,
     color: _line,
     reachedColor: _reached,
+    burst: burst == null ? null : ValueNotifier(burst),
   ).paint(canvas, _box);
   return canvas;
 }
+
+/// The drawCircle calls of [canvas] as (centre, radius, paint).
+List<(Offset, double, Paint)> _circles(_RecordingCanvas canvas) => [
+  for (final c in canvas.named('drawCircle'))
+    (
+      c.positionalArguments[0] as Offset,
+      c.positionalArguments[1] as double,
+      c.positionalArguments[2] as Paint,
+    ),
+];
+
+const _reachedLine = TargetLine(
+  y: 200,
+  left: 100,
+  right: 300,
+  current: 1.5,
+  target: 1.35,
+  reached: true,
+);
 
 Paint _paintOf(Invocation call) => call.positionalArguments.last as Paint;
 
@@ -252,6 +276,97 @@ void main() {
       );
       expect(canvas.named('drawArc'), isEmpty);
       expect(canvas.named('drawLine'), isEmpty);
+    });
+  });
+
+  group('target mode markers and burst (D61)', () {
+    const ends = [Offset(50, 100), Offset(150, 100)];
+
+    test('a line has a glowing ring marker at each end', () {
+      final circles = _circles(_paint(_lineGuide));
+      // Glow and ring at each end.
+      expect(circles.map((c) => c.$1).toSet(), ends.toSet());
+      expect(circles, hasLength(4));
+      final rings = circles.where(
+        (c) => c.$2 == TargetGuidePainter.markerRadius,
+      );
+      expect(rings, hasLength(2));
+      for (final (_, _, paint) in rings) {
+        expect(paint.style, PaintingStyle.stroke);
+        expect(paint.color.toARGB32(), _line.toARGB32());
+      }
+    });
+
+    test('reached: the markers fill and grow, not only change colour', () {
+      final circles = _circles(_paint(_reachedLine));
+      final markers = circles.where(
+        (c) => c.$2 == TargetGuidePainter.markerReachedRadius,
+      );
+      expect(markers, hasLength(2));
+      for (final (_, _, paint) in markers) {
+        expect(paint.style, PaintingStyle.fill);
+      }
+      expect(
+        circles.where((c) => c.$2 == TargetGuidePainter.markerRadius),
+        isEmpty,
+      );
+    });
+
+    test('an arc has one marker, at the end of the target ray', () {
+      final canvas = _paint(_arcGuide);
+      final rayEnd =
+          canvas.named('drawLine').single.positionalArguments[1] as Offset;
+      final circles = _circles(canvas);
+      expect(circles, hasLength(2));
+      for (final (centre, _, _) in circles) {
+        expect(centre, rayEnd);
+      }
+    });
+
+    test('no burst when it is not running, or with none given', () {
+      for (final b in [null, 0.0, 1.0]) {
+        expect(_circles(_paint(_reachedLine, burst: b)), hasLength(4));
+      }
+    });
+
+    test('while running, each marker flashes and sends out a ring that '
+        'grows and fades', () {
+      // The burst's circles: all but each marker's fill and glow.
+      final markerRadii = {
+        TargetGuidePainter.markerReachedRadius,
+        TargetGuidePainter.markerReachedRadius +
+            TargetGuidePainter.glowWidth / 2,
+      };
+      List<(Offset, double, Paint)> burstOf(double t) => _circles(
+        _paint(_reachedLine, burst: t),
+      ).where((c) => !markerRadii.contains(c.$2)).toList();
+      final early = burstOf(0.2);
+      final late = burstOf(0.8);
+      // Flash and ring at each end.
+      expect(early, hasLength(4));
+      expect(early.map((c) => c.$1).toSet(), ends.toSet());
+      final earlyRing = early.firstWhere(
+        (c) => c.$3.style == PaintingStyle.stroke,
+      );
+      final lateRing = late.firstWhere(
+        (c) => c.$3.style == PaintingStyle.stroke,
+      );
+      expect(lateRing.$2, greaterThan(earlyRing.$2));
+      expect(lateRing.$3.color.a, lessThan(earlyRing.$3.color.a));
+      expect(
+        earlyRing.$2,
+        TargetGuidePainter.markerReachedRadius +
+            TargetGuidePainter.burstReach * 0.2,
+      );
+    });
+
+    test('the arc bursts at its marker', () {
+      final canvas = _paint(_arc(reached: true), burst: 0.5);
+      final rayEnd =
+          canvas.named('drawLine').single.positionalArguments[1] as Offset;
+      final circles = _circles(canvas);
+      expect(circles, hasLength(4));
+      expect(circles.map((c) => c.$1).toSet(), {rayEnd});
     });
   });
 }

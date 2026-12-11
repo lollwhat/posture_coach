@@ -7,15 +7,22 @@ import 'package:flutter/material.dart';
 import '../../app/theme/tokens.dart';
 import 'skeleton_painter.dart';
 
-/// Draws the good-rep target (D42, M4, M11) over the skeleton, with the
-/// skeleton's display transform ([toPreviewXY], front camera mirrored).
+/// Draws the good-rep target (D42, M4, M11) over the skeleton as a game
+/// target (target mode, D61), with the skeleton's display transform
+/// ([toPreviewXY], front camera mirrored).
 ///
-/// - [TargetLine] (wall slide): a horizontal line, clipped to the preview.
+/// - [TargetLine] (wall slide): a horizontal line, clipped to the preview,
+///   with a glowing ring marker at each end.
 /// - [TargetArc] (split squat): an arc at the knee that starts on the thigh
-///   and spans the target angle towards the shin, with a ray at the target.
+///   and spans the target angle towards the shin, with a ray at the target
+///   and a glowing ring marker at the ray's end.
 ///
-/// Reached is shown by a thicker stroke ([Strokes.overlayReached]) and a
-/// tick, not by colour (visual design spec, developer's decision 5 Dec).
+/// Reached is shown by shape and size, not by colour alone (visual design
+/// spec, developer's decision 5 Dec, kept by D61): a thicker stroke
+/// ([Strokes.overlayReached]), the markers filled and larger, and a tick.
+/// While [burst] runs (0 to 1, about half a second from a hit), each marker
+/// also flashes and sends out an expanding ring; with Reduce Motion there
+/// is no [burst] and the filled markers and tick are all that show.
 /// Nothing is drawn while [guide] is `null`.
 ///
 /// [frame] gives the image size the guide's coordinates are in: the guide
@@ -28,7 +35,8 @@ class TargetGuidePainter extends CustomPainter {
     this.nearSide,
     required this.color,
     required this.reachedColor,
-  }) : super(repaint: Listenable.merge([guide, frame]));
+    this.burst,
+  }) : super(repaint: Listenable.merge([guide, frame, ?burst]));
 
   final ValueListenable<TargetGuide?> guide;
   final ValueListenable<PoseFrame?> frame;
@@ -40,6 +48,10 @@ class TargetGuidePainter extends CustomPainter {
   final Color color;
   final Color reachedColor;
 
+  /// Progress of the burst after a hit, 0 to 1; no burst at 0 or 1, or
+  /// when `null` (Reduce Motion, M12).
+  final ValueListenable<double>? burst;
+
   /// Arc radius as a share of the on-screen thigh length (display choice).
   static const arcRadiusShare = 0.45;
 
@@ -49,6 +61,20 @@ class TargetGuidePainter extends CustomPainter {
   /// Length of the target ray, as a multiple of the arc radius (display
   /// choice).
   static const rayShare = 1.3;
+
+  /// Marker radius in logical pixels, before and once reached (display
+  /// choices, D61).
+  static const markerRadius = 11.0;
+  static const markerReachedRadius = 15.0;
+
+  /// The glow around a marker: a wide translucent ring (display choice;
+  /// no blur, to keep the per-frame cost low, NF-1).
+  static const glowWidth = 8.0;
+  static const glowAlpha = 0.35;
+
+  /// How far the burst ring travels beyond the reached marker, in logical
+  /// pixels (display choice, D61).
+  static const burstReach = 56.0;
 
   /// Above this on-screen knee angle the thigh and shin are too close to a
   /// straight line to tell which side the knee bends to from one frame, so
@@ -85,14 +111,20 @@ class TargetGuidePainter extends CustomPainter {
         final a = at(ImagePoint(left, y));
         final b = at(ImagePoint(right, y));
         canvas.drawLine(a, b, stroke);
+        _marker(canvas, a, reached: g.reached);
+        _marker(canvas, b, reached: g.reached);
         if (g.reached) {
-          // Beside the line's right end on screen, kept inside the preview.
+          // Above the line's right end on screen, clear of its marker and
+          // kept inside the preview.
           final end = a.dx > b.dx ? a : b;
-          final x = end.dx.clamp(
-            tickSize,
-            math.max(tickSize, size.width - tickSize * 2),
+          final x = end.dx
+              .clamp(tickSize, math.max(tickSize, size.width - tickSize))
+              .toDouble();
+          _tick(
+            canvas,
+            Offset(x, end.dy - markerReachedRadius - tickSize),
+            stroke,
           );
-          _tick(canvas, Offset(x + tickSize / 2, end.dy - tickSize), stroke);
         }
       case TargetArc(:final vertex, :final from, :final to):
         final v = at(vertex);
@@ -124,10 +156,15 @@ class TargetGuidePainter extends CustomPainter {
         );
         final ray = Offset.fromDirection(start + sweep, r * rayShare);
         canvas.drawLine(v, v + ray, stroke);
+        _marker(canvas, v + ray, reached: g.reached);
         if (g.reached) {
           _tick(
             canvas,
-            v + Offset.fromDirection(start + sweep, r * rayShare + tickSize),
+            v +
+                Offset.fromDirection(
+                  start + sweep,
+                  r * rayShare + markerReachedRadius + tickSize,
+                ),
             stroke,
           );
         }
@@ -143,6 +180,47 @@ class TargetGuidePainter extends CustomPainter {
   double _straightLegSign() {
     final imageSign = nearSide == Side.right ? -1.0 : 1.0;
     return mirrorDisplay ? -imageSign : imageSign;
+  }
+
+  /// A target marker centred on [c]: a ring with a glow, filled and larger
+  /// once [reached], plus the burst while it runs.
+  void _marker(Canvas canvas, Offset c, {required bool reached}) {
+    final radius = reached ? markerReachedRadius : markerRadius;
+    final main = reached ? reachedColor : color;
+    canvas.drawCircle(
+      c,
+      radius + glowWidth / 2,
+      Paint()
+        ..color = main.withValues(alpha: glowAlpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = glowWidth,
+    );
+    canvas.drawCircle(
+      c,
+      radius,
+      Paint()
+        ..color = main
+        ..style = reached ? PaintingStyle.fill : PaintingStyle.stroke
+        ..strokeWidth = Strokes.overlay * 0.6,
+    );
+    final t = burst?.value ?? 0;
+    if (t <= 0 || t >= 1) return;
+    final fade = 1 - t;
+    // Flash: a filled disc that swells and fades.
+    canvas.drawCircle(
+      c,
+      markerReachedRadius * (1 + 0.6 * t),
+      Paint()..color = reachedColor.withValues(alpha: 0.6 * fade),
+    );
+    // Ring: expands outwards, thinning as it goes.
+    canvas.drawCircle(
+      c,
+      markerReachedRadius + burstReach * t,
+      Paint()
+        ..color = reachedColor.withValues(alpha: fade)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1 + (Strokes.overlayReached - 1) * fade,
+    );
   }
 
   /// A tick mark centred on [c].
@@ -164,5 +242,99 @@ class TargetGuidePainter extends CustomPainter {
       old.mirrorDisplay != mirrorDisplay ||
       old.nearSide != nearSide ||
       old.color != color ||
-      old.reachedColor != reachedColor;
+      old.reachedColor != reachedColor ||
+      old.burst != burst;
+}
+
+/// The target layer of the live screen (target mode, D61): draws
+/// [TargetGuidePainter] and runs its burst, once each time [hits] goes up
+/// (a rep first reaching the target, [CoachUpdate.targetHit]).
+///
+/// With Reduce Motion on (`MediaQuery.disableAnimations`, M12) there is no
+/// burst: the painter gets none, and the reached state (filled markers and
+/// a tick) is the only sign of a hit.
+class TargetGuideLayer extends StatefulWidget {
+  const TargetGuideLayer({
+    super.key,
+    required this.guide,
+    required this.frame,
+    required this.hits,
+    required this.mirrorDisplay,
+    this.nearSide,
+    required this.color,
+    required this.reachedColor,
+  });
+
+  final ValueListenable<TargetGuide?> guide;
+  final ValueListenable<PoseFrame?> frame;
+  final ValueListenable<int> hits;
+  final bool mirrorDisplay;
+  final Side? nearSide;
+  final Color color;
+  final Color reachedColor;
+
+  @override
+  State<TargetGuideLayer> createState() => _TargetGuideLayerState();
+}
+
+class _TargetGuideLayerState extends State<TargetGuideLayer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _burst = AnimationController(
+    vsync: this,
+    duration: Motion.targetBurst,
+  );
+  late final CurvedAnimation _curved = CurvedAnimation(
+    parent: _burst,
+    curve: Motion.targetBurstCurve,
+  );
+  bool _reduceMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.hits.addListener(_onHit);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) _burst.value = 0;
+  }
+
+  @override
+  void didUpdateWidget(TargetGuideLayer old) {
+    super.didUpdateWidget(old);
+    if (old.hits != widget.hits) {
+      old.hits.removeListener(_onHit);
+      widget.hits.addListener(_onHit);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.hits.removeListener(_onHit);
+    _curved.dispose();
+    _burst.dispose();
+    super.dispose();
+  }
+
+  void _onHit() {
+    if (_reduceMotion) return;
+    _burst.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    key: const Key('target-guide'),
+    painter: TargetGuidePainter(
+      widget.guide,
+      widget.frame,
+      mirrorDisplay: widget.mirrorDisplay,
+      nearSide: widget.nearSide,
+      color: widget.color,
+      reachedColor: widget.reachedColor,
+      burst: _reduceMotion ? null : _curved,
+    ),
+  );
 }

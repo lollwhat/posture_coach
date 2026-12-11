@@ -57,6 +57,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ✂️ D60                          |
 | 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ✂️ D60                          |
 | 5    | H1  | Hands-free voice commands (D58)                                        | R3, R6             | P1  | routines  | ✅ #87                           |
+| 5    | T1  | Target mode: game target and burst on a hit (D61)                      | M4, M11, H1        | P2  | routines  | 🟡 PR open, iPhone check due     |
 | last | C1  | Close-out: docs, iPhone routine run, freeze on 13 Dec                  | everything shipped | P0  | all       | ⬜                               |
 
 **Lanes** (one session per lane, each in its own worktree; two sessions never edit the same files at the same time):
@@ -904,6 +905,26 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 - Passed on the iPhone: "I'm ready" on the setup step, "pause" and "I'm ready" mid-set with counts spoken after, "add 30 seconds" on a summary.
 - On the first run, voice was saved as off although both iOS permissions were allowed; the cause was not seen (that build had no logging). Turning it on from the pause sheet worked. Watch for this on a fresh install.
 - Known limits: the plugin still ends a session itself (30 s without speech, 50 s in all, or an error), and its restart can cut off a count then. A command said twice with nothing heard in between is read as the recognizer rewriting its words, and dropped; the app replies to each command, which moves this on.
+
+## T1 Target mode (D61)
+
+**Priority.** P2. **Needs.** M4, M11 (the target guide and its overlay), H1 merged (both touch the run screens). **Lane.** routines (added 11 Dec, the developer's choice after D60; proposal in `docs/proposal-target-mode.md`).
+
+**Do.**
+1. `coach_core/lib/coaching/target_hit.dart`: `TargetHitTracker`, the per-rep hit: the first frame of a rep where the target guide is reached, armed again at the top or while waiting (after a rep, a movement that did not count, a pause); never for a hold. `LiveCoach` gives the frame's guide and hit in `CoachUpdate.target` and `CoachUpdate.targetHit`, so the controller no longer measures the guide itself. Unit tests and recorded-take tests (wall slide 28 Nov takes: every counted rep hits once; split squat 28 Nov takes: a rep hits exactly when `partial_depth` does not flag it, so the counted shallow reps 9–11 do not).
+2. `lib/features/coaching/target_guide_painter.dart`: ring markers with a glow (a translucent wide ring, no blur, for the frame rate), filled and larger when reached, the tick kept; the burst (flash and expanding ring, `Motion.targetBurst` 450 ms) on each marker. `TargetGuideLayer` runs the burst once per hit from the controller's `targetHits`; with Reduce Motion it gives the painter no burst.
+3. No score, combo, streak or "Great"/"Miss" (NF-6); no sound and no new package (D61(b)). Counting, cues, thresholds, doses and History unchanged.
+
+**Done when.** Tests as above pass, each new test shown failing on a planted bug in a scratch copy; the iPhone check below passes.
+
+**iPhone check** (`flutter run --release`, pull `main` first):
+- one burst per hit on the wall slide (every counted rep) and on the split squat (left leg, on camera);
+- no burst on a split squat rep that counts but stays short of the target (the "go lower" cue still comes);
+- spoken counts and cues unchanged, with voice commands on;
+- frame rate unchanged: the overlay stays smooth at 2 m;
+- Reduce Motion on: no burst, the markers fill and the tick shows;
+- privacy mode: the target and burst draw the same over the cover;
+- large text: the live screen's layout is unaffected.
 
 ## C1 Close-out
 

@@ -410,9 +410,15 @@ void main() {
           .widget<Stack>(find.byKey(const Key('live-overlay')))
           .children;
       expect(layers.first.key, const Key('privacy-cover'));
+      expect((layers[1] as CustomPaint).painter, isA<SkeletonPainter>());
+      // The target layer (D61) draws the TargetGuidePainter.
+      expect(layers[2], isA<TargetGuideLayer>());
+      expect(layers, hasLength(3));
       expect(
-        layers.skip(1).map((w) => (w as CustomPaint).painter.runtimeType),
-        [SkeletonPainter, TargetGuidePainter],
+        tester
+            .widget<CustomPaint>(find.byKey(const Key('target-guide')))
+            .painter,
+        isA<TargetGuidePainter>(),
       );
     });
 
@@ -491,6 +497,104 @@ void main() {
         expect(reached, contains(false));
       },
     );
+  });
+
+  group('target mode: one burst per hit (D61)', () {
+    TargetGuidePainter painter(WidgetTester tester) =>
+        tester
+                .widget<CustomPaint>(find.byKey(const Key('target-guide')))
+                .painter!
+            as TargetGuidePainter;
+
+    int shownCount(WidgetTester tester) =>
+        int.parse(tester.widget<Text>(find.byKey(const Key('count'))).data!);
+
+    /// Plays [frames] one at a time, 40 ms apart on the animation clock as
+    /// on the camera, and returns the shown rep count at the start of each
+    /// burst (so the burst of rep n is at count n - 1). A burst that starts
+    /// over while running counts as a new one.
+    Future<List<int>> burstsDuring(
+      WidgetTester tester,
+      Iterable<PoseFrame> frames,
+    ) async {
+      final starts = <int>[];
+      var running = false;
+      var last = 0.0;
+      for (final f in frames) {
+        source.emit(f.timestamp, f);
+        await tester.pump(const Duration(milliseconds: 40));
+        final v = painter(tester).burst?.value ?? 0;
+        final now = v > 0 && v < 1;
+        // A new burst: one starts, or a running one starts over.
+        if (now && (!running || v < last)) starts.add(shownCount(tester));
+        running = now;
+        last = v;
+      }
+      return starts;
+    }
+
+    testWidgets('wall slide: every counted rep bursts once', (tester) async {
+      await pumpScreen(tester);
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      final starts = await burstsDuring(tester, liveTake);
+      final expected = wallSlide.labels.script.expectedRepCount;
+      expect(shownCount(tester), expected);
+      expect(starts, [for (var n = 0; n < expected; n++) n]);
+      // One hit per rep, each a single burst.
+      final layer = tester.widget<TargetGuideLayer>(
+        find.byType(TargetGuideLayer),
+      );
+      expect(layer.hits.value, expected);
+    });
+
+    testWidgets('split squat: the shallow reps that still count do not '
+        'burst', (tester) async {
+      // Take 1 of 28 Nov: reps 9 to 11 count but stay shallower than the
+      // 110 degree target (the partial-depth cue flags them).
+      final take = PoseFixture.decode(
+        File(
+          'packages/coach_core/test/fixtures/recorded/'
+          'split_squat_side_v2_front_developer_20261128T093940Z.json',
+        ).readAsStringSync(),
+      );
+      final live = [
+        for (var ms = 0; ms < leadIn.inMilliseconds; ms += 40)
+          at(take.frames.first, Duration(milliseconds: ms)),
+        for (final f in take.frames) at(f, f.timestamp + leadIn),
+      ];
+      await pumpScreen(tester, exerciseId: 'split_squat', nearSide: Side.left);
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      final starts = await burstsDuring(tester, live);
+      expect(shownCount(tester), 11);
+      expect(starts, [for (var n = 0; n < 8; n++) n]);
+    });
+
+    testWidgets('Reduce Motion: no burst; hits still show as reached', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpScreen(tester);
+      await tester.tap(find.text("I'm set up"));
+      await tester.pump();
+      var reachedFrames = 0;
+      for (final f in liveTake) {
+        source.emit(f.timestamp, f);
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(painter(tester).burst, isNull);
+        if (painter(tester).guide.value?.reached ?? false) reachedFrames++;
+      }
+      final layer = tester.widget<TargetGuideLayer>(
+        find.byType(TargetGuideLayer),
+      );
+      expect(layer.hits.value, wallSlide.labels.script.expectedRepCount);
+      expect(reachedFrames, greaterThan(0));
+    });
   });
 
   testWidgets('counts the recorded wall slide take live and shows the '

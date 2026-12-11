@@ -13,6 +13,7 @@ export 'coaching/movement.dart';
 export 'coaching/plausibility.dart';
 export 'coaching/rep_row.dart';
 export 'coaching/target_guide.dart';
+export 'coaching/target_hit.dart';
 export 'content/exercise_catalogue.dart';
 export 'content/home_content.dart';
 export 'demo/demonstration_clip.dart';

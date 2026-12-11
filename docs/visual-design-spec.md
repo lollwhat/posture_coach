@@ -91,7 +91,7 @@ Tokens live in one Dart file and nowhere else; widgets read them through `Theme.
 | `cueMarker`, `cueMarkerLine`, `cueMarkerText` | Amber `#F5A524` (fills, with `#0D0D0F` on it), `#D97706` (dashed outlines, chart parts), `#B45309` (text) |
 | `camera`, `onCamera`, `onCameraMuted` | `#121212`, `#FFFFFF`, `#A1A1AA` |
 | `overlayLine` | Bright teal `#3AAFCB` (target guide, landmarks, rep ring, privacy switch on the camera screen) |
-| `overlayReached` | Same as `overlayLine` (`#3AAFCB`); reached is shown by a thicker stroke (5 → 8 px) plus a tick, not a colour (developer's decision, 5 Dec). V1 adds the token and stroke widths; M11 draws it |
+| `overlayReached` | Same as `overlayLine` (`#3AAFCB`); reached is shown by a thicker stroke (5 → 8 px) plus a tick, not a colour (developer's decision, 5 Dec). V1 adds the token and stroke widths; M11 draws it. Amended by D61 (target mode, 11 Dec): ring markers that fill and grow when reached, and a burst on a hit (none with Reduce Motion); the thicker stroke and tick stay |
 | `error`, `onError` | Near-black `#18181B`, `#FFFFFF`: only for saving or loading failures, told apart by an icon and wording, so the app has no red anywhere (developer's decision, 5 Dec) |
 
 Type: Inter 400/500/600 for all text, Space Grotesk 400 for the big numbers (rep count, summary ring). Headings at weight 500 with tight letter spacing (−0.02 to −0.03 em), no uppercase headings; small uppercase overlines allowed at 12 to 13 pt. Radii: 18 (tiles), 24 (cards), 28 (demonstration frame, large cards); buttons and chips fully rounded. Outlines 1 px; no shadows. Tappable controls are at least 48 pt tall (44 pt for iOS, 48 for Android, NF-12; the accessibility tests check both).

@@ -56,7 +56,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 5    | E2  | New exercise: arm raise from a W to a V                                | E1                 | P1  | exercises | ⬜                               |
 | 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ⬜                               |
 | 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ⬜                               |
-| 5    | H1  | Hands-free voice commands (D58)                                        | R3, R6             | P1  | routines  | 🟡 built, iPhone check pending   |
+| 5    | H1  | Hands-free voice commands (D58)                                        | R3, R6             | P1  | routines  | ✅ #87                           |
 | last | C1  | Close-out: docs, iPhone routine run, freeze on 13 Dec                  | everything shipped | P0  | all       | ⬜                               |
 
 **Lanes** (one session per lane, each in its own worktree; two sessions never edit the same files at the same time):
@@ -883,7 +883,7 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 
 **Done when.** Tests as above pass; the iPhone check below passes.
 
-**iPhone check** (`flutter run --release`, not done yet):
+**iPhone check** (`flutter run --release`; passed, developer, 11 Dec, release build of `73a17e5` for the last items):
 - the first run asks; iOS asks for the microphone and speech recognition once;
 - "I'm ready" on the first change-over starts counting from 2 m, phone propped;
 - "pause" mid-set pauses; "I'm ready" carries on counting;

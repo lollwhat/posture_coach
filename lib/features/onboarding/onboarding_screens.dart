@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/accessible_layout.dart';
+import '../../app/theme/app_theme.dart';
+import '../../app/theme/tokens.dart';
 import '../../app/widgets/buttons.dart';
 import '../../app/widgets/note_page.dart';
 import 'disclaimer_copy.dart';
+import 'intro_copy.dart';
 import 'onboarding_controller.dart';
 
 /// The whole of onboarding (ON-1, D43(g)): what the app does and does not
@@ -51,6 +55,193 @@ const _pointIcons = [
   Icons.front_hand_outlined,
   Icons.self_improvement,
 ];
+
+/// The first-run intro (D62): three cards after the disclaimer, shown
+/// once ([introCards]). Swipe or Next moves on; Skip, or Get started on
+/// the last card, ends it and the router goes home. Each card fits a
+/// 390 × 844 phone at the default text size and scrolls at large text.
+class IntroScreen extends ConsumerStatefulWidget {
+  const IntroScreen({super.key});
+
+  @override
+  ConsumerState<IntroScreen> createState() => _IntroScreenState();
+}
+
+class _IntroScreenState extends ConsumerState<IntroScreen> {
+  final _pages = PageController();
+  var _page = 0;
+
+  bool get _last => _page == introCards.length - 1;
+
+  void _finish() =>
+      ref.read(onboardingControllerProvider.notifier).finishIntro();
+
+  void _next() => _pages.nextPage(
+    duration: const Duration(milliseconds: 300),
+    curve: Curves.easeOut,
+  );
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = Theme.of(context).colorScheme.onSurfaceVariant;
+    return _SettledPointers(
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Spacing.screen,
+              Spacing.s,
+              Spacing.screen,
+              Spacing.l,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  // Kept in place on the last card, where Get started
+                  // does the same, so nothing jumps.
+                  child: Visibility(
+                    visible: !_last,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: TextButton(
+                      key: const ValueKey('intro_skip'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: secondary,
+                        minimumSize: const Size(
+                          Sizes.minTapTarget,
+                          Sizes.minTapTarget,
+                        ),
+                      ),
+                      onPressed: _finish,
+                      child: const Text(introSkip),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: PageView(
+                    key: const ValueKey('intro_pages'),
+                    controller: _pages,
+                    onPageChanged: (i) => setState(() => _page = i),
+                    children: [
+                      for (final (i, card) in introCards.indexed)
+                        _IntroCardView(
+                          key: ValueKey('intro_card_$i'),
+                          card: card,
+                          icon: _introIcons[i],
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Spacing.m),
+                _IntroDots(count: introCards.length, current: _page),
+                const SizedBox(height: Spacing.l),
+                PrimaryButton(
+                  key: const ValueKey('intro_next'),
+                  label: _last ? introDone : introNext,
+                  onPressed: _last ? _finish : _next,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One icon per [introCards] card, in order. Decorative.
+const _introIcons = [
+  Icons.phone_iphone,
+  Icons.record_voice_over_outlined,
+  Icons.lock_outline,
+];
+
+class _IntroCardView extends StatelessWidget {
+  const _IntroCardView({super.key, required this.card, required this.icon});
+
+  final IntroCard card;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CoachColors.of(context);
+    final text = Theme.of(context).textTheme;
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExcludeSemantics(
+                child: Center(
+                  child: Container(
+                    width: 112,
+                    height: 112,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colors.accentTint,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(icon, size: 48, color: colors.accent),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Spacing.xl),
+              ScreenHeading(card.title, style: text.headlineMedium),
+              const SizedBox(height: Spacing.m),
+              Text(card.body, style: text.bodyLarge),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Which card shows, as dots; read as "Card 1 of 3".
+class _IntroDots extends StatelessWidget {
+  const _IntroDots({required this.count, required this.current});
+
+  final int count;
+  final int current;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CoachColors.of(context);
+    return Semantics(
+      key: const ValueKey('intro_dots'),
+      container: true,
+      label: 'Card ${current + 1} of $count',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < count; i++)
+            Container(
+              width: 8,
+              height: 8,
+              margin: const EdgeInsets.symmetric(horizontal: Spacing.xs),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i == current ? colors.accent : colors.line,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// How long an onboarding page takes to fade in. The router uses it for the
 /// page change, and the guard below waits for it to finish.

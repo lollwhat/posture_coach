@@ -137,8 +137,8 @@ class _RoutineReadyScreenState extends ConsumerState<RoutineReadyScreen> {
           )
         else
           Text(
-            'This order is for this run only. To keep a new order, change '
-            'the preset in its builder to save your own copy.',
+            'This order is for this run only. To keep a new order, edit '
+            'the preset on Home to save your own copy.',
             key: const ValueKey('ready_preset_note'),
             textAlign: TextAlign.center,
             style: text.bodySmall?.copyWith(color: secondary),

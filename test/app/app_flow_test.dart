@@ -51,6 +51,13 @@ void main() {
       expect(find.textContaining('never stored'), findsNothing);
 
       await tapText(tester, disclaimerAccept);
+      // The first-run intro comes next (D62), then Home.
+      expect(locationOf(container), Routes.intro);
+      expect(
+        await settings.loadOnboarding(),
+        const OnboardingRecord(disclaimerAccepted: true, introDue: true),
+      );
+      await tapKey(tester, 'intro_skip');
       expect(locationOf(container), Routes.home);
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(
@@ -96,7 +103,7 @@ void main() {
       final (container, settings) = await backToDisclaimer(tester);
       await tester.pumpAndSettle();
       await tapText(tester, disclaimerAccept);
-      expect(locationOf(container), Routes.home);
+      expect(locationOf(container), Routes.intro);
       expect((await settings.loadOnboarding()).disclaimerAccepted, isTrue);
     });
 
@@ -108,6 +115,7 @@ void main() {
         settings: settings,
       );
       await tapText(tester, disclaimerAccept);
+      await tapKey(tester, 'intro_skip');
 
       // A new app start reads the stored record.
       await tester.pumpWidget(const SizedBox());
@@ -142,7 +150,7 @@ void main() {
         await controller.acknowledgePrivacy();
         expect(
           container.read(onboardingControllerProvider).record,
-          completedOnboarding,
+          completedOnboarding.copyWith(introDue: true),
         );
       },
     );
@@ -156,6 +164,7 @@ void main() {
       onboarding: const OnboardingRecord(),
     );
     await tapText(tester, disclaimerAccept);
+    await tapKey(tester, 'intro_skip');
     await openExerciseFromLibrary(tester, exerciseId: 'wall_slide');
     expect(locationOf(container), Routes.exercise('wall_slide'));
     await tapKey(tester, 'start_exercise');
@@ -221,10 +230,14 @@ void main() {
         await tapKey(tester, 'tab-Exercises');
         final label = tester.getSemantics(exerciseCard('wall_slide')).label;
         expect(label, startsWith('Wall slide'));
+        // Spoken with commas, not the "·" a screen reader reads aloud
+        // (D62, R4's known issue).
         expect(
           label,
-          endsWith('Last time: 20 Nov \u00b7 2 of 2 reps without a form cue'),
+          endsWith('Last time: 20 Nov, 2 of 2 reps without a form cue'),
         );
+        expect(label, contains('1 set of 10 reps, Front view'));
+        expect(label, isNot(contains('\u00b7')));
         handle.dispose();
       });
 

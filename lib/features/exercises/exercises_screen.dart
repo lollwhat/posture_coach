@@ -184,13 +184,18 @@ class _ExerciseRow extends ConsumerWidget {
     final notSaved = ref.watch(storedAtStartProvider.select((s) => s.notSaved));
     final last = notSaved ? null : ref.watch(lastTimeProvider(id)).asData;
     final dose = Dose.defaultFor(entry.catalogue, timing);
+    final perSide = entry.catalogue.dosage.perSide;
+    final view = cameraViewText(entry.exercise.cameraView);
+    // Screen readers read "·" aloud, so the spoken forms use commas (D62).
     return FigureListRow(
       key: ValueKey('exercise_$id'),
       title: entry.catalogue.name,
-      subtitle:
-          '${doseText(dose, perSide: entry.catalogue.dosage.perSide)}'
-          ' · ${cameraViewText(entry.exercise.cameraView)}',
+      subtitle: '${doseText(dose, perSide: perSide)} · $view',
+      subtitleSpoken: '${doseSpokenText(dose, perSide: perSide)}, $view',
       detail: last == null ? null : lastTimeText(last.value),
+      detailSpoken: last == null
+          ? null
+          : lastTimeText(last.value, spoken: true),
       figure: ExerciseFigure(exercise: entry.exercise, size: 44),
       semanticsHint: pickMode ? 'Adds it' : 'Opens the exercise',
       onTap: onTap,

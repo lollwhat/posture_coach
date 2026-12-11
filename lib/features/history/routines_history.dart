@@ -9,6 +9,7 @@ import '../../app/widgets/rep_row.dart';
 import '../../app/widgets/states.dart';
 import '../exercise/dose_text.dart';
 import '../home/home_content.dart';
+import 'history_empty.dart';
 import 'history_providers.dart';
 import 'history_text.dart';
 import 'routine_run_repository.dart';
@@ -57,9 +58,9 @@ class RoutinesHistory extends ConsumerWidget {
         if (shownInHistory(r)) r,
     ];
     if (runs.isEmpty) {
-      return const EmptyState(
+      return const HistoryEmptyState(
         key: ValueKey('runs_empty'),
-        message: 'Nothing here yet.',
+        message: routinesEmptyText,
       );
     }
     final text = Theme.of(context).textTheme;

@@ -98,6 +98,51 @@ void main() {
     expect(changed.toRoutine().isPreset, isFalse);
   });
 
+  test('copyName gives "(copy 2)", "(copy 3)" when the earlier names are '
+      'taken (D62)', () {
+    expect(RoutineDraft.copyName('Upper body'), 'Upper body (copy)');
+    expect(
+      RoutineDraft.copyName('Upper body', taken: ['Upper body (copy)']),
+      'Upper body (copy 2)',
+    );
+    expect(
+      RoutineDraft.copyName(
+        'Upper body',
+        taken: [' Upper body (copy) ', 'Upper body (copy 2)', 'Other'],
+      ),
+      'Upper body (copy 3)',
+    );
+    // A gap is filled first.
+    expect(
+      RoutineDraft.copyName('Upper body', taken: ['Upper body (copy 2)']),
+      'Upper body (copy)',
+    );
+  });
+
+  test('toRoutine names a preset copy apart from takenNames, and leaves a '
+      'changed name alone (D62)', () {
+    final preset = Routine(
+      name: 'Upper body',
+      isPreset: true,
+      steps: [RoutineStep(exerciseId: 'a', dose: _reps())],
+    );
+    final d = RoutineDraft.copyOf('upper_body', preset);
+    expect(
+      d.toRoutine(takenNames: ['Upper body (copy)']).name,
+      'Upper body (copy 2)',
+    );
+    expect(d.withName('Mine').toRoutine(takenNames: ['Mine']).name, 'Mine');
+  });
+
+  test('a numbered copy name also stays within the name limit', () {
+    final long = 'y' * Routine.maxNameLength;
+    final first = RoutineDraft.copyName(long);
+    final second = RoutineDraft.copyName(long, taken: [first]);
+    expect(second.endsWith(' (copy 2)'), isTrue);
+    expect(second.runes.length, Routine.maxNameLength);
+    expect(second, isNot(first));
+  });
+
   test('copyName stays within the name limit', () {
     final long = 'y' * Routine.maxNameLength;
     final name = RoutineDraft.copyName(long);

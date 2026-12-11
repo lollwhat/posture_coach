@@ -51,11 +51,13 @@ class _StateBody extends StatelessWidget {
 }
 
 /// Nothing to show yet, for example History before the first session.
+/// [action], if given, is a way on (History's Browse exercises, D62).
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.message, this.title});
+  const EmptyState({super.key, required this.message, this.title, this.action});
 
   final String message;
   final String? title;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => _StateBody(
@@ -63,6 +65,7 @@ class EmptyState extends StatelessWidget {
     iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
     message: message,
     title: title,
+    action: action,
   );
 }
 

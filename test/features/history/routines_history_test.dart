@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/app/widgets/rep_row.dart';
+import 'package:posture_coach/features/history/history_empty.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/history_view.dart';
 import 'package:posture_coach/features/history/routine_run_repository.dart';
@@ -222,18 +223,36 @@ void main() {
       find.descendant(of: _key('run_$runId'), matching: f);
 
   group('empty', () {
-    testWidgets('both views say so, show no legend, and still offer delete '
-        'all (HE-3)', (tester) async {
-      await openHistory(tester);
+    testWidgets('both views say so with Browse exercises and show no '
+        'legend; delete all is on About now (D62)', (tester) async {
+      final container = await openHistory(tester);
       expect(_key('runs_empty'), findsOneWidget);
-      expect(find.text('Nothing here yet.'), findsOneWidget);
+      expect(find.text(routinesEmptyText), findsOneWidget);
       expect(_key('rep_legend'), findsNothing);
-      expect(_key('delete_all'), findsOneWidget);
+      expect(_key('delete_all'), findsNothing);
+      expect(
+        find.descendant(
+          of: _key('runs_empty'),
+          matching: _key('history_browse_exercises'),
+        ),
+        findsOneWidget,
+      );
 
       await tapKey(tester, 'segment-Exercises');
       expect(_key('history_empty'), findsOneWidget);
+      expect(find.text(exercisesEmptyText), findsOneWidget);
       expect(_key('rep_legend'), findsNothing);
-      expect(_key('delete_all'), findsOneWidget);
+      expect(_key('delete_all'), findsNothing);
+      await tapKey(tester, 'history_browse_exercises');
+      expect(locationOf(container), Routes.exercises);
+    });
+
+    testWidgets('Browse exercises in the Routines view opens the Exercises '
+        'tab (D62)', (tester) async {
+      final container = await openHistory(tester);
+      await tapKey(tester, 'history_browse_exercises');
+      expect(locationOf(container), Routes.exercises);
+      expect(_key('exercises_list'), findsOneWidget);
     });
 
     testWidgets('a run still in progress is not listed', (tester) async {
@@ -589,8 +608,6 @@ void main() {
       );
       await openHistory(tester);
       expect(_key('runs_empty'), findsOneWidget);
-      // Hidden runs are still stored: delete-all must stay reachable.
-      expect(_key('delete_all'), findsOneWidget);
     });
 
     testWidgets('a read error says so and Try again reads again', (
@@ -609,7 +626,6 @@ void main() {
       );
       await tapKey(tester, 'tab-History');
       expect(find.text("Your history couldn't be read."), findsOneWidget);
-      expect(_key('delete_all'), findsOneWidget);
       failing.fail = false;
       await tapText(tester, 'Try again');
       expect(_key('runs_empty'), findsOneWidget);
@@ -690,6 +706,9 @@ void main() {
       await _storeRuns(store);
       final container = await openHistory(tester);
       await tapKey(tester, 'segment-Exercises');
+      // From About since D62.
+      await tapKey(tester, 'tab-Home');
+      await tapKey(tester, 'open_about');
       await scrollAndTap(tester, _key('delete_all'));
       await tapText(tester, 'Delete');
       expect(locationOf(container), Routes.disclaimer);
@@ -697,6 +716,7 @@ void main() {
       expect(await settings.loadHistoryView(), HistoryView.routines);
 
       await tapText(tester, disclaimerAccept);
+      await tapKey(tester, 'intro_skip');
       await tapKey(tester, 'tab-History');
       expect(_key('runs_empty'), findsOneWidget);
       await tapKey(tester, 'segment-Exercises');
@@ -735,13 +755,13 @@ void main() {
 
     for (final scale in [1.0, 2.0, 3.0]) {
       testWidgets('every run expanded on a small phone at text scale $scale: '
-          'nothing clipped, delete all reachable', (tester) async {
+          'nothing clipped, the legend reachable', (tester) async {
         useScreen(tester, smallPhone, textScale: scale);
         await openExpanded(tester);
         await expectPageReadable(tester);
         // In page order: the check only scrolls down.
         await expectReachable(tester, _key('segment-Exercises'));
-        await expectReachable(tester, _key('delete_all'));
+        await expectReachable(tester, find.text('With a form cue'));
       });
     }
 

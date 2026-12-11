@@ -359,7 +359,8 @@ void main() {
     testWidgets('opens under its own name with Start, which runs the preset '
         'as a preset', (tester) async {
       final container = await pump(tester);
-      await tapKey(tester, 'preset_full_routine');
+      // The card's pencil opens the builder; the card itself starts (D62).
+      await tapKey(tester, 'preset_edit_full_routine');
       expect(find.text('Preset'), findsOneWidget);
       expect(
         tester.widget<TextField>(_key('routine_name')).controller!.text,
@@ -385,7 +386,7 @@ void main() {
     testWidgets('a change saves a copy of the user\'s own, named "(copy)"; '
         'the preset stays as it was', (tester) async {
       final container = await pump(tester);
-      await tapKey(tester, 'preset_upper_body');
+      await tapKey(tester, 'preset_edit_upper_body');
       await tapKey(tester, 'step_0');
       await tester.tap(find.byTooltip('More reps'));
       await tester.pump();
@@ -401,8 +402,46 @@ void main() {
       expect(_key('routine_${saved.id}'), findsOneWidget);
 
       // The preset itself is unchanged.
-      await tapKey(tester, 'preset_upper_body');
+      await tapKey(tester, 'preset_edit_upper_body');
       expect(find.text('2 × 10 · 30 s rest'), findsOneWidget);
+    });
+
+    testWidgets('a second copy of the same preset gets a name of its own, '
+        '"(copy 2)" (D62)', (tester) async {
+      await pump(tester);
+      for (final reps in [11, 12]) {
+        await tapKey(tester, 'preset_edit_upper_body');
+        await tapKey(tester, 'step_0');
+        for (var i = 10; i < reps; i++) {
+          await tester.tap(find.byTooltip('More reps'));
+          await tester.pump();
+        }
+        await tapText(tester, 'Done');
+        await tapKey(tester, 'builder_primary');
+      }
+      final names = {
+        for (final r in await store.routines.list()) r.name: r.steps,
+      };
+      expect(
+        names.keys,
+        unorderedEquals(['Upper body (copy)', 'Upper body (copy 2)']),
+      );
+      expect(names['Upper body (copy 2)']!.single.dose.reps, 12);
+    });
+
+    testWidgets('a copy renamed by the user keeps the name typed', (
+      tester,
+    ) async {
+      await storeRoutine(store, 'Upper body (copy)', [
+        'wall_slide',
+      ], at: DateTime(2026, 12, 1));
+      await pump(tester);
+      await tapKey(tester, 'preset_edit_upper_body');
+      await tester.enterText(_key('routine_name'), 'Mornings');
+      await tester.pump();
+      await tapKey(tester, 'builder_primary');
+      final names = [for (final r in await store.routines.list()) r.name];
+      expect(names, unorderedEquals(['Upper body (copy)', 'Mornings']));
     });
 
     testWidgets('an unknown preset id goes home', (tester) async {

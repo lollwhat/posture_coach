@@ -23,6 +23,25 @@ void main() {
     expect((await reopened.loadOnboarding()).isComplete, isTrue);
   });
 
+  test('a due first-run intro is stored, and finishing it is too '
+      '(D62)', () async {
+    SharedPreferences.setMockInitialValues({});
+    const due = OnboardingRecord(disclaimerAccepted: true, introDue: true);
+    await (await SharedPreferencesSettingsRepository.open()).saveOnboarding(
+      due,
+    );
+    var reopened = await SharedPreferencesSettingsRepository.open();
+    expect(await reopened.loadOnboarding(), due);
+    await reopened.saveOnboarding(due.copyWith(introDue: false));
+    reopened = await SharedPreferencesSettingsRepository.open();
+    expect(
+      await reopened.loadOnboarding(),
+      const OnboardingRecord(disclaimerAccepted: true),
+    );
+    await reopened.clear();
+    expect(await reopened.loadOnboarding(), const OnboardingRecord());
+  });
+
   test('the camera-privacy note, seen later, is stored too (ON-3)', () async {
     SharedPreferences.setMockInitialValues({});
     const record = OnboardingRecord(

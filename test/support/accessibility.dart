@@ -75,15 +75,22 @@ void expectNoClippedText(WidgetTester tester) {
   }
 }
 
+/// The page's scrolling part: the first scrollable that scrolls up and
+/// down. A sideways one (the intro's cards, D62) is not the page.
+final Finder _pageScrollable = find.byWidgetPredicate(
+  (w) =>
+      w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+);
+
 /// Scrolls the page from where it is to its end, checking for clipped text on
 /// the way. Overflowing layouts fail the test by themselves. The scrolling
 /// part must also keep at least half of the screen: pinned buttons or banners
 /// that squeeze it overflow nothing but leave no room to read.
 Future<void> expectPageReadable(WidgetTester tester) async {
   expectNoClippedText(tester);
-  if (find.byType(Scrollable).evaluate().isEmpty) return;
+  if (_pageScrollable.evaluate().isEmpty) return;
   final position = tester
-      .state<ScrollableState>(find.byType(Scrollable).first)
+      .state<ScrollableState>(_pageScrollable.first)
       .position;
   final screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
   expect(
@@ -106,11 +113,11 @@ Future<void> expectPageReadable(WidgetTester tester) async {
 /// of the part on screen. A widget no taller than the screen must be tappable
 /// at its centre, as before.
 Future<Offset> expectReachable(WidgetTester tester, Finder finder) async {
-  if (find.byType(Scrollable).evaluate().isNotEmpty) {
+  if (_pageScrollable.evaluate().isNotEmpty) {
     await tester.scrollUntilVisible(
       finder,
       100,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: _pageScrollable.first,
       // A page at three times the text size on a small phone is very long.
       maxScrolls: 300,
     );

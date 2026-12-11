@@ -38,11 +38,14 @@ String weekdayText(DateTime t) => _weekdayNames[t.toLocal().weekday - 1];
 /// The full name of weekday [index], 0 for Monday.
 String weekdayNameText(int index) => _weekdayNames[index];
 
-/// "10 December · 2 sessions this week", in local time.
+/// "10 December · 2 sessions this week", in local time; with none, "10
+/// December · No sessions yet this week" (D62).
 String homeDateLineText(DateTime t, int sessions) {
   final l = t.toLocal();
-  return '${l.day} ${_monthNames[l.month - 1]} · '
-      '${countText(sessions, 'session')} this week';
+  final count = sessions == 0
+      ? 'No sessions yet'
+      : countText(sessions, 'session');
+  return '${l.day} ${_monthNames[l.month - 1]} · $count this week';
 }
 
 /// "Last done Tue 8 Dec", or "Last done today" when [t] falls on the same

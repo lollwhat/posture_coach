@@ -20,6 +20,7 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
   // removes them.
   static const _disclaimer = 'onboarding.disclaimerAccepted.v2';
   static const _privacy = 'onboarding.privacyAcknowledged';
+  static const _introDue = 'onboarding.introDue';
   static const _privacyMode = 'coaching.privacyMode';
   static const _voiceCommands = 'coaching.voiceCommands';
   static const _historyView = 'history.view';
@@ -30,12 +31,14 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
   Future<OnboardingRecord> loadOnboarding() async => OnboardingRecord(
     disclaimerAccepted: _prefs.getBool(_disclaimer) ?? false,
     privacyAcknowledged: _prefs.getBool(_privacy) ?? false,
+    introDue: _prefs.getBool(_introDue) ?? false,
   );
 
   @override
   Future<void> saveOnboarding(OnboardingRecord record) async {
     await _prefs.setBool(_disclaimer, record.disclaimerAccepted);
     await _prefs.setBool(_privacy, record.privacyAcknowledged);
+    await _prefs.setBool(_introDue, record.introDue);
   }
 
   @override

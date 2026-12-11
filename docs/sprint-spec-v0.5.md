@@ -58,6 +58,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ✂️ D60                          |
 | 5    | H1  | Hands-free voice commands (D58)                                        | R3, R6             | P1  | routines  | ✅ #87                           |
 | 5    | T1  | Target mode: game target and burst on a hit (D61)                      | M4, M11, H1        | P2  | routines  | 🟡 #93, iPhone check due         |
+| 5    | P1  | Flow polish before UAT: intro, empty states, preset tap (D62)          | R4, R5, R7, U3     | P1  | UI        | 🟡 PR open, iPhone check due     |
 | last | C1  | Close-out: docs, iPhone routine run, freeze on 13 Dec                  | everything shipped | P0  | all       | ⬜                               |
 
 **Lanes** (one session per lane, each in its own worktree; two sessions never edit the same files at the same time):
@@ -926,6 +927,31 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 - privacy mode: the target and burst draw the same over the cover;
 - large text: the live screen's layout is unaffected.
 
+## P1 Flow polish before UAT (D62)
+
+**Priority.** P1. **Needs.** R4, R5, R7, U3. **Lane.** UI (added 12 Dec, the developer's decision after a walk-through of every screen at 390 × 844: the screens were clean, the flow between them rough for a first-time user). Not in target mode's files (`target_guide_painter.dart`, `coaching_screen.dart`, `coaching_controller.dart`, `coach_core/lib/coaching/`).
+
+**Do.**
+1. **A. First-run intro** (`lib/features/onboarding/onboarding_screens.dart` `IntroScreen`, copy in `intro_copy.dart`, route `/onboarding/intro`). Three swipeable cards after "I understand", before Home, shown once: Skip on the first two cards, Next, and Get started on the last. Stored as `OnboardingRecord.introDue` (`onboarding.introDue`), set by accepting the disclaimer and cleared on finish or skip; the router sends every path to the intro while it is due. The intro reuses the disclaimer's tap guard (`_SettledPointers`): a second tap on "I understand" during the fade lands on Next's spot and must not skip it. The third card is `cameraPrivacyStatement` word for word.
+2. **B. Empty states.** `homeDateLineText` says "No sessions yet this week" at zero. History's empty views use `HistoryEmptyState` (`lib/features/history/history_empty.dart`) with Browse exercises (`context.go(Routes.exercises)`); `EmptyState` takes an optional `action`. "Delete all my data" is `DeleteAllDataButton` in `delete_all_data.dart`, placed on About under Privacy; `confirmAndDeleteAllData` and `deleteAllDataProvider` are unchanged.
+3. **C. Preset tap.** `_PresetCard` builds the request with `routineRunRequest` and calls `startRoutineRun` (Ready for 2+ steps, the run for one); a pencil `IconButton` (`preset_edit_<id>`, tooltip "Edit <name>") over the card's top-right corner pushes `Routes.preset(id)`. The card keeps its size, so Home's fit is unchanged.
+4. **E. R4's known issues.** `_HomeState` (Home) rebuilds on a timer to the next local midnight and on `AppLifecycleState.resumed`. `RoutineDraft.copyName(name, taken:)` and `toRoutine(takenNames:)` in `coach_core` give "(copy 2)", "(copy 3)"; the builder passes the stored routines' names. `FigureListRow` takes `subtitleSpoken` and `detailSpoken`; the Exercises row passes `doseSpokenText` and `lastTimeText(spoken: true)`.
+
+**Tests.** Widget tests for each change, each shown failing on a planted bug in a scratch copy (15 plants, all caught): intro (`test/features/onboarding/intro_test.dart`: Next and Get started, swipe, Skip, shown once, shown again after closing mid-intro, not shown to an install that accepted before D62, the double-tap guard, fit at 390 × 844 with Manrope and safe areas, scrolling at ×3 on 320 × 568), router redirect while due, storage round trip, Home's zero line, midnight and resume rollover, preset tap to the run and to Ready, Edit to the builder, "(copy 2)" in the builder and `coach_core`, History empty states with Browse exercises, delete-all on About, the spoken Exercises row.
+
+**Tests changed as planned** (not edited to pass): flows that accepted the disclaimer now pass the intro (`app_flow_test`, `history_flow_test`, `routines_history_test`, `home_screen_test`); delete-all is reached from About (`history_flow_test`, `routines_history_test`, `home_screen_test`, `accessibility_test` controls and About's reading order); "0 sessions" reads "No sessions yet" (`home_screen_test`); preset cards start, so builder tests open presets with the pencil (`builder_test`, `home_screen_test`); the Exercises row label has commas (`app_flow_test`); the router has 15 routes (`router_test`); About pumped in a `ProviderScope` (`about_screen_test`, `u3_screens_test`; its ×3 marker is the heading, since the lazy list no longer builds "Credits" at first); `expectPageReadable` and `expectReachable` (`test/support/accessibility.dart`) use the first vertical scrollable, so the intro's sideways cards are not taken for the page.
+
+**Done when.** `dart test`, `flutter analyze`, `flutter test` pass, `fyp-reviewer` has reviewed it, it is merged, and the iPhone check passes.
+
+**iPhone check** (`git pull --ff-only` on `main`, then `flutter run --release`, data kept; the intro last, since it needs delete-all):
+- Home with no session this week says "No sessions yet this week" (or the count once there is one);
+- History's empty views (an install with no runs, or after the last step below) show the message and Browse exercises, which opens the Exercises tab;
+- a preset card: Full routine opens Ready, Upper body and Lower body go straight to the run; the pencil opens the builder, and a change saved twice gives "(copy)" then "(copy 2)";
+- About: Delete all my data under Privacy; About fits one screen;
+- large text: the intro cards scroll, About, Home and History do not clip;
+- Home left open past midnight, if practical (or locked overnight and reopened): the new day and week show;
+- last: Delete all my data from About, then the disclaimer, then the intro once: swipe, Next, Skip; reopen the app: no intro.
+
 ## C1 Close-out
 
 **Priority.** P0. **Needs.** Everything that ships. **Lane.** all.
@@ -941,6 +967,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 **From R7 (9 Dec, PR #76).** iPhone check passed (developer, 9 Dec, `main` at `da06bf5`): Ready from Home's card and the builder's Start for a saved routine and a preset, one-step skip, short drag past the last row, saved order kept after a relaunch and unsaved order not kept, preset unchanged, Cancel and Back, large text, and the wording. R7's own calls listed under R7 "Done" passed the check with it. Open for the developer: "Only list pages scroll" (Rules for every module) does not cover Ready or the routine builder (R4), yet both scroll their step list for a long routine (up to 12 steps at 64 pt a row cannot fit 390 × 844; the header scrolls with it, the actions stay pinned at the default text size). Accept this as an exception or say what to change.
 
 **From H1 (11 Dec, PR #87).** Both items done 11 Dec (D58(f)): (1) voice can be turned on again before a run: a microphone button in the exercise screen's top bar and a switch at the foot of a routine's Ready screen (developer's choice of placement; the button rather than a row so the stop note still fits); (2) the first-run bug: the code stored off whenever a run could not start on-device recognition, including right after the permission prompts (the likely cause; the device log decides), and took a question dismissed without a button as "Not now". Now a yes given in that app session stays stored and voice is off only until the app restarts, a stored yes that fails again is stored off, and a dismissed question stores nothing. Left for the iPhone: a fresh install (delete the app, then `flutter install`) to check the first run, with the temporary log build if it still stores off.
+
+**From P1 (12 Dec, D62).** R4's three known issues above are fixed (a second preset copy is "(copy 2)"; Home rolls over at midnight and on return; the Exercises row reads commas). The smoke check's delete-all is on About now, and after it the first-run intro shows once more. R7's preset note now reads "To keep a new order, edit the preset on Home to save your own copy." (the builder is reached by the preset card's pencil since D62).
 
 **Do.**
 1. **Docs:**

@@ -22,6 +22,10 @@ final class OnboardingState {
 
   /// The disclaimer was accepted (ON-1).
   bool get isComplete => record.isComplete;
+
+  /// The first-run intro shows before anything else (D62): the disclaimer
+  /// is accepted and the intro not yet finished or skipped.
+  bool get showIntro => record.isComplete && record.introDue;
 }
 
 /// Records each onboarding step and stores it. The router decides which
@@ -31,9 +35,17 @@ final class OnboardingController extends Notifier<OnboardingState> {
   OnboardingState build() =>
       OnboardingState(record: ref.watch(initialOnboardingProvider));
 
-  /// "I understand" on the disclaimer (ON-1, D43(g)).
+  /// "I understand" on the disclaimer (ON-1, D43(g)). The first-run intro
+  /// follows (D62).
   Future<void> acceptDisclaimer() =>
-      _update(state.record.copyWith(disclaimerAccepted: true));
+      _update(state.record.copyWith(disclaimerAccepted: true, introDue: true));
+
+  /// The first-run intro was finished or skipped (D62): it is not shown
+  /// again until the data is deleted.
+  Future<void> finishIntro() async {
+    if (!state.record.introDue) return;
+    await _update(state.record.copyWith(introDue: false));
+  }
 
   /// The camera-privacy explanation was seen (ON-3). Shown once, before the
   /// first camera permission request (D28); only after onboarding.

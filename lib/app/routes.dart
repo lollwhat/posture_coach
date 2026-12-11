@@ -4,6 +4,10 @@ abstract final class Routes {
   /// onboarding since M8.
   static const disclaimer = '/onboarding/disclaimer';
 
+  /// The first-run intro (D62): three cards after the disclaimer, shown
+  /// once.
+  static const intro = '/onboarding/intro';
+
   /// The Home tab (D51, R4): the week, the routine card, presets and the
   /// user's routines.
   static const home = '/';
@@ -23,11 +27,11 @@ abstract final class Routes {
   static const exercisePrefix = '/exercise/';
   static String exercise(String exerciseId) => '$exercisePrefix$exerciseId';
 
-  /// The History tab: exercise history and "Delete all my data" (HE-1,
-  /// HE-3).
+  /// The History tab: routine runs and exercise history (HE-1, R5).
   static const history = '/history';
 
-  /// About and credits (bundled font licences).
+  /// About and credits (bundled font licences), and "Delete all my data"
+  /// (HE-3, moved here from History by D62).
   static const about = '/about';
 
   /// Live coaching for one exercise: [coach] gives the path for an

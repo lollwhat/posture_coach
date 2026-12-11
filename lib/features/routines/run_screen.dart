@@ -15,6 +15,7 @@ import 'run_controller.dart';
 import 'run_summary_view.dart';
 import '../voice/voice_host.dart';
 import '../voice/voice_providers.dart';
+import '../voice/voice_switch.dart';
 
 /// Runs a routine, or a single exercise as a one-step routine (R3, D51,
 /// RO-1): the change-over before each step, the step's coaching
@@ -308,9 +309,7 @@ class _PauseSheet extends StatelessWidget {
                 key: const Key('pause-voice'),
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Voice commands'),
-                subtitle: const Text(
-                  'Say "pause", "I\'m ready" or "add 30 seconds".',
-                ),
+                subtitle: const Text(voiceCommandsHint),
                 value: on,
                 onChanged: onVoice,
               ),

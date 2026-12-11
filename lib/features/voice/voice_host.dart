@@ -15,7 +15,8 @@ import 'voice_targets.dart';
 /// Voice commands for a routine run (D58), around the run's screens.
 ///
 /// The first run asks once whether to use them (and so the OS asks for the
-/// microphone); the answer is kept and changed on the pause sheet. While
+/// microphone); the answer is kept and changed on the pause sheet, the
+/// exercise screen or the routine's Ready screen. While
 /// they are on, the run is showing ([active]) and the app is in front, it
 /// listens and acts on what [matchVoiceCommand] finds:
 /// * "pause": [onPause], unless already paused;
@@ -115,50 +116,84 @@ class _VoiceCommandHostState extends ConsumerState<VoiceCommandHost>
     if (oldWidget.active != widget.active) _sync();
   }
 
-  /// The first run asks once (D58).
+  /// The first run asks once (D58). Only a tap on one of its buttons is
+  /// an answer: a dialog dismissed another way stores nothing, and the next
+  /// run asks again.
   Future<void> _askOnce() async {
     final choice = await ref.read(voiceCommandsProvider.future);
     if (choice != null || !mounted || !widget.active) return;
     _asking = true;
-    final yes = await showAppDialog(
+    final yes = await askAppDialog(
       context,
       title: 'Use voice commands?',
       message:
           'Say "I\'m ready" to start, "pause" to pause and "add 30 '
           'seconds" for more rest, so you can stay in place. Your phone '
           'turns speech into words itself: nothing you say is saved or '
-          'sent. You can change this on the pause sheet.',
+          'sent. You can change this before you start or on the pause '
+          'sheet.',
       confirmLabel: 'Use voice',
       cancelLabel: 'Not now',
       primaryConfirm: true,
     );
     _asking = false;
     if (!mounted) return;
-    await turn(yes);
+    if (yes == null) {
+      // Dismissed, not answered: the [_wanted] check must see the end of
+      // the question.
+      _sync();
+      return;
+    }
+    await turn(yes, justChosen: true);
   }
 
   /// Turns voice commands [on] or off, asking the OS for access when
-  /// turning on. Access refused leaves them off, with a note.
-  Future<void> turn(bool on) async {
+  /// turning on. Access refused leaves them off, stored, with a note. A
+  /// phone that cannot start recognising leaves them off until the app
+  /// restarts, keeping a yes [justChosen] in the first-run question
+  /// ([VoiceCommandsController.startFailed]).
+  Future<void> turn(bool on, {bool justChosen = false}) async {
     final listener = _listener;
     if (listener == null) return;
     if (on) {
       final access = await listener.prepare();
       if (!mounted) return;
-      if (access != VoiceAccess.allowed) {
+      if (access == VoiceAccess.denied) {
         await ref.read(voiceCommandsProvider.notifier).choose(false);
         if (!mounted) return;
         _show(
-          access == VoiceAccess.denied
-              ? 'Voice commands need the microphone and speech recognition. '
-                    'You can allow them in Settings.'
-              : _unsupportedNote,
+          'Voice commands need the microphone and speech recognition. '
+          'You can allow them in Settings.',
           duration: const Duration(seconds: 5),
         );
         return;
       }
+      if (access == VoiceAccess.unsupported) {
+        _unavailable(justChosen: justChosen);
+        return;
+      }
     }
     await ref.read(voiceCommandsProvider.notifier).choose(on);
+  }
+
+  /// The phone could not start recognising speech on the device: off,
+  /// with a note saying whether the next app start tries again
+  /// ([VoiceCommandsController.startFailed]).
+  void _unavailable({bool justChosen = false}) {
+    if (!mounted) return;
+    _listening = false;
+    unawaited(_noteUnavailable(justChosen));
+  }
+
+  Future<void> _noteUnavailable(bool justChosen) async {
+    final kept = await ref
+        .read(voiceCommandsProvider.notifier)
+        .startFailed(justChosen: justChosen);
+    if (!mounted) return;
+    _show(
+      kept ? _unavailableNowNote : _unsupportedNote,
+      duration: const Duration(seconds: 5),
+    );
   }
 
   bool get _wanted =>
@@ -184,21 +219,21 @@ class _VoiceCommandHostState extends ConsumerState<VoiceCommandHost>
     // lost it turns voice off.
     final access = await listener.prepare();
     if (!mounted || !_listening) return;
+    if (access == VoiceAccess.unsupported) {
+      _unavailable();
+      return;
+    }
     if (access != VoiceAccess.allowed) {
       _listening = false;
       await turn(true);
       return;
     }
-    await listener.start(
-      _heardWords,
-      onUnavailable: () {
-        if (!mounted) return;
-        _listening = false;
-        unawaited(ref.read(voiceCommandsProvider.notifier).choose(false));
-        _show(_unsupportedNote, duration: const Duration(seconds: 5));
-      },
-    );
+    await listener.start(_heardWords, onUnavailable: _unavailable);
   }
+
+  static const _unavailableNowNote =
+      'This phone cannot recognise speech by itself right now, so voice '
+      'commands are off until you close the app and open it again.';
 
   static const _unsupportedNote =
       'This phone cannot recognise speech by itself, so voice commands are '

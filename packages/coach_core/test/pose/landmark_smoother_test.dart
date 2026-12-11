@@ -196,7 +196,6 @@ void main() {
     const sideViewNear = {
       'split_squat_side_v1': Side.right,
       'split_squat_side_v2': Side.left,
-      'squat_side_v1': Side.left,
     };
     final files =
         Directory('test/fixtures/recorded')

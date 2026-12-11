@@ -48,14 +48,14 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 3    | D8  | O1 angle accuracy against motion capture                               | D3                 | P0  | data      | ✅ #69                           |
 | 4    | R4  | Home, routine builder and presets                                      | R2, R3, U2         | P0  | routines  | ✅ #74                           |
 | 4    | D7  | Existing cues and rep levels tested on REHAB24-6                       | D5, D6             | P0  | data      | ✅ #73                           |
-| 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | 🟡 levels and thresholds (tuning) |
+| 4    | E1  | New exercise: squat                                                    | R0, D5, D6         | P1  | exercises | ✂️ D60 (tag `e1-squat-final`)    |
 | 4    | U3  | Restyle the remaining screens                                          | U2                 | P2  | UI        | ✅ #72                           |
 | 5    | R5  | History: Routines and Exercises views                                  | R2, R3, U1         | P1  | routines  | ✅ #77 (iPhone checked)          |
-| 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | ✅ #78 (iPhone check with E4)    |
+| 5    | R6  | Second side of a per-side exercise coached on camera                   | R3                 | P1  | routines  | ✅ #78 (iPhone check: no exercise, D60) |
 | 5    | R7  | Reorder before start                                                   | R4                 | P1  | routines  | ✅ #76                           |
-| 5    | E2  | New exercise: arm raise from a W to a V                                | E1                 | P1  | exercises | ⬜                               |
-| 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ⬜                               |
-| 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ⬜                               |
+| 5    | E2  | New exercise: arm raise from a W to a V                                | E1                 | P1  | exercises | ✂️ D60                          |
+| 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ✂️ D60                          |
+| 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ✂️ D60                          |
 | 5    | H1  | Hands-free voice commands (D58)                                        | R3, R6             | P1  | routines  | ✅ #87                           |
 | last | C1  | Close-out: docs, iPhone routine run, freeze on 13 Dec                  | everything shipped | P0  | all       | ⬜                               |
 
@@ -773,6 +773,8 @@ Either way, the developer's iPhone check in each E module is the final word.
 
 ## E1–E4 New exercises
 
+**Cut, 11 Dec 2026 (D60).** All four modules are cut; v1 ships the wall slide and the split squat. E1's work (steps 1–5 and the findings) is kept at tag `e1-squat-final` and removed from `main`; its evaluation is `docs/evaluation/o3-squat.md`. What follows is kept as the record of the plan and its lessons. For C1: no REHAB24-6 credit is needed in About, and R6's iPhone check (planned with E4) has no two-sided exercise to run.
+
 One module per exercise, one PR each, in this order. Each follows the same steps; the table gives what differs.
 
 **From D7 (8 Dec, PR #73).** (1) **A dataset "incorrect" rep is not the cue's mistake.** REHAB24-6's physiotherapist gave each subject a different mistake, and on the lunges the incorrect reps went *deeper* than the correct ones (lowest knee angle median 80.1° against 98.2°); the split squat's `partial_depth` caught 2/45. Step 4's Youden's J with incorrect reps as positives may therefore tune on whatever mistakes a subject happened to make. Before tuning, look on tuning data only at what each subject's incorrect reps do on the candidate measure, and weigh the developer's mistake-on-purpose takes; if the dataset positives do not show the cue's mistake, stop and ask the developer how to tune. (2) **Dataset "correct" is not the developer's depth:** one subject's correct lunges bottomed at 115–120° (person 9, held out); E1 should expect correct squats of varied depth. (3) **E2's held-out Arm VW data is untouched by D7:** D7 read the elbow measure only on tuning subjects 1, 2, 3, 5, 6 (correct reps; highest value held 200 ms 0.07–0.17 shoulder widths; D6 saw 0.08–0.19 without the 200 ms). `sustainedPeaks` in `lib/evaluation/window_rule.dart` reads a frame rule inside labelled windows, if E2 needs that. (4) **Do not add a new exercise id to `existingCueExercises`:** `TakeSet.forExercise` makes every dataset subject held-out for those ids, so `tune` and `screen` would refuse all dataset data. (5) **Header-first:** D6's and D7's tools `jsonDecode` the whole file before skipping a held-out one by its header; no frame is turned into a pose frame or measured. Do the same or better.
@@ -907,7 +909,7 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 
 **Priority.** P0. **Needs.** Everything that ships. **Lane.** all.
 
-**From R6 (9 Dec, PR #78).** iPhone check, once E4 ships a two-sided exercise (`flutter run --release`): the spoken "… Switch to your right side. Turn round …" finishes before the camera's greeting at 5 s; the camera restarts cleanly for the right side; in a side view the framing check accepts the turned person and counts the right side; leaving the app during the rest on the summary stops its countdown (was the change-over's, before D58); the set summary's two rep rows fit without scrolling. Until then, check that the split squat behaves as before (left coached, right Done/Skip), apart from the RO-4 change under R6 "Done".
+**From R6 (9 Dec, PR #78).** *(E4 was cut, D60: no v1 exercise coaches a second side on camera, so the check below cannot run in v1; only the last sentence applies.)* iPhone check, once E4 ships a two-sided exercise (`flutter run --release`): the spoken "… Switch to your right side. Turn round …" finishes before the camera's greeting at 5 s; the camera restarts cleanly for the right side; in a side view the framing check accepts the turned person and counts the right side; leaving the app during the rest on the summary stops its countdown (was the change-over's, before D58); the set summary's two rep rows fit without scrolling. Until then, check that the split squat behaves as before (left coached, right Done/Skip), apart from the RO-4 change under R6 "Done".
 
 **From D7 (8 Dec, PR #73).** For the report: D7's split squat figures on REHAB24-6 are weak evidence about the cue itself (`docs/evaluation/o3-rehab24-6.md`: the dataset's incorrect lunges are not shallow ones, and four recordings measure the back knee), and its 23% false cues on correct reps come mostly from one subject. No threshold or rep level was changed; any change is the developer's decision after the evaluation is written (D7 "Do not"). The PM_037 video check is done (9 Dec): the app merged two real reps and missed a third there; no figure changed.
 

@@ -19,7 +19,7 @@ import 'user_data_store.dart';
 /// The Routines view lists only routine runs with a saved set
 /// ([shownInHistory], 9 Dec and D57): the three single exercises are
 /// stored as single (the done one shows under Exercises) and are not
-/// listed there. Home still counts them.
+/// listed there. Home counts only the done one (since 10 Dec).
 ///
 /// Routines are not saved (id 0), so Home's routine list is unchanged.
 /// Closing the unfinished run also closes any other run still in progress,

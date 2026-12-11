@@ -1050,6 +1050,13 @@ String twoSidesText(ExerciseSummary left, ExerciseSummary right) {
   return 'Left ${value(left)} · Right ${value(right)}';
 }
 
+/// The set summary's heading for a set stopped before anything was done.
+String emptySetText({required bool isHold}) =>
+    isHold ? 'Stopped before the hold' : 'Stopped before the first rep';
+
+/// Under [emptySetText]: the set is not kept in History.
+const emptySetNote = 'Nothing was counted, so this set is not saved.';
+
 /// "10 reps", "1 rep" or "held for 0:30".
 String _resultText(ExerciseSummary s) => s.isHold
     ? 'held for ${_clock(s.held.inSeconds)}'
@@ -1116,6 +1123,9 @@ class _SummaryStep extends StatelessWidget {
       (final first?, final side?) => [(side.other, first), (side, summary)],
       _ => [(null, summary)],
     };
+    // A set without sides stopped before anything was done: not stored
+    // (developer's decision, 10 Dec), and the summary says so.
+    final nothingDone = state.coachedSide == null && summary.nothingDone;
     final byRule = <String, int>{};
     for (final (_, s) in sides) {
       for (final MapEntry(:key, :value) in s.flaggedRepsByRule.entries) {
@@ -1228,6 +1238,8 @@ class _SummaryStep extends StatelessWidget {
                       ScreenHeading(
                         sides.length == 2
                             ? twoSidesText(sides[0].$2, sides[1].$2)
+                            : nothingDone
+                            ? emptySetText(isHold: summary.isHold)
                             : summary.isHold
                             ? 'Held for ${_clock(summary.held.inSeconds)}'
                             : '${summary.repCount} '
@@ -1235,6 +1247,12 @@ class _SummaryStep extends StatelessWidget {
                         key: const Key('summary-count'),
                         style: theme.textTheme.displaySmall,
                       ),
+                      if (nothingDone)
+                        Text(
+                          emptySetNote,
+                          key: const Key('summary-not-saved'),
+                          style: theme.textTheme.bodyMedium,
+                        ),
                       if (state.otherSide case final other?) ...[
                         Text(
                           '${_cap(other.side.other.name)} side, tracked',

@@ -150,4 +150,57 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  group('isEmpty: a set with nothing done (polish, 10 Dec)', () {
+    final at = DateTime.utc(2026, 12, 10, 16);
+
+    test('no reps and no hold time is empty; one rep is not', () {
+      expect(_set('wall_slide', at, flags: []).isEmpty, isTrue);
+      expect(_set('wall_slide', at, flags: [[]]).isEmpty, isFalse);
+    });
+
+    test('a hold with time held is not empty', () {
+      final hold = CompletedSet(
+        exerciseId: 'plank',
+        exerciseName: 'Plank',
+        startedAt: at,
+        finishedAt: at.add(const Duration(seconds: 30)),
+        isHold: true,
+        reps: const [],
+        held: const Duration(seconds: 12),
+      );
+      expect(hold.isEmpty, isFalse);
+    });
+
+    test('a self-reported side counts only when done', () {
+      SelfReportedSide right(bool done) =>
+          SelfReportedSide(side: Side.right, done: done);
+      expect(
+        _set(
+          'split_squat',
+          at,
+          flags: [],
+          coachedSide: Side.left,
+          selfReported: right(true),
+        ).isEmpty,
+        isFalse,
+      );
+      expect(
+        _set(
+          'split_squat',
+          at,
+          flags: [],
+          coachedSide: Side.left,
+          selfReported: right(false),
+        ).isEmpty,
+        isTrue,
+      );
+    });
+
+    test('reps on the second coached side make it not empty', () {
+      final left = _set('lunge', at, flags: [], coachedSide: Side.left);
+      final right = _set('lunge', at, flags: [[]], coachedSide: Side.right);
+      expect(left.withSecondSide(right).isEmpty, isFalse);
+    });
+  });
 }

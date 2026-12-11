@@ -1,6 +1,8 @@
 import 'package:coach_core/coach_core.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
 
+import 'test_content.dart';
+
 /// A step of [exerciseId] at [sets] × 10 reps, 30 s rest.
 RoutineStep testStep(String exerciseId, {int sets = 1}) => RoutineStep(
   exerciseId: exerciseId,
@@ -24,8 +26,10 @@ Future<Routine> storeRoutine(
   return routine.copyWith(id: id);
 }
 
-/// Stores a run of [routine] started at [at]: every step skipped, then
-/// finished a minute later, or, with [finished] false, ended early.
+/// Stores a run of [routine] started at [at]: the first step done with a
+/// saved set, the others skipped, then finished a minute later; or, with
+/// [finished] false, ended early after that first step. Since 10 Dec Home counts only runs with
+/// a saved set (developer's decision), as History lists them.
 Future<int> storeRoutineRun(
   UserDataStore store,
   Routine routine, {
@@ -36,11 +40,15 @@ Future<int> storeRoutineRun(
   final runs = store.routineRuns;
   final id = await runs.startRun(routine, at, presetId: presetId);
   final end = at.add(const Duration(minutes: 1));
+  final set = testSet(routine.steps.first.exerciseId, at: at);
+  final entryId = await store.exerciseHistory.startEntry(set);
+  await store.exerciseHistory.finishEntry(entryId, set.finishedAt);
+  await runs.recordStep(id, 0, StepOutcome(StepResult.done, entryId: entryId));
   if (!finished) {
     await runs.endEarly(id, end);
     return id;
   }
-  for (var i = 0; i < routine.steps.length; i++) {
+  for (var i = 1; i < routine.steps.length; i++) {
     await runs.recordStep(id, i, StepOutcome(StepResult.skipped));
   }
   await runs.finishRun(id, end);

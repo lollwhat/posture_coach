@@ -91,7 +91,8 @@ final class StoredRun {
 /// over, and at least one set was saved (developer's decision, 9 Dec:
 /// hide, not delete). A step's entry always holds a set, so a run counts once a step
 /// has one. A set cut off mid-set (End routine, leaving or closing the
-/// app) is never saved. Hidden runs stay stored: Home still reads them.
+/// app) is never saved. Hidden runs stay stored; since 10 Dec Home counts
+/// only the runs this lists too (developer's decision).
 bool shownInHistory(StoredRun run) =>
     !run.single &&
     run.status != RunStatus.inProgress &&

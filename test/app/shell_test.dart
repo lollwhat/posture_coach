@@ -92,6 +92,33 @@ void main() {
       expect(find.byType(HomeScreen), findsOneWidget);
     });
 
+    testWidgets('the About pages open in the Home tab: the tab bar stays, Back '
+        'returns to About, and Home again clears them (polish)', (
+      tester,
+    ) async {
+      final container = await pumpApp(tester);
+      await tester.tap(find.byTooltip('About'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('about_safety')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutSafetyScreen), findsOneWidget);
+      expect(_tabBar, findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutSafetyScreen), findsNothing);
+      expect(find.byType(AboutScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('about_privacy')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutPrivacyScreen), findsOneWidget);
+      await tester.tap(_tab('Home'));
+      await tester.pumpAndSettle();
+      expect(locationOf(container), Routes.home);
+      expect(find.byType(AboutPrivacyScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+    });
+
     testWidgets('the selected tab is announced as selected, and shown by '
         'weight as well as colour (D55)', (tester) async {
       final handle = tester.ensureSemantics();

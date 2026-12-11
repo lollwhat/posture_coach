@@ -82,7 +82,13 @@ class _Home extends ConsumerWidget {
     // A refresh after a save keeps the old value: only the first load waits.
     final loaded = routines.hasValue && runs.hasValue;
     final saved = routines.value ?? const <Routine>[];
-    final stored = runs.value ?? const <StoredRun>[];
+    // Only runs with a saved set count, as in History (R5, #83): a run
+    // stopped before its first rep saved nothing (developer's decision,
+    // 10 Dec), so it is not a session or the card's "Last done".
+    final stored = [
+      for (final r in runs.value ?? const <StoredRun>[])
+        if (shownInHistory(r)) r,
+    ];
     final week = WeekActivity.of(now, [
       for (final r in stored)
         if (r.status == RunStatus.finished) ?r.finishedAt,
@@ -148,7 +154,7 @@ class _Home extends ConsumerWidget {
             _WeekStrip(week: week),
             if (card != null) ...[
               const SizedBox(height: Spacing.m),
-              _RoutineCard(content: content, card: card),
+              _RoutineCard(content: content, card: card, now: now),
             ],
             if (presets.isNotEmpty) ...[
               const SizedBox(height: Spacing.l),
@@ -346,10 +352,17 @@ class _Day extends StatelessWidget {
 /// of its first exercise, and Start, which goes to the first change-over
 /// (R3).
 class _RoutineCard extends StatelessWidget {
-  const _RoutineCard({required this.content, required this.card});
+  const _RoutineCard({
+    required this.content,
+    required this.card,
+    required this.now,
+  });
 
   final HomeContent content;
   final _CardRoutine card;
+
+  /// The clock's time, for "Last done today".
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
@@ -385,7 +398,7 @@ class _RoutineCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(switch (card.lastDone) {
-                      final t? => lastDoneText(t),
+                      final t? => lastDoneText(t, now),
                       null => 'Preset',
                     }, style: text.bodySmall?.copyWith(color: secondary)),
                     const SizedBox(height: Spacing.xs),

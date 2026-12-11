@@ -218,7 +218,15 @@ void main() {
         steps: [testStep('split_squat')],
       );
       final id = await runs.startRun(lower, _thursday, presetId: 'lower_body');
-      await runs.recordStep(id, 0, StepOutcome(StepResult.skipped));
+      // A run counts once it has a saved set (developer's decision, 10 Dec).
+      final history = container.read(exerciseHistoryRepositoryProvider);
+      final set = testSet('split_squat', at: _thursday);
+      final entryId = await history.startEntry(set);
+      await runs.recordStep(
+        id,
+        0,
+        StepOutcome(StepResult.done, entryId: entryId),
+      );
       await runs.finishRun(id, _thursday.add(const Duration(minutes: 5)));
       container.invalidate(storedRunsProvider);
       await tester.pumpAndSettle();
@@ -241,16 +249,18 @@ void main() {
     expect(find.text('Preset'), findsOneWidget);
     await tapKey(tester, 'routine_card_start');
     await tester.pump(ChangeOverView.tapGuard);
-    // Skipping the only step finishes the run.
+    // Skipping the only step finishes the run with nothing saved: since
+    // 10 Dec it is not a session and not the card's "Last done"
+    // (developer's decision; Home counts runs as History lists them).
     await tapKey(tester, 'change-over-skip');
     await tapKey(tester, 'routine-summary-done');
     expect(locationOf(container), Routes.home);
     expect(
       _textOf(tester, _key('home_date_line')),
-      '10 December · 1 session this week',
+      '10 December · 0 sessions this week',
     );
-    expect(_dayLabel(tester, 3), 'Thursday, today, session done');
-    expect(find.text('Last done Thu 10 Dec'), findsOneWidget);
+    expect(_dayLabel(tester, 3), 'Thursday, today');
+    expect(find.text('Preset'), findsOneWidget);
     expect(_textOf(tester, _key('routine_card_name')), 'Upper body');
     handle.dispose();
   });

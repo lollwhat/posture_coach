@@ -12,6 +12,7 @@ import '../../app/widgets/buttons.dart';
 import '../../app/widgets/list_row.dart';
 import '../home/content_screens.dart';
 import '../home/exercise_text.dart';
+import '../voice/voice_switch.dart';
 import 'demonstration.dart';
 import 'demonstration_circle.dart';
 import 'dose_sheet.dart';
@@ -150,7 +151,11 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
                     style: _circleStyle(context),
                   ),
                   const Spacer(),
-                  if (clip != null)
+                  // D58 (amended 11 Dec): voice commands can be turned on
+                  // again before a run, not only on the pause sheet.
+                  VoiceCommandsButton(style: _circleStyle(context)),
+                  if (clip != null) ...[
+                    const SizedBox(width: Spacing.s),
                     _CircleButton(
                       key: const ValueKey('demonstration_play_pause'),
                       icon: playing
@@ -161,6 +166,7 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
                           : 'Play demonstration',
                       onPressed: () => setState(() => _demoChoice = !playing),
                     ),
+                  ],
                 ],
               ),
             ),

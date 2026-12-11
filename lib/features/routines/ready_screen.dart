@@ -11,6 +11,7 @@ import '../../app/widgets/buttons.dart';
 import '../exercise/dose_text.dart';
 import '../history/history_providers.dart';
 import '../home/home_text.dart';
+import '../voice/voice_switch.dart';
 import 'routine_widgets.dart';
 import 'run_controller.dart';
 
@@ -195,9 +196,25 @@ class _RoutineReadyScreenState extends ConsumerState<RoutineReadyScreen> {
                 header: header,
                 // Room below the last step, so it is easy to drop a step
                 // there; at large text the actions scroll with the list.
+                // The voice switch (D58, amended 11 Dec) scrolls too, so
+                // the pinned actions leave room for the steps on a small
+                // phone.
                 footer: Padding(
                   padding: const EdgeInsets.symmetric(vertical: Spacing.xl),
-                  child: scrollActions ? actions : null,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      VoiceCommandsSwitch(
+                        subtitleStyle: text.bodySmall?.copyWith(
+                          color: secondary,
+                        ),
+                      ),
+                      if (scrollActions) ...[
+                        const SizedBox(height: Spacing.m),
+                        actions,
+                      ],
+                    ],
+                  ),
                 ),
                 itemCount: steps.length,
                 onReorderItem: _reorder,

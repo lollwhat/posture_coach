@@ -17,61 +17,15 @@ import 'package:posture_coach/platform/speech/voice_listener.dart';
 
 import '../../support/accessibility.dart';
 import '../../support/coaching_run_driver.dart';
+import '../../support/fake_voice_listener.dart';
 import '../../support/test_content.dart';
-
-class FakeVoiceListener implements VoiceListener {
-  VoiceAccess access = VoiceAccess.allowed;
-  var prepared = 0;
-  var listening = false;
-  var forgets = 0;
-  void Function(String words)? _onWords;
-
-  @override
-  Future<VoiceAccess> prepare() async {
-    prepared++;
-    return access;
-  }
-
-  @override
-  Future<void> start(
-    void Function(String words) onWords, {
-    void Function()? onUnavailable,
-  }) async {
-    _onWords = onWords;
-    _onUnavailable = onUnavailable;
-    listening = true;
-  }
-
-  void Function()? _onUnavailable;
-
-  /// The phone turns out not to recognise on the device.
-  void unavailable() {
-    listening = false;
-    _onWords = null;
-    _onUnavailable?.call();
-  }
-
-  /// While set, a stop lets go of the microphone only when it completes.
-  Completer<void>? letGo;
-
-  @override
-  void forget() => forgets++;
-
-  @override
-  Future<void> stop() async {
-    listening = false;
-    _onWords = null;
-    await letGo?.future;
-  }
-
-  void hear(String words) => _onWords?.call(words);
-}
 
 Finder _key(String key) => find.byKey(Key(key));
 
 void main() {
   late FakeVoiceListener voice;
   late CoachingRunDriver run;
+  late InMemorySettingsRepository settings;
 
   setUp(() => voice = FakeVoiceListener());
 
@@ -82,7 +36,7 @@ void main() {
     bool? on = true,
     int sets = 1,
   }) async {
-    final settings = InMemorySettingsRepository(completedOnboarding);
+    settings = InMemorySettingsRepository(completedOnboarding);
     if (on != null) await settings.saveVoiceCommands(on);
     run = CoachingRunDriver(tester);
     await run.openRoutine(
@@ -138,6 +92,58 @@ void main() {
       expect(voice.listening, isFalse);
       expect(run.container.read(voiceCommandsProvider).value, isFalse);
       expect(find.textContaining('You can allow them in Settings'), findsOne);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('dismissed without an answer, nothing is stored: the '
+        'question stays unanswered for the next run', (tester) async {
+      await open(tester, ['wall_slide'], on: null);
+      expect(find.text('Use voice commands?'), findsOneWidget);
+      // A tap on the scrim, outside the dialog.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.text('Use voice commands?'), findsNothing);
+      expect(voice.prepared, 0);
+      expect(voice.listening, isFalse);
+      expect(await settings.loadVoiceCommands(), isNull);
+      expect(run.container.read(voiceCommandsProvider).value, isNull);
+    });
+
+    testWidgets('a yes whose first start fails stays stored: off only '
+        'until the app is next opened', (tester) async {
+      await open(tester, ['wall_slide'], on: null);
+      await tester.tap(find.text('Use voice'));
+      await tester.pumpAndSettle();
+      expect(voice.listening, isTrue);
+      voice.unavailable();
+      await tester.pump();
+      await tester.pump();
+      expect(voice.listening, isFalse);
+      expect(run.container.read(voiceCommandsProvider).value, isFalse);
+      expect(await settings.loadVoiceCommands(), isTrue);
+      expect(
+        find.textContaining('until you close the app and open it again'),
+        findsOne,
+      );
+      // It does not try again in this app session.
+      final prepared = voice.prepared;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 5));
+      expect(voice.prepared, prepared);
+      expect(voice.listening, isFalse);
+    });
+
+    testWidgets('a yes on a phone that cannot start recognising stays '
+        'stored, with a note', (tester) async {
+      voice.access = VoiceAccess.unsupported;
+      await open(tester, ['wall_slide'], on: null);
+      await tester.tap(find.text('Use voice'));
+      await tester.pump();
+      await tester.pump();
+      expect(voice.listening, isFalse);
+      expect(run.container.read(voiceCommandsProvider).value, isFalse);
+      expect(await settings.loadVoiceCommands(), isTrue);
+      expect(find.textContaining('cannot recognise speech'), findsOne);
       await tester.pump(const Duration(seconds: 5));
     });
 
@@ -321,7 +327,11 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(run.container.read(voiceCommandsProvider).value, isFalse);
+    // A yes stored before this app session that fails again: stored off
+    // (D58(a)), so the note does not come back on every start.
+    expect(await settings.loadVoiceCommands(), isFalse);
     expect(find.textContaining('cannot recognise speech'), findsOneWidget);
+    expect(find.textContaining('close the app'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
 

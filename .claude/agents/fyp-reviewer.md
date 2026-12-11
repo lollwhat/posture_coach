@@ -56,12 +56,16 @@ branches, or history.
   programme, and advise stopping if an exercise causes pain, dizziness or
   feels wrong. Every exercise keeps its stop-and-see-a-professional note
   (D30). Flag any change that removes or weakens this advice.
-- No camera frames, images or landmark streams are stored, logged to disk,
-  or sent over the network (NF-4). The only exception is recording mode
+- No camera frames, images, landmark streams or microphone audio are
+  stored, logged to disk, or sent over the network (NF-4, D58). The only exception is recording mode
   (D10, `docs/requirements.md` 8.1): it must stay build-flag only, reachable
   only from dev tools, and never upload anything.
 - No ML model, classifier or adaptive logic in the app. ML Kit pose
-  detection is its only ML component. MediaPipe is allowed only in the
+  detection is the only ML component that looks at the user. The OS's
+  on-device speech recognizer (`speech_to_text` with `onDevice: true`, only
+  in `lib/platform/speech/voice_listener.dart`) is allowed as an input
+  method only, turning voice commands into words (D58); flag any use that
+  judges form, changes a dose, recommends, or recognises off the device. MediaPipe is allowed only in the
   offline Python tooling under `tool/datasets/`, never in the app, CI or the
   pre-commit hook.
 - The app never chooses exercises for the user, rule-based or otherwise

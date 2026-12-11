@@ -917,6 +917,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 
 **From R7 (9 Dec, PR #76).** iPhone check passed (developer, 9 Dec, `main` at `da06bf5`): Ready from Home's card and the builder's Start for a saved routine and a preset, one-step skip, short drag past the last row, saved order kept after a relaunch and unsaved order not kept, preset unchanged, Cancel and Back, large text, and the wording. R7's own calls listed under R7 "Done" passed the check with it. Open for the developer: "Only list pages scroll" (Rules for every module) does not cover Ready or the routine builder (R4), yet both scroll their step list for a long routine (up to 12 steps at 64 pt a row cannot fit 390 × 844; the header scrolls with it, the actions stay pinned at the default text size). Accept this as an exception or say what to change.
 
+**From H1 (11 Dec, PR #87).** Open for the developer: once voice commands are off (the first-run "Not now", or a phone that could not start recognition), the only switch to turn them on again is on the pause sheet, mid-set; the setup step and the change-over have none. Say whether to add one (for example on the setup step) or leave it. The first-run question once saved voice as off although both iOS permissions were allowed; check it on the fresh install planned under U3.
+
 **Do.**
 1. **Docs:**
    - `docs/requirements.md`: 7.1, HO, RE, RO, the flow diagram, D-log entries made during the sprint;

@@ -57,7 +57,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ✂️ D60                          |
 | 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ✂️ D60                          |
 | 5    | H1  | Hands-free voice commands (D58)                                        | R3, R6             | P1  | routines  | ✅ #87                           |
-| 5    | T1  | Target mode: game target and burst on a hit (D61)                      | M4, M11, H1        | P2  | routines  | 🟡 PR open, iPhone check due     |
+| 5    | T1  | Target mode: game target and burst on a hit (D61)                      | M4, M11, H1        | P2  | routines  | 🟡 #93, iPhone check due         |
 | last | C1  | Close-out: docs, iPhone routine run, freeze on 13 Dec                  | everything shipped | P0  | all       | ⬜                               |
 
 **Lanes** (one session per lane, each in its own worktree; two sessions never edit the same files at the same time):

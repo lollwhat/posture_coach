@@ -150,7 +150,6 @@ void main() {
     const nearSides = {
       'split_squat_side_v1': Side.right,
       'split_squat_side_v2': Side.left,
-      'squat_side_v1': Side.left,
     };
 
     final files =

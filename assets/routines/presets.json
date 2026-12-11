@@ -1,7 +1,7 @@
 {
   "version": "0.1.0",
   "status": "provisional",
-  "source": "Preset routines (RO-3, D51), drafted for R4 on 8 Dec 2026 for the developer to approve in the PR. Only exercises that ship when R4 lands are listed; E1 adds the squat to Lower body, E2 the W-to-V arm raise and E3 the push-up to Upper body, E4 standing hip abduction to Lower body, and each adds its exercise to Full routine (front-view ones first, then side-view ones). Not clinical content.",
+  "source": "Preset routines (RO-3, D51), drafted for R4 on 8 Dec 2026 for the developer to approve in the PR. Only exercises that ship when R4 lands are listed; E1 adds the squat to Lower body, E2 the W-to-V arm raise and E3 the push-up to Upper body, E4 standing hip abduction to Lower body, and each adds its exercise to Full routine (front-view ones first, then side-view ones). 11 Dec 2026: E1–E4 were cut (D60), so v1's presets use only the wall slide and the split squat. Not clinical content.",
   "presets": [
     {
       "id": "upper_body",

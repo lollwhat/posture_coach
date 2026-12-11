@@ -713,9 +713,8 @@ void main() {
 
     // Guard: no rule without a sourced threshold can fire. Since 28 Nov 2026
     // the enabled rules are wall_slide/uneven_elbow_height and
-    // split_squat/partial_depth, and since 9 Dec 2026 also squat's
-    // partial_depth and trunk_lean (E1), because their sources name the
-    // developer baseline and its date (D21, D26, D50).
+    // split_squat/partial_depth, because their sources name the developer
+    // baseline and its date (D21, D26).
     final sourced = RegExp(
       r'baseline.*(\b\d{1,2} [A-Z][a-z]{2} 20\d\d\b|\b20\d\d-\d\d-\d\d\b)',
     );
@@ -747,8 +746,6 @@ void main() {
       expect(enabled, [
         'wall_slide/uneven_elbow_height',
         'split_squat/partial_depth',
-        'squat/partial_depth',
-        'squat/trunk_lean',
       ]);
     });
 
@@ -773,12 +770,11 @@ void main() {
       expect(lean.status, ThresholdStatus.notMeasurableInView);
     });
 
-    // Smoke test: on every recorded fixture, the only cues or flags are the
-    // exercise's enabled rules (wall slide uneven elbows, split squat
-    // partial depth, squat partial depth and trunk lean). Which reps they
-    // flag is checked in test/fixtures/recorded_wall_slide_28nov_test.dart,
-    // recorded_split_squat_28nov_test.dart and
-    // recorded_squat_9dec_test.dart.
+    // Smoke test: on every recorded fixture, the only cue or flag is the
+    // exercise's one enabled rule (wall slide uneven elbows, split squat
+    // partial depth). Which reps they flag is checked in
+    // test/fixtures/recorded_wall_slide_28nov_test.dart and
+    // recorded_split_squat_28nov_test.dart.
     test('smoke: only the sourced rule cues or flags on recorded fixtures', () {
       for (final file in Directory(
         'test/fixtures/recorded',
@@ -786,15 +782,12 @@ void main() {
         final f = PoseFixture.decode(file.readAsStringSync());
         final s = CoachingSession(
           exercise: table.exercises[f.header.exercise]!,
-          // See coaching_session_test.dart for why the right side; the
-          // squat takes (9 Dec 2026) have the left side near, as its setup.
-          nearSide: f.header.exercise == 'squat' ? Side.left : Side.right,
+          // See coaching_session_test.dart for why the right side.
+          nearSide: Side.right,
         );
-        final allowed = switch (f.header.exercise) {
-          'wall_slide' => {'uneven_elbow_height'},
-          'squat' => {'partial_depth', 'trunk_lean'},
-          _ => {'partial_depth'},
-        };
+        final allowed = f.header.exercise == 'wall_slide'
+            ? {'uneven_elbow_height'}
+            : {'partial_depth'};
         for (final frame in f.frames) {
           final cue = s.addFrame(frame).cue;
           if (cue != null) expect(allowed, contains(cue.ruleId));

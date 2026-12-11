@@ -1,4 +1,4 @@
 {
   "ruleTableVersion": "0.1.0",
-  "exercises": ["wall_slide.json", "split_squat.json", "squat.json"]
+  "exercises": ["wall_slide.json", "split_squat.json"]
 }

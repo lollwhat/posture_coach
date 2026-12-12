@@ -8,6 +8,7 @@ import '../../app/widgets/buttons.dart';
 import '../../app/widgets/rep_row.dart';
 import '../../app/widgets/safety_note.dart';
 import '../coaching/coaching_screen.dart' show painNoteText;
+import '../coaching/set_cue_reminder.dart' show focusCueText;
 import 'run_controller.dart';
 import 'run_text.dart';
 
@@ -153,8 +154,9 @@ class RoutineSummaryView extends StatelessWidget {
         .firstWhere((e) => e.catalogue.id == cue.exerciseId)
         .exercise;
     final rule = exercise.rules.where((r) => r.id == cue.ruleId).firstOrNull;
-    final words = exercise.cues[rule?.cueId];
-    if (words == null || words.trim().isEmpty) return null;
+    if (rule == null) return null;
+    final words = focusCueText(exercise, rule);
+    if (words == null) return null;
     return _Focus(words: words, exercise: exercise.name, reps: cue.reps);
   }
 }

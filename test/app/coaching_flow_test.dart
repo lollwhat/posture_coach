@@ -193,7 +193,8 @@ void main() {
     expect(find.text('Start now'), findsOneWidget);
     expect(run.speaker.said.last, endsWith('10. Done. Rest for 30 seconds.'));
     expect(reminder.hitTestable(), findsOneWidget);
-    expect(find.text(elbowsCue), findsOneWidget);
+    expect(find.text('Keep your elbows level.'), findsOneWidget);
+    expect(find.text(elbowsCue), findsNothing);
     expect(find.text('On 3 reps (7, 8 and 9)'), findsOneWidget);
     expect(find.text('7, 8, 9: Elbows uneven'), findsOneWidget);
     // Camera off during the rest (developer's decision, 6 Dec).
@@ -279,7 +280,8 @@ void main() {
     expect(find.byKey(const Key('summary-rest')), findsNothing);
     expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
     expect(reminder.hitTestable(), findsOneWidget);
-    expect(find.text(elbowsCue), findsOneWidget);
+    expect(find.text('Keep your elbows level.'), findsOneWidget);
+    expect(find.text(elbowsCue), findsNothing);
     expect(find.text('Start set 2').hitTestable(), findsOneWidget);
     await run.startNow();
     expect(reminder, findsNothing);

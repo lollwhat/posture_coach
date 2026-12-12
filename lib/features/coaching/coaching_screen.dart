@@ -33,12 +33,9 @@ import '../voice/voice_targets.dart';
 ///
 /// Front camera, portrait only (D14, D23).
 ///
-/// It wraps itself in a [ProviderScope] so it also runs where there is none
-/// above it. Inside the app that nested scope overrides nothing, so
-/// Riverpod keeps every provider, the per-run controller included, in the
-/// app's root container: the app's overrides apply and the exercise data is
-/// loaded once. The controller is auto-disposed, so leaving the screen
-/// stops the camera and speech.
+/// Each set scopes the controller and the callback for its upcoming rest.
+/// The enclosing app still supplies the camera and speech factories.
+/// Disposing the set stops its camera and speech.
 class CoachingScreen extends StatelessWidget {
   const CoachingScreen({
     super.key,
@@ -1143,14 +1140,19 @@ class _SummaryStep extends StatelessWidget {
             when cue.trim().isNotEmpty)
           rule.id: cue,
     };
+    final focusByRule = {
+      if (!_last)
+        for (final rule in exercise.rules)
+          rule.id: ?focusCueText(exercise, rule),
+    };
     final reminder = _last
         ? null
         : nextSetCue(
-            cuesByRule,
+            focusByRule,
             sides.length == 2 ? sides : [(state.coachedSide, summary)],
           );
     final otherCues = byRule.entries.where(
-      (entry) => reminder == null || cuesByRule[entry.key] != reminder.cue,
+      (entry) => reminder == null || focusByRule[entry.key] != reminder.cue,
     );
     List<Widget> repRow(Side? side, ExerciseSummary s) {
       final row = RepRow.of(

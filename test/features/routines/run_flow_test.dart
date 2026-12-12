@@ -139,6 +139,10 @@ void main() {
     expect(find.text('2 / 2'), findsOneWidget);
     expect(find.text('Wall slide'), findsOneWidget);
     expect(find.text('Split squat'), findsOneWidget);
+    expect(
+      find.textContaining('right side (self-reported): done'),
+      findsOneWidget,
+    );
     // The take's reps 7, 8 and 9 had the uneven elbow cue.
     expect(
       find.textContaining('10 of 10 reps without a form cue'),
@@ -167,7 +171,15 @@ void main() {
     expect(stored.steps[1].entry?.exerciseId, 'split_squat');
     expect(stored.steps[1].entry?.isFinished, isTrue);
 
-    await tapKey(tester, 'routine-summary-done');
+    useScreen(tester, smallPhone, textScale: 3);
+    await tester.pumpAndSettle();
+    await expectPageReadable(tester);
+    await tester.scrollUntilVisible(
+      find.textContaining('right side (self-reported): done'),
+      100,
+    );
+    expectNoClippedText(tester);
+    await scrollAndTap(tester, _key('routine-summary-done'));
     expect(locationOf(container), Routes.home);
     expect(find.byType(HomeScreen), findsOneWidget);
   });

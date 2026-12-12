@@ -314,6 +314,48 @@ void main() {
     await tester.pump();
     expect(find.text('Getting ready'), findsOneWidget);
     expect(find.textContaining('Move so the camera'), findsOneWidget);
+    expect(speaker.said, contains('Move so the camera can see all of you.'));
+    expect(speaker.said, isNot(contains('Start')));
+  });
+
+  testWidgets('stable missing arm landmarks get specific spoken guidance', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+
+    final pose = liveTake.first;
+    for (var ms = 0; ms <= 4000; ms += 40) {
+      final timestamp = Duration(milliseconds: ms);
+      // The arm is reliably missing only after the first two seconds.
+      final frame = ms < 2000
+          ? null
+          : PoseFrame(
+              timestamp: timestamp,
+              imageWidth: pose.imageWidth,
+              imageHeight: pose.imageHeight,
+              landmarks: {...pose.landmarks}..remove(Joint.leftWrist),
+            );
+      source.emit(timestamp, frame);
+      if (ms == 2000) {
+        expect(speaker.said.last, 'Move so the camera can see all of you.');
+      }
+    }
+    await tester.pump();
+    // The usual repeat interval still applies when the detail changes.
+    expect(speaker.said, isNot(contains('Keep your arms in view.')));
+    const repeatAt = Duration(seconds: 10);
+    source.emit(
+      repeatAt,
+      PoseFrame(
+        timestamp: repeatAt,
+        imageWidth: pose.imageWidth,
+        imageHeight: pose.imageHeight,
+        landmarks: {...pose.landmarks}..remove(Joint.leftWrist),
+      ),
+    );
+    expect(speaker.said.last, 'Keep your arms in view.');
     expect(speaker.said, isNot(contains('Start')));
   });
 

@@ -187,6 +187,7 @@ void main() {
     expect(find.text('Set 2 of 2 starts in 0:30'), findsOneWidget);
     expect(find.bySemanticsLabel('Set 2 of 2 starts in 0:30'), findsOneWidget);
     expect(find.text('Start now'), findsOneWidget);
+    expect(run.speaker.said.last, endsWith('10. Done. Rest for 30 seconds.'));
     // Camera off during the rest (developer's decision, 6 Dec).
     expect(run.sources, hasLength(1));
     expect(run.sources.single.running, isFalse);
@@ -210,6 +211,7 @@ void main() {
     expect(find.text('Set 2 of 2'), findsOneWidget);
     expect(find.text('10 reps'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
+    expect(run.speaker.said.last, endsWith('10. Done.'));
     expect(find.byKey(const Key('pain-note')), findsOneWidget);
     entries = await runEntries(store, 'wall_slide', before: before);
     expect(entries.single.sets, hasLength(2));

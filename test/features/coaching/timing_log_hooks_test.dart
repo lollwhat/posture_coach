@@ -117,7 +117,17 @@ void main() {
     expect(
       [for (final s in log.speech) (s.kind, s.rep, s.lastRep, s.text)],
       [
-        for (var n = 1; n <= 6; n++) (SpeechKind.count, n, false, '$n'),
+        for (var n = 1; n <= 6; n++)
+          (
+            SpeechKind.count,
+            n,
+            false,
+            switch (n) {
+              4 => '4. Halfway.',
+              6 => '6. Two to go.',
+              _ => '$n',
+            },
+          ),
         (
           SpeechKind.cue,
           7,

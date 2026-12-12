@@ -643,12 +643,13 @@ class _SetupAndLearn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final setup = exercise.setup;
     final learn = exercise.learn!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionHeading('How to set up'),
-        for (final (i, step) in exercise.setup.steps.indexed)
+        for (final (i, step) in setup.stepsFor(setup.nearSide).indexed)
           _Numbered(i + 1, step),
         const SizedBox(height: Spacing.l),
         const _SectionHeading('What it works'),

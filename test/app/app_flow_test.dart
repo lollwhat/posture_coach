@@ -352,8 +352,15 @@ void main() {
 
         await tapKey(tester, 'open_setup');
         final sheet = find.byKey(const ValueKey('setup_sheet'));
+        final braces = RegExp(r'[{}]');
         for (final text in [
-          ...exercise.setup.steps,
+          for (final step in exercise.setup.steps)
+            if (id == 'wall_slide' || !step.contains(braces)) step,
+          if (id == 'split_squat') ...[
+            'Stand side-on, with your left side facing the phone.',
+            'Step your left foot forward into a split stance. '
+                'The foot nearest the phone is your front foot.',
+          ],
           ...learn.works,
           for (final m in learn.mistakes) m.text,
         ]) {
@@ -363,6 +370,10 @@ void main() {
             reason: text,
           );
         }
+        expect(
+          find.descendant(of: sheet, matching: find.textContaining(braces)),
+          findsNothing,
+        );
         await tapText(tester, 'Done');
         expect(sheet, findsNothing);
         // The stop note stays on the page.

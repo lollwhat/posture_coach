@@ -23,6 +23,7 @@ import 'live_top_bar.dart';
 import 'skeleton_painter.dart';
 import 'privacy_mode.dart';
 import 'run_countdown.dart';
+import 'set_cue_reminder.dart';
 import 'target_guide_painter.dart';
 import '../voice/voice_targets.dart';
 
@@ -1082,8 +1083,9 @@ const painNoteText =
 /// (R6), each side's count and rep row, under the side's name; the rep
 /// row (D44): one marker per rep
 /// saying whether it had a form cue, "N of M reps without a form cue" and
-/// the cued reps with their history labels; then the cues given. After the
-/// last set only: the pain note. "How did that feel?" (D30) is gone (D52).
+/// the cued reps with their history labels; then the cues given. Before
+/// another set, the most frequent cue appears near the top as a reminder.
+/// After the last set only: the pain note.
 ///
 /// Back does what the main button does: the set is kept (developer's
 /// decision, 28 Nov).
@@ -1135,7 +1137,21 @@ class _SummaryStep extends StatelessWidget {
         byRule[key] = (byRule[key] ?? 0) + value;
       }
     }
-    final rulesById = {for (final r in exercise.rules) r.id: r};
+    final cuesByRule = {
+      for (final rule in exercise.rules)
+        if (exercise.cues[rule.cueId] case final cue?
+            when cue.trim().isNotEmpty)
+          rule.id: cue,
+    };
+    final reminder = _last
+        ? null
+        : nextSetCue(
+            cuesByRule,
+            sides.length == 2 ? sides : [(state.coachedSide, summary)],
+          );
+    final otherCues = byRule.entries.where(
+      (entry) => reminder == null || cuesByRule[entry.key] != reminder.cue,
+    );
     List<Widget> repRow(Side? side, ExerciseSummary s) {
       final row = RepRow.of(
         s.reps,
@@ -1258,6 +1274,13 @@ class _SummaryStep extends StatelessWidget {
                           key: const Key('summary-not-saved'),
                           style: theme.textTheme.bodyMedium,
                         ),
+                      if (reminder != null) ...[
+                        const SizedBox(height: Spacing.m),
+                        SetCueReminder(
+                          cue: reminder.cue,
+                          occurrences: reminder.occurrences,
+                        ),
+                      ],
                       if (state.otherSide case final other?) ...[
                         Text(
                           '${_cap(other.side.other.name)} side, tracked',
@@ -1275,7 +1298,7 @@ class _SummaryStep extends StatelessWidget {
                         const _SaveFailedNote(),
                       ],
                       for (final (side, s) in sides) ...repRow(side, s),
-                      if (byRule.isNotEmpty) ...[
+                      if (otherCues.isNotEmpty) ...[
                         const SizedBox(height: Spacing.l),
                         Semantics(
                           header: true,
@@ -1284,10 +1307,9 @@ class _SummaryStep extends StatelessWidget {
                             style: theme.textTheme.titleSmall,
                           ),
                         ),
-                        for (final MapEntry(key: id, value: n)
-                            in byRule.entries)
+                        for (final MapEntry(key: id, value: n) in otherCues)
                           _CueGivenRow(
-                            cue: exercise.cues[rulesById[id]?.cueId] ?? id,
+                            cue: cuesByRule[id] ?? id,
                             count: '$n ${n == 1 ? 'rep' : 'reps'}',
                             stacked: scrollActions,
                           ),

@@ -58,9 +58,8 @@ Future<void> confirmAndDeleteAllData(
 }
 
 /// "Delete all my data" (HE-3): an underlined text button. On About, under
-/// Privacy, since D62; it asks first ([confirmAndDeleteAllData]). Drawn in
-/// ink, not the History mockup's secondary grey: on About the thin
-/// underlined grey failed textContrastGuideline on CI's renderer.
+/// Privacy, since D62. The semibold label and thicker underline keep
+/// solid ink pixels even at a single pixel per logical point.
 class DeleteAllDataButton extends ConsumerWidget {
   const DeleteAllDataButton({super.key});
 
@@ -79,10 +78,12 @@ class DeleteAllDataButton extends ConsumerWidget {
       ),
       child: Text(
         'Delete all my data',
-        style: theme.textTheme.bodyMedium?.copyWith(
+        style: theme.textTheme.labelLarge?.copyWith(
           color: ink,
+          fontWeight: FontWeight.w600,
           decoration: TextDecoration.underline,
           decorationColor: ink,
+          decorationThickness: 2.5,
         ),
       ),
     );

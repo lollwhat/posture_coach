@@ -51,11 +51,16 @@ final _screens = <String, _Screen>{
   ),
   'about': (
     open: (tester) async {
+      // About holds Delete all my data, which reads providers (D62).
       await tester.pumpWidget(
-        MaterialApp(theme: buildAppTheme(), home: const AboutScreen()),
+        ProviderScope(
+          child: MaterialApp(theme: buildAppTheme(), home: const AboutScreen()),
+        ),
       );
     },
-    marker: 'Credits',
+    // The heading: at large text the lazy list has not built Credits yet
+    // (one row more since D62).
+    marker: 'About and credits',
     action: find.byKey(const ValueKey('about_licences')),
   ),
   'about: safety advice': (

@@ -12,7 +12,7 @@ import '../../app/widgets/segmented_toggle.dart';
 import '../../app/widgets/states.dart';
 import '../coaching/coaching_providers.dart' show exerciseTableProvider;
 import '../home/home_content.dart';
-import 'delete_all_data.dart';
+import 'history_empty.dart';
 import 'history_providers.dart';
 import 'history_text.dart';
 import 'history_view.dart';
@@ -20,12 +20,12 @@ import 'routine_run_repository.dart';
 import 'routines_history.dart';
 
 /// History (RO-6, R5, `History.html`): a Routines / Exercises toggle that
-/// remembers the last choice ([historyViewProvider]), the chosen view, a
-/// legend for the rep bars and rows, and "Delete all my data" (HE-3) at the
-/// end of the list. Both views read the same stored runs: Routines lists
-/// the runs ([RoutinesHistory]); Exercises lists each exercise's entries
-/// (M10, HE-1). About is reached from Home only (developer's decision,
-/// M10).
+/// remembers the last choice ([historyViewProvider]), the chosen view and
+/// a legend for the rep bars and rows. Both views read the same stored
+/// runs: Routines lists the runs ([RoutinesHistory]); Exercises lists each
+/// exercise's entries (M10, HE-1). An empty view offers Browse exercises
+/// ([HistoryEmptyState]). "Delete all my data" (HE-3) is on About since
+/// D62. About is reached from Home only (developer's decision, M10).
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
 
@@ -82,46 +82,7 @@ class HistoryScreen extends ConsumerWidget {
               const SizedBox(height: Spacing.l),
               const RepLegend(key: ValueKey('rep_legend')),
             ],
-            const SizedBox(height: Spacing.s),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _DeleteAllButton(
-                onPressed: () => confirmAndDeleteAllData(context, ref),
-              ),
-            ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "Delete all my data" (HE-3) as the mockup draws it: an underlined text
-/// button in the secondary colour, at the end of the list.
-class _DeleteAllButton extends StatelessWidget {
-  const _DeleteAllButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final secondary = theme.colorScheme.onSurfaceVariant;
-    return TextButton(
-      key: const ValueKey('delete_all'),
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: secondary,
-        minimumSize: const Size(Sizes.minTapTarget, Sizes.minTapTarget),
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.padded,
-      ),
-      child: Text(
-        'Delete all my data',
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: secondary,
-          decoration: TextDecoration.underline,
-          decorationColor: secondary,
         ),
       ),
     );
@@ -191,9 +152,9 @@ class _ExercisesHistory extends ConsumerWidget {
       _ => const <String>[],
     };
     return switch (history) {
-      AsyncData(:final value) when value.isEmpty => const EmptyState(
+      AsyncData(:final value) when value.isEmpty => const HistoryEmptyState(
         key: ValueKey('history_empty'),
-        message: 'Nothing here yet.',
+        message: exercisesEmptyText,
       ),
       AsyncData(:final value) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

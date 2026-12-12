@@ -4,6 +4,7 @@ final class OnboardingRecord {
   const OnboardingRecord({
     this.disclaimerAccepted = false,
     this.privacyAcknowledged = false,
+    this.introDue = false,
   });
 
   /// Accepted the disclaimer: the app does not diagnose or treat, and its
@@ -15,6 +16,14 @@ final class OnboardingRecord {
   /// permission request, when the user first starts an exercise.
   final bool privacyAcknowledged;
 
+  /// The first-run intro (D62) is still to be shown: set when the
+  /// disclaimer is accepted, cleared when the intro is finished or skipped.
+  /// Stored as "due" rather than "seen", so an install that accepted the
+  /// disclaimer before the intro existed does not see it, and a cleared
+  /// record (after "Delete all my data") shows it again after the
+  /// disclaimer.
+  final bool introDue;
+
   /// Onboarding is done: the disclaimer accepted (ON-1). There is no age
   /// check since D43(d).
   bool get isComplete => disclaimerAccepted;
@@ -22,17 +31,21 @@ final class OnboardingRecord {
   OnboardingRecord copyWith({
     bool? disclaimerAccepted,
     bool? privacyAcknowledged,
+    bool? introDue,
   }) => OnboardingRecord(
     disclaimerAccepted: disclaimerAccepted ?? this.disclaimerAccepted,
     privacyAcknowledged: privacyAcknowledged ?? this.privacyAcknowledged,
+    introDue: introDue ?? this.introDue,
   );
 
   @override
   bool operator ==(Object other) =>
       other is OnboardingRecord &&
       other.disclaimerAccepted == disclaimerAccepted &&
-      other.privacyAcknowledged == privacyAcknowledged;
+      other.privacyAcknowledged == privacyAcknowledged &&
+      other.introDue == introDue;
 
   @override
-  int get hashCode => Object.hash(disclaimerAccepted, privacyAcknowledged);
+  int get hashCode =>
+      Object.hash(disclaimerAccepted, privacyAcknowledged, introDue);
 }

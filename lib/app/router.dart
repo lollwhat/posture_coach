@@ -26,8 +26,9 @@ import 'routes.dart';
 /// Where [location] (a path) must go instead, or null to allow it. Every
 /// navigation passes through here, so these are the app's safety gates:
 ///
-/// - ON-1: until the disclaimer is accepted, only it is reachable. After
-///   that, onboarding routes go home.
+/// - ON-1: until the disclaimer is accepted, only it is reachable. Then,
+///   until the first-run intro is finished or skipped, only the intro
+///   (D62). After that, onboarding routes go home.
 /// - The exercise and coaching routes open only for an exercise on a home
 ///   card that has coaching data (D16), and only once [content] is loaded
 ///   and allowed by the content gate (D19).
@@ -44,6 +45,9 @@ String? redirectFor({
 }) {
   if (!onboarding.isComplete) {
     return location == Routes.disclaimer ? null : Routes.disclaimer;
+  }
+  if (onboarding.showIntro) {
+    return location == Routes.intro ? null : Routes.intro;
   }
   if (location.startsWith(Routes.onboardingPrefix)) return Routes.home;
 
@@ -109,14 +113,14 @@ homeExercise(HomeContentGate? content, String exerciseId) {
 
 final routerProvider = Provider<GoRouter>((ref) {
   // Re-run the redirect whenever onboarding or the content gate changes.
-  // Only the onboarding field the redirect reads: storing the
+  // Only the onboarding fields the redirect reads: storing the
   // camera-privacy note during coaching (D28) must not refresh the router,
   // which would drop the pending push of the coaching route, so Start would
   // stop working.
   final refresh = ValueNotifier(0);
   ref
     ..listen(
-      onboardingControllerProvider.select((s) => s.isComplete),
+      onboardingControllerProvider.select((s) => (s.isComplete, s.showIntro)),
       (_, _) => refresh.value++,
     )
     ..listen(homeContentGateProvider, (_, _) => refresh.value++);
@@ -139,6 +143,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.disclaimer,
         pageBuilder: (_, state) =>
             _onboardingPage(state, const DisclaimerScreen()),
+      ),
+      GoRoute(
+        path: Routes.intro,
+        pageBuilder: (_, state) => _onboardingPage(state, const IntroScreen()),
       ),
       // The tabs (D51): each branch keeps its own stack. Until R4 and R5,
       // Home and History are the screens they were.

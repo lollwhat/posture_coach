@@ -91,6 +91,7 @@ final _screens = <String, _Screen>{
       find.byTooltip('About'),
       _key('routine_card_start'),
       _key('preset_upper_body'),
+      _key('preset_edit_upper_body'),
       _key('new_routine'),
     ],
   ),
@@ -211,7 +212,8 @@ final _screens = <String, _Screen>{
       unawaited(routerOf(container).push<void>(Routes.history));
       await tester.pumpAndSettle();
     },
-    controls: [_key('delete_all')],
+    // Delete all my data is on About since D62.
+    controls: [_key('history_browse_exercises')],
   ),
   'history (two exercises, chart and rep rows, M10)': (
     open: (tester) async {
@@ -242,7 +244,6 @@ final _screens = <String, _Screen>{
     controls: [
       _key('history_chart_wall_slide'),
       _key('history_chart_split_squat'),
-      _key('delete_all'),
     ],
   ),
   'about': (
@@ -251,7 +252,19 @@ final _screens = <String, _Screen>{
       unawaited(routerOf(container).push<void>(Routes.about));
       await tester.pumpAndSettle();
     },
-    controls: [find.byType(BackButton)],
+    controls: [find.byType(BackButton), _key('delete_all')],
+  ),
+  'first-run intro (D62)': (
+    open: (tester) async {
+      await pumpApp(
+        tester,
+        onboarding: const OnboardingRecord(
+          disclaimerAccepted: true,
+          introDue: true,
+        ),
+      );
+    },
+    controls: [_key('intro_skip'), _key('intro_next')],
   ),
 };
 
@@ -357,6 +370,7 @@ void main() {
       'content not ready': ['Content not ready'],
       'content load failed': ["The app can't continue"],
       'about': ['About and credits', 'Credits'],
+      'first-run intro (D62)': ['Set up your phone'],
       'history (two exercises, chart and rep rows, M10)': [
         'Wall slide',
         'Split squat',
@@ -549,6 +563,8 @@ void main() {
           // Rows that open the safety advice and privacy pages (polish).
           'Safety advice',
           'Privacy',
+          // Moved here from History (D62).
+          'Delete all my data',
           'Credits',
           // V1: the bundled fonts' licence credit (visual design spec 3).
           startsWith('Font: Manrope'),

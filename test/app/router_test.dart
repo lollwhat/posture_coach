@@ -85,9 +85,41 @@ void main() {
       }
     });
 
+    test('after acceptance, until the intro is finished or skipped, only '
+        'the intro is reachable (D62)', () {
+      const intro = OnboardingState(
+        record: OnboardingRecord(disclaimerAccepted: true, introDue: true),
+      );
+      for (final location in [..._locations, Routes.intro]) {
+        for (final content in [null, HomeContentReady(shipped)]) {
+          expect(
+            redirectFor(
+              location: location,
+              onboarding: intro,
+              content: content,
+            ),
+            location == Routes.intro ? isNull : Routes.intro,
+            reason: location,
+          );
+        }
+      }
+      // A due intro never comes before the disclaimer.
+      expect(
+        redirectFor(
+          location: Routes.intro,
+          onboarding: const OnboardingState(
+            record: OnboardingRecord(introDue: true),
+          ),
+          content: null,
+        ),
+        Routes.disclaimer,
+      );
+    });
+
     test('after acceptance the disclaimer and other onboarding paths go '
         'home', () {
       for (final location in [
+        Routes.intro,
         Routes.disclaimer,
         '/onboarding/welcome',
         Routes.onboardingPrefix,
@@ -302,11 +334,13 @@ void main() {
 
     testWidgets('the routes are disclaimer, home, exercises, pick exercise, '
         'exercise, coaching, routine run, Ready (R7), the routine builder '
-        '(new, routine, preset; R4), history, about and dev', (tester) async {
+        '(new, routine, preset; R4), history, about, dev and the first-run '
+        'intro (D62)', (tester) async {
       final container = await pumpApp(tester, devTools: true);
-      expect(allRoutePaths(container), hasLength(14));
+      expect(allRoutePaths(container), hasLength(15));
       expect(allRoutePaths(container).toSet(), {
         Routes.disclaimer,
+        Routes.intro,
         Routes.home,
         Routes.exercises,
         Routes.pickExercise,

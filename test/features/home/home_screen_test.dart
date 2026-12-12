@@ -50,7 +50,7 @@ void main() {
       expect(find.text('Thursday'), findsOneWidget);
       expect(
         _textOf(tester, _key('home_date_line')),
-        '10 December · 0 sessions this week',
+        '10 December · No sessions yet this week',
       );
       expect(_dayLabel(tester, 0), 'Monday');
       expect(_dayLabel(tester, 3), 'Thursday, today');
@@ -208,7 +208,7 @@ void main() {
       final container = await pumpHome(tester);
       expect(
         _textOf(tester, _key('home_date_line')),
-        '10 December · 0 sessions this week',
+        '10 December · No sessions yet this week',
       );
       // What the runner stores when a preset run ends, then its refresh.
       final runs = container.read(routineRunRepositoryProvider);
@@ -257,7 +257,7 @@ void main() {
     expect(locationOf(container), Routes.home);
     expect(
       _textOf(tester, _key('home_date_line')),
-      '10 December · 0 sessions this week',
+      '10 December · No sessions yet this week',
     );
     expect(_dayLabel(tester, 3), 'Thursday, today');
     expect(find.text('Preset'), findsOneWidget);
@@ -297,6 +297,54 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('left open past midnight, Home rolls over to the new day '
+        'and week (D62)', (tester) async {
+      final handle = tester.ensureSemantics();
+      useScreen(tester, tallScreen);
+      await seed();
+      var now = DateTime(2026, 12, 13, 23, 59, 30);
+      await pumpApp(
+        tester,
+        store: store,
+        overrides: [clockProvider.overrideWithValue(() => now)],
+      );
+      expect(find.text('Sunday'), findsOneWidget);
+      expect(_dayLabel(tester, 6), 'Sunday, today, session done');
+      // The clock moves on with nothing else happening on Home.
+      now = DateTime(2026, 12, 14, 0, 0, 5);
+      await tester.pump(const Duration(seconds: 35));
+      expect(find.text('Monday'), findsOneWidget);
+      expect(
+        _textOf(tester, _key('home_date_line')),
+        '14 December · No sessions yet this week',
+      );
+      expect(_dayLabel(tester, 0), 'Monday, today');
+      expect(_dayLabel(tester, 6), 'Sunday');
+      handle.dispose();
+    });
+
+    testWidgets('coming back to the app on a new day shows that day (D62)', (
+      tester,
+    ) async {
+      useScreen(tester, tallScreen);
+      var now = DateTime(2026, 12, 10, 22);
+      await pumpApp(
+        tester,
+        store: store,
+        overrides: [clockProvider.overrideWithValue(() => now)],
+      );
+      expect(find.text('Thursday'), findsOneWidget);
+      now = DateTime(2026, 12, 11, 8);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('Friday'), findsOneWidget);
+      expect(
+        _textOf(tester, _key('home_date_line')),
+        '11 December · No sessions yet this week',
+      );
+    });
+
     testWidgets('the next Monday starts an empty week: nothing carries '
         'over', (tester) async {
       final handle = tester.ensureSemantics();
@@ -305,7 +353,7 @@ void main() {
       await pumpHome(tester, now: DateTime(2026, 12, 14, 7));
       expect(
         _textOf(tester, _key('home_date_line')),
-        '14 December · 0 sessions this week',
+        '14 December · No sessions yet this week',
       );
       expect(_dayLabel(tester, 0), 'Monday, today');
       for (var i = 1; i < 7; i++) {
@@ -351,14 +399,53 @@ void main() {
       expect(find.text('New routine'), findsOneWidget);
     });
 
-    testWidgets('a preset card opens the preset in the builder', (
-      tester,
-    ) async {
+    testWidgets('a one-step preset card starts the run straight away, as a '
+        'preset (D62)', (tester) async {
       useScreen(tester, tallScreen);
       final container = await pumpHome(tester);
       await tapKey(tester, 'preset_lower_body');
+      expect(locationOf(container), Routes.run);
+      final request = tester
+          .widget<RoutineRunScreen>(find.byType(RoutineRunScreen))
+          .request;
+      expect(request.presetId, 'lower_body');
+      expect(request.single, isFalse);
+      expect(request.routine.name, 'Lower body');
+    });
+
+    testWidgets('a preset card of two steps opens Ready for that preset '
+        '(D62, R7)', (tester) async {
+      useScreen(tester, tallScreen);
+      final container = await pumpHome(tester);
+      await tester.ensureVisible(_key('preset_full_routine'));
+      await tapKey(tester, 'preset_full_routine');
+      expect(locationOf(container), Routes.ready);
+      final request = tester
+          .widget<RoutineReadyScreen>(find.byType(RoutineReadyScreen))
+          .request;
+      expect(request.presetId, 'full_routine');
+      expect(request.routine.name, 'Full routine');
+      expect(find.byType(RoutineBuilderScreen), findsNothing);
+    });
+
+    testWidgets('a preset card\'s Edit opens the preset in the builder '
+        '(D62)', (tester) async {
+      final handle = tester.ensureSemantics();
+      useScreen(tester, tallScreen);
+      final container = await pumpHome(tester);
+      expect(
+        tester.getSemantics(_key('preset_edit_lower_body')),
+        isSemantics(
+          tooltip: 'Edit Lower body',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      await tapKey(tester, 'preset_edit_lower_body');
       expect(locationOf(container), Routes.preset('lower_body'));
+      expect(find.byType(RoutineBuilderScreen), findsOneWidget);
       expect(find.text('Preset'), findsOneWidget);
+      handle.dispose();
     });
 
     testWidgets('many routines: the list scrolls to the last one', (
@@ -388,16 +475,18 @@ void main() {
     await storeRoutineRun(store, routine, at: DateTime(2026, 12, 9, 7));
     final container = await pumpHome(tester);
     expect(_key('routine_${routine.id}'), findsOneWidget);
-    await tapKey(tester, 'tab-History');
+    await tapKey(tester, 'open_about');
     await tapKey(tester, 'delete_all');
     await tapText(tester, 'Delete');
     await tapText(tester, 'I understand');
+    // The first-run intro shows again after the disclaimer (D62).
+    await tapKey(tester, 'intro_skip');
     expect(locationOf(container), Routes.home);
     expect(_key('routine_${routine.id}'), findsNothing);
     expect(_key('no_routines'), findsOneWidget);
     expect(
       _textOf(tester, _key('home_date_line')),
-      '10 December · 0 sessions this week',
+      '10 December · No sessions yet this week',
     );
     expect(_textOf(tester, _key('routine_card_name')), 'Upper body');
   });

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/tokens.dart';
 import '../../app/widgets/app_dialog.dart';
 import '../coaching/privacy_mode.dart';
 import '../onboarding/onboarding_controller.dart';
@@ -28,7 +29,7 @@ final deleteAllDataProvider = Provider<Future<void> Function()>(
 );
 
 /// Asks for confirmation, then deletes all the user's data. Shown from
-/// History (HE-3). A failed delete keeps everything and says so.
+/// About (HE-3; History until D62). A failed delete keeps everything and says so.
 Future<void> confirmAndDeleteAllData(
   BuildContext context,
   WidgetRef ref,
@@ -53,5 +54,38 @@ Future<void> confirmAndDeleteAllData(
         ),
       );
     }
+  }
+}
+
+/// "Delete all my data" (HE-3): an underlined text button. On About, under
+/// Privacy, since D62. The semibold label and thicker underline keep
+/// solid ink pixels even at a single pixel per logical point.
+class DeleteAllDataButton extends ConsumerWidget {
+  const DeleteAllDataButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final ink = theme.colorScheme.onSurface;
+    return TextButton(
+      key: const ValueKey('delete_all'),
+      onPressed: () => confirmAndDeleteAllData(context, ref),
+      style: TextButton.styleFrom(
+        foregroundColor: ink,
+        minimumSize: const Size(Sizes.minTapTarget, Sizes.minTapTarget),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      child: Text(
+        'Delete all my data',
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: ink,
+          fontWeight: FontWeight.w600,
+          decoration: TextDecoration.underline,
+          decorationColor: ink,
+          decorationThickness: 2.5,
+        ),
+      ),
+    );
   }
 }

@@ -5,6 +5,7 @@ import '../../app/theme/tokens.dart';
 import '../../app/widgets/list_row.dart';
 import '../../app/widgets/note_page.dart';
 import '../coaching/camera_privacy_note.dart';
+import '../history/delete_all_data.dart';
 import '../onboarding/disclaimer_copy.dart';
 
 /// The app's version, shown on About and on the licences page. Must match
@@ -16,7 +17,7 @@ const appVersion = '1.0.0';
 const aboutStorageStatement =
     'Your history and routines are stored on this phone, and the app never '
     'sends them anywhere. You can remove them at any time with Delete all my '
-    'data in History.';
+    'data on the About page.';
 
 /// The bundled font and its licence (visual design spec section 3, D56).
 /// The licence text ships in `assets/fonts/`.
@@ -29,8 +30,8 @@ const poseDetectionCredit = 'Pose detection: Google ML Kit, on this phone';
 
 /// About and credits (D54 white page, U3). Reached from Home's app bar.
 /// Fits one screen; the safety advice (whose intro says what the app
-/// does), privacy and licences open their own
-/// pages.
+/// does), privacy and licences open their own pages. "Delete all my data"
+/// (HE-3) sits under Privacy (D62; it was on History).
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
@@ -48,6 +49,10 @@ class AboutScreen extends StatelessWidget {
         key: const ValueKey('about_privacy'),
         label: 'Privacy',
         onTap: () => _open(context, const AboutPrivacyScreen()),
+      ),
+      const Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: DeleteAllDataButton(),
       ),
       // A section heading, not a page title: it grows with the text under
       // it, so it is never the smaller of the two.

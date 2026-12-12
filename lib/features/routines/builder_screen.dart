@@ -167,9 +167,14 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
     if (!_draft.canSave || _busy) return;
     setState(() => _busy = true);
     try {
+      // A preset's copy gets a name no stored routine has (D62).
+      final taken = _draft.presetId == null
+          ? const <String>[]
+          : [for (final r in await _storedRoutines()) r.name];
+      if (!mounted) return;
       await ref
           .read(routineRepositoryProvider)
-          .save(_draft.toRoutine(), ref.read(clockProvider)());
+          .save(_draft.toRoutine(takenNames: taken), ref.read(clockProvider)());
       ref.invalidate(savedRoutinesProvider);
       if (mounted) context.pop();
     } on Object catch (_) {
@@ -180,6 +185,16 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
           content: Text("Your routine couldn't be saved. Please try again."),
         ),
       );
+    }
+  }
+
+  /// The stored routines, or none if they cannot be read: the copy is
+  /// then still saved, possibly under a name another routine has.
+  Future<List<Routine>> _storedRoutines() async {
+    try {
+      return await ref.read(savedRoutinesProvider.future);
+    } on Object catch (_) {
+      return const [];
     }
   }
 

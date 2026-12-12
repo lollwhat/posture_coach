@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,8 +27,9 @@ import 'presets_provider.dart';
 /// the user's own routines with "+ New".
 ///
 /// The week strip is a count only: no streak, and nothing is lost when a
-/// week is missed (NF-6). A preset or a routine opens in the builder, where
-/// it can be started, changed or deleted.
+/// week is missed (NF-6). A routine opens in the builder, where it can be
+/// started, changed or deleted; a preset starts, and its pencil opens it in
+/// the builder (D62).
 ///
 /// The content gate (D19) decides first: placeholder content in a release
 /// build, or content that cannot be loaded, stops here.
@@ -61,14 +64,63 @@ typedef _CardRoutine = ({
   DateTime? lastDone,
 });
 
-class _Home extends ConsumerWidget {
+class _Home extends ConsumerStatefulWidget {
   const _Home({required this.content, required this.showPlaceholderBanner});
 
   final HomeContent content;
   final bool showPlaceholderBanner;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Home> createState() => _HomeState();
+}
+
+/// Rebuilds at the next local midnight and when the app comes back to the
+/// front, so the weekday, date line and week strip roll over while the app
+/// stays open (R4's known issue, fixed for D62).
+class _HomeState extends ConsumerState<_Home> with WidgetsBindingObserver {
+  Timer? _midnight;
+
+  HomeContent get content => widget.content;
+  bool get showPlaceholderBanner => widget.showPlaceholderBanner;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _armMidnight();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) _rollOver();
+  }
+
+  /// A timer that rolls Home over just after the current local day ends.
+  void _armMidnight() {
+    _midnight?.cancel();
+    final now = ref.read(clockProvider)().toLocal();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(
+      next.difference(now) + const Duration(seconds: 1),
+      _rollOver,
+    );
+  }
+
+  void _rollOver() {
+    if (!mounted) return;
+    setState(() {});
+    _armMidnight();
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final notSaved = ref.watch(storedAtStartProvider.select((s) => s.notSaved));
     final now = ref.watch(clockProvider)();
     final presets = ref.watch(availablePresetsProvider);
@@ -509,8 +561,8 @@ class _NewButton extends StatelessWidget {
   }
 }
 
-/// The presets as a row of cards that scrolls sideways. Each opens in the
-/// builder.
+/// The presets as a row of cards that scrolls sideways. Each starts its
+/// preset; its pencil opens it in the builder (D62).
 class _PresetRow extends StatelessWidget {
   const _PresetRow({required this.content, required this.presets});
 
@@ -537,6 +589,10 @@ class _PresetRow extends StatelessWidget {
   }
 }
 
+/// A preset (D62, amending R4): a tap starts it as Home's routine card
+/// does, through Ready for a preset of more than one step
+/// ([startRoutineRun]); the pencil in its corner opens it in the builder,
+/// where a change is saved as the user's own copy.
 class _PresetCard extends StatelessWidget {
   const _PresetCard({required this.content, required this.preset});
 
@@ -549,10 +605,15 @@ class _PresetCard extends StatelessWidget {
     final theme = Theme.of(context);
     final routine = preset.routine;
     final first = content.exercises.exercises[routine.steps.first.exerciseId];
-    return Semantics(
+    final request = routineRunRequest(content, routine, presetId: preset.id);
+    final card = Semantics(
       container: true,
-      button: true,
-      hint: 'Opens the preset',
+      button: request != null,
+      hint: request == null
+          ? null
+          : routine.steps.length > 1
+          ? 'Opens the preset to start'
+          : 'Starts the preset',
       child: Material(
         color: colors.row,
         shape: const RoundedRectangleBorder(
@@ -561,7 +622,9 @@ class _PresetCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('preset_${preset.id}'),
-          onTap: () => context.push<void>(Routes.preset(preset.id)),
+          onTap: request == null
+              ? null
+              : () => startRoutineRun(context, request),
           child: Container(
             width: 148,
             constraints: const BoxConstraints(minHeight: 100),
@@ -597,6 +660,27 @@ class _PresetCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+    // Over the card's top-right corner, beside the figure tile: the card
+    // keeps its size, so Home still fits one screen (R4).
+    return Stack(
+      children: [
+        card,
+        PositionedDirectional(
+          top: 0,
+          end: 0,
+          child: IconButton(
+            key: ValueKey('preset_edit_${preset.id}'),
+            tooltip: 'Edit ${routine.name}',
+            style: IconButton.styleFrom(
+              foregroundColor: theme.colorScheme.onSurfaceVariant,
+              minimumSize: const Size.square(Sizes.minTapTarget),
+            ),
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            onPressed: () => context.push<void>(Routes.preset(preset.id)),
+          ),
+        ),
+      ],
     );
   }
 }

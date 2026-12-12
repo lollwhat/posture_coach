@@ -9,6 +9,7 @@ import 'package:posture_coach/app/widgets/history_chart.dart';
 import 'package:posture_coach/app/widgets/rep_row.dart';
 import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/history/exercise_history_repository.dart';
+import 'package:posture_coach/features/history/history_empty.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/history_screen.dart';
 import 'package:posture_coach/features/history/routine_repository.dart';
@@ -22,7 +23,7 @@ import '../support/accessibility.dart';
 import '../support/test_content.dart';
 
 /// The History screen on exercise entries (HE-1, M10: sections per
-/// exercise with a chart) and delete-all (HE-3, NF-5).
+/// exercise with a chart) and delete-all (HE-3, NF-5; on About since D62).
 void main() {
   late UserDataStore store;
   late SettingsRepository settings;
@@ -69,13 +70,17 @@ void main() {
       return container;
     }
 
-    testWidgets('shows the empty state when there is no entry yet, and '
-        'still offers delete all (HE-3)', (tester) async {
+    testWidgets('shows the empty state with Browse exercises when there is '
+        'no entry yet; delete all is on About (D62)', (tester) async {
       await openHistory(tester);
       expect(find.byKey(const ValueKey('history_empty')), findsOneWidget);
-      expect(find.text('Nothing here yet.'), findsOneWidget);
+      expect(find.text(exercisesEmptyText), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('history_browse_exercises')),
+        findsOneWidget,
+      );
       expect(find.byType(HistoryChart), findsNothing);
-      expect(find.byKey(const ValueKey('delete_all')), findsOneWidget);
+      expect(find.byKey(const ValueKey('delete_all')), findsNothing);
     });
 
     testWidgets('one exercise with several entries: its chart (oldest '
@@ -342,7 +347,6 @@ void main() {
       await tapKey(tester, 'tab-History');
       await tapKey(tester, 'segment-Exercises');
       expect(find.text("Your history couldn't be read."), findsOneWidget);
-      expect(find.byKey(const ValueKey('delete_all')), findsOneWidget);
       failing.fail = false;
       await tapText(tester, 'Try again');
       expect(find.byKey(const ValueKey('history_empty')), findsOneWidget);
@@ -350,8 +354,8 @@ void main() {
   });
 
   group('delete all my data (HE-3, NF-5)', () {
-    /// A rated run and the camera note seen, then History and the delete
-    /// dialog.
+    /// A rated run and the camera note seen, then History, then About
+    /// (where delete-all is since D62) and the delete dialog.
     Future<ProviderContainer> withData(WidgetTester tester) async {
       await storeRun(
         store,
@@ -361,6 +365,8 @@ void main() {
       );
       final container = await launch(tester);
       await tapKey(tester, 'tab-History');
+      await tapKey(tester, 'tab-Home');
+      await tapKey(tester, 'open_about');
       await tapKey(tester, 'delete_all');
       expect(find.text('Delete all your data?'), findsOneWidget);
       return container;
@@ -415,11 +421,15 @@ void main() {
         findsOneWidget,
       );
 
-      await tapKey(tester, 'tab-History');
+      await tapKey(tester, 'tab-Home');
+      await tapKey(tester, 'open_about');
       await tapKey(tester, 'delete_all');
       await tapText(tester, 'Delete');
       expect(locationOf(container), Routes.disclaimer);
       await tapText(tester, disclaimerAccept);
+      // The first-run intro shows again (D62).
+      expect(locationOf(container), Routes.intro);
+      await tapKey(tester, 'intro_skip');
       expect(locationOf(container), Routes.home);
       expect(card, findsNothing);
       await tapKey(tester, 'tab-Exercises');
@@ -435,14 +445,14 @@ void main() {
         find.text("Your data couldn't be deleted. Please try again."),
         findsOneWidget,
       );
-      expect(locationOf(container), Routes.history);
+      expect(locationOf(container), Routes.about);
       expect(await store.exerciseHistory.entries(), hasLength(1));
     });
 
     testWidgets('Cancel keeps everything', (tester) async {
       final container = await withData(tester);
       await tapText(tester, 'Cancel');
-      expect(locationOf(container), Routes.history);
+      expect(locationOf(container), Routes.about);
       expect(await store.exerciseHistory.entries(), hasLength(1));
       expect(await settings.loadOnboarding(), completedOnboarding);
     });

@@ -44,10 +44,19 @@ final class RoutineDraft {
         presetName: preset.name,
       );
 
-  /// "`<name>` (copy)", the name cut so the whole fits
-  /// [Routine.maxNameLength] characters.
-  static String copyName(String name) {
-    const suffix = ' (copy)';
+  /// "`<name>` (copy)", or "`<name>` (copy 2)", "(copy 3)" and so on when
+  /// that name is in [taken] (D62), the name cut so the whole fits
+  /// [Routine.maxNameLength] characters. Names in [taken] are compared
+  /// trimmed.
+  static String copyName(String name, {Iterable<String> taken = const []}) {
+    final used = {for (final t in taken) t.trim()};
+    for (var n = 1; ; n++) {
+      final candidate = _copyName(name, n == 1 ? ' (copy)' : ' (copy $n)');
+      if (!used.contains(candidate)) return candidate;
+    }
+  }
+
+  static String _copyName(String name, String suffix) {
     final room = Routine.maxNameLength - suffix.length;
     final runes = name.trim().runes.toList();
     final kept = runes.length <= room
@@ -133,14 +142,15 @@ final class RoutineDraft {
   }
 
   /// The routine to save. A preset's copy still under the preset's name is
-  /// named [copyName] of it. Throws [StateError] unless [canSave].
-  Routine toRoutine() {
+  /// named [copyName] of it, distinct from [takenNames] (the user's stored
+  /// routines' names, D62). Throws [StateError] unless [canSave].
+  Routine toRoutine({Iterable<String> takenNames = const []}) {
     if (!canSave) throw StateError('The draft cannot be saved yet');
     final keptPresetName =
         presetName != null && name.trim() == presetName!.trim();
     return Routine(
       id: id,
-      name: keptPresetName ? copyName(name) : name,
+      name: keptPresetName ? copyName(name, taken: takenNames) : name,
       steps: steps,
     );
   }

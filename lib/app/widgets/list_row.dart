@@ -14,7 +14,9 @@ class FigureListRow extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.subtitleSpoken,
     this.detail,
+    this.detailSpoken,
     this.figure,
     this.trailing,
     this.onTap,
@@ -27,8 +29,15 @@ class FigureListRow extends StatelessWidget {
   /// Second line, e.g. the dose and camera view.
   final String? subtitle;
 
+  /// [subtitle] as a screen reader reads it, e.g. with commas for the
+  /// "·" dividers; [subtitle] when null.
+  final String? subtitleSpoken;
+
   /// Third line, e.g. "Last time: …" (HO-1).
   final String? detail;
+
+  /// [detail] as a screen reader reads it; [detail] when null.
+  final String? detailSpoken;
 
   /// Drawn in a white tile, e.g. a [PoseFigure] sized [figureTileSize]
   /// minus padding. No tile when null.
@@ -101,11 +110,15 @@ class FigureListRow extends StatelessWidget {
                         Text(title, style: serif.item),
                         if (subtitle case final s?) ...[
                           const SizedBox(height: 2),
-                          Text(s, style: small),
+                          Text(s, style: small, semanticsLabel: subtitleSpoken),
                         ],
                         if (detail case final d?) ...[
                           const SizedBox(height: Spacing.xs),
-                          Text(d, style: small?.copyWith(fontSize: 12)),
+                          Text(
+                            d,
+                            style: small?.copyWith(fontSize: 12),
+                            semanticsLabel: detailSpoken,
+                          ),
                         ],
                       ],
                     ),

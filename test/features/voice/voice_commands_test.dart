@@ -294,6 +294,61 @@ void main() {
     expect(voice.forgets, 0);
   });
 
+  // The listener can report each of these growing transcripts immediately,
+  // with no punctuation to tell a question from a command.
+  const notReadyResults = [
+    'im not quite',
+    'im not quite ready',
+    'im not quite ready to start',
+    'when do i',
+    'when do i start',
+    'i am almost',
+    'i am almost ready',
+  ];
+
+  testWidgets('uncertain readiness leaves the run waiting', (tester) async {
+    await open(tester, ['wall_slide']);
+    for (final words in notReadyResults) {
+      voice.hear(words);
+      await tester.pump();
+      expect(find.byType(ChangeOverView), findsOneWidget, reason: words);
+      expect(run.sources, isEmpty, reason: words);
+    }
+    await say(tester, 'ok im ready');
+    expect(run.source.running, isTrue);
+  });
+
+  testWidgets('uncertain readiness leaves the run paused', (tester) async {
+    await open(tester, ['wall_slide']);
+    await say(tester, 'start');
+    await say(tester, 'pause');
+    for (final words in notReadyResults) {
+      voice.hear(words);
+      await tester.pump();
+      expect(_key('pause-sheet'), findsOneWidget, reason: words);
+      expect(run.sources.last.running, isFalse, reason: words);
+    }
+    await say(tester, 'i can continue');
+    expect(_key('pause-sheet'), findsNothing);
+    expect(run.source.running, isTrue);
+  });
+
+  testWidgets('uncertain readiness leaves the rest running', (tester) async {
+    await open(tester, ['wall_slide'], sets: 2);
+    await say(tester, 'start');
+    await run.play();
+    for (final words in notReadyResults) {
+      voice.hear(words);
+      await tester.pump();
+      expect(_key('summary-rest'), findsOneWidget, reason: words);
+      expect(find.text('Set 2 of 2 starts in 0:30'), findsOneWidget);
+    }
+    await say(tester, 'start now');
+    expect(_key('summary-rest'), findsNothing);
+    expect(run.sources, hasLength(2));
+    expect(run.source.running, isTrue);
+  });
+
   testWidgets('the pause sheet switch turns voice off and on', (tester) async {
     await open(tester, ['wall_slide']);
     await say(tester, 'pause');

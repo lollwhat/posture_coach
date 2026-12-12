@@ -76,12 +76,11 @@ final class AddRestCommand extends VoiceCommand {
 
 /// The command in [transcript], or `null` when it holds none.
 ///
-/// Words are matched as whole words, case and punctuation ignored, so
-/// "already" is not "ready". A command word with a negation just before it
-/// ("I'm not ready", "don't pause") is ignored. When several commands are
-/// in the text, the first one said wins: the app acts on each command as
-/// soon as it is heard and then forgets what it has heard so far
-/// ([wordsAfter]).
+/// Pause and add-rest match whole words and honor nearby negation.
+/// Starting or resuming requires an affirmative phrase, since the recognizer
+/// can report incomplete speech without punctuation. When several commands
+/// are in the text, the first one said wins. The app forgets what it heard
+/// after acting ([wordsAfter]).
 VoiceCommand? matchVoiceCommand(String transcript) {
   final words = _words(transcript);
   if (words.isEmpty) return null;
@@ -94,8 +93,8 @@ VoiceCommand? matchVoiceCommand(String transcript) {
   for (final phrase in _pausePhrases) {
     consider(_findPhrase(words, phrase, const PauseCommand()));
   }
-  for (final phrase in _readyPhrases) {
-    consider(_findPhrase(words, phrase, const ReadyCommand()));
+  if (_isReady(transcript, words, before: best?.start)) {
+    return const ReadyCommand();
   }
   return best?.command;
 }
@@ -110,8 +109,8 @@ class _Match {
 /// far, that came after [forgotten], what it had heard when the app last
 /// forgot (after a command, and after the app has spoken, so its own voice
 /// is not taken as a command, D58). Words are compared as
-/// [matchVoiceCommand] reads them, case and punctuation ignored, and come
-/// back in that form.
+/// [matchVoiceCommand] normalizes them, case and punctuation ignored, and
+/// come back in that form.
 ///
 /// - [transcript] goes on from [forgotten]: only the words after it.
 /// - No word in the same place as in [forgotten]: iOS starts its words
@@ -180,16 +179,48 @@ const _pausePhrases = [
   ['one', 'moment'],
 ];
 
-const _readyPhrases = [
-  ['ready'],
-  ['continue'],
-  ['resume'],
-  ['carry', 'on'],
-  ['lets', 'go'],
-  ['go', 'ahead'],
-  ['start'],
-  ['begin'],
-];
+// An affirmative statement or instruction with common acknowledgments,
+// immediate timing and polite phrasing. Match the whole utterance so that
+// "not quite ready to start" cannot fall through to the word "start".
+const _readyLeadIn = r'(?:(?:ok|okay|yes|yeah|alright|all right|please|now) )*';
+const _readyPhrase =
+    r'(?:(?:(?:im|i am) )?ready(?: to (?:start|begin|continue|resume|go|carry on))?'
+    r'|(?:i can )?(?:continue|resume)|carry on|go ahead|lets go'
+    r'|(?:lets )?(?:start|begin)(?: (?:the|this) (?:next )?(?:set|exercise|routine))?)';
+final _readyUtterance = RegExp(
+  '^(?:$_readyLeadIn$_readyPhrase )*$_readyLeadIn$_readyPhrase'
+  r'(?: (?:now|please))*$',
+);
+final _nextCommandLink = RegExp(r' (?:and then|then|and|no wait)$');
+final _newReadyStatement = RegExp(
+  r"(?:[!?;]|[^.]\.|\b(?:it|that|yet),)\s*(?=i(?:['’]?m|\s+am)\b)",
+  caseSensitive: false,
+);
+
+bool _isReady(String transcript, List<String> words, {required int? before}) {
+  // If the recognizer reports several commands together, a clear ready
+  // phrase can still win before the first pause or add-rest command.
+  final end = before ?? words.length;
+  var start = 0;
+  var statementOffset = 0;
+  // Allow an explicit "I'm ready" after a sentence or a completed clause
+  // such as "I don't want that,". A comma or ellipsis within "I don't
+  // think I'm ready" can be a hesitation, so keep the preceding context.
+  for (final boundary in _newReadyStatement.allMatches(transcript)) {
+    final index = _words(transcript.substring(0, boundary.end)).length;
+    if (index >= end) break;
+    start = index;
+    statementOffset = boundary.end;
+  }
+  final question = transcript.indexOf('?', statementOffset);
+  if (question >= 0 &&
+      _words(transcript.substring(0, question)).length <= end) {
+    return false;
+  }
+  var utterance = words.getRange(start, end).join(' ');
+  if (before != null) utterance = utterance.replaceFirst(_nextCommandLink, '');
+  return _readyUtterance.hasMatch(utterance);
+}
 
 _Match? _findPhrase(
   List<String> words,

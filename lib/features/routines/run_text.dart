@@ -10,19 +10,18 @@ import '../history/history_text.dart';
 /// "Exercise 2 of 4".
 String exerciseOfText(int step, int total) => 'Exercise ${step + 1} of $total';
 
-/// The turn card's instruction when the camera view changes before an
-/// exercise (R3): "Turn side-on, left side nearest" or "Turn to face the
-/// phone".
-String turnText(ExerciseDefinition exercise) => switch (exercise.cameraView) {
-  CameraView.front => 'Turn to face the phone',
-  CameraView.side => switch (exercise.setup.nearSide) {
-    final side? => 'Turn side-on, ${side.name} side nearest',
-    null => 'Turn side-on to the phone',
-  },
-};
-
-/// The line under the turn card's instruction.
-const turnHintText = 'Keep your whole body in the picture';
+/// The starting orientation for the camera, including the configured stance.
+String positioningText(ExerciseDefinition exercise, {required Side? side}) {
+  if (exercise.id == 'wall_slide') {
+    return 'Back against the wall, facing the phone';
+  }
+  if (exercise.cameraView == CameraView.front) return 'Face the phone';
+  if (side == null) return 'Stand side-on to the phone';
+  final foot = exercise.setup.leadingFootFor(side);
+  final front = foot == null ? '' : ', ${foot.name} foot forward';
+  final name = side.name;
+  return '${name[0].toUpperCase()}${name.substring(1)} side toward phone$front';
+}
 
 /// The "Then …" line naming the exercise after [step], or null after the
 /// last: "Then Split squat", "Then Split squat, last of 4".

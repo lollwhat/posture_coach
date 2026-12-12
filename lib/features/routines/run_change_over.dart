@@ -16,9 +16,8 @@ import 'run_text.dart';
 
 /// The change-over before a routine step (R3, mockup `ChangeOver.html`):
 /// "Exercise n of N" with progress segments and End routine; "Up next"
-/// with the exercise, its dose and its figure inside a ring; the turn card
-/// when the camera view changes, and the "Then …" line; Skip and Start
-/// now.
+/// with the exercise, its dose, positioning and its figure inside a ring;
+/// the "Then …" line; Skip and Start now.
 ///
 /// It has no countdown (D58): the rest before a step runs on the last set
 /// summary of the step before, so by the time this shows the rest is over.
@@ -120,6 +119,8 @@ class _ChangeOverViewState extends State<ChangeOverView> {
     final exercise = request.exercises[step];
     final dose = routine.steps[step].dose;
     final perSide = exercise.catalogue.dosage.perSide;
+    final sides = SetSides.of(exercise.exercise, perSide: perSide);
+    final nearSide = sides.first ?? exercise.exercise.setup.nearSide;
     final names = [for (final e in request.exercises) e.catalogue.name];
     final then = thenText(names, step);
     final scrollActions = actionsScrollWithContent(context);
@@ -200,11 +201,15 @@ class _ChangeOverViewState extends State<ChangeOverView> {
         ),
       ),
       const SizedBox(height: Spacing.l),
+      _PositioningCard(
+        key: Key(widget.turn ? 'change-over-turn' : 'change-over-positioning'),
+        exercise: exercise.exercise,
+        nearSide: nearSide,
+        sides: sides,
+        turn: widget.turn,
+      ),
+      const SizedBox(height: Spacing.l),
       Center(child: _FigureRing(exercise: exercise.exercise)),
-      if (widget.turn) ...[
-        const SizedBox(height: Spacing.l),
-        _TurnCard(exercise: exercise.exercise),
-      ],
       if (then != null) ...[
         const SizedBox(height: Spacing.m),
         Text(then, key: const Key('change-over-then'), style: muted),
@@ -300,18 +305,26 @@ class _FigureRing extends StatelessWidget {
   }
 }
 
-/// How to turn for the next exercise, when the camera view changes.
-class _TurnCard extends StatelessWidget {
-  const _TurnCard({required this.exercise});
+/// The starting position is visible before a voice start can bypass setup.
+class _PositioningCard extends StatelessWidget {
+  const _PositioningCard({
+    super.key,
+    required this.exercise,
+    required this.nearSide,
+    required this.sides,
+    required this.turn,
+  });
 
   final ExerciseDefinition exercise;
+  final Side? nearSide;
+  final SetSides sides;
+  final bool turn;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = CoachColors.of(context);
     return Container(
-      key: const Key('change-over-turn'),
       padding: const EdgeInsets.all(Spacing.l),
       decoration: BoxDecoration(
         color: colors.accentTint,
@@ -321,15 +334,31 @@ class _TurnCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ExcludeSemantics(
-            child: Icon(Icons.switch_left, color: colors.accent),
+            child: Icon(
+              turn ? Icons.switch_left : Icons.accessibility_new,
+              color: colors.accent,
+            ),
           ),
           const SizedBox(width: Spacing.m),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(turnText(exercise), style: text.titleMedium),
-                Text(turnHintText, style: text.bodyMedium),
+                Text(
+                  positioningText(exercise, side: nearSide),
+                  style: text.titleMedium,
+                ),
+                if (exercise.cameraView == CameraView.side)
+                  Text(
+                    'Keep your whole body in the picture',
+                    style: text.bodyMedium,
+                  ),
+                if (sides.selfPaced case final other?)
+                  Text(
+                    'The ${sides.first!.name} leg is tracked. '
+                    'Do the ${other.name} leg at your own pace.',
+                    style: text.bodyMedium,
+                  ),
               ],
             ),
           ),

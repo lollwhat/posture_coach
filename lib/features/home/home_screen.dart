@@ -134,18 +134,15 @@ class _HomeState extends ConsumerState<_Home> with WidgetsBindingObserver {
     // A refresh after a save keeps the old value: only the first load waits.
     final loaded = routines.hasValue && runs.hasValue;
     final saved = routines.value ?? const <Routine>[];
-    // Only runs with a saved set count, as in History (R5, #83): a run
-    // stopped before its first rep saved nothing (developer's decision,
-    // 10 Dec), so it is not a session or the card's "Last done".
-    final stored = [
-      for (final r in runs.value ?? const <StoredRun>[])
-        if (shownInHistory(r)) r,
-    ];
+    final stored = runs.value ?? const <StoredRun>[];
+    // The week includes finished standalone exercises with a saved set (D57, D59).
     final week = WeekActivity.of(now, [
       for (final r in stored)
-        if (r.status == RunStatus.finished) ?r.finishedAt,
+        if (r.status == RunStatus.finished && r.hasSavedSet) ?r.finishedAt,
     ]);
-    final card = loaded ? _cardRoutine(saved, presets, stored) : null;
+    final card = loaded
+        ? _cardRoutine(saved, presets, stored.where(shownInHistory).toList())
+        : null;
 
     return Scaffold(
       body: SafeArea(

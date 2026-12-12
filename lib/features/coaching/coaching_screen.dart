@@ -1231,7 +1231,9 @@ class _SummaryStep extends StatelessWidget {
                         Text(
                           'Set $setNumber of $totalSets',
                           key: const Key('summary-set'),
-                          style: theme.textTheme.labelLarge,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
                         ),
                       ScreenHeading(
                         sides.length == 2
@@ -1348,26 +1350,33 @@ class _SummaryRestRow extends StatelessWidget {
       container: true,
       label: text,
       child: ExcludeSemantics(
-        child: Row(
-          children: [
-            SizedBox.square(
-              dimension: 40,
-              child: CircularProgressIndicator(
-                value: fraction,
-                strokeWidth: 5,
-                color: theme.colorScheme.primary,
-                backgroundColor: theme.colorScheme.outlineVariant,
+        child: Container(
+          padding: const EdgeInsets.all(Spacing.m),
+          decoration: BoxDecoration(
+            color: CoachColors.of(context).accentTint,
+            borderRadius: BorderRadius.circular(Radii.row),
+          ),
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: 36,
+                child: CircularProgressIndicator(
+                  value: fraction,
+                  strokeWidth: 5,
+                  color: theme.colorScheme.primary,
+                  backgroundColor: theme.colorScheme.surface,
+                ),
               ),
-            ),
-            const SizedBox(width: Spacing.m),
-            Expanded(
-              child: Text(
-                text,
-                key: const Key('summary-rest-text'),
-                style: theme.textTheme.titleMedium,
+              const SizedBox(width: Spacing.m),
+              Expanded(
+                child: Text(
+                  text,
+                  key: const Key('summary-rest-text'),
+                  style: theme.textTheme.titleMedium,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -20,13 +20,17 @@ class HistoryEmptyState extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) => EmptyState(
-    message: message,
-    action: SecondaryButton(
-      key: const ValueKey('history_browse_exercises'),
-      label: 'Browse exercises',
-      expand: false,
-      onPressed: () => context.go(Routes.exercises),
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: MediaQuery.sizeOf(context).height * .06),
+    child: EmptyState(
+      message: message,
+      action: SecondaryButton(
+        key: const ValueKey('history_browse_exercises'),
+        label: 'Browse exercises',
+        icon: Icons.directions_run_rounded,
+        expand: false,
+        onPressed: () => context.go(Routes.exercises),
+      ),
     ),
   );
 }

@@ -28,7 +28,7 @@ class RepRowView extends StatelessWidget {
     label: repRowSemantics(row),
     child: ExcludeSemantics(
       child: Wrap(
-        spacing: Spacing.xs + 2,
+        spacing: Spacing.xs,
         runSpacing: Spacing.xs + 2,
         children: [for (final m in row.markers) RepMarkerPill(marker: m)],
       ),
@@ -51,12 +51,13 @@ class RepMarkerPill extends StatelessWidget {
         .withWeight(FontWeight.w600);
     final label = Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: Spacing.s,
+        horizontal: Spacing.xs,
         vertical: Spacing.xs,
       ),
       child: Text('${marker.number}', style: style),
     );
-    final constraints = const BoxConstraints(minWidth: 36, minHeight: 28);
+    // Ten markers fit a 350 pt row. Larger labels grow and wrap.
+    const constraints = BoxConstraints(minWidth: 31, minHeight: 31);
     if (marker.cued) {
       return CustomPaint(
         painter: _DashedPillPainter(colors.cueMarkerLine),

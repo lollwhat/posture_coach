@@ -69,7 +69,7 @@ class CoachColors extends ThemeExtension<CoachColors> {
   /// Third-level text, on the page ground only.
   final Color muted;
 
-  /// The black main button, with [onAction] on top.
+  /// The solid ink main button, with [onAction] on top.
   final Color action;
   final Color onAction;
 
@@ -308,27 +308,27 @@ extension WeightedTextStyle on TextStyle {
   );
 }
 
-/// The type scale (D54 mockups, in Manrope since D56). Headings at weight
-/// 500; no uppercase headings. Names and notes use [SerifText].
+/// The type scale (D54 mockups, in Manrope since D56). Bold headings
+/// and quieter body text. Names and notes use [SerifText].
 final _textTheme = TextTheme(
   // Live rep count and big clocks.
   displayLarge: _style(72, FontWeight.w400, height: 1),
-  displayMedium: _style(56, FontWeight.w400, height: 1),
-  displaySmall: _style(36, FontWeight.w400, tracking: -0.02),
+  displayMedium: _style(56, FontWeight.w600, height: 1),
+  displaySmall: _style(36, FontWeight.w700, tracking: -0.035),
   headlineLarge: _style(32, FontWeight.w400, height: 36 / 32),
   // Tab page titles: "Thursday", "Exercises", "History".
-  headlineMedium: _style(28, FontWeight.w500, tracking: -0.01, height: 36 / 28),
-  headlineSmall: _style(24, FontWeight.w500, tracking: -0.01, height: 1.25),
+  headlineMedium: _style(32, FontWeight.w700, tracking: -0.035, height: 1.2),
+  headlineSmall: _style(24, FontWeight.w700, tracking: -0.025, height: 1.25),
   titleLarge: _style(20, FontWeight.w500),
   // The dose line: "1 × 10 · 30 s rest".
-  titleMedium: _style(17, FontWeight.w500),
+  titleMedium: _style(17, FontWeight.w600),
   // Section headings: "Presets", "My routines".
-  titleSmall: _style(15, FontWeight.w500),
+  titleSmall: _style(17, FontWeight.w700, tracking: -0.02),
   bodyLarge: _style(16, FontWeight.w400, height: 1.4),
   bodyMedium: _style(15, FontWeight.w400, height: 1.4),
   bodySmall: _style(13, FontWeight.w400, height: 1.35, color: D54.secondary),
   // Buttons.
-  labelLarge: _style(15, FontWeight.w500),
+  labelLarge: _style(15, FontWeight.w600),
   // Chips, toggles, small buttons (mockups 14; 13 keeps the live screen's
   // large-text layout, which uses it, as it was).
   labelMedium: _style(13, FontWeight.w500),
@@ -427,7 +427,7 @@ ThemeData buildAppTheme() {
       titleTextStyle: text.titleMedium,
     ),
     iconTheme: const IconThemeData(color: D54.ink, size: Sizes.icon),
-    // The black main button.
+    // The solid ink main button.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: D54.action,
@@ -464,7 +464,7 @@ ThemeData buildAppTheme() {
         shape: _pill,
         foregroundColor: D54.secondary,
         minimumSize: const Size(Sizes.minTapTarget, Sizes.minTapTarget),
-        textStyle: text.labelMedium?.copyWith(fontWeight: FontWeight.w400),
+        textStyle: text.labelMedium?.withWeight(FontWeight.w600),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -502,7 +502,7 @@ ThemeData buildAppTheme() {
       backgroundColor: D54.row,
       selectedColor: D54.accent,
       checkmarkColor: D54.onAccent,
-      labelStyle: text.labelMedium?.copyWith(fontWeight: FontWeight.w400),
+      labelStyle: text.labelMedium?.withWeight(FontWeight.w600),
       secondaryLabelStyle: text.labelMedium?.copyWith(color: D54.onAccent),
     ),
     dialogTheme: DialogThemeData(

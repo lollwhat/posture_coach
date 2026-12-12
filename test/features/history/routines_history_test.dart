@@ -222,6 +222,24 @@ void main() {
   Finder inRun(int runId, Finder f) =>
       find.descendant(of: _key('run_$runId'), matching: f);
 
+  testWidgets('Reduce Motion shows and hides run details in one frame', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final id = (await _storeRuns(store)).morning;
+    await openHistory(tester);
+    final header = _key('run_header_$id');
+    final details = _key('run_steps_$id');
+    await tester.tap(header);
+    await tester.pump();
+    expect(details.hitTestable(), findsOneWidget);
+    await tester.tap(header);
+    await tester.pump();
+    expect(details, findsNothing);
+  });
+
   group('empty', () {
     testWidgets('both views say so with Browse exercises and show no '
         'legend; delete all is on About now (D62)', (tester) async {

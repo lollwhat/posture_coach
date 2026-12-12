@@ -43,7 +43,7 @@ class RoutineSummaryView extends StatelessWidget {
     final colors = CoachColors.of(context);
     final serif = SerifText.of(context);
     final scrollActions = actionsScrollWithContent(context);
-    final muted = text.bodyMedium?.copyWith(color: colors.muted);
+
     final done = PrimaryButton(
       key: const Key('routine-summary-done'),
       label: 'Done',
@@ -73,7 +73,7 @@ class RoutineSummaryView extends StatelessWidget {
                       Text(
                         runEndText(finishedAt, endedEarly: endedEarly),
                         key: const Key('routine-summary-date'),
-                        style: muted,
+                        style: text.labelLarge?.copyWith(color: colors.accent),
                       ),
                       ScreenHeading(
                         request.routine.name,
@@ -106,7 +106,10 @@ class RoutineSummaryView extends StatelessWidget {
                         const SizedBox(height: Spacing.l),
                         Semantics(
                           header: true,
-                          child: Text('Most frequent cue', style: muted),
+                          child: Text(
+                            'Most frequent cue',
+                            style: text.titleSmall,
+                          ),
                         ),
                         const SizedBox(height: Spacing.xs),
                         Text(
@@ -165,14 +168,22 @@ class _Totals extends StatelessWidget {
       ('${summary.sets}', summary.sets == 1 ? 'set' : 'sets', null),
       ('${summary.reps}', summary.reps == 1 ? 'rep' : 'reps', null),
     ];
-    return Wrap(
-      key: const Key('routine-summary-totals'),
-      spacing: Spacing.xl,
-      runSpacing: Spacing.m,
-      children: [
-        for (final (value, label, spoken) in items)
-          _Total(value: value, label: label, spoken: spoken),
-      ],
+    return Container(
+      decoration: BoxDecoration(
+        color: CoachColors.of(context).accentTint,
+        borderRadius: BorderRadius.circular(Radii.card),
+      ),
+      padding: const EdgeInsets.all(Spacing.screen),
+      child: Wrap(
+        key: const Key('routine-summary-totals'),
+        alignment: WrapAlignment.spaceBetween,
+        spacing: Spacing.l,
+        runSpacing: Spacing.m,
+        children: [
+          for (final (value, label, spoken) in items)
+            _Total(value: value, label: label, spoken: spoken),
+        ],
+      ),
     );
   }
 }
@@ -201,7 +212,10 @@ class _Total extends StatelessWidget {
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            Text(label, style: text.bodyMedium?.copyWith(color: colors.muted)),
+            Text(
+              label,
+              style: text.bodyMedium?.copyWith(color: colors.inkSecondary),
+            ),
           ],
         ),
       ),
@@ -233,10 +247,11 @@ class _StepRow extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(name, style: text.bodyLarge),
+        Text(name, style: text.titleMedium),
+        const SizedBox(height: Spacing.xs),
         Text(
           stepLineText(step, perSide: perSide),
-          style: text.bodyMedium?.copyWith(color: colors.muted),
+          style: text.bodyMedium?.copyWith(color: colors.inkSecondary),
         ),
       ],
     );

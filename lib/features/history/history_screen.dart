@@ -185,10 +185,10 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = CoachColors.of(context);
     return Container(
-      margin: const EdgeInsets.only(bottom: Spacing.s),
+      margin: const EdgeInsets.only(bottom: Spacing.m),
       padding: const EdgeInsets.all(Spacing.l),
       decoration: BoxDecoration(
-        color: colors.row,
+        color: lines.isEmpty ? colors.accentTint : colors.row,
         borderRadius: BorderRadius.circular(Radii.card),
       ),
       child: Column(
@@ -269,6 +269,7 @@ class _EntryCard extends StatelessWidget {
       key: ValueKey('entry_${entry.id}'),
       lines: [
         Text(dateText(entry.startedAt), style: text.titleSmall),
+        const SizedBox(height: Spacing.xs),
         Text(
           setsDoneText(entry.sets.length),
           key: ValueKey('sets_done_${entry.id}'),

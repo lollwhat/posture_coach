@@ -145,7 +145,7 @@ class NoteRow extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: Icon(i, size: Sizes.icon, color: ink),
+                    child: Icon(i, size: 20, color: colors.accent),
                   ),
                 ),
                 const SizedBox(width: Spacing.m),

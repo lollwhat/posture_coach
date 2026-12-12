@@ -7,6 +7,7 @@ import '../../app/accessible_layout.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/widgets/buttons.dart';
+import '../../app/widgets/movement_frame.dart';
 import '../exercise/dose_text.dart';
 import '../exercise/exercise_figure.dart';
 import '../voice/voice_targets.dart';
@@ -183,7 +184,7 @@ class _ChangeOverViewState extends State<ChangeOverView> {
       const SizedBox(height: Spacing.l),
     ];
     final body = <Widget>[
-      Text('Up next', style: muted),
+      Text('Up next', style: text.labelLarge?.copyWith(color: colors.accent)),
       ScreenHeading(
         exercise.catalogue.name,
         key: const Key('change-over-name'),
@@ -283,7 +284,7 @@ class _Segments extends StatelessWidget {
   }
 }
 
-/// The exercise's figure in a plain ring (mockup `ChangeOver.html`).
+/// The exercise figure, framed like the demonstration (D58, no timer).
 class _FigureRing extends StatelessWidget {
   const _FigureRing({required this.exercise});
 
@@ -291,17 +292,10 @@ class _FigureRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = CoachColors.of(context);
-    return SizedBox.square(
+    return MovementFrame(
       key: const Key('change-over-ring'),
-      dimension: 180,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: colors.line, width: 6),
-        ),
-        child: Center(child: ExerciseFigure(exercise: exercise, size: 120)),
-      ),
+      size: 180,
+      child: ExerciseFigure(exercise: exercise, size: 160),
     );
   }
 }

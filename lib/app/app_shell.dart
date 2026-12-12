@@ -9,7 +9,7 @@ import 'widgets/floating_tab_bar.dart';
 /// router's `StatefulShellRoute` and keeps its own stack.
 const appTabs = [
   FloatingTab(icon: Icons.home_outlined, label: 'Home'),
-  FloatingTab(icon: Icons.format_list_bulleted, label: 'Exercises'),
+  FloatingTab(icon: Icons.directions_run_rounded, label: 'Exercises'),
   FloatingTab(icon: Icons.history, label: 'History'),
 ];
 

@@ -7,9 +7,8 @@ import '../theme/tokens.dart';
 
 /// `RepCounter` from the visual design spec (section 4; named
 /// `RepCounterView` because coach_core has a `RepCounter`): the live rep
-/// count: the count in Space
-/// Grotesk inside a teal ring that fills toward the target, with "of 10"
-/// under it.
+/// count in Manrope inside a teal ring that fills toward the target,
+/// with "of 10" under it.
 ///
 /// The count does not grow with the system text size (it is already
 /// 56 pt; developer's decision, 6 Dec); "of 10" does, and the ring grows to

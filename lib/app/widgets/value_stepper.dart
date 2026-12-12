@@ -67,7 +67,7 @@ class ValueStepper extends StatelessWidget {
         _text(value),
         key: const ValueKey('stepper-value'),
         textAlign: TextAlign.center,
-        style: theme.textTheme.titleLarge?.withWeight(FontWeight.w400),
+        style: theme.textTheme.titleLarge?.withWeight(FontWeight.w600),
       ),
     );
     List<Widget> controls({bool expandValue = false}) => [
@@ -151,9 +151,9 @@ class _StepButton extends StatelessWidget {
         fixedSize: const Size(size, size),
         minimumSize: const Size(size, size),
         tapTargetSize: MaterialTapTargetSize.padded,
-        backgroundColor: scheme.surface,
+        backgroundColor: colors.accentTint,
         disabledBackgroundColor: scheme.surface,
-        foregroundColor: scheme.onSurface,
+        foregroundColor: colors.accent,
         disabledForegroundColor: colors.line,
         shape: const CircleBorder(),
         side: BorderSide(

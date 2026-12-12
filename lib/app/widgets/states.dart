@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import 'buttons.dart';
+import 'movement_frame.dart';
 
 /// One look for empty, failed and loading lists across the app.
 class _StateBody extends StatelessWidget {
@@ -28,7 +30,12 @@ class _StateBody extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ExcludeSemantics(child: Icon(icon, size: 40, color: iconColor)),
+            ExcludeSemantics(
+              child: MovementFrame(
+                size: 104,
+                child: Icon(icon, size: 42, color: iconColor),
+              ),
+            ),
             const SizedBox(height: Spacing.m),
             if (title != null) ...[
               Semantics(
@@ -41,7 +48,7 @@ class _StateBody extends StatelessWidget {
               ),
               const SizedBox(height: Spacing.s),
             ],
-            Text(message, style: text.bodyMedium, textAlign: TextAlign.center),
+            Text(message, style: text.bodyLarge, textAlign: TextAlign.center),
             if (action != null) ...[const SizedBox(height: Spacing.l), action!],
           ],
         ),
@@ -61,8 +68,8 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _StateBody(
-    icon: Icons.inbox_outlined,
-    iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+    icon: Icons.history_rounded,
+    iconColor: CoachColors.of(context).accent,
     message: message,
     title: title,
     action: action,

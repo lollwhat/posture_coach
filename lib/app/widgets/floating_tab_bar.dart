@@ -42,13 +42,19 @@ class FloatingTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = CoachColors.of(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
+    // Use the side margins for the labels on narrow phones at large text.
+    final inset =
+        MediaQuery.sizeOf(context).width < Sizes.regularPhoneWidth &&
+            MediaQuery.textScalerOf(context).scale(1) > 1.25
+        ? Spacing.s
+        : Sizes.tabBarInset;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: maxTextScale,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          Sizes.tabBarInset,
+          inset,
           0,
-          Sizes.tabBarInset,
+          inset,
           bottom > Sizes.tabBarInset ? bottom : Sizes.tabBarInset,
         ),
         child: Semantics(
@@ -59,6 +65,13 @@ class FloatingTabBar extends StatelessWidget {
             decoration: ShapeDecoration(
               color: colors.tabBar,
               shape: StadiumBorder(side: BorderSide(color: colors.tabBarEdge)),
+              shadows: [
+                BoxShadow(
+                  color: colors.onTabBar.withValues(alpha: .10),
+                  blurRadius: 24,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             padding: const EdgeInsets.all(Spacing.s),
             child: IntrinsicHeight(
@@ -95,7 +108,7 @@ class _Tab extends StatelessWidget {
     final colors = CoachColors.of(context);
     final fg = selected ? colors.onAccent : colors.onTabBar;
     final style = Theme.of(context).textTheme.labelSmall
-        ?.copyWith(fontSize: 11, color: fg)
+        ?.copyWith(fontSize: 12, color: fg)
         .withWeight(selected ? FontWeight.w600 : FontWeight.w400);
     return Semantics(
       selected: selected,
@@ -126,8 +139,8 @@ class _Tab extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(tab.icon, size: Sizes.icon, color: fg),
-                    const SizedBox(height: Spacing.xs),
+                    Icon(tab.icon, size: Sizes.tabIcon, color: fg),
+                    const SizedBox(height: 2),
                     Text(tab.label, textAlign: TextAlign.center, style: style),
                   ],
                 ),

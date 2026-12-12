@@ -189,7 +189,11 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
                         : DemonstrationCircle(
                             clip: clip,
                             exercise: widget.exercise,
-                            size: 112,
+                            size:
+                                MediaQuery.sizeOf(context).width >=
+                                    Sizes.regularPhoneWidth
+                                ? 132
+                                : 108,
                             choice: _demoChoice,
                           ),
                     stacked: scrollActions,
@@ -296,6 +300,7 @@ class _Actions extends StatelessWidget {
     final start = PrimaryButton(
       key: const ValueKey('start_exercise'),
       label: 'Start',
+      icon: Icons.play_arrow,
       onPressed: onStart,
     );
     final add = onAddToRoutine;
@@ -425,8 +430,15 @@ class _HeaderCard extends StatelessWidget {
       ],
     );
     final f = figure;
-    return _WhiteCard(
-      padding: const EdgeInsets.all(Spacing.l),
+    return Container(
+      decoration: BoxDecoration(
+        color: CoachColors.of(context).accentTint,
+        borderRadius: BorderRadius.circular(Radii.large),
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Spacing.l,
+        vertical: Spacing.m,
+      ),
       child: f == null
           ? SizedBox(width: double.infinity, child: title)
           : stacked
@@ -475,7 +487,9 @@ class _InfoRow extends StatelessWidget {
         color: theme.colorScheme.onSurfaceVariant,
       ),
     );
-    final valueStyle = theme.textTheme.bodyMedium?.copyWith(fontSize: 14);
+    final valueStyle = theme.textTheme.bodyMedium
+        ?.copyWith(fontSize: 14)
+        .withWeight(FontWeight.w500);
     return MergeSemantics(
       child: Container(
         constraints: const BoxConstraints(minHeight: Sizes.minTapTarget),
@@ -620,7 +634,9 @@ class _WhiteRow extends StatelessWidget {
                   Expanded(
                     child: Text(
                       label,
-                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14),
+                      style: theme.textTheme.bodyMedium?.withWeight(
+                        FontWeight.w600,
+                      ),
                     ),
                   ),
                   const ChevronCircle(),

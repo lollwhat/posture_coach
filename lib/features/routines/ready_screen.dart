@@ -127,7 +127,7 @@ class _RoutineReadyScreenState extends ConsumerState<RoutineReadyScreen> {
           SwitchListTile(
             key: const ValueKey('ready_save_order'),
             contentPadding: EdgeInsets.zero,
-            title: const Text('Save this order'),
+            title: Text('Save this order', style: text.titleMedium),
             subtitle: Text(
               'Use it next time too',
               style: text.bodySmall?.copyWith(color: secondary),
@@ -158,11 +158,13 @@ class _RoutineReadyScreenState extends ConsumerState<RoutineReadyScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: Spacing.l),
-        Text(_routine.name, style: SerifText.of(context).nameSmall),
+        Text(_routine.name, style: SerifText.of(context).nameLarge),
         const SizedBox(height: Spacing.xs),
         Text(
           routineSizeText(_routine),
-          style: text.bodyMedium?.copyWith(color: secondary),
+          style: text.bodyMedium
+              ?.copyWith(color: CoachColors.of(context).accent)
+              .withWeight(FontWeight.w600),
         ),
         const SizedBox(height: Spacing.l),
         Text(
@@ -173,7 +175,7 @@ class _RoutineReadyScreenState extends ConsumerState<RoutineReadyScreen> {
         const SizedBox(height: Spacing.m),
         Text(
           viewLabel(exercise(steps.first.exerciseId).cameraView),
-          style: text.bodySmall?.copyWith(color: secondary),
+          style: text.bodySmall?.withWeight(FontWeight.w700),
         ),
         const SizedBox(height: Spacing.m),
       ],

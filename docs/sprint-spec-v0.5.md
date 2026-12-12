@@ -941,6 +941,8 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 
 **Tests changed as planned** (not edited to pass): flows that accepted the disclaimer now pass the intro (`app_flow_test`, `history_flow_test`, `routines_history_test`, `home_screen_test`); delete-all is reached from About (`history_flow_test`, `routines_history_test`, `home_screen_test`, `accessibility_test` controls and About's reading order); "0 sessions" reads "No sessions yet" (`home_screen_test`); preset cards start, so builder tests open presets with the pencil (`builder_test`, `home_screen_test`); the Exercises row label has commas (`app_flow_test`); the router has 15 routes (`router_test`); About pumped in a `ProviderScope` (`about_screen_test`, `u3_screens_test`; its ×3 marker is the heading, since the lazy list no longer builds "Credits" at first); `expectPageReadable` and `expectReachable` (`test/support/accessibility.dart`) use the first vertical scrollable, so the intro's sideways cards are not taken for the page.
 
+**CI fix (12 Dec).** `DeleteAllDataButton` is drawn in ink, not the History mockup's grey #5B616B: on About the thin underlined grey failed the text-contrast guideline on CI's Linux renderer (1.75:1 sampled), though it passed locally. iPhone check: the ink underline on About reads as a quiet link, not a main action.
+
 **Done when.** `dart test`, `flutter analyze`, `flutter test` pass, `fyp-reviewer` has reviewed it, it is merged, and the iPhone check passes.
 
 **iPhone check** (`git pull --ff-only` on `main`, then `flutter run --release`, data kept; the intro last, since it needs delete-all):

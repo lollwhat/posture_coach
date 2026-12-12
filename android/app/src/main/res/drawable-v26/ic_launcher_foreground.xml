@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <!-- Keep the full silhouette inside the central 66dp safe circle. -->
+    <group android:pivotX="50" android:pivotY="50"
+        android:scaleX="0.64" android:scaleY="0.64">
+        <path android:pathData="M41 56.5C52 56.5 64 54.5 75 49.5C73 63.5 61 70 38 68Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="49.1" android:startY="58"
+                    android:endX="68.7" android:endY="68.1">
+                    <item android:offset="0" android:color="#4282E8" />
+                    <item android:offset="0.36" android:color="#7BCBFF" />
+                    <item android:offset="1" android:color="#DBFAFF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FFFFFF" android:pathData="M15 39C44 44 66 35 84 17C83 34 72 45 54 50L47 69C43.5 78.5 36 84 23 83L34 55Q19 54 15 39Z" />
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M32.6 25a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" />
+    </group>
+</vector>

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:posture_coach/features/coaching/set_cue_reminder.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
 import 'package:posture_coach/features/history/exercise_history_repository.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
+import 'package:posture_coach/features/history/routine_run_repository.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 
@@ -803,6 +806,41 @@ void main() {
     expect(entries.single.sets, hasLength(1));
   });
 
+  testWidgets('Back during rest preserves a set whose save is still pending', (
+    tester,
+  ) async {
+    final store = InMemoryUserDataStore();
+    final releaseSave = Completer<void>();
+    final history = _FailingHistory(store.exerciseHistory)
+      ..beforeStart = releaseSave.future;
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise(
+      store: store,
+      sets: 2,
+      overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(history)],
+    );
+    expect(await container.read(exerciseEntriesProvider.future), isEmpty);
+    await run.start();
+    await run.setUpAndPlay();
+    expect(history.calls, ['startEntry']);
+    expect(find.byKey(const Key('summary-rest')), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    releaseSave.complete();
+    await tester.pumpAndSettle();
+
+    final stored = (await store.routineRuns.runs()).single;
+    expect(stored.status, RunStatus.endedEarly);
+    expect(stored.steps.single.outcome?.result, StepResult.partlyDone);
+    expect(stored.steps.single.entry?.totalReps, 10);
+    expect(
+      (await container.read(exerciseEntriesProvider.future)).single.finishedAt,
+      isNull,
+    );
+  });
+
   testWidgets('a quick double tap on Start opens coaching once', (
     tester,
   ) async {
@@ -840,6 +878,7 @@ class _FailingHistory implements ExerciseHistoryRepository {
     : _inner = inner ?? InMemoryExerciseHistory();
 
   final ExerciseHistoryRepository _inner;
+  Future<void>? beforeStart;
   bool failStart = false;
   bool failAddSet = false;
 
@@ -852,6 +891,7 @@ class _FailingHistory implements ExerciseHistoryRepository {
   @override
   Future<int> startEntry(CompletedSet firstSet) async {
     calls.add('startEntry');
+    if (beforeStart case final gate?) await gate;
     if (failStart) throw Exception('disk full');
     return _inner.startEntry(firstSet);
   }

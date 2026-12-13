@@ -150,6 +150,9 @@ class RoutineRunController extends Notifier<RoutineRunView> {
   /// The current step's stored entry, once its first set is stored.
   int? _entryId;
 
+  /// The set save may outlive the route when Back closes a single exercise.
+  Future<int?>? _pendingEntry;
+
   /// A step is being cut short or closed: further taps wait for it.
   var _busy = false;
 
@@ -172,7 +175,7 @@ class RoutineRunController extends Notifier<RoutineRunView> {
         _container.invalidate(storedRunsProvider);
       }),
     );
-    ref.onDispose(_leftBeforeTheEnd);
+    ref.onDispose(() => unawaited(_leftBeforeTheEnd()));
     var run = RoutineRun(routine);
     // RO-1: a single exercise has no change-over.
     if (request.single) run = run.on(const StartStep());
@@ -206,7 +209,7 @@ class RoutineRunController extends Notifier<RoutineRunView> {
   /// The current step's first set was stored as entry [id]. The stored
   /// run is linked to it at once, so a run closed with the app keeps it
   /// (D51).
-  void entryStored(int id) {
+  void _entryStored(int id) {
     if (_run.state case Exercising() || Paused(previous: Exercising())) {
       if (_entryId == id) return;
       _entryId = id;
@@ -226,7 +229,16 @@ class RoutineRunController extends Notifier<RoutineRunView> {
   }
 
   /// A set of the current step ended (stored or not).
-  void setEnded() {
+  void setEnded(Future<int?> savedEntry) {
+    final step = currentStep;
+    _pendingEntry = savedEntry;
+    unawaited(
+      savedEntry.then((id) {
+        if (id != null && ref.mounted && currentStep == step) {
+          _entryStored(id);
+        }
+      }),
+    );
     if (!state.stepHasSets) state = state.copyWith(stepHasSets: true);
   }
 
@@ -345,7 +357,10 @@ class RoutineRunController extends Notifier<RoutineRunView> {
     final next = run.on(event);
     final stepChanged = currentStepOf(next) != currentStepOf(_run);
     _run = next;
-    if (stepChanged) _entryId = null;
+    if (stepChanged) {
+      _entryId = null;
+      _pendingEntry = null;
+    }
     final at = _clock();
     state = RoutineRunView(
       run: next,
@@ -417,15 +432,16 @@ class RoutineRunController extends Notifier<RoutineRunView> {
   /// The runner closed before the run was over (Back from a single
   /// exercise): the run ends early, with what the current step stored.
   /// Its entry stays unfinished, as a step left mid-way does (M6).
-  void _leftBeforeTheEnd() {
+  Future<void> _leftBeforeTheEnd() async {
     final run = _run;
     if (run.isOver) return;
+    final at = _clock();
     final exercising = switch (run.state) {
       Exercising() || Paused(previous: Exercising()) => true,
       _ => false,
     };
-    final ended = run.on(EndEarly(entryId: exercising ? _entryId : null));
-    _store(ended, _clock());
+    final entryId = exercising ? _entryId ?? await _pendingEntry : null;
+    _store(run.on(EndEarly(entryId: entryId)), at);
   }
 
   Future<void> _enqueue(Future<void> Function() job) =>

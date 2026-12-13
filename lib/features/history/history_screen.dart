@@ -12,6 +12,7 @@ import '../../app/widgets/segmented_toggle.dart';
 import '../../app/widgets/states.dart';
 import '../coaching/coaching_providers.dart' show exerciseTableProvider;
 import '../home/home_content.dart';
+import 'exercise_trend.dart';
 import 'history_empty.dart';
 import 'history_providers.dart';
 import 'history_text.dart';
@@ -71,6 +72,17 @@ class HistoryScreen extends ConsumerWidget {
               onSelected: (v) =>
                   ref.read(historyViewProvider.notifier).select(v),
             ),
+            if (view == HistoryView.routines && hasData)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => ref
+                      .read(historyViewProvider.notifier)
+                      .select(HistoryView.exercises),
+                  icon: const Icon(Icons.bar_chart_rounded),
+                  label: const Text('View exercise trends'),
+                ),
+              ),
             switch (view) {
               HistoryView.routines => const RoutinesHistory(),
               HistoryView.exercises => const Padding(
@@ -236,15 +248,76 @@ class _SectionView extends StatelessWidget {
           ),
           const SizedBox(height: Spacing.m),
           _Panel(
-            inset: HistoryChart(
-              key: ValueKey('history_chart_${section.exerciseId}'),
-              points: section.chart,
-              semanticsLabel: chartSemantics(section.chart),
-            ),
+            inset: _ExerciseTrend(section: section, table: table),
           ),
           for (final e in section.entries) _EntryCard(entry: e, table: table),
         ],
       ),
+    );
+  }
+}
+
+class _ExerciseTrend extends StatelessWidget {
+  const _ExerciseTrend({required this.section, this.table});
+
+  final HistorySection section;
+  final ExerciseTable? table;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final points = section.chart;
+    final cue = recurringCueText(section, table);
+    final first = points.first.startedAt.toLocal();
+    final last = points.last.startedAt.toLocal();
+    String date(DateTime t) => first.year == last.year
+        ? shortDateText(t)
+        : '${shortDateText(t)} ${t.year}';
+    final range = DateUtils.isSameDay(first, last)
+        ? date(first)
+        : '${date(first)} – ${date(last)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (points.any((point) => point.total > 0)) ...[
+          if (points.length > 1) ...[
+            ExcludeSemantics(
+              child: Text(
+                'Last ${points.length} entries · oldest first\n$range',
+                style: text.bodySmall,
+              ),
+            ),
+            const SizedBox(height: Spacing.m),
+          ],
+          HistoryChart(
+            key: ValueKey('history_chart_${section.exerciseId}'),
+            points: points,
+            semanticsLabel: chartSemantics(points),
+          ),
+          const SizedBox(height: Spacing.m),
+        ],
+        for (final (i, entry) in section.entries.take(2).indexed)
+          Semantics(
+            container: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (i > 0) const SizedBox(height: Spacing.m),
+                Text(
+                  "${i == 0 ? 'Latest' : 'Previous'} · ${date(entry.startedAt.toLocal())}, ${timeText(entry.startedAt)}"
+                  "${entry.isFinished ? '' : ' · Unfinished'}",
+                  style: text.titleSmall,
+                ),
+                Text(trendCountText(entry), style: text.bodySmall),
+              ],
+            ),
+          ),
+        if (cue != null) ...[
+          const SizedBox(height: Spacing.m),
+          Text('Recurring cue', style: text.titleSmall),
+          Text(cue, style: text.bodySmall),
+        ],
+      ],
     );
   }
 }

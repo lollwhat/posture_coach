@@ -21,9 +21,13 @@ const _months = [
 /// "Fri 20 Nov 2026, 09:05", in local time.
 String dateText(DateTime t) {
   final l = t.toLocal();
+  return '${_weekdays[l.weekday - 1]} ${shortDateText(l)} ${l.year}, ${timeText(l)}';
+}
+
+String timeText(DateTime t) {
+  final l = t.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
-  return '${_weekdays[l.weekday - 1]} ${l.day} ${_months[l.month - 1]} '
-      '${l.year}, ${two(l.hour)}:${two(l.minute)}';
+  return '${two(l.hour)}:${two(l.minute)}';
 }
 
 /// "6 Dec", in local time: the date alone, for a line with little room.

@@ -216,6 +216,9 @@ void main() {
       expect(find.byKey(ValueKey('unfinished_$id')), findsOneWidget);
       expect(find.text('Ended before the end of the run'), findsOneWidget);
       final chart = tester.widget<HistoryChart>(find.byType(HistoryChart));
+      expect(find.text('Latest · 20 Nov, 09:00 · Unfinished'), findsOneWidget);
+      expect(find.textContaining('Previous ·'), findsNothing);
+      expect(find.text('Recurring cue'), findsNothing);
       expect(chart.points.single.finished, isFalse);
       expect(chart.points.single.total, 2);
     });

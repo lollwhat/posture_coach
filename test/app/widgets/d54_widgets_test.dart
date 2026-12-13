@@ -440,15 +440,24 @@ void main() {
       await expectMeetsGuidelines(tester);
     });
 
-    testWidgets('scrolls inside, never clips, at large text', (tester) async {
-      for (final scale in [2.0, 3.0]) {
-        await open(tester, textScale: scale, size: smallPhone);
+    // Give each scale its own navigator. On a small screen the sheet
+    // can cover the scrim, so tapping the top corner may not dismiss it.
+    for (final scale in [2.0, 3.0]) {
+      testWidgets('scrolls to Done without clipping at ${scale}x text', (
+        tester,
+      ) async {
+        var dones = 0;
+        await open(
+          tester,
+          textScale: scale,
+          size: smallPhone,
+          onDone: () => dones++,
+        );
         expectNoClippedText(tester);
-        expect(find.text('Done'), findsOneWidget);
-        await tester.tapAt(const Offset(10, 10));
-        await tester.pumpAndSettle();
-      }
-    });
+        await scrollAndTap(tester, find.text('Done'));
+        expect(dones, 1);
+      });
+    }
   });
 
   group('rep row and bar', () {

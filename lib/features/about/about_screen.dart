@@ -148,12 +148,21 @@ class _LinkRow extends StatelessWidget {
                     Expanded(
                       child: Text(
                         label,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
+                        style: theme.textTheme.bodyLarge
+                            ?.withWeight(FontWeight.w600)
+                            .copyWith(color: theme.colorScheme.onSurface),
                       ),
                     ),
-                    const ChevronCircle(),
+                    // Keep short labels and the disclosure icon on a
+                    // single surface with the same high-contrast ink.
+                    SizedBox.square(
+                      dimension: ChevronCircle.size,
+                      child: Icon(
+                        Icons.chevron_right,
+                        size: Sizes.icon,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
                   ],
                 ),
               ),

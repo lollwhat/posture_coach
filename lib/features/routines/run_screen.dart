@@ -179,7 +179,6 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
         paused: paused,
         isPaused: _pausedNow,
         onPause: _controller.pause,
-        onEntryStored: _controller.entryStored,
         onSetEnded: _controller.setEnded,
         onStepOver: _controller.stepOver,
         nextUp: _nextUp(step),

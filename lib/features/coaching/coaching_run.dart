@@ -95,6 +95,7 @@ class CoachingRunController extends Notifier<CoachingRunState> {
 
   late final ExerciseHistoryRepository _repository;
   late final DateTime Function() _clock;
+  late final ProviderContainer _container;
 
   Future<void> _queue = Future.value();
 
@@ -124,6 +125,7 @@ class CoachingRunController extends Notifier<CoachingRunState> {
     _sides = SetSides.of(args.exercise, perSide: args.perSide);
     _repository = ref.read(exerciseHistoryRepositoryProvider);
     _clock = ref.read(clockProvider);
+    _container = ref.container;
     _setStartedAt = _clock();
     return CoachingRunState(totalSets: args.dose.sets);
   }
@@ -244,7 +246,7 @@ class CoachingRunController extends Notifier<CoachingRunState> {
           await job();
           // History reads the store again, even if the step is left before
           // its end (a step left during the rest or set 2 stays unfinished).
-          if (ref.mounted) ref.invalidate(exerciseEntriesProvider);
+          _container.invalidate(exerciseEntriesProvider);
         } on Exception {
           _failed();
         } on ArgumentError {

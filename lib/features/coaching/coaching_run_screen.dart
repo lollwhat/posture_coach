@@ -38,9 +38,10 @@ CoachingRunArgs coachingRunArgs(
 /// exercise's rest the same way, then [onStepOver] moves the routine on to
 /// that exercise's change-over.
 ///
-/// [onEntryStored] is called with the entry's id once its first set is
-/// stored. [onStepOver] is called after the last set's summary, once every
-/// save has been tried. [paused] stops the camera and the countdowns;
+/// [onSetEnded] receives the pending save so the run can retain the entry
+/// even if the user leaves before it completes. [onStepOver] is called
+/// after the last set's summary, once every save has been tried.
+/// [paused] stops the camera and the countdowns;
 /// [onPause] shows Pause on the live step. With [startLive], the first set
 /// skips its setup step and starts at once ("I'm ready" on the change-over,
 /// D58), unless the camera note must show first.
@@ -51,7 +52,6 @@ class StepRun extends ConsumerStatefulWidget {
     required this.perSide,
     required this.lastSetLabel,
     required this.onStepOver,
-    this.onEntryStored,
     this.onSetEnded,
     this.onPause,
     this.paused = false,
@@ -71,10 +71,10 @@ class StepRun extends ConsumerStatefulWidget {
   final ({String name, int restSeconds})? nextUp;
 
   final bool startLive;
-  final ValueChanged<int>? onEntryStored;
 
-  /// A set's coached part ended (before it is stored).
-  final VoidCallback? onSetEnded;
+  /// A set's coached part ended. The future resolves to the step's stored
+  /// entry id, if there is one.
+  final ValueChanged<Future<int?>>? onSetEnded;
   final VoidCallback? onPause;
   final bool paused;
 
@@ -105,13 +105,10 @@ class _StepRunState extends ConsumerState<StepRun> {
     if (mounted) widget.onStepOver(result);
   }
 
-  Future<void> _setEnded(ExerciseSummary summary, Side? coachedSide) async {
+  void _setEnded(ExerciseSummary summary, Side? coachedSide) {
     final run = _run;
-    widget.onSetEnded?.call();
-    await run.setEnded(summary, coachedSide: coachedSide);
-    if (run.entryId case final id? when mounted) {
-      widget.onEntryStored?.call(id);
-    }
+    final saved = run.setEnded(summary, coachedSide: coachedSide);
+    widget.onSetEnded?.call(saved.then((_) => run.entryId));
   }
 
   @override
@@ -151,8 +148,7 @@ class _StepRunState extends ConsumerState<StepRun> {
       rest: rest,
       startLive: widget.startLive && run.setNumber == 1,
       onSetStarted: _run.setStarted,
-      onSetEnded: (summary, coachedSide) =>
-          unawaited(_setEnded(summary, coachedSide)),
+      onSetEnded: _setEnded,
       onSecondSideEnded: (summary, side) =>
           unawaited(_run.secondSideEnded(summary, side)),
       onOtherSide: _run.otherSide,

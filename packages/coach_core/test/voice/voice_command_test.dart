@@ -9,6 +9,11 @@ void main() {
         'im ready',
         'Ready!',
         'ok ready',
+        "Okay, I'm ready to start now.",
+        "I'm ready, let's go!",
+        "When does it start? I'm ready now.",
+        'start now',
+        'please start the next set',
         "let's go",
         'lets go',
         'continue',
@@ -108,6 +113,55 @@ void main() {
           expect(matchVoiceCommand(said), isNull);
         });
       }
+    });
+
+    group('uncertain or deferred readiness is ignored', () {
+      for (final said in [
+        "I'm not quite ready to start",
+        'When do I start?',
+        'when do i start',
+        'I am almost ready',
+        'I’m not, quite ready to start.',
+        'im not quite ready to start',
+        'No, I’m not ready; start later.',
+        'I’m not ready, start',
+        'I’m not ready. Start',
+        'I don’t think I’m ready to begin',
+        'I don’t think, I’m ready to begin',
+        'I don’t think... I’m ready to begin',
+        'I’m getting ready to start',
+        'maybe start',
+        'are we ready to start',
+        'ready?',
+        'ready when you are',
+        'ready, but give me time',
+        'I’m ready to start in a minute',
+        'continue later',
+        'continue in a minute',
+        'start when I say go',
+        'let’s go after the timer',
+        'should i start now',
+        'can i continue',
+      ]) {
+        test('"$said"', () {
+          expect(matchVoiceCommand(said), isNull);
+        });
+      }
+    });
+
+    test('uncertain readiness leaves pause and add rest available', () {
+      expect(
+        matchVoiceCommand("I'm not quite ready to start, pause for a bit"),
+        const PauseCommand(),
+      );
+      expect(
+        matchVoiceCommand('when do i start add 30 seconds'),
+        const AddRestCommand(30),
+      );
+      expect(
+        matchVoiceCommand('im ready add 30 seconds'),
+        const ReadyCommand(),
+      );
     });
 
     test('a negation further back does not cancel a later command', () {

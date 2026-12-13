@@ -158,12 +158,24 @@ class CoachingScreen extends StatelessWidget {
   /// Defaults to popping the route with the summary as its result.
   final CoachingFinished? onFinished;
 
+  bool get _runPaused => paused || (isPaused?.call() ?? false);
+
+  bool _canAutoStartSet() =>
+      !_runPaused &&
+      switch (WidgetsBinding.instance.lifecycleState) {
+        AppLifecycleState.hidden ||
+        AppLifecycleState.paused ||
+        AppLifecycleState.detached => false,
+        _ => true,
+      };
+
   @override
   Widget build(BuildContext context) => ProviderScope(
     overrides: [
       startingSummaryRestProvider.overrideWithValue(
-        () => paused || (isPaused?.call() ?? false) ? null : rest?.seconds,
+        () => _runPaused ? null : rest?.seconds,
       ),
+      canAutoStartSetProvider.overrideWithValue(_canAutoStartSet),
     ],
     child: _CoachingView(
       args: (

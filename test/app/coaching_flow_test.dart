@@ -5,6 +5,7 @@ import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/app/widgets/rep_row.dart';
 import 'package:posture_coach/features/coaching/run_countdown.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
+import 'package:posture_coach/features/coaching/set_cue_reminder.dart';
 import 'package:posture_coach/features/exercise/exercise_screen.dart';
 import 'package:posture_coach/features/history/exercise_history_repository.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
@@ -20,6 +21,9 @@ import '../support/test_content.dart';
 /// (D30; no "How did that feel?" since D52), saving to History as one
 /// entry (HE-1, D43(e)), and the way back to the exercise screen.
 void main() {
+  final reminder = find.byType(SetCueReminder);
+  const elbowsCue = 'Wait, one elbow is lower. Keep them level.';
+
   /// A store with one earlier rated wall slide run. A 2-set run sets 2 in
   /// the dose sheet (`openExercise(sets: 2)`, D52).
   Future<InMemoryUserDataStore> twoSetStore() async {
@@ -188,6 +192,10 @@ void main() {
     expect(find.bySemanticsLabel('Set 2 of 2 starts in 0:30'), findsOneWidget);
     expect(find.text('Start now'), findsOneWidget);
     expect(run.speaker.said.last, endsWith('10. Done. Rest for 30 seconds.'));
+    expect(reminder.hitTestable(), findsOneWidget);
+    expect(find.text(elbowsCue), findsOneWidget);
+    expect(find.text('On 3 reps (7, 8 and 9)'), findsOneWidget);
+    expect(find.text('7, 8, 9: Elbows uneven'), findsOneWidget);
     // Camera off during the rest (developer's decision, 6 Dec).
     expect(run.sources, hasLength(1));
     expect(run.sources.single.running, isFalse);
@@ -197,6 +205,7 @@ void main() {
 
     await run.startNow();
     expect(find.byKey(const Key('summary-rest')), findsNothing);
+    expect(reminder, findsNothing);
     expect(run.sources.first.disposed, isTrue);
     // A new camera source, started without the setup step; the framing
     // check runs again.
@@ -213,6 +222,8 @@ void main() {
     expect(find.text('Done'), findsOneWidget);
     expect(run.speaker.said.last, endsWith('10. Done.'));
     expect(find.byKey(const Key('pain-note')), findsOneWidget);
+    expect(reminder, findsNothing);
+    expect(find.text(elbowsCue), findsOneWidget);
     entries = await runEntries(store, 'wall_slide', before: before);
     expect(entries.single.sets, hasLength(2));
     expect(entries.single.finishedAt, isNull);
@@ -235,12 +246,62 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(find.text('Set 2 of 2 starts in 0:01'), findsOneWidget);
+    expect(reminder.hitTestable(), findsOneWidget);
     expect(run.sources, hasLength(1));
     await tester.pump(const Duration(seconds: 1));
     await run.settleLoad();
     expect(find.byKey(const Key('summary-rest')), findsNothing);
     expect(run.sources, hasLength(2));
     expect(run.source.running, isTrue);
+  });
+
+  testWidgets('a no-rest summary shows the cue even when saving fails, '
+      'and Start set 2 goes straight to coaching', (tester) async {
+    final history = _FailingHistory()..failStart = true;
+    final run = CoachingRunDriver(tester);
+    await run.openExercise(
+      sets: 2,
+      overrides: [exerciseHistoryRepositoryProvider.overrideWithValue(history)],
+    );
+    await tapKey(tester, 'dose_change');
+    final lessRest = find.descendant(
+      of: find.byKey(const Key('dose_rest')),
+      matching: find.byKey(const Key('stepper-decrease')),
+    );
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(lessRest);
+      await tester.pump();
+    }
+    await tapText(tester, 'Done');
+    await run.start();
+    await run.setUpAndPlay();
+
+    expect(find.byKey(const Key('summary-rest')), findsNothing);
+    expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
+    expect(reminder.hitTestable(), findsOneWidget);
+    expect(find.text(elbowsCue), findsOneWidget);
+    expect(find.text('Start set 2').hitTestable(), findsOneWidget);
+    await run.startNow();
+    expect(reminder, findsNothing);
+    expect(run.sources, hasLength(2));
+    expect(run.source.running, isTrue);
+  });
+
+  testWidgets('a routine rest for a different exercise keeps the safety '
+      'note and regular cue details', (tester) async {
+    final run = CoachingRunDriver(tester);
+    await run.openRoutine(['wall_slide', 'split_squat']);
+    await run.startStep();
+    await run.setUpAndPlay();
+
+    expect(find.textContaining('Next: Split squat, in'), findsOneWidget);
+    expect(find.byKey(const Key('pain-note')), findsOneWidget);
+    expect(find.text(elbowsCue), findsOneWidget);
+    expect(reminder, findsNothing);
+    await run.startNow();
+    expect(find.byKey(const Key('change-over-start')), findsOneWidget);
+    expect(reminder, findsNothing);
+    expect(find.text(elbowsCue), findsNothing);
   });
 
   testWidgets('the last set summary asks no "How did that feel?" and the '
@@ -557,6 +618,7 @@ void main() {
     expect(find.text('Set 1 of 2'), findsOneWidget);
     expect(find.text('Stopped before the first rep'), findsOneWidget);
     expect(await runEntries(store, 'wall_slide', before: before), isEmpty);
+    expect(reminder, findsNothing);
 
     // The rest runs on the summary (D58): Start now ends it.
     await run.startNow();

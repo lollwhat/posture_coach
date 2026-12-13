@@ -134,6 +134,10 @@ void main() {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           await tester.pumpAndSettle();
           await expectPageReadable(tester);
+          if (name == 'set summary, set 1 of 2') {
+            await expectReachable(tester, find.text('For the next set'));
+            await expectReachable(tester, find.text('On 3 reps (7, 8 and 9)'));
+          }
           for (final control in screen.controls) {
             await expectReachable(tester, control);
           }
@@ -187,6 +191,8 @@ void main() {
     final handle = tester.ensureSemantics();
     final run = CoachingRunDriver(tester);
     await _screens['set summary, set 1 of 2']!.open(run);
+    expect(find.bySemanticsLabel('For the next set'), findsOneWidget);
+    expect(find.bySemanticsLabel('On 3 reps (7, 8 and 9)'), findsOneWidget);
     expect(
       find.bySemanticsLabel('10 reps. Form cue on reps 7, 8 and 9.'),
       findsOneWidget,

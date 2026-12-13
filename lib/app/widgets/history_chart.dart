@@ -35,6 +35,21 @@ class HistoryChart extends StatelessWidget {
     final colors = CoachColors.of(context);
     final text = Theme.of(context).textTheme;
     final most = points.fold(0, (n, p) => math.max(n, p.total));
+    final plot = SizedBox(
+      height: _height,
+      child: CustomPaint(
+        painter: HistoryChartPainter(
+          points: points,
+          withoutCue: scheme.primary,
+          withCue: colors.cueMarkerLine,
+          baseline: scheme.outline,
+        ),
+      ),
+    );
+    final scale = Text(
+      '$most ${most == 1 ? 'rep' : 'reps'}',
+      style: text.labelSmall,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -42,30 +57,20 @@ class HistoryChart extends StatelessWidget {
           container: true,
           label: semanticsLabel,
           child: ExcludeSemantics(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: _height,
-                    child: CustomPaint(
-                      painter: HistoryChartPainter(
-                        points: points,
-                        withoutCue: scheme.primary,
-                        withCue: colors.cueMarkerLine,
-                        baseline: scheme.outline,
-                      ),
-                    ),
+            // Leave room for all ten slots even with a three-digit scale.
+            child: MediaQuery.textScalerOf(context).scale(12) > 18
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [scale, plot],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: plot),
+                      const SizedBox(width: Spacing.s),
+                      scale,
+                    ],
                   ),
-                ),
-                const SizedBox(width: Spacing.s),
-                // The scale: the top of the tallest bar.
-                Text(
-                  '$most ${most == 1 ? 'rep' : 'reps'}',
-                  style: text.labelSmall,
-                ),
-              ],
-            ),
           ),
         ),
         const SizedBox(height: Spacing.s),

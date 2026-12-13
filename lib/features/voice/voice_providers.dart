@@ -25,13 +25,16 @@ final voiceCommandsProvider =
     );
 
 class VoiceCommandsController extends AsyncNotifier<bool?> {
-  @override
-  Future<bool?> build() =>
-      ref.read(settingsRepositoryProvider).loadVoiceCommands();
-
   /// Whether the user chose in this app session (the first-run question
   /// or a switch), rather than the choice coming from storage.
   var _chosenNow = false;
+
+  @override
+  Future<bool?> build() {
+    // Invalidation after delete-all rebuilds the same notifier.
+    _chosenNow = false;
+    return ref.read(settingsRepositoryProvider).loadVoiceCommands();
+  }
 
   /// Turns voice commands [on] or off and stores the choice. If it cannot
   /// be stored, the choice still holds until the app closes.
@@ -66,8 +69,11 @@ class VoiceCommandsController extends AsyncNotifier<bool?> {
 
 /// Voice commands can be heard now: this build has a listener and the user
 /// turned them on.
-final voiceCommandsOnProvider = Provider<bool>(
-  (ref) =>
-      ref.watch(voiceListenerProvider) != null &&
-      ref.watch(voiceCommandsProvider).value == true,
-);
+final voiceCommandsOnProvider = Provider<bool>((ref) {
+  if (ref.watch(voiceListenerProvider) == null) return false;
+  final choice = ref.watch(voiceCommandsProvider);
+  // Riverpod can retain the old value while the cleared choice reloads.
+  return choice is AsyncData<bool?> &&
+      !choice.isLoading &&
+      choice.value == true;
+});

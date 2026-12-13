@@ -19,9 +19,9 @@ import 'coaching_providers.dart';
 /// camera if the exercise data says so (R6), otherwise self-paced and not
 /// tracked, D29), and which set of the run this is ([setNumber],
 /// from 1; M9). Each set has its own controller and camera source. A set
-/// after the first skips the setup step and turns the camera on as soon as
-/// the exercise data has loaded: the user set up for set 1, and the framing
-/// check runs again. [runKey] tells apart the sets of two routine steps
+/// after the first can skip setup when the exercise loads in an active run:
+/// the user set up for set 1, and the framing check runs again.
+/// [runKey] tells apart the sets of two routine steps
 /// of the same exercise (R3); null outside a routine.
 typedef CoachingArgs = ({
   String exerciseId,
@@ -247,10 +247,17 @@ final startingSummaryRestProvider = Provider<int? Function()?>(
   dependencies: const [],
 );
 
+/// Checks the run and app state when a later set finishes loading.
+final canAutoStartSetProvider = Provider<bool Function()>(
+  (ref) =>
+      () => true,
+  dependencies: const [],
+);
+
 final coachingControllerProvider = NotifierProvider.autoDispose
     .family<CoachingController, CoachingState, CoachingArgs>(
       CoachingController.new,
-      dependencies: [startingSummaryRestProvider],
+      dependencies: [startingSummaryRestProvider, canAutoStartSetProvider],
     );
 
 /// Runs one exercise: feeds the live pose stream into a [LiveCoach] and
@@ -430,7 +437,9 @@ class CoachingController extends Notifier<CoachingState> {
         // A side view coaches the side facing the camera (R6).
         coachedSide: sides.perSide ? nearSide ?? sides.first : null,
       );
-      if (args.setNumber > 1) unawaited(startLive());
+      if (args.setNumber > 1 && ref.read(canAutoStartSetProvider)()) {
+        unawaited(startLive());
+      }
     } on Object catch (e) {
       if (ref.mounted) {
         state = state.copyWith(error: () => 'Could not load the exercise: $e');

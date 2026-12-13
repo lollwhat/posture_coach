@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/app/routes.dart';
 import 'package:posture_coach/app/widgets/app_dialog.dart';
+import 'package:posture_coach/features/coaching/coaching_providers.dart';
 import 'package:posture_coach/features/coaching/coaching_screen.dart';
+import 'package:posture_coach/features/coaching/run_countdown.dart';
 import 'package:posture_coach/features/history/exercise_history_repository.dart';
 import 'package:posture_coach/features/history/history_providers.dart';
 import 'package:posture_coach/features/history/routine_run_repository.dart';
 import 'package:posture_coach/features/history/user_data_store.dart';
+import 'package:posture_coach/features/home/home_content.dart';
 import 'package:posture_coach/features/home/home_screen.dart';
 import 'package:posture_coach/features/routines/run_change_over.dart';
 import 'package:posture_coach/features/routines/run_summary_view.dart';
@@ -551,6 +556,67 @@ void main() {
     expect(run.source.running, isFalse);
     expect(run.source.starts, 1);
   });
+
+  for (final loadAfterResume in [false, true]) {
+    final loadTiming = loadAfterResume ? 'after return' : 'in background';
+    testWidgets('set loading $loadTiming keeps the camera off until setup', (
+      tester,
+    ) async {
+      final table = (await loadHomeContent(testAssetReader())).exercises;
+      final delayedTable = Completer<ExerciseTable>();
+      var delayLoad = false;
+      final run = CoachingRunDriver(tester);
+      final container = await run.openRoutine(
+        ['wall_slide'],
+        sets: 2,
+        overrides: [
+          exerciseTableProvider.overrideWith((ref) async {
+            return delayLoad ? delayedTable.future : table;
+          }),
+        ],
+      );
+      await run.startStep();
+      await run.setUpAndPlay();
+
+      delayLoad = true;
+      container.invalidate(exerciseTableProvider);
+      await tester.pump(RunCountdown.tapGuard);
+      await tester.tap(_key('summary-done'));
+      await tester.pump();
+      expect(run.sources, hasLength(2));
+      expect(run.source.starts, 0);
+
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      if (!loadAfterResume) {
+        delayedTable.complete(table);
+        await tester.pump();
+        expect(run.source.starts, 0);
+      }
+
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      if (loadAfterResume) delayedTable.complete(table);
+      await tester.pumpAndSettle();
+      expect(_key('pause-sheet'), findsOneWidget);
+      expect(run.source.starts, 0);
+
+      await tapText(tester, 'Resume');
+      expect(run.source.starts, 0);
+      await tapText(tester, "I'm set up");
+      expect(run.source.starts, 1);
+    });
+  }
 
   testWidgets("Back on a step's last set summary while its rest runs "
       'pauses the run, rest and all (D58)', (tester) async {

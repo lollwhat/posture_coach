@@ -27,7 +27,8 @@ class RepCounterView extends StatelessWidget {
     int? target,
     required this.active,
     this.valueKey,
-  }) : value = '$count',
+  }) : _count = count,
+       value = '$count',
        sub = target == null ? 'reps' : 'of $target',
        progress = target == null || target <= 0
            ? null
@@ -42,7 +43,8 @@ class RepCounterView extends StatelessWidget {
     int? targetSeconds,
     required this.active,
     this.valueKey,
-  }) : value = clock(seconds),
+  }) : _count = null,
+       value = clock(seconds),
        sub = targetSeconds == null ? 'held' : 'of ${clock(targetSeconds)}',
        progress = targetSeconds == null || targetSeconds <= 0
            ? null
@@ -59,6 +61,7 @@ class RepCounterView extends StatelessWidget {
   /// Key on the count's [Text], for tests.
   final Key? valueKey;
 
+  final int? _count;
   final String value;
   final String sub;
 
@@ -144,11 +147,14 @@ class RepCounterView extends StatelessWidget {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                value,
-                key: valueKey,
-                textScaler: TextScaler.noScaling,
-                style: valueStyle,
+              _CountChange(
+                count: active ? _count : null,
+                child: Text(
+                  value,
+                  key: valueKey,
+                  textScaler: TextScaler.noScaling,
+                  style: valueStyle,
+                ),
               ),
               if (subInside) subText,
             ],
@@ -195,5 +201,46 @@ class RepCounterView extends StatelessWidget {
     final size = painter.size;
     painter.dispose();
     return size;
+  }
+}
+
+/// Start slightly inset and settle at the measured size. The ring, text
+/// layout and live region update immediately, including during the pulse.
+class _CountChange extends StatefulWidget {
+  const _CountChange({required this.count, required this.child});
+  final int? count;
+  final Widget child;
+
+  @override
+  State<_CountChange> createState() => _CountChangeState();
+}
+
+class _CountChangeState extends State<_CountChange> {
+  bool _animate = false;
+
+  @override
+  void didUpdateWidget(_CountChange oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final before = oldWidget.count;
+    final after = widget.count;
+    if (before == after) return;
+    _animate = before != null && after != null && after > before;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(widget.count),
+      duration: Motion.expand,
+      curve: Motion.expandCurve,
+      tween: Tween(begin: _animate && !reduced ? 0.94 : 1, end: 1),
+      builder: (_, scale, child) => Transform.scale(
+        key: const Key('rep-counter-pulse'),
+        scale: reduced ? 1 : scale,
+        child: child,
+      ),
+      child: widget.child,
+    );
   }
 }

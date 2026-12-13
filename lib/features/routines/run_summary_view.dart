@@ -11,13 +11,8 @@ import '../coaching/coaching_screen.dart' show painNoteText;
 import 'run_controller.dart';
 import 'run_text.dart';
 
-/// The routine summary (R3, mockup `RoutineSummary.html`): the routine's
-/// name and finish date; exercises with sets out of the total, sets and
-/// reps; one line per exercise with its rep bar of reps without and with a
-/// form cue, or "Skipped"; the most frequent cue (a count only); the stop
-/// note; and Done, back to Home.
-///
-/// Counts only: no grade, score or praise (NF-6).
+/// Saved work and one existing form cue for next time (R3, D44).
+/// Partial sets count as saved, never as completed targets.
 class RoutineSummaryView extends StatelessWidget {
   const RoutineSummaryView({
     super.key,
@@ -50,6 +45,14 @@ class RoutineSummaryView extends StatelessWidget {
       onPressed: onDone,
     );
     final cue = summary.mostFrequentCue;
+    final focus = cue == null ? null : _focus(cue);
+    final completed =
+        !endedEarly &&
+        !saveFailed &&
+        summary.sets > 0 &&
+        summary.steps.every(
+          (step) => step.result == StepResult.done && step.sets > 0,
+        );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -68,66 +71,69 @@ class RoutineSummaryView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: ListView(
-                    children: [
-                      Text(
-                        runEndText(finishedAt, endedEarly: endedEarly),
-                        key: const Key('routine-summary-date'),
-                        style: text.labelLarge?.copyWith(color: colors.accent),
-                      ),
-                      ScreenHeading(
-                        request.routine.name,
-                        style: serif.nameLarge,
-                      ),
-                      const SizedBox(height: Spacing.l),
-                      _Totals(summary: summary),
-                      if (saveFailed) ...[
-                        const SizedBox(height: Spacing.m),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                         Text(
-                          "Part of this routine couldn't be saved, so "
-                          'History may not have all of it.',
-                          key: const Key('routine-summary-save-failed'),
-                          style: text.bodyLarge?.copyWith(
-                            color: theme.colorScheme.error,
+                          runEndText(finishedAt, endedEarly: endedEarly),
+                          key: const Key('routine-summary-date'),
+                          style: text.labelLarge?.copyWith(
+                            color: colors.accent,
                           ),
                         ),
-                      ],
-                      const SizedBox(height: Spacing.l),
-                      for (final (i, s) in summary.steps.indexed)
-                        _StepRow(
-                          key: ValueKey('routine-summary-step-$i'),
-                          name: request.exercises[i].catalogue.name,
-                          step: s,
-                          perSide:
-                              request.exercises[i].catalogue.dosage.perSide,
-                          first: i == 0,
+                        ScreenHeading(
+                          request.routine.name,
+                          style: serif.nameLarge,
                         ),
-                      if (cue != null) ...[
                         const SizedBox(height: Spacing.l),
+                        _Totals(summary: summary, completed: completed),
+                        if (saveFailed) ...[
+                          const SizedBox(height: Spacing.m),
+                          Text(
+                            "Part of this routine couldn't be saved, so "
+                            'History may not have all of it.',
+                            key: const Key('routine-summary-save-failed'),
+                            style: text.bodyLarge?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: Spacing.l),
+                        if (focus != null) ...[
+                          focus,
+                          const SizedBox(height: Spacing.l),
+                        ],
                         Semantics(
+                          container: true,
                           header: true,
                           child: Text(
-                            'Most frequent cue',
-                            style: text.titleSmall,
+                            'By exercise',
+                            style: text.titleSmall?.copyWith(
+                              color: colors.accent,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: Spacing.xs),
-                        Text(
-                          _cueText(cue),
-                          key: const Key('routine-summary-cue'),
-                          style: text.bodyLarge,
-                        ),
-                      ],
-                      const SizedBox(height: Spacing.l),
-                      const SafetyNote(
-                        key: Key('routine-summary-stop-note'),
-                        text: painNoteText,
-                      ),
-                      if (scrollActions) ...[
+                        for (final (i, s) in summary.steps.indexed)
+                          _StepRow(
+                            key: ValueKey('routine-summary-step-$i'),
+                            name: request.exercises[i].catalogue.name,
+                            step: s,
+                            perSide:
+                                request.exercises[i].catalogue.dosage.perSide,
+                            first: i == 0,
+                          ),
                         const SizedBox(height: Spacing.l),
-                        done,
+                        const SafetyNote(
+                          key: Key('routine-summary-stop-note'),
+                          text: painNoteText,
+                        ),
+                        if (scrollActions) ...[
+                          const SizedBox(height: Spacing.l),
+                          done,
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
                 if (!scrollActions) ...[
@@ -142,89 +148,138 @@ class RoutineSummaryView extends StatelessWidget {
     );
   }
 
-  String _cueText(FrequentCue cue) {
+  Widget? _focus(FrequentCue cue) {
     final exercise = request.exercises
         .firstWhere((e) => e.catalogue.id == cue.exerciseId)
         .exercise;
     final rule = exercise.rules.where((r) => r.id == cue.ruleId).firstOrNull;
-    final words = exercise.cues[rule?.cueId] ?? cue.ruleId;
-    return frequentCueText(words, cue.reps, exercise.name);
+    final words = exercise.cues[rule?.cueId];
+    if (words == null || words.trim().isEmpty) return null;
+    return _Focus(words: words, exercise: exercise.name, reps: cue.reps);
   }
 }
 
-class _Totals extends StatelessWidget {
-  const _Totals({required this.summary});
+class _Focus extends StatelessWidget {
+  const _Focus({
+    required this.words,
+    required this.exercise,
+    required this.reps,
+  });
 
-  final RoutineRunSummary summary;
+  final String words;
+  final String exercise;
+  final int reps;
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      (
-        '${summary.exercisesWithSets} / ${summary.totalExercises}',
-        'exercises',
-        '${summary.exercisesWithSets} of ${summary.totalExercises} exercises',
-      ),
-      ('${summary.sets}', summary.sets == 1 ? 'set' : 'sets', null),
-      ('${summary.reps}', summary.reps == 1 ? 'rep' : 'reps', null),
-    ];
+    final colors = CoachColors.of(context);
+    final text = Theme.of(context).textTheme;
     return Container(
       decoration: BoxDecoration(
-        color: CoachColors.of(context).accentTint,
+        color: colors.accentTint,
         borderRadius: BorderRadius.circular(Radii.card),
       ),
-      padding: const EdgeInsets.all(Spacing.screen),
-      child: Wrap(
-        key: const Key('routine-summary-totals'),
-        alignment: WrapAlignment.spaceBetween,
-        spacing: Spacing.l,
-        runSpacing: Spacing.m,
+      padding: const EdgeInsets.all(Spacing.l),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (value, label, spoken) in items)
-            _Total(value: value, label: label, spoken: spoken),
+          Semantics(
+            container: true,
+            header: true,
+            child: Text(
+              'Focus for next time',
+              style: text.titleSmall?.copyWith(color: colors.accent),
+            ),
+          ),
+          const SizedBox(height: Spacing.s),
+          Text(words, style: text.titleLarge),
+          const SizedBox(height: Spacing.s),
+          Text(
+            "Most frequent cue on ${countText(reps, 'rep')} of $exercise",
+            key: const Key('routine-summary-cue'),
+            style: text.bodyMedium?.copyWith(color: colors.inkSecondary),
+          ),
         ],
       ),
     );
   }
 }
 
-class _Total extends StatelessWidget {
-  const _Total({required this.value, required this.label, this.spoken});
+class _Totals extends StatelessWidget {
+  const _Totals({required this.summary, required this.completed});
 
-  final String value;
-  final String label;
-  final String? spoken;
+  final RoutineRunSummary summary;
+  final bool completed;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = CoachColors.of(context);
-    return Semantics(
-      container: true,
-      label: spoken ?? '$value $label',
-      child: ExcludeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              value,
-              style: text.headlineMedium?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
+    final reps = summary.reps;
+    final sets = summary.sets;
+    final exercises = summary.exercisesWithSets;
+    final total = summary.totalExercises;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    // Keep this mounted when scrolling. Only the initial build moves, and
+    // the actual counts and their spoken labels are available immediately.
+    return TweenAnimationBuilder<double>(
+      duration: Motion.expand,
+      curve: Motion.expandCurve,
+      tween: Tween(begin: completed && !reduceMotion ? Spacing.s : 0, end: 0),
+      builder: (_, offset, child) => Transform.translate(
+        key: const Key('routine-summary-arrival'),
+        offset: Offset(0, reduceMotion ? 0 : offset),
+        child: child,
+      ),
+      child: Wrap(
+        key: const Key('routine-summary-totals'),
+        alignment: WrapAlignment.spaceBetween,
+        spacing: Spacing.m,
+        runSpacing: Spacing.s,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        children: [
+          for (final (value, label, spoken, primary) in [
+            ('$reps', reps == 1 ? 'tracked rep' : 'tracked reps', null, true),
+            ('$sets', sets == 1 ? 'saved set' : 'saved sets', null, false),
+            (
+              '$exercises / $total',
+              'exercises',
+              '$exercises of $total exercises with saved sets',
+              false,
+            ),
+          ])
+            Semantics(
+              container: true,
+              label: spoken ?? '$value $label',
+              excludeSemantics: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    style: (primary ? text.displaySmall : text.headlineSmall)
+                        ?.copyWith(
+                          color: primary ? colors.accent : null,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                  ),
+                  Text(
+                    label,
+                    style: text.bodyMedium?.copyWith(
+                      color: colors.inkSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
-            Text(
-              label,
-              style: text.bodyMedium?.copyWith(color: colors.inkSecondary),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
 }
 
 /// One exercise of the summary: name, its line and, for reps, the rep bar.
-/// At large text the bar goes under the text rather than beside it.
+/// Keep the full width for the dose and side information.
 class _StepRow extends StatelessWidget {
   const _StepRow({
     super.key,
@@ -244,17 +299,7 @@ class _StepRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final colors = CoachColors.of(context);
     final stacked = actionsScrollWithContent(context);
-    final words = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(name, style: text.titleMedium),
-        const SizedBox(height: Spacing.xs),
-        Text(
-          stepLineText(step, perSide: perSide),
-          style: text.bodyMedium?.copyWith(color: colors.inkSecondary),
-        ),
-      ],
-    );
+    final nameText = Text(name, style: text.titleMedium);
     final bar = step.reps > 0
         ? RepBar(withoutCue: step.withoutCue, withCue: step.withCue)
         : null;
@@ -266,21 +311,32 @@ class _StepRow extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: Spacing.m),
-        child: stacked || bar == null
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (stacked || bar == null)
+              nameText
+            else
+              Row(
                 children: [
-                  words,
-                  if (bar != null) ...[const SizedBox(height: Spacing.s), bar],
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(child: words),
+                  Expanded(child: nameText),
                   const SizedBox(width: Spacing.m),
                   SizedBox(width: 88, child: bar),
                 ],
               ),
+            const SizedBox(height: Spacing.xs),
+            if (step.result == StepResult.partlyDone && step.sets > 0)
+              Text('Partly done', style: text.labelLarge),
+            Text(
+              stepLineText(step, perSide: perSide),
+              style: text.bodyMedium?.copyWith(color: colors.inkSecondary),
+            ),
+            if (stacked && bar != null) ...[
+              const SizedBox(height: Spacing.s),
+              bar,
+            ],
+          ],
+        ),
       ),
     );
   }

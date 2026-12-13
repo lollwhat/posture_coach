@@ -124,6 +124,48 @@ void main() {
   });
 
   group('RepCounterView', () {
+    testWidgets(
+      'only active rep increases pulse, with one immediate live label',
+      (tester) async {
+        double scale() => tester
+            .widget<Transform>(find.byKey(const Key('rep-counter-pulse')))
+            .transform
+            .entry(0, 0);
+        Future<void> count(int n, {bool active = true}) =>
+            _pump(tester, RepCounterView.reps(count: n, active: active));
+        for (final seconds in [1, 2]) {
+          await _pump(
+            tester,
+            RepCounterView.hold(seconds: seconds, active: true),
+          );
+          expect(scale(), 1);
+        }
+        await count(9);
+        expect(scale(), 1);
+        await count(10);
+        expect(scale(), lessThan(1));
+        expect(find.bySemanticsLabel('10 reps'), findsOneWidget);
+        expect(find.bySemanticsLabel('9 reps'), findsNothing);
+        await tester.pumpAndSettle();
+        await count(10);
+        expect(scale(), 1);
+        await count(0);
+        expect(scale(), 1);
+        await count(1, active: false);
+        expect(scale(), 1);
+        await count(2);
+        expect(scale(), 1);
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await count(3);
+        expect(scale(), 1);
+        expect(find.bySemanticsLabel('3 reps'), findsOneWidget);
+      },
+    );
+
     double ring(WidgetTester tester) => tester
         .widget<CircularProgressIndicator>(
           find.byKey(const Key('rep-counter-ring')),

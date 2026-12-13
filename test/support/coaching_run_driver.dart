@@ -34,24 +34,27 @@ PoseFrame _at(PoseFrame f, Duration t) => PoseFrame(
   landmarks: f.landmarks,
 );
 
-final _wallSlide = PoseFixture.decode(
-  File(
-    'packages/coach_core/test/fixtures/recorded/'
-    'wall_slide_front_v1_front_developer_20261128T085543Z.json',
-  ).readAsStringSync(),
-);
-
-/// Standing still until "Start", then the recorded wall slide take (11
-/// reps; the catalogue's 10 end the set). Reps 7, 8 and 9 have the uneven
-/// elbow cue (recorded_wall_slide_28nov_test).
-final List<PoseFrame> wallSlideLiveTake = () {
+List<PoseFrame> _liveTake(String name) {
+  final fixture = PoseFixture.decode(
+    File('packages/coach_core/test/fixtures/recorded/$name').readAsStringSync(),
+  );
   const leadIn = Duration(milliseconds: 1500);
   return [
     for (var ms = 0; ms < leadIn.inMilliseconds; ms += 40)
-      _at(_wallSlide.frames.first, Duration(milliseconds: ms)),
-    for (final f in _wallSlide.frames) _at(f, f.timestamp + leadIn),
+      _at(fixture.frames.first, Duration(milliseconds: ms)),
+    for (final f in fixture.frames) _at(f, f.timestamp + leadIn),
   ];
-}();
+}
+
+/// Standing still until "Start", then the recorded wall slide take. The
+/// catalogue's 10 reps end the set. Reps 7, 8 and 9 have the uneven elbow cue.
+final wallSlideLiveTake = _liveTake(
+  'wall_slide_front_v1_front_developer_20261128T085543Z.json',
+);
+
+final splitSquatLiveTake = _liveTake(
+  'split_squat_side_v2_front_developer_20261128T093940Z.json',
+);
 
 /// The app with fake camera sources and speech, for coaching runs.
 class CoachingRunDriver {
@@ -197,19 +200,19 @@ class CoachingRunDriver {
     await settleLoad();
   }
 
-  /// "I'm set up", then the recorded take: set 1 of the wall slide.
-  Future<void> setUpAndPlay() async {
+  /// "I'm set up", then a recorded take.
+  Future<void> setUpAndPlay({List<PoseFrame>? take}) async {
     final setUp = find.text("I'm set up");
     await tester.ensureVisible(setUp);
     await tester.tap(setUp);
     await tester.pump();
-    await play();
+    await play(take: take);
   }
 
   /// Plays the recorded take into the current camera source.
-  Future<void> play() async {
+  Future<void> play({List<PoseFrame>? take}) async {
     expect(source.running, isTrue);
-    for (final f in wallSlideLiveTake) {
+    for (final f in take ?? wallSlideLiveTake) {
       source.emit(f.timestamp, f);
     }
     await tester.pumpAndSettle();

@@ -98,6 +98,16 @@ final _screens = <String, _Screen>{
     },
     controls: [_key('summary-done')],
   ),
+  'final summary with set comparison': (
+    open: (run) async {
+      await run.openExercise(store: await _twoSetStore(), sets: 2);
+      await run.start();
+      await run.setUpAndPlay();
+      await run.startNow();
+      await run.play();
+    },
+    controls: [_key('summary-done')],
+  ),
 };
 
 void main() {
@@ -137,6 +147,16 @@ void main() {
           if (name == 'set summary, set 1 of 2') {
             await expectReachable(tester, find.text('For the next set'));
             await expectReachable(tester, find.text('On 3 reps (7, 8 and 9)'));
+          }
+          if (name == 'final summary with set comparison') {
+            await expectReachable(tester, _key('pain-note'));
+            await expectReachable(tester, find.text('Reps without a form cue'));
+            await expectReachable(tester, find.text('Set 1, 7 of 10 reps'));
+            await expectReachable(tester, find.text('Set 2, 7 of 10 reps'));
+            await expectReachable(
+              tester,
+              find.text('Set 2, cue on 3 of 10 reps'),
+            );
           }
           for (final control in screen.controls) {
             await expectReachable(tester, control);
@@ -182,6 +202,23 @@ void main() {
     expect(find.bySemanticsLabel('of 10'), findsNothing);
     expect(find.bySemanticsLabel('Stop'), findsOneWidget);
     expect(find.bySemanticsLabel('Skeleton only'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('set comparison reads each set number with its count', (
+    tester,
+  ) async {
+    useScreen(tester, tallScreen);
+    final handle = tester.ensureSemantics();
+    await _screens['final summary with set comparison']!.open(
+      CoachingRunDriver(tester),
+    );
+    expect(find.bySemanticsLabel('Reps without a form cue'), findsOneWidget);
+    expect(find.bySemanticsLabel('Set 1, 7 of 10 reps'), findsOneWidget);
+    expect(find.bySemanticsLabel('Set 2, 7 of 10 reps'), findsOneWidget);
+    expect(find.bySemanticsLabel('Previous focus'), findsOneWidget);
+    expect(find.bySemanticsLabel('Set 1, cue on 3 of 10 reps'), findsOneWidget);
+    expect(find.bySemanticsLabel('Set 2, cue on 3 of 10 reps'), findsOneWidget);
     handle.dispose();
   });
 

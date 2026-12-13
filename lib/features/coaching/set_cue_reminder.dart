@@ -16,6 +16,11 @@ String? focusCueText(ExerciseDefinition exercise, FormRule rule) {
   return withoutAttentionWord(words);
 }
 
+/// Several form rules can share the same correction. Count it once per rep.
+Set<String> focusCuesForRep(RepResult rep, Map<String, String> cuesByRule) => {
+  for (final id in rep.flaggedRules) ?cuesByRule[id],
+};
+
 /// Selects a display cue from the completed set's recorded flags. Each cue
 /// counts at most once per rep, even when several flags map to its wording.
 /// Ties follow the exercise's catalogue rule order.
@@ -27,8 +32,7 @@ String? focusCueText(ExerciseDefinition exercise, FormRule rule) {
   for (final (side, summary) in sides) {
     if (summary.isHold) continue;
     for (final rep in summary.reps) {
-      final cues = {for (final id in rep.flaggedRules) ?cuesByRule[id]};
-      for (final cue in cues) {
+      for (final cue in focusCuesForRep(rep, cuesByRule)) {
         final bySide = repsByCue.putIfAbsent(cue, () => {});
         bySide.putIfAbsent(side, () => []).add(rep.number);
       }

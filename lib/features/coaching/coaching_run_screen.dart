@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'coaching_run.dart';
 import 'coaching_screen.dart';
+import 'set_comparison.dart';
 
 /// The [CoachingRunArgs] of step [step] of a routine run [runKey]: the
 /// step's exercise at its dose (D52), with its coaching data ([exercise])
@@ -91,6 +92,9 @@ class _StepRunState extends ConsumerState<StepRun> {
 
   var _leaving = false;
 
+  /// Kept only for the next summary in this exercise step.
+  TrackedSet? _previousSet;
+
   CoachingRunController get _run =>
       ref.read(coachingRunProvider(_args).notifier);
 
@@ -152,13 +156,18 @@ class _StepRunState extends ConsumerState<StepRun> {
       onSecondSideEnded: (summary, side) =>
           unawaited(_run.secondSideEnded(summary, side)),
       onOtherSide: _run.otherSide,
-      onFinished: (_, _) {
-        if (run.isLastSet) {
-          unawaited(_leave());
-        } else {
-          _run.nextSet();
-        }
-      },
+      previousSet: _previousSet,
+      onNextSet: run.isLastSet
+          ? null
+          : (tracked) {
+              if (ref.read(coachingRunProvider(_args)).setNumber !=
+                  run.setNumber) {
+                return;
+              }
+              _previousSet = tracked;
+              _run.nextSet();
+            },
+      onFinished: (_, _) => unawaited(_leave()),
     );
   }
 }

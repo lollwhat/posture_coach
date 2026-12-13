@@ -23,6 +23,7 @@ import 'live_top_bar.dart';
 import 'skeleton_painter.dart';
 import 'privacy_mode.dart';
 import 'run_countdown.dart';
+import 'set_comparison.dart';
 import 'set_cue_reminder.dart';
 import 'target_guide_painter.dart';
 import '../voice/voice_targets.dart';
@@ -52,6 +53,8 @@ class CoachingScreen extends StatelessWidget {
     this.onSetStarted,
     this.onSetEnded,
     this.onSecondSideEnded,
+    this.previousSet,
+    this.onNextSet,
     this.saveFailed = false,
     this.lastSetLabel = 'Done',
     this.onPause,
@@ -79,6 +82,12 @@ class CoachingScreen extends StatelessWidget {
   /// summary and side when that side ends. [onSetEnded] had the first.
   final void Function(ExerciseSummary summary, Side coachedSide)?
   onSecondSideEnded;
+
+  /// Tracked results of the immediately preceding set in this exercise step.
+  final TrackedSet? previousSet;
+
+  /// Advances to the next set with the tracked results from this summary.
+  final ValueChanged<TrackedSet>? onNextSet;
 
   /// Which set of the run this screen coaches, from 1, of [totalSets]
   /// (M9). A set after the first skips the setup step.
@@ -173,6 +182,8 @@ class CoachingScreen extends StatelessWidget {
       onSetStarted: onSetStarted,
       onSetEnded: onSetEnded,
       onSecondSideEnded: onSecondSideEnded,
+      previousSet: previousSet,
+      onNextSet: onNextSet,
       saveFailed: saveFailed,
       lastSetLabel: lastSetLabel,
       onPause: onPause,
@@ -209,6 +220,8 @@ class _CoachingView extends ConsumerStatefulWidget {
     this.onSetStarted,
     this.onSetEnded,
     this.onSecondSideEnded,
+    this.previousSet,
+    this.onNextSet,
     this.saveFailed = false,
     this.lastSetLabel = 'Done',
     this.onPause,
@@ -227,6 +240,8 @@ class _CoachingView extends ConsumerStatefulWidget {
   final void Function(ExerciseSummary summary, Side? coachedSide)? onSetEnded;
   final void Function(ExerciseSummary summary, Side coachedSide)?
   onSecondSideEnded;
+  final TrackedSet? previousSet;
+  final ValueChanged<TrackedSet>? onNextSet;
   final bool saveFailed;
   final String lastSetLabel;
   final VoidCallback? onPause;
@@ -403,9 +418,17 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
   }
 
   Widget _summary(CoachingState state, ExerciseDefinition exercise) {
+    final summary = state.summary!;
+    final side = state.coachedSide;
+    final TrackedSet tracked = [
+      if ((state.firstSideSummary, side) case (final first?, final last?))
+        (last.other, first),
+      (side, summary),
+    ];
     void done() {
-      final summary = state.summary!;
-      if (widget.onFinished case final f?) {
+      if (widget.onNextSet case final next?) {
+        next(tracked);
+      } else if (widget.onFinished case final f?) {
         f(summary, state.otherSide);
       } else {
         Navigator.of(context).pop(summary);
@@ -420,6 +443,8 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
         child: _SummaryStep(
           exercise: exercise,
           state: state,
+          tracked: tracked,
+          previousSet: widget.previousSet,
           setNumber: widget.args.setNumber,
           totalSets: widget.totalSets,
           saveFailed: widget.saveFailed,
@@ -435,6 +460,8 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
       builder: (context, left, total, startNow) => _SummaryStep(
         exercise: exercise,
         state: state,
+        tracked: tracked,
+        previousSet: widget.previousSet,
         setNumber: widget.args.setNumber,
         totalSets: widget.totalSets,
         saveFailed: widget.saveFailed,
@@ -1094,7 +1121,9 @@ class _SummaryStep extends StatelessWidget {
   const _SummaryStep({
     required this.exercise,
     required this.state,
+    required this.tracked,
     required this.onDone,
+    this.previousSet,
     this.setNumber = 1,
     this.totalSets = 1,
     this.saveFailed = false,
@@ -1104,6 +1133,8 @@ class _SummaryStep extends StatelessWidget {
 
   final ExerciseDefinition exercise;
   final CoachingState state;
+  final TrackedSet tracked;
+  final TrackedSet? previousSet;
   final VoidCallback onDone;
 
   /// The rest running on this summary (D58): its time left, its total and
@@ -1141,16 +1172,12 @@ class _SummaryStep extends StatelessWidget {
           rule.id: cue,
     };
     final focusByRule = {
-      if (!_last)
+      if (!_last || previousSet != null)
         for (final rule in exercise.rules)
           rule.id: ?focusCueText(exercise, rule),
     };
-    final reminder = _last
-        ? null
-        : nextSetCue(
-            focusByRule,
-            sides.length == 2 ? sides : [(state.coachedSide, summary)],
-          );
+    final reminder = _last ? null : nextSetCue(focusByRule, tracked);
+    final comparisons = compareSets(previousSet, tracked, focusByRule);
     final otherCues = byRule.entries.where(
       (entry) => reminder == null || focusByRule[entry.key] != reminder.cue,
     );
@@ -1321,6 +1348,13 @@ class _SummaryStep extends StatelessWidget {
                         const SafetyNote(
                           key: Key('pain-note'),
                           text: painNoteText,
+                        ),
+                      ],
+                      if (comparisons.isNotEmpty) ...[
+                        const SizedBox(height: Spacing.l),
+                        SetComparison(
+                          setNumber: setNumber,
+                          comparisons: comparisons,
                         ),
                       ],
                       if (!kReleaseMode && state.performance != null)

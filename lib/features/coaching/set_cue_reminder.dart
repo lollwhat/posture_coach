@@ -3,6 +3,18 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/tokens.dart';
 import '../../app/widgets/rep_row.dart';
+import 'coaching_controller.dart' show withoutAttentionWord;
+
+/// A reminder concerns a future rep. Use the catalogue's short correction
+/// without the live attention prompt. Keep any comfort qualification.
+String? focusCueText(ExerciseDefinition exercise, FormRule rule) {
+  final repeat = exercise.cues[rule.repeatCueId]?.trim();
+  final words = repeat != null && repeat.isNotEmpty
+      ? repeat
+      : exercise.cues[rule.cueId]?.trim();
+  if (words == null || words.isEmpty) return null;
+  return withoutAttentionWord(words);
+}
 
 /// Selects a display cue from the completed set's recorded flags. Each cue
 /// counts at most once per rep, even when several flags map to its wording.

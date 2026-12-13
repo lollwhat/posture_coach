@@ -1,6 +1,9 @@
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posture_coach/features/coaching/set_cue_reminder.dart';
+import 'package:posture_coach/features/home/home_content.dart';
+
+import '../../support/test_content.dart';
 
 const _elbows = 'Wait, one elbow is lower. Keep them level.';
 const _reach = 'Slide your arms a little higher, if it feels comfortable.';
@@ -22,6 +25,25 @@ ExerciseSummary _summary(List<List<String>> flags, {bool isHold = false}) =>
     );
 
 void main() {
+  test(
+    'reminders retain comfort wording and handle rules without repeats',
+    () async {
+      final content = await loadHomeContent(testAssetReader());
+      final split = content.exercises.exercises['split_squat']!;
+      final depth = split.rules.firstWhere(
+        (rule) => rule.cueId == 'lower_further',
+      );
+      final chest = split.rules.firstWhere(
+        (rule) => rule.cueId == 'keep_chest_tall',
+      );
+      expect(
+        focusCueText(split, depth),
+        "Back knee lower, if it's comfortable.",
+      );
+      expect(focusCueText(split, chest), 'Keep your chest tall.');
+    },
+  );
+
   test('selects by frequency, skipping unmapped or unflagged reps', () {
     final summary = _summary([
       ['unknown', 'reach'],

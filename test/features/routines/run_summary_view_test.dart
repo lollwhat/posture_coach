@@ -130,10 +130,7 @@ void main() {
       );
       final heading = find.bySemanticsLabel('Focus for next time');
       expect(tester.getSemantics(heading).flagsCollection.isHeader, isTrue);
-      expect(
-        find.text('Wait, one elbow is lower. Keep them level.'),
-        findsOneWidget,
-      );
+      expect(find.text('Keep your elbows level.'), findsOneWidget);
       expect(find.textContaining('on 2 reps of Wall slide'), findsOneWidget);
       expect(_offset(tester), greaterThan(0));
       await tester.pump(Motion.expand);

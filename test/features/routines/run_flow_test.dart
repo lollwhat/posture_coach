@@ -89,6 +89,10 @@ void main() {
     expect(find.text('Exercise 1 of 2'), findsOneWidget);
     expect(_key('change-over-rest'), findsNothing);
     expect(_key('change-over-turn'), findsNothing);
+    expect(
+      find.text('Back against the wall, facing the phone'),
+      findsOneWidget,
+    );
     expect(find.text('Then Split squat, last of 2'), findsOneWidget);
     expect(run.sources, isEmpty);
     // Stored as soon as it starts, in progress.
@@ -109,7 +113,15 @@ void main() {
     // the rest is over, so there is no second countdown.
     expect(find.text('Exercise 2 of 2'), findsOneWidget);
     expect(_key('change-over-turn'), findsOneWidget);
-    expect(find.text('Turn side-on, left side nearest'), findsOneWidget);
+    expect(
+      find.text('Left side toward phone, left foot forward'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('The left leg is tracked. Do the right leg at your own pace.'),
+      findsOneWidget,
+    );
+    expect(_key('change-over-positioning'), findsNothing);
     expect(_key('change-over-rest'), findsNothing);
     expect(_key('change-over-then'), findsNothing);
 
@@ -621,8 +633,12 @@ void main() {
       ) async {
         useScreen(tester, const Size(375, 667), textScale: scale);
         final run = CoachingRunDriver(tester);
-        await run.openRoutine(['wall_slide', 'split_squat']);
+        await run.openRoutine(['split_squat', 'wall_slide']);
         await tester.pump(ChangeOverView.tapGuard);
+        await tester.scrollUntilVisible(
+          find.text('Left side toward phone, left foot forward'),
+          100,
+        );
         await expectPageReadable(tester);
         for (final k in [
           'change-over-end',

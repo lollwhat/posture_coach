@@ -165,6 +165,10 @@ void main() {
       'step: the phone is propped', (tester) async {
     await open(tester, ['wall_slide']);
     expect(find.byType(ChangeOverView), findsOneWidget);
+    expect(
+      find.text('Back against the wall, facing the phone'),
+      findsOneWidget,
+    );
     await say(tester, "OK I'm ready");
     expect(find.text('Set up'), findsNothing);
     expect(run.sources, hasLength(1));

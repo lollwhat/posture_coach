@@ -80,23 +80,19 @@ final class StoredRun {
   /// (D51); false for a routine or preset, one-step or not (D57).
   final bool single;
 
+  /// A stored exercise entry always contains at least one saved set (D59).
+  bool get hasSavedSet => steps.any((step) => step.entry != null);
+
   @override
   String toString() =>
       'StoredRun($id, "$routineName", ${status.name}, '
       '${single ? 'single, ' : ''}$steps)';
 }
 
-/// Whether History's Routines view lists [run] (R5): a routine, not a
-/// single exercise (D57: a single exercise is in the Exercises view only),
-/// over, and at least one set was saved (developer's decision, 9 Dec:
-/// hide, not delete). A step's entry always holds a set, so a run counts once a step
-/// has one. A set cut off mid-set (End routine, leaving or closing the
-/// app) is never saved. Hidden runs stay stored; since 10 Dec Home counts
-/// only the runs this lists too (developer's decision).
+/// History's Routines view lists routine and preset runs that are over and
+/// have a saved set (R5, D57). Standalone exercises appear in Exercises.
 bool shownInHistory(StoredRun run) =>
-    !run.single &&
-    run.status != RunStatus.inProgress &&
-    run.steps.any((s) => s.entry != null);
+    !run.single && run.status != RunStatus.inProgress && run.hasSavedSet;
 
 /// Routine runs (D51, RO-4): one row per run, with each step's dose and
 /// outcome ([StepOutcome]) and the exercise entry it made. Providers depend

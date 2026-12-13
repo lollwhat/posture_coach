@@ -154,9 +154,50 @@ void main() {
       expect(find.text('Last done Wed 9 Dec'), findsOneWidget);
     });
 
-    testWidgets('a single exercise counts as a session but is not put on '
-        'the card; an ended-early run puts its routine on the card but is '
-        'not counted (developer\'s decision, 8 Dec)', (tester) async {
+    testWidgets('a finished standalone exercise counts on Home and appears '
+        'in Exercises history (D57, D59)', (tester) async {
+      final handle = tester.ensureSemantics();
+      useScreen(tester, tallScreen);
+      final at = DateTime(2026, 12, 9, 7);
+      final runId = await storeRunWithSteps(
+        store,
+        Routine(name: 'Wall slide', steps: [testStep('wall_slide')]),
+        at: at,
+        steps: [
+          (
+            StepResult.done,
+            [testSet('wall_slide', name: 'Wall slide', at: at)],
+          ),
+        ],
+        single: true,
+      );
+      final entryId = (await store.exerciseHistory.entries()).single.id;
+      await pumpHome(tester);
+
+      expect(
+        _textOf(tester, _key('home_date_line')),
+        '10 December · 1 session this week',
+      );
+      expect(_dayLabel(tester, 2), 'Wednesday, session done');
+      expect(_textOf(tester, _key('routine_card_name')), 'Upper body');
+      expect(find.textContaining('Last done'), findsNothing);
+
+      await tapKey(tester, 'tab-History');
+      expect(_key('runs_empty'), findsOneWidget);
+      expect(_key('run_line_$runId'), findsNothing);
+      await tapKey(tester, 'segment-Exercises');
+      expect(
+        find.descendant(
+          of: _key('entry_$entryId'),
+          matching: find.text('2 reps'),
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('an ended-early run puts its routine on the card but does '
+        'not count for the week', (tester) async {
       final handle = tester.ensureSemantics();
       useScreen(tester, tallScreen);
       final routine = await storeRoutine(store, 'Evening legs', [
@@ -168,19 +209,55 @@ void main() {
         at: DateTime(2026, 12, 8, 7),
         finished: false,
       );
-      await storeRoutineRun(
-        store,
-        Routine(name: 'Wall slide', steps: [testStep('wall_slide')]),
-        at: DateTime(2026, 12, 9, 7),
-      );
       await pumpHome(tester);
       expect(
         _textOf(tester, _key('home_date_line')),
-        '10 December · 1 session this week',
+        '10 December · No sessions yet this week',
       );
       expect(_dayLabel(tester, 1), 'Tuesday');
-      expect(_dayLabel(tester, 2), 'Wednesday, session done');
       expect(_textOf(tester, _key('routine_card_name')), 'Evening legs');
+      expect(find.text('Last done Tue 8 Dec'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('unfinished and in-progress runs with saved sets do not '
+        'count for the week', (tester) async {
+      final handle = tester.ensureSemantics();
+      useScreen(tester, tallScreen);
+      final routine = await storeRoutine(store, 'Morning stretches', [
+        'wall_slide',
+        'split_squat',
+      ], at: DateTime(2026, 12, 1));
+      final tuesday = DateTime(2026, 12, 8, 7);
+      final wednesday = DateTime(2026, 12, 9, 7);
+      // Closing an unfinished run closes all open runs, so seed it first.
+      await storeRunWithSteps(
+        store,
+        routine,
+        at: tuesday,
+        steps: [
+          (StepResult.done, [testSet('wall_slide', at: tuesday)]),
+        ],
+        end: TestRunEnd.unfinished,
+      );
+      await storeRunWithSteps(
+        store,
+        routine,
+        at: wednesday,
+        steps: [
+          (StepResult.done, [testSet('wall_slide', at: wednesday)]),
+        ],
+        end: TestRunEnd.inProgress,
+      );
+      await pumpHome(tester);
+
+      expect(
+        _textOf(tester, _key('home_date_line')),
+        '10 December · No sessions yet this week',
+      );
+      expect(_dayLabel(tester, 1), 'Tuesday');
+      expect(_dayLabel(tester, 2), 'Wednesday');
+      expect(_textOf(tester, _key('routine_card_name')), 'Morning stretches');
       expect(find.text('Last done Tue 8 Dec'), findsOneWidget);
       handle.dispose();
     });
@@ -238,10 +315,8 @@ void main() {
     });
   });
 
-  testWidgets('a run finished in the runner updates Home when it returns: '
-      'the count, today and the card (the runner refreshes the runs)', (
-    tester,
-  ) async {
+  testWidgets('a run finished without a saved set leaves the week empty '
+      'and the default preset on the card (D59)', (tester) async {
     final handle = tester.ensureSemantics();
     useScreen(tester, tallScreen);
     final container = await pumpHome(tester);
@@ -249,9 +324,7 @@ void main() {
     expect(find.text('Preset'), findsOneWidget);
     await tapKey(tester, 'routine_card_start');
     await tester.pump(ChangeOverView.tapGuard);
-    // Skipping the only step finishes the run with nothing saved: since
-    // 10 Dec it is not a session and not the card's "Last done"
-    // (developer's decision; Home counts runs as History lists them).
+    // Skipping the only step finishes the run without saving a set.
     await tapKey(tester, 'change-over-skip');
     await tapKey(tester, 'routine-summary-done');
     expect(locationOf(container), Routes.home);
@@ -262,13 +335,14 @@ void main() {
     expect(_dayLabel(tester, 3), 'Thursday, today');
     expect(find.text('Preset'), findsOneWidget);
     expect(_textOf(tester, _key('routine_card_name')), 'Upper body');
+    expect(find.textContaining('Last done'), findsNothing);
     handle.dispose();
   });
 
   group('week strip across a week boundary', () {
     final runs = [
       DateTime(2026, 12, 6, 20), // Sunday of last week
-      DateTime(2026, 12, 7, 7), // Monday of this week
+      DateTime(2026, 12, 6, 23, 45), // Starts last week, finishes this Monday
       DateTime(2026, 12, 13, 20), // Sunday of this week
     ];
 
@@ -277,7 +351,14 @@ void main() {
         'wall_slide',
       ], at: DateTime(2026, 12, 1));
       for (final at in runs) {
-        await storeRoutineRun(store, routine, at: at);
+        await storeRunWithSteps(
+          store,
+          routine,
+          at: at,
+          steps: [
+            (StepResult.done, [testSet('wall_slide', at: at)]),
+          ],
+        );
       }
     }
 

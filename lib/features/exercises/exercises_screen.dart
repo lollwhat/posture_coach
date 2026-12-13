@@ -153,7 +153,7 @@ class _ExercisesState extends State<_Exercises> {
                 },
                 pickMode: widget.pickMode,
               ),
-              const SizedBox(height: Spacing.s),
+              const SizedBox(height: Spacing.m),
             ],
           ],
         ),
@@ -196,7 +196,8 @@ class _ExerciseRow extends ConsumerWidget {
       detailSpoken: last == null
           ? null
           : lastTimeText(last.value, spoken: true),
-      figure: ExerciseFigure(exercise: entry.exercise, size: 44),
+      featured: true,
+      figure: ExerciseFigure(exercise: entry.exercise, size: 92),
       semanticsHint: pickMode ? 'Adds it' : 'Opens the exercise',
       onTap: onTap,
     );
@@ -238,10 +239,13 @@ class FilterPill extends StatelessWidget {
               shape: const StadiumBorder(),
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: Sizes.minTapTarget),
+              constraints: const BoxConstraints(
+                minHeight: Sizes.minTapTarget,
+                minWidth: Sizes.minTapTarget,
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: Spacing.m,
+                  horizontal: Spacing.s,
                   vertical: Spacing.s,
                 ),
                 child: Row(
@@ -255,7 +259,7 @@ class FilterPill extends StatelessWidget {
                       child: Text(
                         label,
                         style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(fontSize: 14, color: fg)
+                            ?.copyWith(color: fg)
                             .withWeight(
                               selected ? FontWeight.w600 : FontWeight.w400,
                             ),

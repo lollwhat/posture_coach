@@ -18,47 +18,47 @@ abstract final class D54 {
   static const page = Color(0xFFFFFFFF);
 
   /// Ground of a detail page (the exercise screen), with white cards on it.
-  static const detailPage = Color(0xFFF4F5F7);
+  static const detailPage = Color(0xFFF3F6FA);
 
   /// Borderless grey rows, the secondary button and figure tiles' rows.
-  static const row = Color(0xFFF3F4F6);
+  static const row = Color(0xFFF2F5FA);
 
   /// Cards on [detailPage], figure tiles on [row], sheets.
   static const surface = Color(0xFFFFFFFF);
 
   // Lines.
   /// Decorative lines: chevron circles, the sheet handle.
-  static const line = Color(0xFFD5D8DD);
+  static const line = Color(0xFFD2DAE8);
 
   /// Dividers between rows inside a card.
-  static const divider = Color(0xFFEDEEF0);
+  static const divider = Color(0xFFE8EDF5);
 
   /// Dividers between rows on a grey panel.
-  static const dividerStrong = Color(0xFFE3E5E8);
+  static const dividerStrong = Color(0xFFDFE5EF);
 
   /// Borders of tappable controls (stepper buttons, outlined buttons). The
   /// mockups draw `#C9CDD3` and `#D5D8DD` (about 1.5:1 on white); darkened
   /// so control boundaries reach 3:1 on every ground (WCAG 1.4.11, NF-8),
   /// developer's decision for U1, 8 Dec.
-  static const controlLine = Color(0xFF868B94);
+  static const controlLine = Color(0xFF78869D);
 
   // Text.
-  static const ink = Color(0xFF0C0D10);
-  static const secondary = Color(0xFF5B616B);
+  static const ink = Color(0xFF111B31);
+  static const secondary = Color(0xFF505E74);
 
-  /// Third-level text. Reaches 4.5:1 on [page] only; on grey rows and the
+  /// Third-level text on [page]. On grey rows and the
   /// detail page use [secondary].
-  static const muted = Color(0xFF6E747D);
+  static const muted = Color(0xFF626F84);
 
   // Accent: progress, selection and today.
-  static const accent = Color(0xFF2B59D6);
+  static const accent = Color(0xFF2354CE);
   static const onAccent = Color(0xFFFFFFFF);
 
   /// Tint behind the one large figure on a screen and the hero panel.
-  static const accentTint = Color(0xFFEAF0FD);
+  static const accentTint = Color(0xFFE6EFFF);
 
-  // Main action: black button.
-  static const action = Color(0xFF0C0D10);
+  // Main action: solid ink button.
+  static const action = ink;
   static const onAction = Color(0xFFFFFFFF);
 
   // Floating tab bar: white with a hairline edge (D55, amends D54's black
@@ -67,20 +67,20 @@ abstract final class D54 {
 
   /// The tab bar's 1 px edge. Decorative: the tabs' labels and the
   /// selected pill carry the meaning, so it needs no contrast minimum.
-  static const tabBarEdge = Color(0xFFE3E5E8);
+  static const tabBarEdge = dividerStrong;
 
   /// Unselected tab label and icon on [tabBar] (ink, weight 400, D55).
-  static const onTabBar = Color(0xFF0C0D10);
+  static const onTabBar = ink;
 
   // Pose figure (U1).
-  static const figure = Color(0xFF0C0D10);
+  static const figure = ink;
 
   /// The far limb of a side-view figure. Decorative: the figure is an
   /// image with a text label, so this grey needs no contrast minimum.
-  static const figureFar = Color(0xFFB9BEC5);
+  static const figureFar = Color(0xFF8696B1);
 
-  /// Behind a bottom sheet: ink at 40 % (mockup `rgba(12,13,16,.4)`).
-  static const scrim = Color(0x660C0D10);
+  /// Behind a bottom sheet: ink at 40 %.
+  static const scrim = Color(0x66111B31);
 
   // Form-cue marker: never an error or a grade (principle 1). Kept from B3.
   static const cueMarker = Color(0xFFF5A524); // fills
@@ -188,6 +188,9 @@ abstract final class Strokes {
 }
 
 abstract final class Sizes {
+  /// Below this width, a smaller illustration leaves room for the name.
+  static const regularPhoneWidth = 375.0;
+
   /// Main and secondary buttons (mockups: 52).
   static const primaryButtonHeight = 52.0;
 
@@ -196,10 +199,11 @@ abstract final class Sizes {
 
   /// Floating tab bar height and its gap from the screen edges.
   static const tabBarHeight = 64.0;
-  static const tabBarInset = 24.0;
+  static const tabBarInset = Spacing.screen;
 
   /// 44 pt for iOS, 48 for Android (NF-12): the larger of the two.
   static const minTapTarget = 48.0;
+  static const tabIcon = 22.0;
   static const iconTile = 52.0;
 }
 
@@ -247,6 +251,7 @@ const contrastPairs = <ContrastPair>[
   ContrastPair('muted/page', D54.muted, D54.page, _text),
   ContrastPair('onAccent/accent', D54.onAccent, D54.accent, _text),
   // Blue labels: the Change and New chips, today in the week strip.
+  ContrastPair('accent/row', D54.accent, D54.row, _text),
   ContrastPair('accent/page', D54.accent, D54.page, _text),
   ContrastPair('accent/accentTint', D54.accent, D54.accentTint, _text),
   ContrastPair('accent/surface', D54.accent, D54.surface, _text),
@@ -279,7 +284,7 @@ const contrastPairs = <ContrastPair>[
   ContrastPair('accent/page (progress, reps)', D54.accent, D54.page, _graphic),
   ContrastPair('accent/row (progress, reps)', D54.accent, D54.row, _graphic),
   ContrastPair('cueMarkerLine/page', D54.cueMarkerLine, D54.page, _graphic),
-  // Not on grey rows: #D97706 on #F3F4F6 is 2.9:1. Dashed cue outlines sit
+  // Not on grey rows: #D97706 on #F2F5FA is 2.9:1. Dashed cue outlines sit
   // on white (a white inset on a grey panel, as History's mockup draws).
   ContrastPair('figure/accentTint', D54.figure, D54.accentTint, _graphic),
   ContrastPair('figure/surface', D54.figure, D54.surface, _graphic),
@@ -309,6 +314,12 @@ const contrastPairs = <ContrastPair>[
     'controlLine/detailPage',
     D54.controlLine,
     D54.detailPage,
+    _graphic,
+  ),
+  ContrastPair(
+    'controlLine/accentTint',
+    D54.controlLine,
+    D54.accentTint,
     _graphic,
   ),
   ContrastPair('controlLine/row', D54.controlLine, D54.row, _graphic),

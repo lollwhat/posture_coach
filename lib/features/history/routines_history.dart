@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/accessible_layout.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
+import '../../app/widgets/list_row.dart';
 import '../../app/widgets/rep_row.dart';
 import '../../app/widgets/states.dart';
 import '../exercise/dose_text.dart';
@@ -64,7 +65,6 @@ class RoutinesHistory extends ConsumerWidget {
       );
     }
     final text = Theme.of(context).textTheme;
-    final secondary = Theme.of(context).colorScheme.onSurfaceVariant;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -82,7 +82,7 @@ class RoutinesHistory extends ConsumerWidget {
                   now: now,
                 ),
                 key: ValueKey('week_${week.monday.toIso8601String()}'),
-                style: text.bodySmall?.copyWith(color: secondary),
+                style: text.titleSmall,
               ),
             ),
           ),
@@ -140,7 +140,7 @@ class _RunHistoryTileState extends State<RunHistoryTile> {
         key: ValueKey('run_header_${run.id}'),
         onTap: _toggle,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
+          constraints: const BoxConstraints(minHeight: 80),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
               Spacing.l,
@@ -170,21 +170,8 @@ class _RunHistoryTileState extends State<RunHistoryTile> {
                   ),
                 ),
                 const SizedBox(width: Spacing.m),
-                ExcludeSemantics(
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: _expanded ? theme.colorScheme.surface : null,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: colors.line),
-                    ),
-                    child: Icon(
-                      _expanded ? Icons.expand_less : Icons.expand_more,
-                      size: Sizes.icon,
-                      color: secondary,
-                    ),
-                  ),
+                ChevronCircle(
+                  icon: _expanded ? Icons.expand_less : Icons.expand_more,
                 ),
               ],
             ),
@@ -192,9 +179,44 @@ class _RunHistoryTileState extends State<RunHistoryTile> {
         ),
       ),
     );
+    final details = _expanded
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Spacing.l,
+              0,
+              Spacing.l,
+              Spacing.l,
+            ),
+            // White inset: the rep bar's amber outline reaches 3:1
+            // on white, not on the grey row (U1).
+            child: DecoratedBox(
+              key: ValueKey('run_steps_${run.id}'),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: BorderRadius.circular(Radii.tile),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Spacing.m),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, s) in summaries.indexed)
+                      _StepRow(
+                        key: ValueKey('run_${run.id}_step_$i'),
+                        name: _nameOf(s),
+                        summary: s,
+                        perSide: _perSide(s.step.exerciseId),
+                        first: i == 0,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        : const SizedBox(width: double.infinity);
     return Material(
       key: ValueKey('run_${run.id}'),
-      color: colors.row,
+      color: _expanded ? colors.accentTint : colors.row,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(_expanded ? Radii.card : Radii.row),
       ),
@@ -203,48 +225,17 @@ class _RunHistoryTileState extends State<RunHistoryTile> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
-          AnimatedSize(
-            duration: reduceMotion ? Duration.zero : Motion.expand,
-            curve: Motion.expandCurve,
-            alignment: Alignment.topCenter,
-            child: _expanded
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Spacing.l,
-                      0,
-                      Spacing.l,
-                      Spacing.l,
-                    ),
-                    // White inset: the rep bar's amber outline reaches 3:1
-                    // on white, not on the grey row (U1).
-                    child: DecoratedBox(
-                      key: ValueKey('run_steps_${run.id}'),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surface,
-                        borderRadius: BorderRadius.circular(Radii.tile),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Spacing.m,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final (i, s) in summaries.indexed)
-                              _StepRow(
-                                key: ValueKey('run_${run.id}_step_$i'),
-                                name: _nameOf(s),
-                                summary: s,
-                                perSide: _perSide(s.step.exerciseId),
-                                first: i == 0,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
+          // A zero-duration AnimatedSize can request another layout
+          // during layout. With Reduce Motion the details go straight in.
+          if (reduceMotion)
+            details
+          else
+            AnimatedSize(
+              duration: Motion.expand,
+              curve: Motion.expandCurve,
+              alignment: Alignment.topCenter,
+              child: details,
+            ),
         ],
       ),
     );

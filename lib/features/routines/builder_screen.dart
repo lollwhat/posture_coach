@@ -289,13 +289,17 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
           // Counted as Routine counts it (runes), so a name the field takes
           // can always be saved.
           inputFormatters: [_RuneLimit(Routine.maxNameLength)],
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Name',
             floatingLabelBehavior: FloatingLabelBehavior.always,
-            border: UnderlineInputBorder(),
-            enabledBorder: UnderlineInputBorder(),
-            filled: false,
-            contentPadding: EdgeInsets.symmetric(vertical: Spacing.s),
+            floatingLabelStyle: text.titleMedium?.copyWith(color: secondary),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(Radii.row),
+              borderSide: BorderSide(
+                color: CoachColors.of(context).outlineStrong,
+              ),
+            ),
+            contentPadding: const EdgeInsets.all(Spacing.l),
           ),
           onChanged: (v) => setState(() => _draft = _draft.withName(v)),
         ),
@@ -309,7 +313,7 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
               children: [
                 Text(
                   viewLabel(_exercise(steps.first.exerciseId).cameraView),
-                  style: text.bodySmall?.copyWith(color: secondary),
+                  style: text.bodySmall?.withWeight(FontWeight.w700),
                 ),
                 Text(
                   routineSizeText(Routine(name: 'size', steps: steps)),
@@ -432,7 +436,7 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
   }
 }
 
-/// "+ Add exercise", outlined in the accent; disabled at the step limit.
+/// "+ Add exercise" on the accent tint, disabled at the step limit.
 class _AddExerciseButton extends StatelessWidget {
   const _AddExerciseButton({required this.onPressed, required this.full});
 
@@ -452,7 +456,8 @@ class _AddExerciseButton extends StatelessWidget {
         key: const ValueKey('add_exercise'),
         style: OutlinedButton.styleFrom(
           foregroundColor: fg,
-          side: BorderSide(color: fg),
+          backgroundColor: colors.accentTint,
+          side: BorderSide.none,
           minimumSize: const Size.fromHeight(64),
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(Radii.row)),
@@ -470,8 +475,8 @@ class _AddExerciseButton extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: colors.accentTint,
-                borderRadius: BorderRadius.circular(Radii.tile),
+                color: theme.colorScheme.surface,
+                shape: BoxShape.circle,
               ),
               child: Icon(Icons.add, size: Sizes.icon, color: fg),
             ),

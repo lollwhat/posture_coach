@@ -115,7 +115,7 @@ class TurnLine extends StatelessWidget {
         padding: const EdgeInsets.only(top: Spacing.l, bottom: Spacing.m),
         child: Row(
           children: [
-            Icon(Icons.sync, size: 16, color: colors.accent),
+            Icon(Icons.sync, size: Sizes.icon, color: colors.accent),
             const SizedBox(width: Spacing.s),
             Expanded(
               child: Text(
@@ -123,9 +123,9 @@ class TurnLine extends StatelessWidget {
                   CameraView.side => 'Then turn side-on',
                   CameraView.front => 'Then face the phone',
                 },
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.accent)
+                    .withWeight(FontWeight.w600),
               ),
             ),
           ],
@@ -179,14 +179,14 @@ class StepRow extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 64),
+            constraints: const BoxConstraints(minHeight: 80),
             child: Row(
               children: [
                 ReorderableDragStartListener(
                   index: index,
                   child: ExcludeSemantics(
                     child: SizedBox(
-                      width: 40,
+                      width: Sizes.minTapTarget,
                       height: Sizes.minTapTarget,
                       child: Icon(
                         Icons.drag_indicator,
@@ -198,14 +198,14 @@ class StepRow extends StatelessWidget {
                 ),
                 ExcludeSemantics(
                   child: Container(
-                    width: 44,
-                    height: 44,
+                    width: 56,
+                    height: 56,
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surface,
                       borderRadius: BorderRadius.circular(Radii.tile),
                     ),
                     alignment: Alignment.center,
-                    child: ExerciseFigure(exercise: exercise, size: 34),
+                    child: ExerciseFigure(exercise: exercise, size: 52),
                   ),
                 ),
                 const SizedBox(width: Spacing.m),
@@ -232,8 +232,8 @@ class StepRow extends StatelessWidget {
                   ExcludeSemantics(
                     child: Icon(
                       Icons.chevron_right,
-                      size: Sizes.icon,
-                      color: theme.colorScheme.onSurfaceVariant,
+                      size: 22,
+                      color: colors.accent,
                     ),
                   ),
                 const SizedBox(width: Spacing.m),

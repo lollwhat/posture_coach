@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../app/widgets/movement_frame.dart';
 import '../../app/widgets/pose_figure.dart';
 
 /// Plays an exercise's demonstration (D42, D43(i), M12) in the exercise
@@ -137,22 +138,17 @@ class _DemonstrationCircleState extends State<DemonstrationCircle>
           'Stick figure of one recorded rep of ${widget.exercise.name}'
           '${_playing ? ', playing' : ', paused'}',
       child: ExcludeSemantics(
-        child: Container(
+        child: MovementFrame(
           key: const ValueKey('demonstration'),
-          width: widget.size,
-          height: widget.size,
-          decoration: BoxDecoration(
-            color: colors.accentTint,
-            shape: BoxShape.circle,
-          ),
-          padding: EdgeInsets.all(widget.size * 0.12),
+          size: widget.size,
+          onTint: true,
           child: ValueListenableBuilder<int?>(
             valueListenable: _shown,
             builder: (context, index, _) => index == null
                 ? const SizedBox.expand()
                 : CustomPaint(
                     key: const ValueKey('demonstration_figure'),
-                    size: Size.infinite,
+                    size: Size.square(widget.size * .92),
                     painter: PoseFigurePainter(
                       points: widget.clip.frames[index].points,
                       farSide: farSide,

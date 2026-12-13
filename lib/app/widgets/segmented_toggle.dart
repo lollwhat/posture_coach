@@ -108,7 +108,11 @@ class _Segment extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       if (selected) ...[
-                        Icon(Icons.check, size: Sizes.icon, color: fg),
+                        Icon(
+                          Icons.check,
+                          size: Sizes.icon,
+                          color: CoachColors.of(context).accent,
+                        ),
                         const SizedBox(width: Spacing.xs),
                       ],
                       Flexible(
@@ -116,7 +120,7 @@ class _Segment extends StatelessWidget {
                           label,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: fg)
+                              ?.copyWith(color: fg, fontSize: 14)
                               .withWeight(
                                 selected ? FontWeight.w500 : FontWeight.w400,
                               ),

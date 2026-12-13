@@ -5,6 +5,7 @@ import '../../app/accessible_layout.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/widgets/buttons.dart';
+import '../../app/widgets/movement_frame.dart';
 import '../../app/widgets/note_page.dart';
 import 'disclaimer_copy.dart';
 import 'intro_copy.dart';
@@ -185,22 +186,22 @@ class _IntroCardView extends StatelessWidget {
             children: [
               ExcludeSemantics(
                 child: Center(
-                  child: Container(
-                    width: 112,
-                    height: 112,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colors.accentTint,
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(icon, size: 48, color: colors.accent),
+                  child: MovementFrame(
+                    size: constraints.maxHeight < 400 ? 112 : 184,
+                    child: Icon(icon, size: 64, color: colors.accent),
                   ),
                 ),
               ),
               const SizedBox(height: Spacing.xl),
               ScreenHeading(card.title, style: text.headlineMedium),
               const SizedBox(height: Spacing.m),
-              Text(card.body, style: text.bodyLarge),
+              Text(
+                card.body,
+                style: text.bodyLarge?.copyWith(
+                  color: colors.inkSecondary,
+                  height: 1.55,
+                ),
+              ),
             ],
           ),
         ),
@@ -229,11 +230,11 @@ class _IntroDots extends StatelessWidget {
         children: [
           for (var i = 0; i < count; i++)
             Container(
-              width: 8,
+              width: i == current ? 24 : 8,
               height: 8,
               margin: const EdgeInsets.symmetric(horizontal: Spacing.xs),
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(Spacing.s),
                 color: i == current ? colors.accent : colors.line,
               ),
             ),

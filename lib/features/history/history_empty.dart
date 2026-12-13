@@ -12,12 +12,16 @@ const routinesEmptyText = 'Routines you run show here after your first set.';
 /// What History's Exercises view says before its first saved set (D62).
 const exercisesEmptyText = 'Your sessions show here after your first set.';
 
-/// History with nothing to list yet (D62): [message] and a Browse
-/// exercises button that opens the Exercises tab.
+/// An empty History view with an action to see saved sessions or exercises.
 class HistoryEmptyState extends StatelessWidget {
-  const HistoryEmptyState({super.key, required this.message});
+  const HistoryEmptyState({
+    super.key,
+    required this.message,
+    this.onViewExerciseHistory,
+  });
 
   final String message;
+  final VoidCallback? onViewExerciseHistory;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -25,11 +29,19 @@ class HistoryEmptyState extends StatelessWidget {
     child: EmptyState(
       message: message,
       action: SecondaryButton(
-        key: const ValueKey('history_browse_exercises'),
-        label: 'Browse exercises',
-        icon: Icons.directions_run_rounded,
+        key: ValueKey(
+          onViewExerciseHistory == null
+              ? 'history_browse_exercises'
+              : 'history_view_exercise_history',
+        ),
+        label: onViewExerciseHistory == null
+            ? 'Browse exercises'
+            : 'View exercise history',
+        icon: onViewExerciseHistory == null
+            ? Icons.directions_run_rounded
+            : Icons.history_rounded,
         expand: false,
-        onPressed: () => context.go(Routes.exercises),
+        onPressed: onViewExerciseHistory ?? () => context.go(Routes.exercises),
       ),
     ),
   );

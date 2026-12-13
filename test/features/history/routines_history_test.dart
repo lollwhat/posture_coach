@@ -246,6 +246,7 @@ void main() {
       final container = await openHistory(tester);
       expect(_key('runs_empty'), findsOneWidget);
       expect(find.text(routinesEmptyText), findsOneWidget);
+      expect(_key('history_view_exercise_history'), findsNothing);
       expect(_key('rep_legend'), findsNothing);
       expect(_key('delete_all'), findsNothing);
       expect(
@@ -590,29 +591,43 @@ void main() {
       expect(_key('run_line_$routine'), findsOneWidget);
     });
 
-    testWidgets('only single exercises: the empty state, and they stay in '
-        'the Exercises view (D57)', (tester) async {
-      final day = DateTime(2026, 12, 8, 7);
-      await storeRunWithSteps(
-        store,
-        Routine(name: 'Wall slide', steps: [testStep('wall_slide')]),
-        at: day,
-        steps: [
-          (
-            StepResult.done,
-            [
-              _wall(day, [[], []]),
-            ],
-          ),
-        ],
-        single: true,
-      );
-      await openHistory(tester);
-      expect(_key('runs_empty'), findsOneWidget);
-      await tapKey(tester, 'segment-Exercises');
-      expect(find.text('Wall slide'), findsWidgets);
-      expect(_key('history_empty'), findsNothing);
-    });
+    testWidgets(
+      'only single exercises: the shortcut opens Exercises and remembers it '
+      'at large text (D57)',
+      (tester) async {
+        final day = DateTime(2026, 12, 8, 7);
+        await storeRunWithSteps(
+          store,
+          Routine(name: 'Wall slide', steps: [testStep('wall_slide')]),
+          at: day,
+          steps: [
+            (
+              StepResult.done,
+              [
+                _wall(day, [[], []]),
+              ],
+            ),
+          ],
+          single: true,
+        );
+        useScreen(tester, smallPhone, textScale: 3);
+        final container = await launch(tester);
+        await tapKey(tester, 'tab-History');
+        await expectPageReadable(tester);
+        final action = _key('history_view_exercise_history');
+        await expectReachable(tester, action);
+        expect(find.text('View exercise history'), findsOneWidget);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+        expect(locationOf(container), Routes.history);
+        expect(await settings.loadHistoryView(), HistoryView.exercises);
+        expect(_key('runs_empty'), findsNothing);
+        await expectPageReadable(tester);
+        await openHistory(tester);
+        expect(find.text('Wall slide'), findsWidgets);
+        expect(_key('history_empty'), findsNothing);
+      },
+    );
 
     testWidgets('only runs with no saved set: the empty state', (tester) async {
       final routine = await storeRoutine(store, 'Empty', [

@@ -13,6 +13,7 @@ import '../home/home_content.dart';
 import 'history_empty.dart';
 import 'history_providers.dart';
 import 'history_text.dart';
+import 'history_view.dart';
 import 'routine_run_repository.dart';
 
 /// History's Routines view (R5, RO-6, `History.html`): every routine or
@@ -38,7 +39,7 @@ class RoutinesHistory extends ConsumerWidget {
       _ => null,
     };
     return switch (ref.watch(storedRunsProvider)) {
-      AsyncData(:final value) => _runs(context, value, now, catalogue),
+      AsyncData(:final value) => _runs(context, ref, value, now, catalogue),
       AsyncError() => ErrorState(
         key: const ValueKey('runs_error'),
         message: "Your history couldn't be read.",
@@ -50,6 +51,7 @@ class RoutinesHistory extends ConsumerWidget {
 
   Widget _runs(
     BuildContext context,
+    WidgetRef ref,
     List<StoredRun> all,
     DateTime now,
     ExerciseCatalogue? catalogue,
@@ -59,9 +61,19 @@ class RoutinesHistory extends ConsumerWidget {
         if (shownInHistory(r)) r,
     ];
     if (runs.isEmpty) {
-      return const HistoryEmptyState(
-        key: ValueKey('runs_empty'),
+      final hasExerciseHistory = ref.watch(
+        exerciseEntriesProvider.select(
+          (entries) => entries.asData?.value.isNotEmpty ?? false,
+        ),
+      );
+      return HistoryEmptyState(
+        key: const ValueKey('runs_empty'),
         message: routinesEmptyText,
+        onViewExerciseHistory: hasExerciseHistory
+            ? () => ref
+                  .read(historyViewProvider.notifier)
+                  .select(HistoryView.exercises)
+            : null,
       );
     }
     final text = Theme.of(context).textTheme;

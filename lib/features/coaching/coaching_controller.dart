@@ -240,9 +240,17 @@ class CoachingState {
   ]);
 }
 
+/// Reads the configured summary rest if it will start on entry to the
+/// summary. Standalone coaching can leave this unset.
+final startingSummaryRestProvider = Provider<int? Function()?>(
+  (ref) => null,
+  dependencies: const [],
+);
+
 final coachingControllerProvider = NotifierProvider.autoDispose
     .family<CoachingController, CoachingState, CoachingArgs>(
       CoachingController.new,
+      dependencies: [startingSummaryRestProvider],
     );
 
 /// Runs one exercise: feeds the live pose stream into a [LiveCoach] and
@@ -286,6 +294,7 @@ class CoachingController extends Notifier<CoachingState> {
   Duration? _problemSince;
   FramingProblem _problemSpokenFor = FramingProblem.none;
   Duration? _lastPromptAt;
+  ({String text, Duration since})? _framingDetail;
 
   // Aggregates for the NF-1 re-check, coaching stage only.
   PoseStreamStats _stats = PoseStreamStats(trackedJoints: const []);
@@ -456,6 +465,7 @@ class CoachingController extends Notifier<CoachingState> {
     if (state.step != CoachingStep.live) return;
     _cueUntil = null;
     _problemSince = null;
+    _framingDetail = null;
     highlight.value = const {};
     targetOverlay.value = null;
     latestFrame.value = null;
@@ -516,6 +526,7 @@ class CoachingController extends Notifier<CoachingState> {
   Future<void> onInterrupted() async {
     if (state.step != CoachingStep.live) return;
     _cueUntil = null;
+    _framingDetail = null;
     highlight.value = const {};
     targetOverlay.value = null;
     _coach?.interrupt();
@@ -573,13 +584,19 @@ class CoachingController extends Notifier<CoachingState> {
         switchSidePrompt(next, turn: coach.exercise.needsNearSide),
       if (otherSide)
         otherSidePrompt(isHold: coach.exercise.movement is HoldDefinition),
+      if (next == null && !otherSide) ?_startingRestPrompt(),
     ];
     if (spoken.isNotEmpty) {
       final text = spoken.join(' ');
       if (_finishSpeech case (:final kind, :final rep)) {
         _timeSpeech(kind, text, rep: rep, last: true);
       }
-      unawaited(_speaker.say(text));
+      unawaited(
+        _speaker.say(
+          text,
+          interrupt: lead != null || next != null || otherSide,
+        ),
+      );
     }
     _finishSpeech = null;
     await _source.stop();
@@ -595,6 +612,18 @@ class CoachingController extends Notifier<CoachingState> {
       step: CoachingStep.summary,
       otherSide: SelfReportedSide(side: coached.other, done: done),
     );
+    if (_startingRestPrompt() case final prompt?) {
+      unawaited(_speaker.say(prompt, interrupt: false));
+    }
+  }
+
+  String? _startingRestPrompt() {
+    final seconds = ref.read(startingSummaryRestProvider)?.call();
+    return switch (seconds) {
+      1 => 'Rest for 1 second.',
+      final duration? when duration > 1 => 'Rest for $duration seconds.',
+      _ => null,
+    };
   }
 
   /// The change-over between the coached sides ended (R6): a new coach for
@@ -617,6 +646,7 @@ class CoachingController extends Notifier<CoachingState> {
     _problemSince = null;
     _problemSpokenFor = FramingProblem.none;
     _lastPromptAt = null;
+    _framingDetail = null;
     state = state.copyWith(
       step: CoachingStep.live,
       nearSide: near,
@@ -683,6 +713,12 @@ class CoachingController extends Notifier<CoachingState> {
         : update.framing.missing.isNotEmpty
         ? FramingProblem.notInFrame
         : FramingProblem.none;
+    final detail = problem == FramingProblem.notInFrame && frame != null
+        ? _missingJointsPrompt(update.framing.missing)
+        : null;
+    if (detail != _framingDetail?.text) {
+      _framingDetail = detail == null ? null : (text: detail, since: at);
+    }
 
     if (_cueUntil case final until? when at >= until) {
       _cueUntil = null;
@@ -732,8 +768,9 @@ class CoachingController extends Notifier<CoachingState> {
       // Count aloud (NF-9), but never over a correction still being spoken
       // (D34). The last rep is counted in "N. Done." instead, so it is not
       // said twice.
-      _timeSpeech(SpeechKind.count, '${rep.number}', rep: rep.number);
-      unawaited(_speaker.say('${rep.number}', interrupt: false));
+      final text = _repCountSpeech(rep.number, args.targetReps);
+      _timeSpeech(SpeechKind.count, text, rep: rep.number);
+      unawaited(_speaker.say(text, interrupt: false));
     }
 
     state = state.copyWith(
@@ -785,7 +822,12 @@ class CoachingController extends Notifier<CoachingState> {
   void _say(FramingProblem problem, Duration at, {String prefix = ''}) {
     _lastPromptAt = at;
     _problemSpokenFor = problem;
-    unawaited(_speaker.say('$prefix${framingPrompt(problem, state.nearSide)}'));
+    final prompt = switch (_framingDetail) {
+      (:final text, :final since) when at - since >= CoachingUi.promptAfter =>
+        text,
+      _ => framingPrompt(problem, state.nearSide),
+    };
+    unawaited(_speaker.say('$prefix$prompt'));
   }
 
   void _tickFps(Duration at) {
@@ -819,6 +861,46 @@ class CoachingController extends Notifier<CoachingState> {
   }
 }
 
+String _repCountSpeech(int count, int? target) {
+  // Short sets already end soon. Halfway rounds up for odd targets, and
+  // yields to two remaining when those prompts would be adjacent.
+  if (target == null || target < 6) return '$count';
+  final twoRemaining = target - 2;
+  if (count == twoRemaining) return '$count. Two to go.';
+  if (count == (target + 1) ~/ 2 && twoRemaining - count > 1) {
+    return '$count. Halfway.';
+  }
+  return '$count';
+}
+
+String? _missingJointsPrompt(Set<Joint> missing) {
+  // Visibility alone can identify a body region, but gives no direction
+  // to move. Use the general prompt if joints are missing in mixed areas.
+  if (missing.every(
+    (joint) => switch (joint) {
+      Joint.leftElbow ||
+      Joint.rightElbow ||
+      Joint.leftWrist ||
+      Joint.rightWrist => true,
+      _ => false,
+    },
+  )) {
+    return 'Keep your arms in view.';
+  }
+  if (missing.every(
+    (joint) => switch (joint) {
+      Joint.leftKnee ||
+      Joint.rightKnee ||
+      Joint.leftAnkle ||
+      Joint.rightAnkle => true,
+      _ => false,
+    },
+  )) {
+    return 'Keep your knees and feet in view.';
+  }
+  return null;
+}
+
 /// The words shown and spoken for the other side of a per-side exercise
 /// (D29). No timer: the user decides when it is done.
 /// [text] without a leading "Wait" (D34). On the last rep the set is
@@ -844,7 +926,7 @@ String otherSidePrompt({bool isHold = false}) => isHold
     : 'Switch legs. Do the same number of reps at your own pace. This side '
           "isn't tracked. Tap Done when you finish.";
 
-/// The words shown and spoken for a framing problem.
+/// The default words shown and spoken for a framing problem.
 String framingPrompt(FramingProblem problem, Side? nearSide) =>
     switch (problem) {
       FramingProblem.none => '',

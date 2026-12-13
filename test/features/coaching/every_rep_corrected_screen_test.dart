@@ -44,12 +44,17 @@ void main() {
     for (final f in take.frames) at(f, f.timestamp + leadIn),
   ];
 
-  /// Coaches 10 split squat reps of the take with the depth cue at [depth],
+  /// Coaches split squat reps from the take with the depth cue at [depth],
   /// a test-only threshold: a rep is flagged when its smallest knee angle is
   /// above it. Returns what was said.
-  Future<FakeSpeaker> coachTenReps(
+  Future<FakeSpeaker> coachReps(
     WidgetTester tester, {
     required double depth,
+    int? target = 10,
+    int? interruptAtRep,
+    bool perSide = false,
+    int? restSeconds,
+    bool pausedAtSummary = false,
   }) async {
     final source = FakePoseSource();
     final speaker = FakeSpeaker();
@@ -88,8 +93,16 @@ void main() {
             ),
           ),
         ],
-        child: const MaterialApp(
-          home: CoachingScreen(exerciseId: 'split_squat', targetReps: 10),
+        child: MaterialApp(
+          home: CoachingScreen(
+            exerciseId: 'split_squat',
+            targetReps: target,
+            perSide: perSide,
+            rest: restSeconds == null
+                ? null
+                : SummaryRest(seconds: restSeconds, text: (clock) => clock),
+            isPaused: () => pausedAtSummary,
+          ),
         ),
       ),
     );
@@ -105,6 +118,24 @@ void main() {
     await tester.pump();
     for (final f in liveTake) {
       source.emit(f.timestamp, f);
+      if (interruptAtRep != null &&
+          speaker.said.last == '$interruptAtRep. Halfway.') {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        expect(source.running, isFalse);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        expect(source.running, isTrue);
+        // Replay from a steady starting pose, as when stepping back in.
+        final resumeAt = f.timestamp + const Duration(seconds: 5);
+        for (final resumed in liveTake) {
+          final frame = at(resumed, resumeAt + resumed.timestamp);
+          source.emit(frame.timestamp, frame);
+        }
+        break;
+      }
     }
     await tester.pumpAndSettle();
 
@@ -117,7 +148,7 @@ void main() {
   testWidgets('10 flagged split squat reps: a correction on every rep, the '
       'last without "Wait" (FC-4, D34, D38)', (tester) async {
     // No knee angle is 0 or less, so every rep is flagged.
-    final speaker = await coachTenReps(tester, depth: 0);
+    final speaker = await coachReps(tester, depth: 0);
     const short = "Wait. Back knee lower, if it's comfortable.";
     expect(afterStart(speaker), [
       "Wait, that one was shallow. Lower your back knee, if it's "
@@ -127,12 +158,116 @@ void main() {
     ]);
   });
 
-  testWidgets('reps with no cue are counted without cutting off speech '
+  testWidgets('milestones begin with the rep count without cutting off speech '
       '(NF-9, D34)', (tester) async {
     // No knee angle is above 180, so no rep is flagged.
-    final speaker = await coachTenReps(tester, depth: 180);
-    final counts = [for (var rep = 1; rep <= 9; rep++) '$rep'];
+    final speaker = await coachReps(tester, depth: 180);
+    final counts = [
+      for (var rep = 1; rep <= 9; rep++)
+        switch (rep) {
+          5 => '5. Halfway.',
+          8 => '8. Two to go.',
+          _ => '$rep',
+        },
+    ];
     expect(afterStart(speaker), [...counts, '10. Done.']);
     expect(speaker.saidWithoutInterrupting, counts);
   });
+
+  for (final (target, additionalSpeech) in [
+    (null, <String>[]),
+    (1, <String>[]),
+    (4, <String>[]),
+    (5, <String>[]),
+    (6, ['4. Two to go.']),
+    (7, ['5. Two to go.']),
+    (9, ['5. Halfway.', '7. Two to go.']),
+  ]) {
+    testWidgets('rep progress for a target of $target', (tester) async {
+      final speaker = await coachReps(tester, depth: 180, target: target);
+      final counts = afterStart(speaker);
+      expect(counts, [
+        for (var rep = 1; rep <= (target ?? 10); rep++)
+          if (rep == target)
+            '$rep. Done.'
+          else
+            additionalSpeech.firstWhere(
+              (text) => text.startsWith('$rep. '),
+              orElse: () => '$rep',
+            ),
+      ]);
+    });
+  }
+
+  testWidgets('interruption keeps the milestone at its counted rep', (
+    tester,
+  ) async {
+    final speaker = await coachReps(
+      tester,
+      depth: 180,
+      target: 9,
+      interruptAtRep: 5,
+    );
+    expect(afterStart(speaker), [
+      '1',
+      '2',
+      '3',
+      '4',
+      '5. Halfway.',
+      'Carry on',
+      '6',
+      '7. Two to go.',
+      '8',
+      '9. Done.',
+    ]);
+  });
+
+  testWidgets('known rest follows the last-rep correction and count', (
+    tester,
+  ) async {
+    final speaker = await coachReps(
+      tester,
+      depth: 0,
+      target: 1,
+      restSeconds: 30,
+    );
+    expect(
+      afterStart(speaker).single,
+      "That one was shallow. Lower your back "
+      "knee, if it's comfortable. 1. Done. Rest for 30 seconds.",
+    );
+  });
+
+  testWidgets('a rest already paused on summary entry is quiet', (
+    tester,
+  ) async {
+    final speaker = await coachReps(
+      tester,
+      depth: 180,
+      target: 1,
+      restSeconds: 30,
+      pausedAtSummary: true,
+    );
+    expect(afterStart(speaker), ['1. Done.']);
+  });
+
+  for (final action in ['Done', 'Skip']) {
+    testWidgets('rest waits until the self-paced side answers $action', (
+      tester,
+    ) async {
+      final speaker = await coachReps(
+        tester,
+        depth: 180,
+        target: 1,
+        perSide: true,
+        restSeconds: 15,
+      );
+      expect(afterStart(speaker).single, startsWith('1. Done. Switch legs.'));
+      expect(speaker.said.last, isNot(contains('Rest')));
+      await tester.tap(find.text(action));
+      await tester.pump();
+      expect(speaker.said.last, 'Rest for 15 seconds.');
+      expect(speaker.saidWithoutInterrupting, ['Rest for 15 seconds.']);
+    });
+  }
 }

@@ -153,6 +153,11 @@ class CoachingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ProviderScope(
+    overrides: [
+      startingSummaryRestProvider.overrideWithValue(
+        () => paused || (isPaused?.call() ?? false) ? null : rest?.seconds,
+      ),
+    ],
     child: _CoachingView(
       args: (
         exerciseId: exerciseId,

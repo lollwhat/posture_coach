@@ -45,8 +45,7 @@ String countText(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
 
 /// One step's line in the routine summary (R3): its dose and what was
 /// done, or why nothing was: "2 × 12 · 22 of 24 reps without a form cue",
-/// "1 × 20 s hold · held 0:40", "Left 8 of 10 reps without a form cue,
-/// right at your own pace", "Skipped", "Not reached".
+/// "1 × 20 s hold · held 0:40", "Skipped", "Not reached".
 String stepLineText(StepSummary s, {required bool perSide}) {
   switch (s.result) {
     case StepResult.skipped:
@@ -63,16 +62,45 @@ String stepLineText(StepSummary s, {required bool perSide}) {
   final what = s.isHold
       ? 'held ${_clock(s.held.inSeconds)}'
       : repsWithoutCueText(s.withoutCue, s.reps);
-  final first = entry.sets.first;
-  final coached = first.coachedSide;
-  final side = !perSide || coached == null
-      ? ''
-      // R6: both sides coached, and both counted above.
-      : first.secondSide != null
-      ? ' (${coached.name} and ${coached.other.name} sides)'
-      : ' (${coached.name} side; ${coached.other.name} side at your own pace)';
   final setsPart = entry.sets.length == s.step.dose.sets ? dose : sets;
-  return '$setsPart · $what$side';
+  final sides = perSide ? _stepSidesText(entry.sets) : '';
+  return '$setsPart · $what$sides';
+}
+
+String _stepSidesText(List<CompletedSet> sets) {
+  final tracked = <Side>{};
+  final outcomes = <Side, Map<String, int>>{};
+  for (final set in sets) {
+    final side = set.coachedSide ?? set.selfReported?.side.other;
+    if (side == null) continue;
+    tracked.add(side);
+    if (set.secondSide != null) {
+      tracked.add(side.other);
+      continue;
+    }
+    final outcome = switch (set.selfReported?.done) {
+      true => 'done',
+      false => 'skipped',
+      null => 'not recorded',
+    };
+    outcomes
+        .putIfAbsent(side.other, () => {})
+        .update(outcome, (count) => count + 1, ifAbsent: () => 1);
+  }
+  if (tracked.isEmpty) return '';
+  final names = tracked.map((side) => side.name).join(' and ');
+  final trackedSides = '$names ${tracked.length == 1 ? 'side' : 'sides'}';
+  if (outcomes.isEmpty) return ' ($trackedSides)';
+
+  final parts = [
+    '$trackedSides tracked',
+    for (final MapEntry(key: side, value: counts) in outcomes.entries)
+      '${side.name} side (self-reported): ${[
+        for (final outcome in ['done', 'skipped', 'not recorded'])
+          if (counts[outcome] case final count?) count == sets.length ? outcome : '$count $outcome',
+      ].join(', ')}',
+  ];
+  return ' (${parts.join('. ')})';
 }
 
 /// "“Keep your elbows level”, on 3 reps of Wall slide". A count only.

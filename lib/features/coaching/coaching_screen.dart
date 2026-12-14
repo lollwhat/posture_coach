@@ -24,6 +24,7 @@ import 'skeleton_painter.dart';
 import 'privacy_mode.dart';
 import 'run_countdown.dart';
 import 'set_comparison.dart';
+import 'setup_illustration.dart';
 import 'set_cue_reminder.dart';
 import 'target_guide_painter.dart';
 import '../voice/voice_targets.dart';
@@ -529,17 +530,36 @@ class _SetupStep extends StatelessWidget {
     final leading = nearSide == null
         ? null
         : exercise.setup.leadingFootFor(nearSide!);
-    final facts = [
-      (Icons.videocam_outlined, _viewLabel(exercise.cameraView)),
-      if (nearSide case final side?)
-        (Icons.switch_left, '${_cap(side.name)} side faces the phone')
-      // A front view says which side is coached (R6).
-      else if (coachedSide case final side?)
-        (Icons.switch_left, 'Coaching your ${side.name} side'),
-      if (leading != null)
-        (Icons.directions_walk, '${_cap(leading.name)} foot in front'),
-      (Icons.stay_current_portrait, 'Phone upright, front camera'),
-    ];
+    final colors = CoachColors.of(context);
+    final text = theme.textTheme;
+    final front = exercise.cameraView == CameraView.front;
+    final description = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          front ? 'Front view' : 'Side view',
+          // Keep the label legible under the pause sheet scrim too.
+          style: text.labelLarge?.copyWith(
+            color: Color.lerp(colors.accent, theme.colorScheme.onSurface, .4),
+          ),
+        ),
+        const SizedBox(height: Spacing.xs),
+        Text(_viewLabel(exercise.cameraView), style: text.titleLarge),
+        const SizedBox(height: Spacing.s),
+        if (nearSide case final side?)
+          Text('${_cap(side.name)} side faces the phone', style: text.bodyLarge)
+        else if (coachedSide case final side?)
+          Text('Coaching your ${side.name} side', style: text.bodyLarge),
+        if (leading != null)
+          Text('${_cap(leading.name)} foot in front', style: text.bodyLarge),
+        Text(
+          front
+              ? 'Leave room above your raised hands and keep your knees in view.'
+              : 'Keep both feet in view.',
+          style: text.bodyLarge,
+        ),
+      ],
+    );
     final body = theme.textTheme.bodyLarge?.copyWith(
       color: theme.colorScheme.onSurface,
     );
@@ -548,8 +568,48 @@ class _SetupStep extends StatelessWidget {
       heading: 'Set up',
       action: PrimaryButton(label: "I'm set up", onPressed: onStart),
       children: [
-        for (final (icon, text) in facts)
-          NoteRow(text: text, icon: icon, emphasis: true),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final stacked =
+                width <
+                104 +
+                    Spacing.l +
+                    MediaQuery.textScalerOf(context).scale(16) * 9;
+            final art = SizedBox(
+              width: stacked ? 104 : (width * .39).clamp(104, 140),
+              child: SetupIllustration(nearSide: nearSide),
+            );
+            return stacked
+                ? Column(
+                    children: [
+                      art,
+                      const SizedBox(height: Spacing.m),
+                      description,
+                    ],
+                  )
+                : Row(
+                    children: [
+                      art,
+                      const SizedBox(width: Spacing.l),
+                      Expanded(child: description),
+                    ],
+                  );
+          },
+        ),
+        const SizedBox(height: Spacing.l),
+        Row(
+          children: [
+            Icon(Icons.stay_current_portrait, color: colors.accent),
+            const SizedBox(width: Spacing.s),
+            Expanded(
+              child: Text(
+                'Phone upright, front camera',
+                style: text.titleMedium,
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: Spacing.s),
         for (final (i, step) in exercise.setup.stepsFor(nearSide).indexed)
           Padding(

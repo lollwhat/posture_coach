@@ -273,7 +273,7 @@ void main() {
       await run.openExercise();
       String line() =>
           tester.widget<Text>(find.byKey(const ValueKey('dose_line'))).data!;
-      expect(line(), '1 × 10 · 30 s rest');
+      expect(line(), '1 × 10');
       await setSets(tester, 3);
       expect(line(), '3 × 10 · 30 s rest');
     });
@@ -339,7 +339,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('dose_line'))).data,
-        '1 × 10 · 30 s rest',
+        '1 × 10',
       );
     });
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/widgets/app_sheet.dart';
 import '../../app/widgets/value_stepper.dart';
+import 'dose_text.dart';
 
 /// What the dose sheet gives back: the dose chosen with Done, or a request
 /// to remove the step (only offered when [showDoseSheet] has a
@@ -34,6 +35,7 @@ Future<DoseSheetResult?> showDoseSheet({
   required Dose initial,
   required Dose defaultDose,
   String? subtitle,
+  bool followsExercise = false,
   String? removeLabel,
 }) => showAppSheet<DoseSheetResult>(
   context: context,
@@ -42,6 +44,7 @@ Future<DoseSheetResult?> showDoseSheet({
     initial: initial,
     defaultDose: defaultDose,
     subtitle: subtitle,
+    followsExercise: followsExercise,
     removeLabel: removeLabel,
   ),
 );
@@ -57,6 +60,7 @@ class DoseSheet extends StatefulWidget {
     required this.initial,
     required this.defaultDose,
     this.subtitle,
+    this.followsExercise = false,
     this.removeLabel,
   });
 
@@ -64,6 +68,7 @@ class DoseSheet extends StatefulWidget {
   final Dose initial;
   final Dose defaultDose;
   final String? subtitle;
+  final bool followsExercise;
   final String? removeLabel;
 
   @override
@@ -79,6 +84,7 @@ class _DoseSheetState extends State<DoseSheet> {
   @override
   Widget build(BuildContext context) {
     final dose = _dose;
+    final timing = restTiming(dose, followsExercise: widget.followsExercise);
     return AppSheet(
       key: const ValueKey('dose_sheet'),
       title: '${widget.exerciseName} dose',
@@ -128,7 +134,7 @@ class _DoseSheetState extends State<DoseSheet> {
                 ),
               ValueStepper(
                 key: const ValueKey('dose_rest'),
-                label: 'Rest between sets',
+                label: timing == null ? 'Rest if you add sets' : 'Rest $timing',
                 value: dose.restSeconds,
                 min: DoseLimits.minRestSeconds,
                 max: DoseLimits.maxRestSeconds,

@@ -44,6 +44,7 @@ Future<Future<DoseSheetResult?>> _open(
   WidgetTester tester, {
   required Dose initial,
   Dose? defaultDose,
+  bool followsExercise = false,
   String? removeLabel,
   Size size = const Size(390, 844),
   double textScale = 1,
@@ -64,6 +65,7 @@ Future<Future<DoseSheetResult?>> _open(
                 exerciseName: 'Squat',
                 initial: initial,
                 defaultDose: defaultDose ?? initial,
+                followsExercise: followsExercise,
                 removeLabel: removeLabel,
               ),
             ),
@@ -99,6 +101,7 @@ void main() {
     expect(find.byKey(const ValueKey('dose_rest')), findsOneWidget);
     expect(find.byKey(const ValueKey('dose_remove')), findsNothing);
     expect(_value(tester, 'dose_rest'), '30 s');
+    expect(find.text('Rest if you add sets'), findsOneWidget);
   });
 
   testWidgets('sets stop at 1 and 5 (D52)', (tester) async {
@@ -178,6 +181,7 @@ void main() {
     expect(_value(tester, 'dose_sets'), '1');
     expect(_value(tester, 'dose_reps'), '10');
     expect(_value(tester, 'dose_rest'), '30 s');
+    expect(find.text('Rest if you add sets'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(((await result)! as DoseChosen).dose.toJson(), reps.toJson());
@@ -219,6 +223,26 @@ void main() {
   });
 
   for (final scale in [2.0, 3.0]) {
+    testWidgets('later step rest is readable and adjustable at $scale', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _open(
+        tester,
+        initial: reps.copyWith(sets: 2),
+        followsExercise: true,
+        size: smallPhone,
+        textScale: scale,
+      );
+      const timing = 'Rest before this exercise and between sets';
+      await expectReachable(tester, find.text(timing));
+      expect(find.bySemanticsLabel(timing), findsOneWidget);
+      await expectPageReadable(tester);
+      await expectReachable(tester, _button('dose_rest', 'increase'));
+      await expectReachable(tester, find.text('Done'));
+      handle.dispose();
+    });
+
     testWidgets('never clips on a small phone at text scale $scale', (
       tester,
     ) async {
@@ -235,13 +259,26 @@ void main() {
   }
 
   group('dose text', () {
+    test('zero rest before a later single set is explicit in both forms', () {
+      final dose = reps.copyWith(restSeconds: 0);
+      expect(
+        doseText(dose, perSide: false, withRest: true, followsExercise: true),
+        '1 × 10 · no rest',
+      );
+      expect(
+        doseSpokenText(
+          dose,
+          perSide: false,
+          withRest: true,
+          followsExercise: true,
+        ),
+        '1 set of 10 reps, no rest before this exercise',
+      );
+    });
     test('short form, per side and rest', () {
       expect(doseText(reps, perSide: false), '1 × 10');
       expect(doseText(reps, perSide: true), '1 × 10 each side');
-      expect(
-        doseText(reps, perSide: false, withRest: true),
-        '1 × 10 · 30 s rest',
-      );
+      expect(doseText(reps, perSide: false, withRest: true), '1 × 10');
       expect(doseText(hold, perSide: false), '1 × 20 s hold');
       expect(
         doseText(
@@ -256,7 +293,7 @@ void main() {
     test('spoken form, in words', () {
       expect(
         doseSpokenText(reps, perSide: true, withRest: true),
-        '1 set of 10 reps on each side, 30 seconds rest between sets',
+        '1 set of 10 reps on each side',
       );
       expect(
         doseSpokenText(

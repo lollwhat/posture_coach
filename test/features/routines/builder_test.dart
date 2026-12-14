@@ -81,7 +81,7 @@ void main() {
       expect(locationOf(container), Routes.newRoutine);
       expect(stepText(0, 'Wall slide'), findsOneWidget);
       // The catalogue default dose (D52).
-      expect(stepText(0, '1 × 10 · 30 s rest'), findsOneWidget);
+      expect(stepText(0, '1 × 10'), findsOneWidget);
       expect(find.text('Facing the phone'), findsOneWidget);
       expect(primaryEnabled(tester), isFalse);
       expect(
@@ -199,8 +199,13 @@ void main() {
 
       // Dismissed without Done: nothing changes.
       await tapKey(tester, 'step_1');
+      expect(find.text('Rest before this exercise'), findsOneWidget);
       await tester.tap(find.byTooltip('More sets'));
       await tester.pump();
+      expect(
+        find.text('Rest before this exercise and between sets'),
+        findsOneWidget,
+      );
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       expect(stepText(1, '1 × 10 each side · 30 s rest'), findsOneWidget);

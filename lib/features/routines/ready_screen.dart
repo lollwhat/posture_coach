@@ -239,11 +239,13 @@ class _RoutineReadyScreenState extends ConsumerState<RoutineReadyScreen> {
                             step.dose,
                             perSide: perSide,
                             withRest: true,
+                            followsExercise: i > 0,
                           ),
                           doseSpoken: doseSpokenText(
                             step.dose,
                             perSide: perSide,
                             withRest: true,
+                            followsExercise: i > 0,
                           ),
                           exercise: exercise(step.exerciseId),
                         ),

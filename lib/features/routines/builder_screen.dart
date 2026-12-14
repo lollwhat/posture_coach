@@ -140,6 +140,7 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
       exerciseName: _catalogue(step.exerciseId).name,
       initial: step.dose,
       defaultDose: _defaultDose(step.exerciseId),
+      followsExercise: index > 0,
       removeLabel: 'Remove from routine',
     );
     if (!mounted) return;
@@ -389,6 +390,7 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
                                 step.exerciseId,
                               ).dosage.perSide,
                               withRest: true,
+                              followsExercise: i > 0,
                             ),
                             doseSpoken: doseSpokenText(
                               step.dose,
@@ -396,6 +398,7 @@ class _RoutineBuilderScreenState extends ConsumerState<RoutineBuilderScreen> {
                                 step.exerciseId,
                               ).dosage.perSide,
                               withRest: true,
+                              followsExercise: i > 0,
                             ),
                             exercise: _exercise(step.exerciseId),
                             onTap: () => _editDose(i),

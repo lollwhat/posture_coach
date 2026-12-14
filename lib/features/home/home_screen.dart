@@ -59,11 +59,7 @@ class HomeScreen extends ConsumerWidget {
 
 /// What the routine card shows: a routine to start, as a stored routine or
 /// a preset, and when it was last run (null for a preset never run).
-typedef _CardRoutine = ({
-  Routine routine,
-  String? presetId,
-  DateTime? lastDone,
-});
+typedef _CardRoutine = ({Routine routine, String? presetId, DateTime? lastRun});
 
 class _Home extends ConsumerStatefulWidget {
   const _Home({required this.content, required this.showPlaceholderBanner});
@@ -279,19 +275,19 @@ class _HomeState extends ConsumerState<_Home> with WidgetsBindingObserver {
     if (i != null) {
       final run = runs[i];
       if (byId[run.routineId] case final routine?) {
-        return (routine: routine, presetId: null, lastDone: run.startedAt);
+        return (routine: routine, presetId: null, lastRun: run.startedAt);
       }
       if (presetById[run.presetId] case final preset?) {
         return (
           routine: preset.routine,
           presetId: preset.id,
-          lastDone: run.startedAt,
+          lastRun: run.startedAt,
         );
       }
     }
     if (presets.isEmpty) return null;
     final first = presets.first;
-    return (routine: first.routine, presetId: first.id, lastDone: null);
+    return (routine: first.routine, presetId: first.id, lastRun: null);
   }
 }
 
@@ -435,7 +431,7 @@ class _RoutineCard extends StatelessWidget {
   final HomeContent content;
   final _CardRoutine card;
 
-  /// The clock's time, for "Last done today".
+  /// The clock's time, for "Last run today".
   final DateTime now;
 
   @override
@@ -455,8 +451,8 @@ class _RoutineCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          switch (card.lastDone) {
-            final t? => lastDoneText(t, now),
+          switch (card.lastRun) {
+            final t? => lastRunText(t, now),
             null => 'Preset',
           },
           style: text.bodySmall

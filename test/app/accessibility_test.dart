@@ -461,8 +461,8 @@ void main() {
       expect(order, contains('Thursday, today'));
       expect(at('Thursday'), lessThan(at('1 session this week')));
       expect(at('1 session this week'), lessThan(at('Monday')));
-      expect(at('Sunday'), lessThan(at('Last done Tue 8 Dec')));
-      expect(at('Last done Tue 8 Dec'), lessThan(order.indexOf('Start')));
+      expect(at('Sunday'), lessThan(at('Last run Tue 8 Dec')));
+      expect(at('Last run Tue 8 Dec'), lessThan(order.indexOf('Start')));
       expect(order.indexOf('Start'), lessThan(at('Presets')));
       expect(at('Presets'), lessThan(at('Upper body')));
       expect(at('Full routine'), lessThan(at('My routines')));

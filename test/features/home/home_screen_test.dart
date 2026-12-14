@@ -61,7 +61,7 @@ void main() {
       expect(inCard(find.text('Preset')), findsOneWidget);
       expect(inCard(find.text('Upper body')), findsOneWidget);
       expect(inCard(find.text('1 exercise · 2 sets')), findsOneWidget);
-      expect(inCard(find.textContaining('Last done')), findsNothing);
+      expect(inCard(find.textContaining('Last run')), findsNothing);
 
       for (final id in ['upper_body', 'lower_body', 'full_routine']) {
         expect(_key('preset_$id'), findsOneWidget, reason: id);
@@ -96,7 +96,7 @@ void main() {
 
   group('with one run', () {
     testWidgets('a finished run of a saved routine: 1 session, its day '
-        'filled, the routine on the card with Last done', (tester) async {
+        'filled, the routine on the card with Last run', (tester) async {
       final handle = tester.ensureSemantics();
       useScreen(tester, tallScreen);
       final routine = await storeRoutine(
@@ -117,7 +117,7 @@ void main() {
       expect(_dayLabel(tester, 3), 'Thursday, today');
       final card = _key('routine_card');
       Finder inCard(Finder f) => find.descendant(of: card, matching: f);
-      expect(inCard(find.text('Last done Tue 8 Dec')), findsOneWidget);
+      expect(inCard(find.text('Last run Tue 8 Dec')), findsOneWidget);
       expect(inCard(find.text('Physio plan, morning')), findsOneWidget);
       expect(inCard(find.text('2 exercises · 4 sets')), findsOneWidget);
 
@@ -151,7 +151,7 @@ void main() {
       );
       await pumpHome(tester);
       expect(_textOf(tester, _key('routine_card_name')), 'Full routine');
-      expect(find.text('Last done Wed 9 Dec'), findsOneWidget);
+      expect(find.text('Last run Wed 9 Dec'), findsOneWidget);
     });
 
     testWidgets('a finished standalone exercise counts on Home and appears '
@@ -180,7 +180,7 @@ void main() {
       );
       expect(_dayLabel(tester, 2), 'Wednesday, session done');
       expect(_textOf(tester, _key('routine_card_name')), 'Upper body');
-      expect(find.textContaining('Last done'), findsNothing);
+      expect(find.textContaining('Last run'), findsNothing);
 
       await tapKey(tester, 'tab-History');
       expect(_key('runs_empty'), findsOneWidget);
@@ -216,7 +216,7 @@ void main() {
       );
       expect(_dayLabel(tester, 1), 'Tuesday');
       expect(_textOf(tester, _key('routine_card_name')), 'Evening legs');
-      expect(find.text('Last done Tue 8 Dec'), findsOneWidget);
+      expect(find.text('Last run Tue 8 Dec'), findsOneWidget);
       handle.dispose();
     });
 
@@ -258,7 +258,7 @@ void main() {
       expect(_dayLabel(tester, 1), 'Tuesday');
       expect(_dayLabel(tester, 2), 'Wednesday');
       expect(_textOf(tester, _key('routine_card_name')), 'Morning stretches');
-      expect(find.text('Last done Tue 8 Dec'), findsOneWidget);
+      expect(find.text('Last run Tue 8 Dec'), findsOneWidget);
       handle.dispose();
     });
 
@@ -335,7 +335,7 @@ void main() {
     expect(_dayLabel(tester, 3), 'Thursday, today');
     expect(find.text('Preset'), findsOneWidget);
     expect(_textOf(tester, _key('routine_card_name')), 'Upper body');
-    expect(find.textContaining('Last done'), findsNothing);
+    expect(find.textContaining('Last run'), findsNothing);
     handle.dispose();
   });
 

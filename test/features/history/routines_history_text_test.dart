@@ -164,13 +164,16 @@ void main() {
       final steps = [done, step(StepResult.skipped), done];
       expect(
         line(RunStatus.finished, steps),
-        'Tue 8 Dec · 2 of 3 done, 1 '
+        'Tue 8 Dec · 2 of 3 exercises with saved sets, 1 '
         'skipped',
       );
-      final early = [done, step(StepResult.notReached)];
+      final early = [
+        step(StepResult.partlyDone, e: entry([set()])),
+        step(StepResult.notReached),
+      ];
       expect(
         line(RunStatus.endedEarly, early),
-        'Tue 8 Dec · ended early, 1 of 2 done',
+        'Tue 8 Dec · ended early, 1 of 2 exercises with saved sets',
       );
       final closed = [
         done,
@@ -179,11 +182,11 @@ void main() {
       ];
       expect(
         line(RunStatus.unfinished, closed),
-        'Tue 8 Dec · unfinished, 1 of 3 done',
+        'Tue 8 Dec · unfinished, 1 of 3 exercises with saved sets',
       );
     });
 
-    test('a single exercise: its reps, its hold, or what stopped it', () {
+    test('a one-step routine: its reps, its hold, or what stopped it', () {
       expect(
         line(RunStatus.finished, [done]),
         'Tue 8 Dec · 4 of 4 reps without a form cue',
@@ -239,7 +242,10 @@ void main() {
   });
 
   test('spokenLine reads a comma for each dot (R4 note)', () {
-    expect(spokenLine('Tue 8 Dec · 3 of 4 done'), 'Tue 8 Dec, 3 of 4 done');
+    expect(
+      spokenLine('Tue 8 Dec · 3 of 4 exercises with saved sets'),
+      'Tue 8 Dec, 3 of 4 exercises with saved sets',
+    );
   });
 
   test('dayText and clockText', () {

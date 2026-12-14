@@ -578,9 +578,77 @@ void main() {
     );
   });
 
-  testWidgets('when the first set could not be stored, a 2-set run stores '
-      'nothing later and still leaves', (tester) async {
-    final store = await twoSetStore();
+  testWidgets('a failed first write leaves later sets and their sides in '
+      'routine History with a warning', (tester) async {
+    final store = InMemoryUserDataStore();
+    final firstWrite = Completer<void>();
+    final history = _FailingHistory(store.exerciseHistory)
+      ..beforeStart = firstWrite.future;
+    final run = CoachingRunDriver(tester);
+    var now = DateTime(2026, 12, 1, 10);
+    await run.openRoutine(
+      ['split_squat'],
+      sets: 3,
+      store: store,
+      overrides: [
+        exerciseHistoryRepositoryProvider.overrideWithValue(history),
+        clockProvider.overrideWithValue(() => now),
+      ],
+    );
+    await run.startStep();
+    await run.setUpAndPlay(take: splitSquatLiveTake);
+    await tapKey(tester, 'other-side-done');
+
+    // Queue the second set behind the first write and its side report.
+    final second = now = now.add(const Duration(minutes: 1));
+    await run.startNow();
+    await run.play(take: splitSquatLiveTake);
+    await tapKey(tester, 'other-side-done');
+    expect(history.calls, ['startEntry']);
+    history.beforeStart = null;
+    firstWrite.completeError(Exception('disk full'));
+    await tester.pumpAndSettle();
+    expect(history.calls, ['startEntry', 'startEntry', 'addOtherSide']);
+    expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
+
+    final third = now = now.add(const Duration(minutes: 1));
+    await run.startNow();
+    await run.play(take: splitSquatLiveTake);
+    await tapKey(tester, 'other-side-done');
+    expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
+    await run.leaveSummary();
+    expect(
+      find.byKey(const Key('routine-summary-save-failed')),
+      findsOneWidget,
+    );
+    expect(history.calls, [
+      'startEntry',
+      'startEntry',
+      'addOtherSide',
+      'addSet',
+      'addOtherSide',
+      'finishEntry',
+    ]);
+    final entry = (await store.exerciseHistory.entries()).single;
+    expect(entry.finishedAt, isNotNull);
+    expect(entry.sets.map((s) => s.finishedAt), [second, third]);
+    final step = (await store.routineRuns.runs()).single.steps.single;
+    expect(step.outcome?.entryId, entry.id);
+    expect(step.outcome?.result, StepResult.partlyDone);
+    expect(step.entry?.id, entry.id);
+    for (final set in step.entry!.sets) {
+      expect(set.reps, hasLength(step.step.dose.reps!));
+      expect(set.coachedSide, Side.left);
+      expect(
+        set.selfReported,
+        const SelfReportedSide(side: Side.right, done: true),
+      );
+    }
+  });
+
+  testWidgets('when both starts fail, a 2-set run stores nothing and still '
+      'leaves', (tester) async {
+    final store = InMemoryUserDataStore();
     final history = _FailingHistory(store.exerciseHistory)..failStart = true;
     final run = CoachingRunDriver(tester);
     final container = await run.openExercise(
@@ -595,7 +663,8 @@ void main() {
     await run.play();
     await run.leaveSummary();
     expect(locationOf(container), Routes.exercise('wall_slide'));
-    expect(history.calls, ['startEntry']);
+    expect(history.calls, ['startEntry', 'startEntry']);
+    expect(await store.exerciseHistory.entries(), isEmpty);
     expect(
       find.text("Part of this run couldn't be saved to History."),
       findsOneWidget,

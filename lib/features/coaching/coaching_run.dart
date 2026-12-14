@@ -107,10 +107,6 @@ class CoachingRunController extends Notifier<CoachingRunState> {
   /// join. Read and written only inside the queue.
   bool _lastSetStored = false;
 
-  /// The entry was asked for (its first stored set), whether or not that
-  /// save worked. Read and written only inside the queue.
-  bool _entryRequested = false;
-
   DateTime? _setStartedAt;
   Future<StepCoachingResult>? _finishing;
   bool _anyFailed = false;
@@ -130,8 +126,7 @@ class CoachingRunController extends Notifier<CoachingRunState> {
     return CoachingRunState(totalSets: args.dose.sets);
   }
 
-  /// The stored entry, once the first set's save has returned; null
-  /// before that, or if it failed.
+  /// The stored entry, or null until a set successfully starts one.
   int? get entryId => _entryId;
 
   /// The set being shown started now: its coaching screen opened.
@@ -162,13 +157,11 @@ class CoachingRunController extends Notifier<CoachingRunState> {
   /// Stores [set]: the entry with it as its first set, or one more set.
   /// Runs inside the queue.
   Future<void> _store(CompletedSet set) async {
-    if (!_entryRequested) {
-      _entryRequested = true;
+    final id = _entryId;
+    if (id == null) {
+      // A failed start leaves the next eligible set to start its own entry.
       _entryId = await _repository.startEntry(set);
     } else {
-      final id = _entryId;
-      // The first stored set failed: the run already says so.
-      if (id == null) return;
       await _repository.addSet(id, set);
     }
     _lastSetStored = true;

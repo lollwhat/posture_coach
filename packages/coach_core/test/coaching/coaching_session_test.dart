@@ -303,9 +303,9 @@ void d34OnRecordedTake() {
     // first half-range rep) is, "from the change between segments"
     // (docs/evaluation/o3-wall-slide.md).
     expect(spoken, [
-      (7, CueKind.correction, 'Wait, one elbow is lower. Keep them level.'),
-      (8, CueKind.repeat, 'Wait. Keep your elbows level.'),
-      (9, CueKind.repeat, 'Wait. Keep your elbows level.'),
+      (7, CueKind.correction, 'Keep your elbows level.'),
+      (8, CueKind.repeat, 'Elbows level.'),
+      (9, CueKind.repeat, 'Elbows level.'),
       (10, CueKind.confirm, "That's it."),
     ]);
   });

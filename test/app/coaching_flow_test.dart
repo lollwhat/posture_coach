@@ -27,7 +27,7 @@ import '../support/test_content.dart';
 void main() {
   final reminder = find.byType(SetCueReminder);
   final comparison = find.byType(SetComparison);
-  const elbowsCue = 'Wait, one elbow is lower. Keep them level.';
+  const elbowsCue = 'Keep your elbows level.';
 
   /// A store with one earlier rated wall slide run. A 2-set run sets 2 in
   /// the dose sheet (`openExercise(sets: 2)`, D52).
@@ -199,7 +199,7 @@ void main() {
     expect(find.text('Start now'), findsOneWidget);
     expect(run.speaker.said.last, endsWith('10. Done. Rest for 30 seconds.'));
     expect(reminder.hitTestable(), findsOneWidget);
-    expect(find.text('Keep your elbows level.'), findsOneWidget);
+    expect(find.text('Elbows level.'), findsOneWidget);
     expect(find.text(elbowsCue), findsNothing);
     expect(find.text('On 3 reps (7, 8 and 9)'), findsOneWidget);
     expect(find.text('7, 8, 9: Elbows uneven'), findsOneWidget);
@@ -291,7 +291,7 @@ void main() {
     expect(find.byKey(const Key('summary-rest')), findsNothing);
     expect(find.byKey(const Key('summary-save-failed')), findsOneWidget);
     expect(reminder.hitTestable(), findsOneWidget);
-    expect(find.text('Keep your elbows level.'), findsOneWidget);
+    expect(find.text('Elbows level.'), findsOneWidget);
     expect(find.text(elbowsCue), findsNothing);
     expect(find.text('Start set 2').hitTestable(), findsOneWidget);
     await run.startNow();

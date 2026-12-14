@@ -109,8 +109,8 @@
     "partial_range": "Short range"
   },
   "cues": {
-    "keep_elbows_level": "Wait, one elbow is lower. Keep them level.",
-    "keep_elbows_level_again": "Wait. Keep your elbows level.",
+    "keep_elbows_level": "Keep your elbows level.",
+    "keep_elbows_level_again": "Elbows level.",
     "thats_it": "That's it.",
     "slide_higher": "Slide your arms a little higher, if it feels comfortable."
   },

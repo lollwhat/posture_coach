@@ -68,10 +68,23 @@ final class SharedPreferencesSettingsRepository implements SettingsRepository {
     await _prefs.setString(_historyView, view.name);
   }
 
-  /// Removes every key the app stored, not only the ones above, so a
-  /// setting added later cannot be missed (HE-3).
+  /// Remove only Formly settings, including pre-M8 keys. Always retry
+  /// every key: the plugin evicts cached values even when removal fails.
   @override
   Future<void> clear() async {
-    await _prefs.clear();
+    for (final key in const [
+      _disclaimer,
+      _privacy,
+      _introDue,
+      _privacyMode,
+      _voiceCommands,
+      _historyView,
+      'onboarding.disclaimerAccepted',
+      'onboarding.adultConfirmed',
+    ]) {
+      if (!await _prefs.remove(key)) {
+        throw StateError('Could not remove setting $key');
+      }
+    }
   }
 }

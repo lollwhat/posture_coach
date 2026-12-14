@@ -122,15 +122,46 @@ void main() {
         final now = _shownTime(tester, clip);
         if (now != times.last) times.add(now);
       }
-      expect(times, contains(clip.frames.last.time));
+      final start = id == 'split_squat' ? 10 : 0;
+      final end = id == 'split_squat' ? 42 : clip.frames.length - 1;
+      final expected = clip.frames.getRange(start, end + 1).map((f) => f.time);
+      expect(times, containsAll(expected));
+      expect(times, everyElement(isIn(expected)));
       final wraps = [
         for (var i = 1; i < times.length; i++)
           if (times[i] < times[i - 1]) i,
       ];
       expect(wraps, isNotEmpty, reason: 'never looped: $times');
-      expect(times[wraps.first], Duration.zero);
+      expect(times[wraps.first], clip.frames[start].time);
     });
   }
+
+  test('loop preserves source timing and only trims the reviewed take', () {
+    final source = _shipped('split_squat');
+    final loop = demonstrationLoop(source);
+    expect(loop.frames, hasLength(33));
+    for (var i = 0; i < 33; i++) {
+      expect(
+        loop.frames[i].time,
+        source.frames[i + 10].time - source.frames[10].time,
+      );
+      expect(loop.frames[i].points, source.frames[i + 10].points);
+    }
+    expect(
+      loop.frameIndexAt(loop.loopLength - const Duration(microseconds: 1)),
+      32,
+    );
+    expect(loop.frameIndexAt(loop.loopLength), 0);
+    final replacement = DemonstrationClip.decode(
+      File(demonstrationPath('split_squat')).readAsStringSync().replaceFirst(
+        source.sourceFixture,
+        'replacement.json',
+      ),
+    );
+    expect(demonstrationLoop(replacement), same(replacement));
+    final wall = _shipped('wall_slide');
+    expect(demonstrationLoop(wall), same(wall));
+  });
 
   testWidgets('Pause holds the frame; Play carries on from it', (tester) async {
     final clip = _shipped('wall_slide');
@@ -160,7 +191,8 @@ void main() {
         tester,
       ) async {
         final clip = _shipped(id);
-        final middle = clip.frames[clip.middleFrameIndex].time;
+        final middle =
+            clip.frames[id == 'split_squat' ? 25 : clip.middleFrameIndex].time;
         await _open(tester, id, reduceMotion: true);
 
         expect(_shownTime(tester, clip), middle);
@@ -299,7 +331,7 @@ void main() {
       await expectMeetsGuidelines(tester);
 
       final handle = tester.ensureSemantics();
-      const label = 'Stick figure of one recorded rep of Wall slide, paused';
+      const label = 'Silhouette of one recorded rep of Wall slide, paused';
       expect(find.bySemanticsLabel(label), findsOneWidget);
       final order = readingOrder(tester);
       expect(order.indexOf(label), greaterThan(order.indexOf('Back')));

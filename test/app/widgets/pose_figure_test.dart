@@ -4,6 +4,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +56,10 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
   );
 }
 
+bool _shirt(Symbol method, List<dynamic> args) =>
+    method == #drawPath &&
+    (args.last as Paint).color.toARGB32() == D54.accent.toARGB32();
+
 void main() {
   testWidgets('draws a test clip\'s frame in its box', (tester) async {
     await _pump(
@@ -67,14 +72,12 @@ void main() {
     expect(
       paint,
       paints
-        ..line(color: D54.figure) // shoulders
-        ..line(color: D54.figure) // spine
-        ..line(color: D54.figure) // hips
+        ..path(color: D54.figure) // feet and legs
         ..path(color: D54.figure)
-        ..path(color: D54.figure)
-        ..path(color: D54.figure)
-        ..path(color: D54.figure)
-        ..circle(color: D54.figure), // head
+        ..something(_shirt) // sleeves and shirt
+        ..something(_shirt)
+        ..something(_shirt)
+        ..path(color: D54.figure), // rounded head
     );
   });
 
@@ -104,35 +107,36 @@ void main() {
     expect(find.byKey(const ValueKey('pose-figure-empty')), findsOneWidget);
   });
 
-  testWidgets('the far side is grey and drawn first; a front view is all ink', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      PoseFigure(
-        clip: _clip(_standing()),
-        frameIndex: 0,
-        size: 56,
-        farSide: Side.right,
-      ),
-    );
-    final paint = find.byKey(const ValueKey('pose-figure'));
-    expect(
-      paint,
-      paints
-        ..path(color: D54.figureFar)
-        ..path(color: D54.figureFar)
-        ..line(color: D54.figure),
-    );
-    await _pump(
-      tester,
-      PoseFigure(clip: _clip(_standing()), frameIndex: 0, size: 56),
-    );
-    expect(
-      find.byKey(const ValueKey('pose-figure')),
-      isNot(paints..path(color: D54.figureFar)),
-    );
-  });
+  testWidgets(
+    'the far side is grey and drawn first; a front view has no grey leg',
+    (tester) async {
+      await _pump(
+        tester,
+        PoseFigure(
+          clip: _clip(_standing()),
+          frameIndex: 0,
+          size: 56,
+          farSide: Side.right,
+        ),
+      );
+      final paint = find.byKey(const ValueKey('pose-figure'));
+      expect(
+        paint,
+        paints
+          ..path(color: D54.figureFar)
+          ..path(color: D54.figureFar)
+          ..line(color: D54.figure),
+      );
+      await _pump(
+        tester,
+        PoseFigure(clip: _clip(_standing()), frameIndex: 0, size: 56),
+      );
+      expect(
+        find.byKey(const ValueKey('pose-figure')),
+        isNot(paints..path(color: D54.figureFar)),
+      );
+    },
+  );
 
   group('fitting', () {
     PoseFigurePainter painter({bool mirror = false}) => PoseFigurePainter(
@@ -186,13 +190,10 @@ void main() {
         clip: _clip(_standing()),
         frameIndex: 0,
         size: 56,
-        semanticLabel: 'Stick figure of a wall slide',
+        semanticLabel: 'Silhouette of a wall slide',
       ),
     );
-    expect(
-      find.bySemanticsLabel('Stick figure of a wall slide'),
-      findsOneWidget,
-    );
+    expect(find.bySemanticsLabel('Silhouette of a wall slide'), findsOneWidget);
     await _pump(
       tester,
       PoseFigure(clip: _clip(_standing()), frameIndex: 0, size: 56),
@@ -205,6 +206,63 @@ void main() {
   });
 
   for (final id in ['wall_slide', 'split_squat']) {
+    test(
+      '$id: rendered feet stay planted and artwork fits throughout playback',
+      () async {
+        final clip = DemonstrationClip.decode(
+          File('assets/demos/$id.json').readAsStringSync(),
+        );
+        final motion = FigureMotion(clip);
+        final bounds = PoseFigurePainter.unionBounds(
+          clip.frames.map((f) => f.points),
+          mirror: true,
+        );
+        final side = id == 'split_squat';
+        const n = 132;
+        List<int>? soles;
+        for (var i = 0; i < clip.frames.length; i++) {
+          final painter = PoseFigurePainter(
+            points: clip.frames[i].points,
+            index: i,
+            motion: motion,
+            farSide: side ? Side.right : null,
+            mirror: true,
+            ink: D54.figure,
+            far: D54.figureFar,
+            rawBounds: bounds,
+          );
+          final recorder = ui.PictureRecorder();
+          painter.paint(Canvas(recorder), const Size.square(132));
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(n, n);
+          final bytes = (await image.toByteData())!.buffer.asUint8List();
+          image.dispose();
+          picture.dispose();
+          final pixels = <int>[];
+          for (var j = 0; j < n * n; j++) {
+            if (bytes[j * 4 + 3] > 127) pixels.add(j);
+          }
+          expect(pixels, isNotEmpty);
+          expect(
+            pixels.any(
+              (j) => j % n == 0 || j % n == n - 1 || j < n || j >= n * (n - 1),
+            ),
+            isFalse,
+            reason: 'frame $i clipped',
+          );
+          // Compare the lowest two rows of each shoe independently.
+          final contacts = <int>[];
+          for (final left in [true, false]) {
+            final half = pixels.where((j) => (j % n < n / 2) == left);
+            final bottom = half.last ~/ n;
+            contacts.addAll(half.where((j) => j ~/ n >= bottom - 1));
+          }
+          soles ??= contacts;
+          expect(contacts, soles, reason: 'foot moved at frame $i');
+        }
+      },
+    );
+
     testWidgets('$id: the shipped clip draws a figure', (tester) async {
       final exercise = ExerciseDefinition.fromJson(
         jsonDecode(File('assets/exercises/$id.json').readAsStringSync())
@@ -227,7 +285,13 @@ void main() {
         tester.renderObject<RenderCustomPaint>(
           find.byKey(const ValueKey('pose-figure')),
         ),
-        paints..circle(color: D54.figure),
+        paints
+          ..something(_shirt)
+          ..something(
+            (method, args) =>
+                method == #drawPath &&
+                (args.last as Paint).color.toARGB32() == D54.figure.toARGB32(),
+          ),
       );
     });
   }

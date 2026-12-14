@@ -17,10 +17,8 @@ void main() {
     depth = squat.rules.singleWhere((r) => r.id == 'partial_depth');
   });
 
-  const full =
-      "Wait, that one was shallow. Lower your back knee, if it's "
-      'comfortable.';
-  const short = "Wait. Back knee lower, if it's comfortable.";
+  const full = 'If comfortable, lower your back knee.';
+  const short = 'If comfortable, go lower.';
   const fixed = "That's it.";
 
   /// A side-view frame with the near (left) knee at 90 degrees when [deep],

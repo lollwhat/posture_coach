@@ -298,8 +298,7 @@ Future<void> _openCoaching(
     }
   } finally {
     controller.suspended = false;
-    // The coaching screen unlocks orientation when it closes; this screen
-    // needs portrait (FrameGeometry).
+    // Reassert portrait before restarting the spike camera (FrameGeometry).
     await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     await controller.start();
   }

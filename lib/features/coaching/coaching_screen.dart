@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/accessible_layout.dart';
@@ -295,8 +294,6 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
     // Start reading the stored privacy-mode choice now, so it is known by
     // the time the camera picture shows.
     ref.read(privacyModeProvider);
-    // FrameGeometry assumes a portrait-up UI (D23).
-    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     _startLiveOnSetup = widget.startLive;
   }
 
@@ -338,7 +335,6 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    SystemChrome.setPreferredOrientations([]);
     super.dispose();
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/app_theme.dart';
@@ -74,15 +75,27 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
         : 'Check your summary.';
   }
 
+  // FrameGeometry assumes portrait-up (D23, FC-1). Own the lock for the
+  // whole route: the previous set can dispose after the next one mounts.
+  void _lockPortrait() {
+    unawaited(
+      SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+      ]),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _lockPortrait();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(SystemChrome.setPreferredOrientations(const []));
     super.dispose();
   }
 
@@ -94,6 +107,8 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
       _controller.pause();
+    } else if (state == AppLifecycleState.resumed) {
+      _lockPortrait();
     }
   }
 

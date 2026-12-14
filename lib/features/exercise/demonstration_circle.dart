@@ -8,7 +8,7 @@ import '../../app/widgets/pose_figure.dart';
 
 /// Plays an exercise's demonstration (D42, D43(i), M12) in the exercise
 /// screen's tinted circle (D54, `ExerciseDetail.html`): the pose-figure
-/// stick figure from one recorded rep, looping, mirrored like the front
+/// silhouette from one recorded rep, looping, mirrored like the front
 /// camera's preview (D14). Never called perfect or verified form.
 ///
 /// Play and pause belong to the screen's top bar: [choice] is the user's
@@ -48,6 +48,8 @@ class _DemonstrationCircleState extends State<DemonstrationCircle>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_onTick);
   final _shown = ValueNotifier<int?>(null);
+  late FigureMotion _motion = FigureMotion(widget.clip);
+  late DemonstrationClip _loop = demonstrationLoop(widget.clip);
   late Rect _bounds = _boundsOf(widget.clip);
 
   /// Where in the loop the ticker (re)started.
@@ -77,6 +79,8 @@ class _DemonstrationCircleState extends State<DemonstrationCircle>
     super.didUpdateWidget(old);
     if (old.clip != widget.clip) {
       _bounds = _boundsOf(widget.clip);
+      _motion = FigureMotion(widget.clip);
+      _loop = demonstrationLoop(widget.clip);
       _ticker.stop();
       _from = Duration.zero;
       _elapsed = Duration.zero;
@@ -103,7 +107,7 @@ class _DemonstrationCircleState extends State<DemonstrationCircle>
     if (widget.choice == null) {
       // Reduced motion and no tap yet: the halfway still, from which Play
       // continues.
-      _from = widget.clip.frames[widget.clip.middleFrameIndex].time;
+      _from = _loop.frames[_loop.middleFrameIndex].time;
     }
     _show(_from);
   }
@@ -114,7 +118,7 @@ class _DemonstrationCircleState extends State<DemonstrationCircle>
   }
 
   void _show(Duration at) {
-    final i = widget.clip.frameIndexAt(at);
+    final i = _loop.frameIndexAt(at) + (_loop == widget.clip ? 0 : _first);
     if (PoseFigure.canDraw(widget.clip.frames[i]) && _shown.value != i) {
       _shown.value = i;
     }
@@ -135,7 +139,7 @@ class _DemonstrationCircleState extends State<DemonstrationCircle>
       container: true,
       image: true,
       label:
-          'Stick figure of one recorded rep of ${widget.exercise.name}'
+          'Silhouette of one recorded rep of ${widget.exercise.name}'
           '${_playing ? ', playing' : ', paused'}',
       child: ExcludeSemantics(
         child: MovementFrame(
@@ -151,6 +155,9 @@ class _DemonstrationCircleState extends State<DemonstrationCircle>
                     size: Size.square(widget.size * .92),
                     painter: PoseFigurePainter(
                       points: widget.clip.frames[index].points,
+                      motion: _motion,
+                      index: index,
+                      shirt: colors.accent,
                       farSide: farSide,
                       mirror: _mirror,
                       ink: colors.figure,
@@ -163,4 +170,41 @@ class _DemonstrationCircleState extends State<DemonstrationCircle>
       ),
     );
   }
+}
+
+// Only this recorded take has a second descent in the padding. Use source
+// frames 11–43 inclusive, keeping the full clip for framing and contacts.
+const _first = 10;
+const _last = 42;
+
+DemonstrationClip demonstrationLoop(DemonstrationClip clip) {
+  final frames = clip.frames;
+  if (clip.exercise != 'split_squat' ||
+      clip.cameraView != CameraView.side ||
+      clip.sourceFixture !=
+          'split_squat_side_v2_front_developer_20261128T093940Z.json' ||
+      clip.sourceRep != 1 ||
+      frames.length != 52 ||
+      frames[_first].time.inMicroseconds != 416061 ||
+      frames[_last].time.inMicroseconds != 1749585 ||
+      frames.last.time.inMicroseconds != 2122738 ||
+      !frames.getRange(_first, _last + 1).every(PoseFigure.canDraw)) {
+    return clip;
+  }
+  return DemonstrationClip(
+    exercise: clip.exercise,
+    cameraView: clip.cameraView,
+    imageWidth: clip.imageWidth,
+    imageHeight: clip.imageHeight,
+    sourceFixture: clip.sourceFixture,
+    sourceRep: clip.sourceRep,
+    minLikelihood: clip.minLikelihood,
+    frames: [
+      for (final frame in frames.getRange(_first, _last + 1))
+        DemonstrationFrame(
+          time: frame.time - frames[_first].time,
+          points: frame.points,
+        ),
+    ],
+  );
 }

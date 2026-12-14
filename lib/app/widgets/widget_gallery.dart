@@ -186,7 +186,7 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                         frameIndex: f.frame,
                         farSide: f.farSide,
                         size: 92,
-                        semanticLabel: 'Stick figure of ${f.name}',
+                        semanticLabel: 'Silhouette of ${f.name}',
                       ),
                     ),
                     const SizedBox(width: Spacing.m),

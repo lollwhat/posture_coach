@@ -6,9 +6,10 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
-/// A still stick figure drawn from one frame of an exercise's demonstration
-/// clip (U1, D54): ink limbs with round ends, the far limbs of a side view
-/// in grey, and the head as a filled circle, fitted to a [size] square with
+part 'silhouette.dart';
+
+/// A still silhouette drawn from one frame of an exercise's demonstration
+/// clip (U1, D54): a blue shirt, navy limbs and a grey far leg, fitted to a [size] square with
 /// its proportions kept.
 ///
 /// Pick the frame with `figureFrameIndex` and the far side with
@@ -87,6 +88,9 @@ class PoseFigure extends StatelessWidget {
         key: const ValueKey('pose-figure'),
         painter: PoseFigurePainter(
           points: frame.points,
+          motion: FigureMotion(clip),
+          index: frameIndex,
+          shirt: colors.accent,
           farSide: farSide,
           mirror: mirror,
           ink: colors.figure,
@@ -105,7 +109,7 @@ class PoseFigure extends StatelessWidget {
   }
 }
 
-/// Limbs of the figure: each a chain of joints drawn as one stroke.
+/// Limb landmarks used to frame the figure.
 const _limbs = <(Side?, List<Joint>)>[
   (Side.left, [Joint.leftShoulder, Joint.leftElbow, Joint.leftWrist]),
   (Side.right, [Joint.rightShoulder, Joint.rightElbow, Joint.rightWrist]),
@@ -129,8 +133,14 @@ class PoseFigurePainter extends CustomPainter {
     required this.ink,
     required this.far,
     this.rawBounds,
+    this.motion,
+    this.index = 0,
+    this.shirt = D54.accent,
   });
 
+  final FigureMotion? motion;
+  final int index;
+  final Color shirt;
   final Map<Joint, ImagePoint> points;
 
   /// The box to fit, in raw (mirrored image) units, instead of this
@@ -165,7 +175,7 @@ class PoseFigurePainter extends CustomPainter {
   final Color ink;
   final Color far;
 
-  /// Stroke width as a share of the box side (mockups: 6 on a 100 box).
+  /// Retain the original framing allowance around the joint centres.
   static const strokeShare = 0.06;
 
   /// Head radius as a share of the torso length (shoulder to hip midpoints).
@@ -215,11 +225,14 @@ class PoseFigurePainter extends CustomPainter {
 
   /// Maps raw points into [size]: one scale for both axes, centred.
   ({double scale, Offset offset}) fit(Size size) {
+    // A deeply bent profile is wider at shoe level. Give the rear toe
+    // clearance from the decorative arc when fitting a single still.
     final bounds = rawBounds ?? _ownBounds();
+    final inset = farSide != null && rawBounds == null ? .026 : 0.0;
     final (minX, minY) = (bounds.left, bounds.top);
     final (maxX, maxY) = (bounds.right, bounds.bottom);
     final stroke = size.shortestSide * strokeShare;
-    final pad = size.shortestSide * marginShare + stroke / 2;
+    final pad = size.shortestSide * (marginShare + inset) + stroke / 2;
     final w = math.max(maxX - minX, 1e-6);
     final h = math.max(maxY - minY, 1e-6);
     final scale = math.min(
@@ -236,50 +249,11 @@ class PoseFigurePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final (:scale, :offset) = fit(size);
-    Offset at(Offset raw) => raw * scale + offset;
-    final stroke = size.shortestSide * strokeShare;
-    Paint line(Color c) => Paint()
-      ..color = c
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    void chain(List<Joint> joints, Paint paint) {
-      final present = [
-        for (final j in joints)
-          if (points.containsKey(j)) at(_raw(j)),
-      ];
-      if (present.length < 2) return;
-      final path = Path()..moveTo(present.first.dx, present.first.dy);
-      for (final p in present.skip(1)) {
-        path.lineTo(p.dx, p.dy);
-      }
-      canvas.drawPath(path, paint);
-    }
-
-    // Far limbs first, so the near ones are drawn over them.
-    for (final (side, joints) in _limbs) {
-      if (side != null && side == farSide) chain(joints, line(far));
-    }
-    // Torso: shoulders, a spine from their midpoint to the hips' midpoint,
-    // and the hips.
-    final inkLine = line(ink);
-    final shoulders = at(_mid(Joint.leftShoulder, Joint.rightShoulder));
-    final hips = at(_mid(Joint.leftHip, Joint.rightHip));
-    canvas
-      ..drawLine(
-        at(_raw(Joint.leftShoulder)),
-        at(_raw(Joint.rightShoulder)),
-        inkLine,
-      )
-      ..drawLine(shoulders, hips, inkLine)
-      ..drawLine(at(_raw(Joint.leftHip)), at(_raw(Joint.rightHip)), inkLine);
-    for (final (side, joints) in _limbs) {
-      if (side == null || side != farSide) chain(joints, inkLine);
-    }
-    final (head, r) = _head();
-    canvas.drawCircle(at(head), r * scale, Paint()..color = ink);
+    canvas.save();
+    canvas.translate(offset.dx, offset.dy);
+    canvas.scale(scale);
+    _Silhouette(canvas, this).draw();
+    canvas.restore();
   }
 
   @override
@@ -288,6 +262,9 @@ class PoseFigurePainter extends CustomPainter {
       old.farSide != farSide ||
       old.mirror != mirror ||
       old.ink != ink ||
+      old.shirt != shirt ||
+      old.motion?.clip != motion?.clip ||
+      old.index != index ||
       old.far != far ||
       old.rawBounds != rawBounds;
 }

@@ -7,6 +7,7 @@ library;
 
 import 'dart:io';
 
+import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,8 @@ import 'package:posture_coach/app/theme/app_theme.dart';
 import 'package:posture_coach/app/widgets/app_dialog.dart';
 import 'package:posture_coach/app/widgets/buttons.dart';
 import 'package:posture_coach/app/widgets/note_page.dart';
+import 'package:posture_coach/app/widgets/pose_figure.dart';
+import 'package:posture_coach/features/coaching/setup_illustration.dart';
 import 'package:posture_coach/features/about/about_screen.dart';
 import 'package:posture_coach/features/history/delete_all_data.dart';
 import 'package:posture_coach/features/onboarding/disclaimer_copy.dart';
@@ -139,6 +142,68 @@ Future<void> _loadManrope() async {
 
 void main() {
   setUpAll(_loadManrope);
+
+  for (final id in ['wall_slide', 'split_squat']) {
+    testWidgets('PP-1: $id shows the required framing and fits the phone', (
+      tester,
+    ) async {
+      useScreen(tester, _phone);
+      _iPhoneSafeArea(tester);
+      final run = CoachingRunDriver(tester);
+      await run.openExercise(exerciseId: id);
+      await run.start();
+      final art = find.byType(SetupIllustration);
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(of: art, matching: find.byType(CustomPaint)),
+      );
+      final figure = paint.foregroundPainter! as PoseFigurePainter;
+      final points = figure.points;
+      expect(figure.mirror, isTrue);
+      if (id == 'wall_slide') {
+        expect(find.bySemanticsLabel(RegExp('Front view')), findsOneWidget);
+        expect(figure.farSide, isNull);
+        for (final wrist in [Joint.leftWrist, Joint.rightWrist]) {
+          expect(points[wrist]!.y, lessThan(points[Joint.nose]!.y));
+        }
+      } else {
+        expect(find.bySemanticsLabel(RegExp('Side view')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(RegExp('Left foot in front')),
+          findsOneWidget,
+        );
+        expect(figure.farSide, Side.right);
+        // In the mirrored preview the profile faces right.
+        expect(points[Joint.leftAnkle]!.x, lessThan(points[Joint.leftHip]!.x));
+        expect(
+          points[Joint.rightAnkle]!.x,
+          greaterThan(points[Joint.rightHip]!.x),
+        );
+      }
+      expect(_pagePosition(tester).maxScrollExtent, 0);
+      await expectMeetsGuidelines(tester);
+    });
+
+    testWidgets(
+      'PP-1: $id keeps the privacy text and action accessible at 3x',
+      (tester) async {
+        useScreen(tester, smallPhone, textScale: 3);
+        final run = CoachingRunDriver(tester);
+        await run.openExercise(exerciseId: id);
+        await run.start();
+        await expectPageReadable(tester);
+        await tester.scrollUntilVisible(
+          find.textContaining('Nothing from the camera'),
+          200,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsLabel(RegExp('Nothing from the camera')),
+          findsOneWidget,
+        );
+        expect(find.text("I'm set up").hitTestable(), findsOneWidget);
+      },
+    );
+  }
 
   for (final MapEntry(key: name, value: screen) in _screens.entries) {
     group(name, () {

@@ -30,6 +30,8 @@ def number(n):
 
 def manifest():
     lines = json.loads(Path(__file__).with_name('phrases.json').read_text())
+    if len(lines) != 37 or any(not k or not v for k, v in lines.items()):
+        raise ValueError('Expected 37 fixed Heart phrases')
     for n in range(1, 181):
         if n <= 30:
             lines[str(n)] = number(n)
@@ -38,6 +40,8 @@ def manifest():
         lines['Rest extended by ' + duration] = 'ɹˈɛst ɪkstˈɛndɪd bI ' + spoken
         if n == 1 or n % 15 == 0:
             lines['Rest for ' + duration] = 'ɹˈɛst fɔɹ ' + spoken
+    if len(lines) != 260:
+        raise ValueError('Expected 260 unique Heart segments')
     return lines
 
 

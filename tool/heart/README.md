@@ -28,23 +28,57 @@ optionally copying the bank from ignored `.build/heart/`. Any conflicting
 build warning and system speech. Android always uses the existing TTS path.
 Normal builds need no private files. Staging validates keys and PCM structure and prints a digest. Compare it with
 the trusted private backup before use. Local rerenders may differ, so the
-build does not pin the audio digest. The candidate bank is 24,590,804 bytes,
-SHA-256 `3a7f196a2344274396a92024e5048c10d0a46b5e994656afaacdb179506ee9d4`.
+build does not pin the audio digest. The candidate bank is 24,972,227 bytes,
+SHA-256 `3656691abbea78705edd90a19d9a55051ac1ba0e2c1f0edb4850b18cfdb33a80`.
 
-## Coverage at 70c7727
+## Guidance audition · 14 December 2026
 
-The 253 keys are case-sensitive sentences without terminal periods.
+Only iOS with `HEART_VOICE=true` requests these lines. Durations come from
+the private PCM render, excluding device startup. Seven new keys extend the
+253-segment bank. The turn instruction reuses an existing clip.
 
-- [30 fixed phrases](phrases.json) cover the two-part greeting, Start, Carry on,
+| Spoken line | Trigger | Seconds |
+| --- | --- | ---: |
+| Next up, wall slides. Face the phone. | Later routine step, front view | 2.302 |
+| Next up, split squats. Turn so your left side faces the phone. | Later routine step, left side tracked | 3.508 |
+| Five seconds left. | First tick down to five on the set summary | 1.234 |
+| Workout complete. Nicely done. | Last summary after all planned work | 1.979 |
+| Check your summary. | Last set summary with incomplete work | 0.992 |
+
+Change-over speech is offered once before setup, after any rest. Start,
+Skip, End, pause and disposal cancel it. The first step and standalone
+setup keep the usual greeting. Rest and transition lines yield to active
+speech. The timer never waits for speech. Ending rest early cancels the
+set's audio. Extending a rest cannot trigger a second reminder.
+
+The voice commands switch controls microphone input only. Turning it off
+keeps spoken coaching enabled. Manual Stop before a summary cancels the
+current set's greeting or correction so the summary prompt can play. A
+replacement voice reply keeps priority.
+
+Completion uses the existing target event for every coached side and
+requires Done for each untracked side. A run-local set of step and set
+numbers prevents double credit. On a final tracked count the completion
+line replaces “Done.” in the same utterance, preserving any correction.
+On a self-paced side, Done or Skip retires the handoff first. The neutral
+line makes no claim about saving or completing work. Leaving early or
+skipping the final exercise produces no completion announcement. The
+routine overview never repeats it. No new speech runs on a separate timer.
+
+## Coverage on top of 70c7727
+
+The 260 keys are case-sensitive sentences without terminal periods.
+
+- [37 fixed phrases](phrases.json) cover the two-part greeting, Start, Carry on,
   Paused, general and specific framing prompts, left/right/other orientation,
   both milestones, Done, and all sentences in the self-paced and coached
-  side handoffs, including the generic hold variant.
-- Those 30 include “Keep your elbows level.”, “Elbows level.”,
+  side handoffs, including the generic hold variant, plus the guidance above.
+- Those 37 include “Keep your elbows level.”, “Elbows level.”,
   “If comfortable, lower your back knee.”, “If comfortable, go lower.”
   and “That's it.” The exercise JSON remains authoritative.
 - 30 counts cover 1–30. Halfway and Two to go follow the original count.
   A final instruction or confirmation can precede the count, Done and the
-  rest or handoff. No new events or timing rules are introduced.
+  rest or handoff. The workout clock is unchanged.
 - 13 complete starting-rest sentences cover 15–180 in steps of 15 plus the
   singular one-second branch. Zero has no prompt.
 - 180 complete extension replies cover the **actual** addition from 1–180,
@@ -90,7 +124,7 @@ swiftc ios/Runner/HeartBank.swift tool/heart/check.swift -o .build/heart/check
 
 The Swift check uses Apple's decoder without playing the clips. Flutter tests
 use mock channels and run without the bank. Run the enabled path with
-`flutter test --dart-define=HEART_VOICE=true test/platform/speech test/features/voice test/architecture`.
+`flutter test --dart-define=HEART_VOICE=true test/platform/speech test/features/voice test/features/routines/heart_guidance_test.dart test/architecture`.
 The ordinary pre-commit hook covers the default path.
 
 ## Physical device checks
@@ -102,3 +136,10 @@ Check correction priority, recovery, the final handoff, a capped extension,
 rapid pause/resume, calls and backgrounding. Check for self-triggered
 commands and stale playback. Measure frame-to-start delay and camera throughput
 on the phone. Platform TTS availability offline depends on installed voices.
+
+Try both changes of view and an immediate Start or Skip. Pause at six
+seconds remaining, resume, extend after five and try Start now during the
+reminder. Compare the last corrected count with a quick right-side Done or
+Skip. Check standalone and routine endings, including an early stop.
+The voice-command switch controls microphone input. FC-8 output mute
+is still unimplemented. Check system volume and interruptions on device.

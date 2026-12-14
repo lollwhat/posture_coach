@@ -58,7 +58,8 @@ final splitSquatLiveTake = _liveTake(
 
 /// The app with fake camera sources and speech, for coaching runs.
 class CoachingRunDriver {
-  CoachingRunDriver(this.tester);
+  CoachingRunDriver(this.tester, {FakeSpeaker? speaker})
+    : speaker = speaker ?? FakeSpeaker();
 
   final WidgetTester tester;
 
@@ -68,7 +69,7 @@ class CoachingRunDriver {
   /// Every camera source made, in order.
   final sources = <FakePoseSource>[];
 
-  final speaker = FakeSpeaker();
+  final FakeSpeaker speaker;
 
   late ProviderContainer container;
 

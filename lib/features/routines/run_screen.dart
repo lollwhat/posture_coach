@@ -88,15 +88,22 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
     widget.onLeave(saved: saved);
   }
 
+  // Match the current step so a skipped set cannot warn on the next one.
+  int? _pendingStep;
+
+  bool get _hasPendingReps =>
+      _pendingStep != null && _pendingStep == _controller.currentStep;
+
   Future<void> _confirmEnd() async {
     final single = _request.single;
     final confirmed = await showAppDialog(
       context,
       title: single ? 'End this exercise?' : 'End the routine?',
-      message: single
-          ? 'The sets you have done are kept.'
-          : 'What you have done is kept. The exercises you have not '
-                'started are marked as not reached.',
+      message: [
+        'Saved sets are kept.',
+        if (_hasPendingReps) "Reps in this unfinished set won't be saved.",
+        if (!single) 'Exercises you haven’t started are marked as not reached.',
+      ].join(' '),
       confirmLabel: single ? 'End exercise' : 'End routine',
     );
     if (confirmed && mounted) await _controller.endEarly();
@@ -179,6 +186,8 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
         paused: paused,
         isPaused: _pausedNow,
         onPause: _controller.pause,
+        onPendingRepsChanged: (pending) =>
+            setState(() => _pendingStep = pending ? step : null),
         onSetEnded: _controller.setEnded,
         onStepOver: _controller.stepOver,
         nextUp: _nextUp(step),
@@ -188,14 +197,14 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
     };
     final voiceAvailable = ref.watch(voiceListenerProvider) != null;
     final voiceOn = ref.watch(voiceCommandsOnProvider);
+    // Standalone Back keeps its usual behaviour before the first rep,
+    // during rest and on summaries. Protect only an unfinished count.
+    final pending = _hasPendingReps;
+    final pauseOnBack = !_request.single || pending;
     return PopScope(
-      // A single exercise leaves on Back, as it always has; a routine
-      // pauses instead, so End routine is confirmed.
-      canPop: _request.single,
+      canPop: !pauseOnBack,
       onPopInvokedWithResult: (didPop, _) {
-        // A single exercise's steps handle Back themselves (the set
-        // summary's Back is its Done).
-        if (!didPop && !_request.single) _controller.pause();
+        if (!didPop && pauseOnBack) _controller.pause();
       },
       child: VoiceCommandHost(
         active: !run.isOver,
@@ -216,6 +225,7 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
                 alignment: Alignment.bottomCenter,
                 child: _PauseSheet(
                   single: _request.single,
+                  pending: pending,
                   stepHasSets: view.stepHasSets,
                   lastStep: switch (shown) {
                     ChangeOver(:final step) || Exercising(:final step) =>
@@ -248,6 +258,7 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
 class _PauseSheet extends StatelessWidget {
   const _PauseSheet({
     required this.single,
+    required this.pending,
     required this.stepHasSets,
     required this.lastStep,
     required this.onResume,
@@ -263,6 +274,7 @@ class _PauseSheet extends StatelessWidget {
   final ValueChanged<bool>? onVoice;
 
   final bool single;
+  final bool pending;
   final bool stepHasSets;
   final bool lastStep;
   final VoidCallback onResume;
@@ -283,7 +295,9 @@ class _PauseSheet extends StatelessWidget {
       child: AppSheet(
         key: const Key('pause-sheet'),
         title: 'Paused',
-        subtitle: 'The camera is off.',
+        subtitle: pending
+            ? "The camera is off. If you leave this set now, its reps won't be saved."
+            : 'The camera is off.',
         primaryLabel: 'Resume',
         onPrimary: onResume,
         child: Column(

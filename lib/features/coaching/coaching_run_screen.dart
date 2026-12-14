@@ -53,6 +53,7 @@ class StepRun extends ConsumerStatefulWidget {
     required this.lastSetLabel,
     required this.onStepOver,
     this.onSetEnded,
+    this.onPendingRepsChanged,
     this.onPause,
     this.paused = false,
     this.isPaused,
@@ -75,6 +76,7 @@ class StepRun extends ConsumerStatefulWidget {
   /// A set's coached part ended. The future resolves to the step's stored
   /// entry id, if there is one.
   final ValueChanged<Future<int?>>? onSetEnded;
+  final ValueChanged<bool>? onPendingRepsChanged;
   final VoidCallback? onPause;
   final bool paused;
 
@@ -142,6 +144,7 @@ class _StepRunState extends ConsumerState<StepRun> {
       runKey: (_args.runKey, _args.step),
       saveFailed: run.saveFailed,
       lastSetLabel: widget.lastSetLabel,
+      onPendingRepsChanged: widget.onPendingRepsChanged,
       onPause: widget.onPause,
       paused: widget.paused,
       isPaused: widget.isPaused,

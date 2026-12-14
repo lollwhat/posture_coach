@@ -79,6 +79,141 @@ Future<StoredRun> _onlyRun(UserDataStore store) async =>
 /// skip, pause, end early, leaving the app, the turn card, the routine
 /// summary, and the run stored through R2.
 void main() {
+  const warning =
+      "The camera is off. If you leave this set now, its reps won't be saved.";
+  final partial = wallSlideLiveTake
+      .take(wallSlideLiveTake.length ~/ 2)
+      .toList();
+  const kept = 'Saved sets are kept.';
+  const loss = "Reps in this unfinished set won't be saved.";
+  const remaining = 'Exercises you haven’t started are marked as not reached.';
+  for (final single in [true, false]) {
+    testWidgets('end mid-set warns about counted reps, single=$single', (
+      tester,
+    ) async {
+      final store = InMemoryUserDataStore();
+      final run = CoachingRunDriver(tester);
+      if (single) {
+        await run.openExercise(store: store);
+        await run.start();
+      } else {
+        useScreen(tester, const Size(375, 667), textScale: 3);
+        await run.openRoutine(['wall_slide', 'split_squat'], store: store);
+        await run.startStep();
+      }
+      await run.setUpAndPlay(take: partial);
+      expect(tester.widget<Text>(_key('count')).data, isNot('0'));
+      await tapKey(tester, 'live-pause');
+      expect(find.text(warning), findsOneWidget);
+      await tapKey(tester, 'pause-end');
+      expect(
+        find.text(single ? '$kept $loss' : '$kept $loss $remaining'),
+        findsOneWidget,
+      );
+      await _confirm(tester, single ? 'End exercise' : 'End routine');
+      expect((await _onlyRun(store)).status, RunStatus.endedEarly);
+      expect(await store.exerciseHistory.entries(), isEmpty);
+    });
+  }
+
+  testWidgets(
+    'end in set two keeps set one and warns only about the open set',
+    (tester) async {
+      final store = InMemoryUserDataStore();
+      final run = CoachingRunDriver(tester);
+      await run.openExercise(sets: 2, store: store);
+      await run.start();
+      await run.setUpAndPlay();
+      await run.startNow();
+      await run.play(take: partial);
+      await tapKey(tester, 'live-pause');
+      expect(find.text(warning), findsOneWidget);
+      await tapKey(tester, 'pause-end');
+      expect(find.text('$kept $loss'), findsOneWidget);
+      await _confirm(tester, 'End exercise');
+      expect((await store.exerciseHistory.entries()).single.sets, hasLength(1));
+    },
+  );
+
+  testWidgets('standalone Back protects pending reps through pause and setup', (
+    tester,
+  ) async {
+    final run = CoachingRunDriver(tester);
+    await run.openExercise();
+    await run.start();
+    await run.setUpAndPlay(take: partial);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(warning), findsOneWidget);
+    expect(run.source.running, isFalse);
+    await tapText(tester, 'Resume');
+    expect(find.text('Set up'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(warning), findsOneWidget);
+    expect(run.source.starts, 1);
+  });
+
+  testWidgets('standalone Back before any rep still leaves', (tester) async {
+    final run = CoachingRunDriver(tester);
+    final container = await run.openExercise();
+    await run.start();
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(locationOf(container), Routes.exercise('wall_slide'));
+    expect(_key('pause-sheet'), findsNothing);
+  });
+
+  for (final action in [
+    'Skip this exercise',
+    'Next exercise',
+    'Finish routine',
+  ]) {
+    testWidgets(
+      'pause warns before $action and does not carry the warning forward',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        final store = InMemoryUserDataStore();
+        final run = CoachingRunDriver(tester);
+        final firstSet = action == 'Skip this exercise';
+        final lastStep = action == 'Finish routine';
+        await run.openRoutine(
+          ['wall_slide', if (!lastStep) 'split_squat'],
+          sets: 2,
+          store: store,
+        );
+        await run.startStep();
+        if (firstSet) {
+          await run.setUpAndPlay(take: partial);
+        } else {
+          await run.setUpAndPlay();
+          await run.startNow();
+          await run.play(take: partial);
+        }
+        await tapKey(tester, 'live-pause');
+        expect(find.text(warning), findsOneWidget);
+        expect(find.bySemanticsLabel(warning), findsOneWidget);
+        await tapText(tester, action);
+        if (lastStep) {
+          expect(find.byType(RoutineSummaryView), findsOneWidget);
+        } else {
+          expect(find.byType(ChangeOverView), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(_key('pause-sheet'), findsOneWidget);
+          expect(find.text(warning), findsNothing);
+        }
+        expect(
+          (await _onlyRun(store)).steps.first.entry?.sets.length ?? 0,
+          firstSet ? 0 : 1,
+        );
+        handle.dispose();
+      },
+    );
+  }
+
   testWidgets('a two-step routine end to end: change-over, coaching, turn '
       'card, routine summary, and the run stored (R3, RO-4)', (tester) async {
     final store = InMemoryUserDataStore();
@@ -242,6 +377,7 @@ void main() {
 
     await tapKey(tester, 'pause-end');
     expect(find.text('End the routine?'), findsOneWidget);
+    expect(find.text('$kept $remaining'), findsOneWidget);
     await _confirm(tester, 'End routine');
 
     expect(find.byType(RoutineSummaryView), findsOneWidget);
@@ -275,6 +411,7 @@ void main() {
     await run.openRoutine(['wall_slide', 'split_squat'], store: store);
     await tapKey(tester, 'change-over-end');
     expect(find.text('End the routine?'), findsOneWidget);
+    expect(find.text('$kept $remaining'), findsOneWidget);
     await tapText(tester, 'Cancel');
     expect(find.byType(ChangeOverView), findsOneWidget);
     expect((await _onlyRun(store)).status, RunStatus.inProgress);
@@ -361,6 +498,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(_key('pause-sheet'), findsNothing);
   });
+
+  testWidgets(
+    'ending during rest keeps the completed set without a loss warning',
+    (tester) async {
+      final store = InMemoryUserDataStore();
+      final run = CoachingRunDriver(tester);
+      await run.openRoutine(['wall_slide', 'split_squat'], store: store);
+      await run.startStep();
+      await run.setUpAndPlay();
+      expect(find.text('Next: Split squat, in 0:30'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(warning), findsNothing);
+      await tapKey(tester, 'pause-end');
+      expect(find.text('$kept $remaining'), findsOneWidget);
+      await _confirm(tester, 'End routine');
+      expect((await store.exerciseHistory.entries()).single.sets, hasLength(1));
+    },
+  );
 
   testWidgets('a paused run stops the rest on the summary', (tester) async {
     final run = CoachingRunDriver(tester);

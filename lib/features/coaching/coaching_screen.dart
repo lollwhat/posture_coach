@@ -57,6 +57,7 @@ class CoachingScreen extends StatelessWidget {
     this.onNextSet,
     this.saveFailed = false,
     this.lastSetLabel = 'Done',
+    this.onPendingRepsChanged,
     this.onPause,
     this.paused = false,
     this.isPaused,
@@ -106,6 +107,9 @@ class CoachingScreen extends StatelessWidget {
   /// The last set's summary button: "Done" for a single exercise, "Next
   /// exercise" or "See summary" in a routine (R3).
   final String lastSetLabel;
+
+  /// Whether ending now would discard counted reps in the active set.
+  final ValueChanged<bool>? onPendingRepsChanged;
 
   /// Shows a pause button on the live step (R3). Called when it is tapped;
   /// the routine runner then sets [paused].
@@ -198,6 +202,7 @@ class CoachingScreen extends StatelessWidget {
       onNextSet: onNextSet,
       saveFailed: saveFailed,
       lastSetLabel: lastSetLabel,
+      onPendingRepsChanged: onPendingRepsChanged,
       onPause: onPause,
       paused: paused,
       isPaused: isPaused,
@@ -236,6 +241,7 @@ class _CoachingView extends ConsumerStatefulWidget {
     this.onNextSet,
     this.saveFailed = false,
     this.lastSetLabel = 'Done',
+    this.onPendingRepsChanged,
     this.onPause,
     this.paused = false,
     this.isPaused,
@@ -256,6 +262,7 @@ class _CoachingView extends ConsumerStatefulWidget {
   final ValueChanged<TrackedSet>? onNextSet;
   final bool saveFailed;
   final String lastSetLabel;
+  final ValueChanged<bool>? onPendingRepsChanged;
   final VoidCallback? onPause;
   final bool paused;
   final void Function(ExerciseSummary summary, Side coachedSide)?
@@ -339,6 +346,15 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
         if (next.step != CoachingStep.setup || !widget.paused) {
           _startLiveOnSetup = false;
         }
+      }
+      // A paused live set returns to setup with its count intact. The
+      // tracked side is saved as soon as it ends, before any self-report.
+      bool pending(CoachingState? s) =>
+          s != null &&
+          (s.step == CoachingStep.live || s.step == CoachingStep.setup) &&
+          s.repCount > 0;
+      if (pending(previous) != pending(next)) {
+        widget.onPendingRepsChanged?.call(pending(next));
       }
       // D29: the coached side is reported when it ends, the other side when
       // the user answers for it.

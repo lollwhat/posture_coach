@@ -34,11 +34,32 @@ abstract interface class SettingsRepository {
   Future<void> clear();
 }
 
+/// Read consent before routing. A failed open or a malformed value must
+/// never unlock onboarding or prevent a later delete-all (ON-1, HE-3).
+Future<(SettingsRepository, OnboardingRecord)> loadInitialSettings(
+  Future<SettingsRepository> Function() open,
+) async {
+  try {
+    final settings = await open();
+    return (settings, await settings.loadOnboarding());
+  } catch (_) {
+    // Retry only for deletion, without reading the malformed values.
+    final fallback = InMemorySettingsRepository._fallback(open);
+    return (fallback, const OnboardingRecord());
+  }
+}
+
 /// Keeps settings for the life of the process only. Used in tests, and as
 /// the fallback when the device store cannot be opened: the user is then
 /// asked to accept again on the next launch, which is the safe direction.
 final class InMemorySettingsRepository implements SettingsRepository {
-  InMemorySettingsRepository([this._onboarding = const OnboardingRecord()]);
+  InMemorySettingsRepository([this._onboarding = const OnboardingRecord()])
+    : _openForDeletion = null;
+
+  InMemorySettingsRepository._fallback(this._openForDeletion)
+    : _onboarding = const OnboardingRecord();
+
+  final Future<SettingsRepository> Function()? _openForDeletion;
 
   OnboardingRecord _onboarding;
   var _privacyMode = false;
@@ -79,6 +100,11 @@ final class InMemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> clear() async {
+    final open = _openForDeletion;
+    if (open != null) {
+      final persistent = await open();
+      await persistent.clear();
+    }
     _onboarding = const OnboardingRecord();
     _privacyMode = false;
     _voiceCommands = null;

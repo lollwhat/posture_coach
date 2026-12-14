@@ -107,8 +107,8 @@
     "trunk_lean": "Trunk leaning"
   },
   "cues": {
-    "lower_further": "Wait, that one was shallow. Lower your back knee, if it's comfortable.",
-    "lower_further_again": "Wait. Back knee lower, if it's comfortable.",
+    "lower_further": "If comfortable, lower your back knee.",
+    "lower_further_again": "If comfortable, go lower.",
     "thats_it": "That's it.",
     "keep_chest_tall": "Keep your chest tall."
   },

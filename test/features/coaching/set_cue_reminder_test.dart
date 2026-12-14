@@ -36,10 +36,7 @@ void main() {
       final chest = split.rules.firstWhere(
         (rule) => rule.cueId == 'keep_chest_tall',
       );
-      expect(
-        focusCueText(split, depth),
-        "Back knee lower, if it's comfortable.",
-      );
+      expect(focusCueText(split, depth), 'If comfortable, go lower.');
       expect(focusCueText(split, chest), 'Keep your chest tall.');
     },
   );

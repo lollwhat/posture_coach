@@ -19,6 +19,7 @@ import 'package:posture_coach/features/onboarding/onboarding_controller.dart';
 import 'package:posture_coach/features/onboarding/onboarding_record.dart';
 import 'package:posture_coach/features/onboarding/settings_repository.dart';
 
+import '../../support/accessibility.dart';
 import '../../support/coaching_fakes.dart';
 
 void main() {
@@ -55,6 +56,7 @@ void main() {
     bool perSide = false,
     int? restSeconds,
     bool pausedAtSummary = false,
+    List<String> expectedBanners = const [],
   }) async {
     final source = FakePoseSource();
     final speaker = FakeSpeaker();
@@ -116,8 +118,24 @@ void main() {
     }
     await tester.tap(find.text("I'm set up"));
     await tester.pump();
+    var bannersSeen = 0;
     for (final f in liveTake) {
+      final before = speaker.said.length;
       source.emit(f.timestamp, f);
+      if (bannersSeen < expectedBanners.length &&
+          speaker.said.length > before &&
+          speaker.said.last == expectedBanners[bannersSeen]) {
+        await tester.pump();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('form-cue')),
+            matching: find.text(expectedBanners[bannersSeen]),
+          ),
+          findsOneWidget,
+        );
+        expectNoClippedText(tester);
+        bannersSeen++;
+      }
       if (interruptAtRep != null &&
           speaker.said.last == '$interruptAtRep. Halfway.') {
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -139,22 +157,28 @@ void main() {
     }
     await tester.pumpAndSettle();
 
+    expect(bannersSeen, expectedBanners.length);
     return speaker;
   }
 
   List<String> afterStart(FakeSpeaker speaker) =>
       speaker.said.sublist(speaker.said.indexOf('Start') + 1);
 
-  testWidgets('10 flagged split squat reps: a correction on every rep, the '
-      'last without "Wait" (FC-4, D34, D38)', (tester) async {
+  testWidgets('split squat corrections match the banner and precede the '
+      'final count (FC-4, D34, D38)', (tester) async {
+    useScreen(tester, smallPhone);
+    const full = 'If comfortable, lower your back knee.';
+    const short = 'If comfortable, go lower.';
     // No knee angle is 0 or less, so every rep is flagged.
-    final speaker = await coachReps(tester, depth: 0);
-    const short = "Wait. Back knee lower, if it's comfortable.";
+    final speaker = await coachReps(
+      tester,
+      depth: 0,
+      expectedBanners: [full, short],
+    );
     expect(afterStart(speaker), [
-      "Wait, that one was shallow. Lower your back knee, if it's "
-          'comfortable.',
+      full,
       for (var rep = 2; rep <= 9; rep++) short,
-      "Back knee lower, if it's comfortable. 10. Done.",
+      '$short 10. Done.',
     ]);
   });
 
@@ -233,8 +257,7 @@ void main() {
     );
     expect(
       afterStart(speaker).single,
-      "That one was shallow. Lower your back "
-      "knee, if it's comfortable. 1. Done. Rest for 30 seconds.",
+      'If comfortable, lower your back knee. 1. Done. Rest for 30 seconds.',
     );
   });
 

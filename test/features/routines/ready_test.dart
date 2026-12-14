@@ -105,6 +105,8 @@ void main() {
       await _move(tester, 0, 1);
       expect(_stepText(0, 'Split squat'), findsOneWidget);
       expect(_stepText(1, 'Wall slide'), findsOneWidget);
+      expect(_stepText(0, '1 × 10 each side'), findsOneWidget);
+      expect(_stepText(1, '1 × 10 · 30 s rest'), findsOneWidget);
       // The turn line follows the new order.
       expect(find.text('Then face the phone'), findsOneWidget);
 

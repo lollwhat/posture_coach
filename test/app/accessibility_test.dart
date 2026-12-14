@@ -489,7 +489,7 @@ void main() {
         readingOrder(tester),
         contains(
           'Split squat, 2 sets of 10 reps on each side, 30 seconds rest '
-          'between sets',
+          'before this exercise and between sets',
         ),
       );
       handle.dispose();
@@ -510,10 +510,7 @@ void main() {
       expect(at('Phone'), lessThan(at('Works')));
       expect(at('Works'), lessThan(at('Watches for')));
       // The dose in words, then its button.
-      expect(
-        order,
-        contains('Dose, 1 set of 10 reps, 30 seconds rest between sets'),
-      );
+      expect(order, contains('Dose, 1 set of 10 reps'));
       expect(at('Watches for'), lessThan(at('Dose, ')));
       expect(at('Dose, '), lessThan(at('Change dose')));
       expect(at('Change dose'), lessThan(at("Setup and how it's coached")));

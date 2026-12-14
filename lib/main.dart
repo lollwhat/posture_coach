@@ -8,7 +8,6 @@ import 'features/coaching/coaching_providers.dart';
 import 'features/history/history_providers.dart';
 import 'features/history/user_data_store.dart';
 import 'features/onboarding/onboarding_controller.dart';
-import 'features/onboarding/onboarding_record.dart';
 import 'features/onboarding/settings_repository.dart';
 import 'features/voice/voice_providers.dart';
 import 'platform/speech/voice_listener.dart';
@@ -20,18 +19,9 @@ Future<void> main() async {
 
   // Read what was accepted before the first frame, so the router never shows
   // a screen the user has not unlocked (ON-1).
-  SettingsRepository settings;
-  OnboardingRecord onboarding;
-  try {
-    settings = await SharedPreferencesSettingsRepository.open();
-    onboarding = await settings.loadOnboarding();
-  } catch (_) {
-    // The store could not be opened or read (a wrongly typed stored value
-    // is an Error, not an Exception). Start with nothing accepted, which is
-    // the safe direction: onboarding is asked again.
-    settings = InMemorySettingsRepository();
-    onboarding = const OnboardingRecord();
-  }
+  final (settings, onboarding) = await loadInitialSettings(
+    SharedPreferencesSettingsRepository.open,
+  );
 
   // Exercise history (HE-1, D43(e)). The screens read it through
   // repositories when they need it; nothing is read before the first frame.

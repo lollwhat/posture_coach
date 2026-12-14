@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_tts/flutter_tts.dart';
 
 /// Speaks short prompts aloud, so a person away from the screen knows what
@@ -67,26 +69,91 @@ class SpeechActivity extends ValueNotifier<bool> {
 /// (`ttsSpeakerProvider`); a second live one would take the first one's
 /// end-of-speech reports and so drop its rep counts.
 class TtsSpeaker implements Speaker, SpeechStartReporter {
-  TtsSpeaker({SpeechActivity? activity})
+  TtsSpeaker({SpeechActivity? activity, bool heart = false})
     // ignore: prefer_initializing_formals, a private field from a named one
     : _activity = activity {
+    if (heart && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      _heart = const MethodChannel('formly/heart')
+        ..setMethodCallHandler(_event);
+      _lifecycle = AppLifecycleListener(
+        onHide: () {
+          _hidden = true;
+          unawaited(dispose());
+        },
+        onShow: () => _hidden = false,
+      );
+    }
     _ready = _useMicrophoneSetup(false);
     // Only the end of the current utterance clears the flag. Cancels come
     // only from our own stop() in say(), and a late cancel callback for the
     // utterance being replaced must not mark the new one as finished.
     _tts
       ..setStartHandler(() {
-        _activity?.value = true;
-        if (_currentText case final text?) _onSpeechStart?.call(text);
+        if (_systemSpeech) _started();
       })
       ..setCompletionHandler(() {
-        _speakingSince = null;
-        _activity?.value = false;
+        if (_systemSpeech) _ended();
       })
       ..setErrorHandler((_) {
-        _speakingSince = null;
-        _activity?.value = false;
+        if (_systemSpeech) _ended();
       });
+  }
+
+  // Only the opt-in iOS build has a second output. Both paths share the
+  // same microphone gate, suppression flag, reporting callback and owners.
+  MethodChannel? _heart;
+  AppLifecycleListener? _lifecycle;
+  bool _hidden = false;
+  bool _systemSpeech = false;
+  bool _reported = false;
+  int _request = 0;
+  int? _playing;
+  Timer? _fallbackWatchdog;
+
+  void _started() {
+    if (_reported || _playing == null) return;
+    _reported = true;
+    _activity?.value = true;
+    if (_reportOwner == null || identical(_reportOwner, _lastSpeaker)) {
+      if (_currentText case final text?) _onSpeechStart?.call(text);
+    }
+  }
+
+  void _cancelWatchdog() {
+    _fallbackWatchdog?.cancel();
+    _fallbackWatchdog = null;
+  }
+
+  void _ended() {
+    _cancelWatchdog();
+    _playing = null;
+    _systemSpeech = false;
+    _speakingSince = null;
+    _activity?.value = false;
+  }
+
+  Future<void> _event(MethodCall call) async {
+    // An old player's completion or error must never silence or replay
+    // the utterance that replaced it.
+    if (call.arguments != _playing || _playing != _request || _systemSpeech) {
+      return;
+    }
+    switch (call.method) {
+      case 'started':
+        _started();
+      case 'finished':
+      case 'cancelled':
+        _ended();
+      case 'failed':
+        await _fallback(_request);
+    }
+  }
+
+  /// Close the provider's engine, rather than an individual set handle.
+  void close() {
+    _lifecycle?.dispose();
+    _heart?.setMethodCallHandler(null);
+    if (_speakingSince != null) unawaited(dispose());
   }
 
   final SpeechActivity? _activity;
@@ -149,41 +216,108 @@ class TtsSpeaker implements Speaker, SpeechStartReporter {
   static const _longestUtterance = Duration(seconds: 10);
 
   bool get _speaking {
+    if (_fallbackWatchdog != null) return true;
     final since = _speakingSince;
     return since != null &&
         DateTime.now().difference(since) < _longestUtterance;
   }
 
   @override
-  Future<void> say(String text, {bool interrupt = true}) async {
-    await _ready;
-    if (_activity case final activity? when activity.microphoneBusy) {
-      await activity.microphoneSettled.timeout(
-        _longestMicrophoneWait,
-        onTimeout: () {},
-      );
-    }
-    if (!interrupt && _speaking) return;
-    await _tts.stop();
-    final started = _speakingSince = DateTime.now();
-    _currentText = text;
+  Future<void> say(String text, {bool interrupt = true}) =>
+      _say(text, interrupt, this);
+
+  Future<void> _say(String text, bool interrupt, Object owner) async {
+    if (_hidden || (!interrupt && _speaking)) return;
+    // Reserve before any await, including setup. Dropped counts cannot
+    // take ownership of the correction they yielded to.
+    _cancelWatchdog();
+    final id = ++_request;
+    _lastSpeaker = owner;
+    _speakingSince = DateTime.now();
+    _playing = null;
+    _systemSpeech = false;
     try {
-      // 1 means the engine accepted the utterance (Android); iOS returns 1
-      // too. Anything else means nothing will play.
-      final result = await _tts.speak(text);
-      if (result != 1 && identical(_speakingSince, started)) {
-        _speakingSince = null;
+      await _ready;
+      if (_activity case final activity? when activity.microphoneBusy) {
+        await activity.microphoneSettled.timeout(
+          _longestMicrophoneWait,
+          onTimeout: () {},
+        );
       }
+      if (id != _request) return;
+      await _tts.stop();
+      if (id != _request) return;
+      _currentText = text;
+      _reported = false;
+      _playing = id;
+      _speakingSince = DateTime.now();
+      if (_heart case final channel?) {
+        // A single play replaces the previous buffer, even on a miss.
+        // Keep suppression continuous across all segments and fallback.
+        _activity?.value = true;
+        try {
+          final accepted = await channel.invokeMethod<bool>('play', {
+            'id': id,
+            'keys': text
+                .split('. ')
+                .map((s) => s.replaceFirst(RegExp(r'\.$'), ''))
+                .toList(),
+          });
+          if (accepted == true) return;
+        } on MissingPluginException {
+          // No local bank was packaged.
+        } on PlatformException {
+          await _stopHeart(id);
+        }
+      }
+      await _fallback(id);
     } on Object {
-      if (identical(_speakingSince, started)) _speakingSince = null;
+      if (id == _request) _ended();
       rethrow;
+    }
+  }
+
+  Future<void> _fallback(int id) async {
+    if (_playing != id || id != _request || _systemSpeech) return;
+    // Once the playback clock has started, a retry could repeat a rep
+    // number or instruction. Release the gate and wait for the next cue.
+    if (_reported) {
+      _ended();
+      return;
+    }
+    _systemSpeech = true;
+    if (_heart != null) {
+      // Heart suppresses commands even before TTS starts. Bound that gate
+      // if the fallback engine loses its callback. Allow a full final cue
+      // plus the self-paced side handoff, longer than a normal prompt.
+      _fallbackWatchdog = Timer(const Duration(seconds: 15), () {
+        if (_playing == id && _request == id && _systemSpeech) _ended();
+      });
+    }
+    try {
+      final result = await _tts.speak(_currentText!);
+      if (result != 1 && _playing == id) _ended();
+    } on Object {
+      if (_playing == id) _ended();
+      rethrow;
+    }
+  }
+
+  Future<void> _stopHeart(int id) async {
+    try {
+      await _heart?.invokeMethod<void>('stop', id);
+    } on MissingPluginException {
+      // A missing bank has no native player to stop.
+    } on PlatformException {
+      // Still release the TTS engine and microphone gate.
     }
   }
 
   @override
   Future<void> dispose() async {
-    await _tts.stop();
-    _activity?.value = false;
+    final id = _request++;
+    _ended();
+    await Future.wait([_stopHeart(id), _tts.stop()]);
   }
 
   /// A [Speaker] for one owner (a set's coaching, the voice replies) that
@@ -196,7 +330,21 @@ class TtsSpeaker implements Speaker, SpeechStartReporter {
   Object? _reportOwner;
 }
 
-class _SpeakerHandle implements Speaker, SpeechStartReporter {
+/// Cancel pending or playing audio without closing this set's handle.
+abstract interface class StoppableSpeaker {
+  Future<void> stop();
+}
+
+class _SpeakerHandle implements Speaker, SpeechStartReporter, StoppableSpeaker {
+  @override
+  Future<void> stop() async {
+    if (!_closed &&
+        identical(_tts._lastSpeaker, this) &&
+        _tts._speakingSince != null) {
+      await _tts.dispose();
+    }
+  }
+
   _SpeakerHandle(this._tts);
 
   final TtsSpeaker _tts;
@@ -205,8 +353,7 @@ class _SpeakerHandle implements Speaker, SpeechStartReporter {
   @override
   Future<void> say(String text, {bool interrupt = true}) async {
     if (_closed) return;
-    _tts._lastSpeaker = this;
-    await _tts.say(text, interrupt: interrupt);
+    await _tts._say(text, interrupt, this);
   }
 
   @override

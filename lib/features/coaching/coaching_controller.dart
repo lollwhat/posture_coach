@@ -247,6 +247,15 @@ final startingSummaryRestProvider = Provider<int? Function()?>(
   dependencies: const [],
 );
 
+const workoutComplete = 'Workout complete. Nicely done.';
+
+/// Reports one set at summary entry. Only the final set returns a line.
+typedef SummaryGuidance = String? Function(bool completed);
+final summaryGuidanceProvider = Provider<SummaryGuidance?>(
+  (ref) => null,
+  dependencies: const [],
+);
+
 /// Checks the run and app state when a later set finishes loading.
 final canAutoStartSetProvider = Provider<bool Function()>(
   (ref) =>
@@ -257,7 +266,11 @@ final canAutoStartSetProvider = Provider<bool Function()>(
 final coachingControllerProvider = NotifierProvider.autoDispose
     .family<CoachingController, CoachingState, CoachingArgs>(
       CoachingController.new,
-      dependencies: [startingSummaryRestProvider, canAutoStartSetProvider],
+      dependencies: [
+        summaryGuidanceProvider,
+        startingSummaryRestProvider,
+        canAutoStartSetProvider,
+      ],
     );
 
 /// Runs one exercise: feeds the live pose stream into a [LiveCoach] and
@@ -471,6 +484,7 @@ class CoachingController extends Notifier<CoachingState> {
   /// setup step, so resuming re-runs setup before counting again. The reps
   /// so far are kept. Elsewhere the camera is already off: nothing to do.
   Future<void> pauseForRun() async {
+    stopGuidance();
     if (state.step != CoachingStep.live) return;
     _cueUntil = null;
     _problemSince = null;
@@ -497,6 +511,12 @@ class CoachingController extends Notifier<CoachingState> {
 
   Future<void> _startCameraAndGreet() async {
     if (await _startCamera() && ref.mounted) {
+      // A slow camera start can return after pause or the final frame.
+      if (heartGuidance &&
+          (state.step != CoachingStep.live ||
+              !ref.read(canAutoStartSetProvider)())) {
+        return;
+      }
       unawaited(
         _speaker.say(
           'Get into position. I will start when I can '
@@ -557,11 +577,33 @@ class CoachingController extends Notifier<CoachingState> {
     }
   }
 
+  bool _targetsMet = true;
+
+  void remindRest() {
+    if (heartGuidance && state.step == CoachingStep.summary) {
+      unawaited(_speaker.say('Five seconds left.', interrupt: false));
+    }
+  }
+
+  void stopGuidance() {
+    if (!heartGuidance) return;
+    if (_speaker case final StoppableSpeaker owner) {
+      unawaited(owner.stop());
+    }
+  }
+
+  String? _summaryPrompt() {
+    final ending = ref.read(summaryGuidanceProvider)?.call(_targetsMet);
+    return _startingRestPrompt() ?? ending;
+  }
+
   /// Ends the coached part and shows the summary (FC-7). For a per-side
   /// exercise, the next coached side's change-over comes first (R6), or
-  /// the self-paced other side (D29): its prompt is spoken after [lead]
+  /// the self-paced other side (D29): its prompt is spoken after the count
   /// (e.g. "8. Done."), which would otherwise be cut off.
-  Future<void> finish({String? lead}) async {
+  Future<void> finish() => _finish();
+
+  Future<void> _finish({bool reached = false, String? cue, int? count}) async {
     final coach = _coach;
     if (coach == null || state.step != CoachingStep.live) return;
     final report = _performanceReport();
@@ -587,13 +629,22 @@ class CoachingController extends Notifier<CoachingState> {
       performance: report,
       cueText: () => null,
     );
+    _targetsMet = _targetsMet && reached;
+    // Manual Stop can land during the greeting or a correction. Release
+    // only this set's audio before the non-interrupting summary prompt.
+    // Automatic completion keeps its cue and count together.
+    if (!reached && next == null && !otherSide) stopGuidance();
+    final ending = next == null && !otherSide ? _summaryPrompt() : null;
     final spoken = [
-      ?lead,
+      // Keep the cue and count in one utterance. Avoid "Done. Nicely done."
+      ?cue,
+      if (count != null) '$count.',
+      if (reached && ending != workoutComplete) 'Done.',
       if (next != null)
         switchSidePrompt(next, turn: coach.exercise.needsNearSide),
       if (otherSide)
         otherSidePrompt(isHold: coach.exercise.movement is HoldDefinition),
-      if (next == null && !otherSide) ?_startingRestPrompt(),
+      ?ending,
     ];
     if (spoken.isNotEmpty) {
       final text = spoken.join(' ');
@@ -601,10 +652,7 @@ class CoachingController extends Notifier<CoachingState> {
         _timeSpeech(kind, text, rep: rep, last: true);
       }
       unawaited(
-        _speaker.say(
-          text,
-          interrupt: lead != null || next != null || otherSide,
-        ),
+        _speaker.say(text, interrupt: reached || next != null || otherSide),
       );
     }
     _finishSpeech = null;
@@ -621,7 +669,11 @@ class CoachingController extends Notifier<CoachingState> {
       step: CoachingStep.summary,
       otherSide: SelfReportedSide(side: coached.other, done: done),
     );
-    if (_startingRestPrompt() case final prompt?) {
+    // A tap can arrive while the self-paced instructions are still
+    // playing. Retire only this set's handoff before offering the summary.
+    stopGuidance();
+    _targetsMet = _targetsMet && done;
+    if (_summaryPrompt() case final prompt?) {
       unawaited(_speaker.say(prompt, interrupt: false));
     }
   }
@@ -801,11 +853,10 @@ class CoachingController extends Notifier<CoachingState> {
         );
       }
       unawaited(
-        finish(
-          lead: [
-            if (cue != null) withoutAttentionWord(cue.text),
-            rep != null ? '${rep.number}. Done.' : 'Done.',
-          ].join(' '),
+        _finish(
+          reached: true,
+          cue: cue == null ? null : withoutAttentionWord(cue.text),
+          count: rep?.number,
         ),
       );
     }

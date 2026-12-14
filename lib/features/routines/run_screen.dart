@@ -9,7 +9,9 @@ import '../../app/theme/tokens.dart';
 import '../../app/widgets/app_dialog.dart';
 import '../../app/widgets/app_sheet.dart';
 import '../../app/widgets/buttons.dart';
+import '../coaching/coaching_controller.dart' show workoutComplete;
 import '../coaching/coaching_run_screen.dart';
+import '../coaching/coaching_providers.dart';
 import 'run_change_over.dart';
 import 'run_controller.dart';
 import 'run_summary_view.dart';
@@ -58,6 +60,19 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
   ).toSet();
 
   var _left = false;
+
+  // Speech only. Count distinct fully completed sets, independent of saves.
+  // Skipped steps, early stops and unconfirmed sides leave a gap.
+  final _completed = <(int, int)>{};
+  String? _summaryGuidance(int step, int set, bool complete) {
+    final steps = _request.routine.steps;
+    if (complete) _completed.add((step, set));
+    if (step != steps.length - 1 || set != steps.last.dose.sets) return null;
+    final planned = steps.fold<int>(0, (n, s) => n + s.dose.sets);
+    return _completed.length == planned
+        ? workoutComplete
+        : 'Check your summary.';
+  }
 
   @override
   void initState() {
@@ -191,6 +206,9 @@ class _RoutineRunScreenState extends ConsumerState<RoutineRunScreen>
         onSetEnded: _controller.setEnded,
         onStepOver: _controller.stepOver,
         nextUp: _nextUp(step),
+        summaryGuidance: heartGuidance
+            ? (set, complete) => _summaryGuidance(step, set, complete)
+            : null,
         startLive: _startLive == step,
       ),
       _ => const SizedBox.shrink(),

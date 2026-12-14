@@ -65,7 +65,10 @@ class CoachingScreen extends StatelessWidget {
     this.rest,
     this.startLive = false,
     this.runKey,
+    this.summaryGuidance,
   });
+
+  final SummaryGuidance? summaryGuidance;
 
   /// Reads whether the run is paused now, for the summary's rest countdown
   /// (asked on each tick, so it stops while the app is hidden).
@@ -177,6 +180,10 @@ class CoachingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ProviderScope(
     overrides: [
+      summaryGuidanceProvider.overrideWithValue((complete) {
+        final line = summaryGuidance?.call(complete);
+        return _canAutoStartSet() ? line : null;
+      }),
       startingSummaryRestProvider.overrideWithValue(
         () => _runPaused ? null : rest?.seconds,
       ),
@@ -455,6 +462,7 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
       (side, summary),
     ];
     void done() {
+      _controller.stopGuidance();
       if (widget.onNextSet case final next?) {
         next(tracked);
       } else if (widget.onFinished case final f?) {
@@ -486,6 +494,7 @@ class _CoachingViewState extends ConsumerState<_CoachingView>
       seconds: rest.seconds,
       isPaused: () => widget.paused || (widget.isPaused?.call() ?? false),
       onOver: done,
+      onFiveLeft: _controller.remindRest,
       builder: (context, left, total, startNow) => _SummaryStep(
         exercise: exercise,
         state: state,

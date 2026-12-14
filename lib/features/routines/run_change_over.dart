@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:coach_core/coach_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../platform/speech/speaker.dart';
+import '../coaching/coaching_providers.dart';
 
 import '../../app/accessible_layout.dart';
 import '../../app/theme/app_theme.dart';
@@ -26,7 +30,7 @@ import 'run_text.dart';
 ///
 /// Skip and Start now take no taps for [tapGuard] after the screen opens:
 /// they sit where the set summary's button was.
-class ChangeOverView extends StatefulWidget {
+class ChangeOverView extends ConsumerStatefulWidget {
   const ChangeOverView({
     super.key,
     required this.request,
@@ -62,10 +66,23 @@ class ChangeOverView extends StatefulWidget {
   static const tapGuard = Duration(milliseconds: 600);
 
   @override
-  State<ChangeOverView> createState() => _ChangeOverViewState();
+  ConsumerState<ChangeOverView> createState() => _ChangeOverViewState();
 }
 
-class _ChangeOverViewState extends State<ChangeOverView> {
+class _ChangeOverViewState extends ConsumerState<ChangeOverView> {
+  Speaker? _transition;
+
+  void _stopTransition() {
+    unawaited(_transition?.dispose());
+    _transition = null;
+  }
+
+  @override
+  void didUpdateWidget(ChangeOverView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.paused) _stopTransition();
+  }
+
   late final Timer _guard;
   var _guarded = true;
   var _done = false;
@@ -75,12 +92,42 @@ class _ChangeOverViewState extends State<ChangeOverView> {
   @override
   void initState() {
     super.initState();
+    if (heartGuidance && widget.step > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            _done ||
+            _paused ||
+            !(ModalRoute.of(context)?.isCurrent ?? true)) {
+          return;
+        }
+        final exercise = widget.request.exercises[widget.step];
+        final sides = SetSides.of(
+          exercise.exercise,
+          perSide: exercise.catalogue.dosage.perSide,
+        );
+        final line = switch ((
+          exercise.exercise.id,
+          exercise.exercise.cameraView,
+          sides.first,
+        )) {
+          ('wall_slide', CameraView.front, _) =>
+            'Next up, wall slides. Face the phone.',
+          ('split_squat', CameraView.side, Side.left) =>
+            'Next up, split squats. Turn so your left side faces the phone.',
+          _ => null,
+        };
+        if (line == null) return;
+        final speaker = _transition = ref.read(speakerFactoryProvider)();
+        unawaited(speaker.say(line, interrupt: false));
+      });
+    }
     _guard = Timer(ChangeOverView.tapGuard, () => _guarded = false);
   }
 
   void _start({bool ready = false}) {
     if (_done || !mounted) return;
     _done = true;
+    _stopTransition();
     (ready ? widget.onReady ?? widget.onStart : widget.onStart)();
   }
 
@@ -98,11 +145,13 @@ class _ChangeOverViewState extends State<ChangeOverView> {
   void _tapSkip() {
     if (_guarded || _paused || _done) return;
     _done = true;
+    _stopTransition();
     widget.onSkip();
   }
 
   @override
   void dispose() {
+    _stopTransition();
     _guard.cancel();
     super.dispose();
   }
@@ -157,7 +206,10 @@ class _ChangeOverViewState extends State<ChangeOverView> {
     ];
     final end = TextButton(
       key: const Key('change-over-end'),
-      onPressed: widget.onEnd,
+      onPressed: () {
+        _stopTransition();
+        widget.onEnd();
+      },
       child: const Text('End routine'),
     );
     final head = <Widget>[

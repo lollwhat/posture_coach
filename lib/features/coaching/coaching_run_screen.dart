@@ -58,6 +58,7 @@ class StepRun extends ConsumerStatefulWidget {
     this.paused = false,
     this.isPaused,
     this.nextUp,
+    this.summaryGuidance,
     this.startLive = false,
   });
 
@@ -71,6 +72,7 @@ class StepRun extends ConsumerStatefulWidget {
   /// the last set's summary; `null` on the last step or a single exercise.
   final ({String name, int restSeconds})? nextUp;
 
+  final String? Function(int set, bool complete)? summaryGuidance;
   final bool startLive;
 
   /// A set's coached part ended. The future resolves to the step's stored
@@ -142,6 +144,8 @@ class _StepRunState extends ConsumerState<StepRun> {
       setNumber: run.setNumber,
       totalSets: run.totalSets,
       runKey: (_args.runKey, _args.step),
+      summaryGuidance: (complete) =>
+          widget.summaryGuidance?.call(run.setNumber, complete),
       saveFailed: run.saveFailed,
       lastSetLabel: widget.lastSetLabel,
       onPendingRepsChanged: widget.onPendingRepsChanged,

@@ -196,6 +196,55 @@ void main() {
     expect(calls.last.method, 'stop');
   }, variant: ios);
 
+  testWidgets(
+    'pause cancels pending reminder, owner resumes and yields to voice reply',
+    (tester) async {
+      open();
+      final set = speaker.handle();
+      final control = set as StoppableSpeaker;
+      final reply = speaker.handle();
+      final gate = Completer<void>();
+      activity.microphoneStopping(gate.future);
+      final pending = set.say('Five seconds left.', interrupt: false);
+      await tester.pump();
+      await control.stop();
+      gate.complete();
+      await pending;
+      expect(plays(), isEmpty);
+      await set.say('10. Done. ${otherSidePrompt()}');
+      expect(activity.value, isTrue);
+      await control.stop();
+      expect(activity.value, isFalse);
+      await set.say(workoutComplete, interrupt: false);
+      await reply.say('Rest extended by 15 seconds.');
+      await set.say('Five seconds left.', interrupt: false);
+      await control.stop();
+      await set.dispose();
+      expect(plays(), hasLength(3));
+      expect(calls.last.method, 'play');
+      expect(activity.value, isTrue);
+      await reply.dispose();
+      expect(activity.value, isFalse);
+      expect(fallback, isEmpty);
+    },
+    variant: ios,
+  );
+
+  testWidgets(
+    'missing completion clip falls back once with correction and count',
+    (tester) async {
+      open();
+      play = (_) async => false;
+      const line = 'Elbows level. 10. $workoutComplete';
+      await speaker.say(line);
+      await speaker.say('Five seconds left.', interrupt: false);
+      expect(fallback, [line]);
+      expect(plays(), hasLength(1));
+      await speaker.dispose();
+    },
+    variant: ios,
+  );
+
   testWidgets('closing during microphone shutdown prevents late playback', (
     tester,
   ) async {
@@ -323,7 +372,7 @@ void main() {
       Map<String, dynamic> load(String file) =>
           jsonDecode(File(file).readAsStringSync()) as Map<String, dynamic>;
       final keys = load('tool/heart/phrases.json').keys.toSet();
-      expect(keys, hasLength(30));
+      expect(keys, hasLength(37));
       keys.addAll([
         for (var n = 1; n <= 30; n++) '$n',
         for (var n = 1; n <= 180; n++)
@@ -341,6 +390,11 @@ void main() {
       expect(cues, hasLength(5));
       for (final line in [
         ...cues,
+        'Next up, wall slides. Face the phone.',
+        'Next up, split squats. Turn so your left side faces the phone.',
+        'Five seconds left.',
+        'Check your summary.',
+        'Keep your elbows level. 10. Workout complete. Nicely done.',
         'Start',
         'Carry on',
         'Get into position. I will start when I can see you.',

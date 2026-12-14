@@ -23,10 +23,12 @@ class RunCountdown extends StatefulWidget {
     required this.onOver,
     required this.builder,
     this.isPaused,
+    this.onFiveLeft,
   });
 
   final int seconds;
   final VoidCallback onOver;
+  final VoidCallback? onFiveLeft;
   final ValueGetter<bool>? isPaused;
   final Widget Function(
     BuildContext context,
@@ -51,6 +53,7 @@ class _RunCountdownState extends State<RunCountdown> {
   late int _total = widget.seconds;
   Timer? _timer;
   var _over = false;
+  var _reminded = false;
   late final Timer _guard;
   var _guarded = true;
 
@@ -66,6 +69,11 @@ class _RunCountdownState extends State<RunCountdown> {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || _paused) return;
         setState(() => _left--);
+        // One attempt per rest, even if extended through five again.
+        if (_left == 5 && !_reminded) {
+          _reminded = true;
+          widget.onFiveLeft?.call();
+        }
         if (_left <= 0) _end();
       });
     }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:coach_core/coach_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +10,11 @@ import '../../platform/pose/pose_source.dart';
 import '../../platform/speech/speaker.dart';
 import '../voice/voice_providers.dart';
 import 'debug_thresholds.dart';
+
+bool get heartGuidance =>
+    const bool.fromEnvironment('HEART_VOICE') &&
+    !kIsWeb &&
+    defaultTargetPlatform == TargetPlatform.iOS;
 
 const _exerciseDir = 'assets/exercises';
 

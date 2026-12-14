@@ -330,7 +330,21 @@ class TtsSpeaker implements Speaker, SpeechStartReporter {
   Object? _reportOwner;
 }
 
-class _SpeakerHandle implements Speaker, SpeechStartReporter {
+/// Cancel pending or playing audio without closing this set's handle.
+abstract interface class StoppableSpeaker {
+  Future<void> stop();
+}
+
+class _SpeakerHandle implements Speaker, SpeechStartReporter, StoppableSpeaker {
+  @override
+  Future<void> stop() async {
+    if (!_closed &&
+        identical(_tts._lastSpeaker, this) &&
+        _tts._speakingSince != null) {
+      await _tts.dispose();
+    }
+  }
+
   _SpeakerHandle(this._tts);
 
   final TtsSpeaker _tts;

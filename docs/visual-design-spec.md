@@ -205,15 +205,17 @@ What each screen module takes from this spec, on top of its own "Do" list:
 
 **Device check (developer).** Fonts render on the iPhone; light (and dark, if any) look right; the largest text size does not break the home or exercise screens.
 
-## 7. Open (ask, do not decide)
+## 7. Historical design questions
 
 - ~~Which direction~~ Decided: B3 (D45).
 - Dark mode: B3 is light only for now. Whether to add B2 as a dark theme that follows the system, and when.
-- ~~App name~~ Decided: Formly (D48, 7 Dec). The icon is still open.
+- ~~App name~~ Decided: Formly (D48, 7 Dec). The icon was undecided on 7 Dec. The final artwork shipped in #107.
 - Whether V1 includes the live and summary widgets or leaves them to M9.
 - ~~Requirement ID for the visual design~~ Decided: NF-14 in `docs/requirements.md` (D46, 5 Dec).
 
 ## 8. Visual design v2 (D54, sprint module U1)
+
+**15 December 2026 implementation note (v1.0.0).** The workout stays in portrait across sets and on resume. Leaving the workout restores normal rotation (#126). The [release map](sprint-spec-v0.5.md#december-release-changes) records changes since the mockups. See [theme tokens](../lib/app/theme/tokens.dart) and [movement frames](../lib/app/widgets/movement_frame.dart) for #99, and the [launcher artwork](../design/formly.svg) for #107. The History chart and rep rows pair a solid blue fill with a dashed orange outline and text labels. The set comparison appears on the set summary. History compares saved entries across workouts. Home says “Last run”. Multi-step History labels exercises with saved sets. Pause and End warn when counted reps would be lost.
 
 Approved by the developer on 7 Dec 2026; mockups in [`design/v0.5-mockups/`](design/v0.5-mockups/index.html) (`Style.html` for the tokens). Replaces B3 (D45). Monochrome with one blue accent; the live coaching screen stays dark (camera, skeleton and recording colours unchanged). Principles 1 to 7 (section 1) still apply: amber marks a rep with a form cue by shape as well as colour, there is no red or green for form (NF-6, NF-8), and every text pair reaches 4.5:1 (NF-14).
 
@@ -257,8 +259,13 @@ Approved by the developer on 7 Dec 2026; mockups in [`design/v0.5-mockups/`](des
 **App shell and exercise widgets (U2).**
 - `AppShell` (`lib/app/app_shell.dart`): go_router `StatefulShellRoute` with Home, Exercises and History; each tab keeps its stack, and tapping the current tab goes to its start. Pages scroll under the floating bar (`extendBody`), with its height in their bottom padding. The bar is hidden until the content gate lets the app run (D19). The exercise screen, pick mode, coaching and the summaries open above the shell.
 - `ExercisesScreen` (`lib/features/exercises/`): title, subtitle, `FilterPill` chips (grey, or blue with a tick and a 600 label; one selected button each), and a `FigureListRow` per library exercise (figure, name, default dose and view, Last time line). `pickMode` (route `/pick-exercise`) closes with the chosen id for R4's Add exercise.
-- `showDoseSheet` / `DoseSheet` (`lib/features/exercise/dose_sheet.dart`, shared with R4): sets, reps or hold, rest between sets, each a `ValueStepper` at `DoseLimits`; Reset to the default, Done gives `DoseChosen`; with `removeLabel` it also offers `DoseRemoved`. `doseText` / `doseSpokenText` give "2 × 10 · 30 s rest" and its words.
+- `showDoseSheet` / `DoseSheet` (`lib/features/exercise/dose_sheet.dart`, shared with R4): sets, reps or hold, and rest before a later exercise and between sets, each a `ValueStepper` at `DoseLimits`; Reset to the default, Done gives `DoseChosen`; with `removeLabel` it also offers `DoseRemoved`. `doseText` / `doseSpokenText` give "2 × 10 · 30 s rest" and its words.
 - `DemonstrationCircle`: the demonstration as a looping `PoseFigure`-style figure in the accent-tint circle, one box for the whole clip (`PoseFigurePainter.rawBounds`), pause and play from the screen's top bar; reduced motion shows the halfway still until Play. It replaces M12's dark-frame player.
 
-**Pose figures.** Drawn from one frame of an exercise's demonstration clip, not hand-drawn: ink limbs with round ends, the head as a filled circle (centred between the ears, radius 0.3 of the torso length), shoulders, spine and hips, and the far limbs of a side view in grey (the side away from the phone at setup; a front view is all ink). Fitted to its square with one scale for both axes and an 8 % margin; mirrored like the front camera's preview. The frame is the clip's optional `figureFrame` (0-based index, demonstration clip format version 1), or by default the frame where the rep driver is furthest from its top level (`figureFrameIndex` in `coach_core`); a hold or an unmeasurable clip falls back to the middle frame. A frame missing any of the nose, shoulders, elbows, wrists, hips, knees or ankles draws nothing (an empty box of the same size). A display choice only, not a threshold.
+### Silhouettes and setup
 
+**Pose figures (#120).** `PoseFigure` uses a demonstration frame, preserving proportions and mirroring the front-camera preview. The figure wears a blue shirt with navy limbs and a grey far leg in side view. A missing required joint leaves the square empty. The chosen frame is a display choice only.
+
+The [merged implementation](sprint-spec-v0.5.md#december-release-changes) uses silhouettes for small exercise figures and demonstrations. Both demos keep mirrored playback, Pause/Play and the reduced-motion still. The wall slide uses its full clip. The split squat loops recorded frames 11–43 inclusive to omit the trailing descent. The full clip still determines framing.
+
+The setup illustration (#125) shows a phone framing raised hands through knees for the wall slide. For the split squat the left side faces the phone, left foot leading, both feet visible. The accompanying text supplies the framing information to VoiceOver. The drawing is excluded from semantics. Live tracking, skeleton and target overlays are unchanged.

@@ -1,6 +1,6 @@
 # Sprint spec: v0.5 final sprint, routines (D49–D54)
 
-Written 7 Dec 2026, replacing the earlier v0.5 spec of the same day (levels, REHAB24-6, new exercises; in the git history at `6e07994`). The developer dropped that direction after starting it. The final sprint runs until **13 Dec 2026**; submission is **16 Dec 2026** (D49).
+Written 7 Dec 2026, replacing the earlier v0.5 spec of the same day (levels, REHAB24-6, new exercises; in the git history at `6e07994`). The developer dropped that direction after starting it. The developer froze `v1.0.0` on **15 December 2026 (Malaysia time)** after #126 (D49). UAT and submission are scheduled for 16 December. The module plans below retain their original context. E1–E4 were cut (D60).
 
 **The new direction (agreed with the developer, 7 Dec).** Formly is for **people who already know which exercises they need to do**: a plan from a physiotherapist, a coach or themselves. The app keeps a library of exercises it can coach with the phone's camera. Each exercise can be used three ways:
 
@@ -23,9 +23,9 @@ Under the hood everything is a routine: a single exercise is a one-step routine,
 - **P2** could ship.
 - **P3** stretch: first to cut.
 
-**Cut order** if 13 Dec gets close (agreed with the developer): E4 → E3 → E2 (the last new exercises first) → R5 (History toggle) → R7 (reorder before start) → R6 (second side coached on camera) → U3. Never cut: R0–R4, U1, U2, D1, D3, D5–D8 and C1. Evaluation is never cut (`requirements.md` 11.2).
+**Original cut order** (agreed with the developer): E4 → E3 → E2 (the last new exercises first) → R5 (History toggle) → R7 (reorder before start) → R6 (second side coached on camera) → U3. Never cut: R0–R4, U1, U2, D1, D3, D5–D8 and C1. Evaluation is never cut (`requirements.md` 11.2).
 
-**Scope warning.** This is more work than the dropped spec, in six days. The cut order is there to be used; cutting early is better than merging half-built modules on 13 Dec.
+**Current scope.** The wall slide and split squat are the only two exercises for submission.
 
 **If anything here disagrees with the code, stop and ask the developer.** The spec was written from a read of the code at `6e07994`.
 
@@ -57,9 +57,9 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | 6    | E3  | New exercise: push-up, front view                                      | E2                 | P2  | exercises | ✂️ D60                          |
 | 7    | E4  | New exercise: standing hip abduction                                   | E3, R6             | P2  | exercises | ✂️ D60                          |
 | 5    | H1  | Hands-free voice commands (D58)                                        | R3, R6             | P1  | routines  | ✅ #87                           |
-| 5    | T1  | Target mode: game target and burst on a hit (D61)                      | M4, M11, H1        | P2  | routines  | 🟡 #93, iPhone check due         |
-| 5    | P1  | Flow polish before UAT: intro, empty states, preset tap (D62)          | R4, R5, R7, U3     | P1  | UI        | 🟡 PR open, iPhone check due     |
-| last | C1  | Close-out: docs, iPhone routine run, freeze on 13 Dec                  | everything shipped | P0  | all       | ⬜                               |
+| 5    | T1  | Target mode: game target and burst on a hit (D61)                      | M4, M11, H1        | P2  | routines  | Merged #93, see C1         |
+| 5    | P1  | Flow polish before UAT: intro, empty states, preset tap (D62)          | R4, R5, R7, U3     | P1  | UI        | Merged #94, see C1     |
+| last | C1  | Close-out, iPhone checks and freeze                  | everything shipped | P0  | all       | Frozen 15 Dec, see C1          |
 
 **Lanes** (one session per lane, each in its own worktree; two sessions never edit the same files at the same time):
 - **routines:** R1 → R2 → R3 → R4 → R5, R6, R7. R5, R6 and R7 touch different files and can run in parallel sessions once R4 is merged; R6 can start after R3.
@@ -80,6 +80,57 @@ Status: ⬜ not started · 🟡 in progress · ✅ merged (and checked on the iP
 | `lib/features/history/` screens | R5 |
 | `lib/features/onboarding/`, `lib/features/about/` | U3 (the first E module adds the REHAB24-6 credit to About; not at the same time as U3) |
 | `assets/exercises/`, `assets/demos/`, `assets/programme/`, new exercises' preset slots | E modules |
+
+## December release changes
+
+The following changes shipped after target mode (#93, D61) and the intro, empty states and preset actions (#94, D62). The table describes the merged implementation where older module notes differ. See [device evidence](progress.md#december-release-verification) for what was actually checked.
+
+| PR | Behaviour on main | Code or regression test |
+| --- | --- | --- |
+| [#95](https://github.com/lollwhat/posture_coach/pull/95) | Delete all my data resets saved and in-memory voice consent. Ask again on the next run. | `test/features/voice/voice_reset_test.dart` |
+| [#96](https://github.com/lollwhat/posture_coach/pull/96) | Setup resolves the configured camera side and shows the split-squat stance. | `lib/features/exercise/exercise_screen.dart` |
+| [#97](https://github.com/lollwhat/posture_coach/pull/97) | Home counts finished runs with a saved set, including standalone exercises. History retains its own filters. | `lib/features/home/home_screen.dart` |
+| [#98](https://github.com/lollwhat/posture_coach/pull/98) | Starting or resuming by voice requires an affirmative command. Questions and unrelated speech are rejected. | `packages/coach_core/lib/voice/voice_command.dart` |
+| [#99](https://github.com/lollwhat/posture_coach/pull/99) | Updated workout screens, figure framing, controls, typography and small-screen layouts. Fixed the About Privacy link contrast during CI. | `lib/app/widgets/movement_frame.dart`, `test/app/u3_screens_test.dart` |
+| [#100](https://github.com/lollwhat/posture_coach/pull/100) | Empty routine history links to the Exercises view when standalone work exists. | `lib/features/history/history_empty.dart` |
+| [#101](https://github.com/lollwhat/posture_coach/pull/101) | Hands-free starts show positioning, camera view and relevant foot or side guidance. | `lib/features/routines/run_change_over.dart` |
+| [#102](https://github.com/lollwhat/posture_coach/pull/102) | Routine summaries distinguish recorded, skipped and unrecorded opposite-side work. Self-reported work stays separate from tracked reps. | `lib/features/routines/run_text.dart` |
+| [#103](https://github.com/lollwhat/posture_coach/pull/103) | Spoken counts include occasional halfway and two-to-go cues and rest guidance. Corrections take priority. Speech still uses platform TTS. | `lib/features/coaching/coaching_controller.dart` |
+| [#104](https://github.com/lollwhat/posture_coach/pull/104) | Completion distinguishes tracked reps from saved sets, highlights a frequent cue and respects reduced motion. | `lib/features/routines/run_summary_view.dart` |
+| [#105](https://github.com/lollwhat/posture_coach/pull/105) | Rest before another set of the same exercise can show a single focus and the affected rep count. | `lib/features/coaching/set_cue_reminder.dart` |
+| [#106](https://github.com/lollwhat/posture_coach/pull/106) | Next-set and next-workout reminders use the same short correction. Live attention prompts and comfort conditions are preserved. | `test/features/coaching/set_cue_reminder_test.dart` |
+| [#107](https://github.com/lollwhat/posture_coach/pull/107) | Replaced the iOS and Android launcher artwork with the Formly F. | [Vector master](../design/formly.svg) |
+| [#108](https://github.com/lollwhat/posture_coach/pull/108) | Exercise History shows dated Latest and Previous totals, unfinished entries and a recurring cue. A rule counts once per tracked entry in the chart window and must recur in at least two entries. | [Trend logic](../lib/features/history/exercise_trend.dart), [tests](../test/features/history/exercise_trend_test.dart) |
+| [#109](https://github.com/lollwhat/posture_coach/pull/109) | On the set summary, compare adjacent sets within the same exercise step by matched tracked side. Exclude holds, self-reports and zero-rep results. Show each denominator and occurrences of the previous focus when applicable. | [Comparison logic](../lib/features/coaching/set_comparison.dart), [tests](../test/features/coaching/set_comparison_test.dart) |
+| [#110](https://github.com/lollwhat/posture_coach/pull/110) | Test Done in a fresh bottom sheet at each of 2× and 3× text size. Scroll it into view and verify dismissal. This change only affects tests. | `test/app/widgets/d54_widgets_test.dart` |
+| [#111](https://github.com/lollwhat/posture_coach/pull/111) | Leaving a standalone exercise during rest waits for the pending first save to link to the run. History refreshes after queued writes. | `lib/features/routines/run_controller.dart`, `test/app/coaching_flow_test.dart` |
+| [#112](https://github.com/lollwhat/posture_coach/pull/112) | If the app backgrounds while another set loads, the camera stays off behind Pause until the user resumes. | `lib/features/coaching/coaching_screen.dart`, `test/features/routines/run_flow_test.dart` |
+| [#113](https://github.com/lollwhat/posture_coach/pull/113) | Queue microphone sharing changes in order and retain the latest request while setup is pending. | `lib/platform/speech/speaker.dart` |
+| [#114](https://github.com/lollwhat/posture_coach/pull/114) | Call the shared-session auto-stop API only on iOS. Android retains platform TTS. | `lib/platform/speech/speaker.dart` |
+| [#115](https://github.com/lollwhat/posture_coach/pull/115) | Home says “Last run”. Multi-step History counts exercises with saved sets, including partial work. One-step routines retain rep or hold detail. | `lib/features/history/routines_history.dart` |
+| [#116](https://github.com/lollwhat/posture_coach/pull/116) | Back pauses standalone work with unsaved reps. Pause and End warn about losing those reps. Saved sets remain. | `lib/features/routines/run_screen.dart` |
+| [#117](https://github.com/lollwhat/posture_coach/pull/117) | Rest labels follow step order and set count. A later exercise uses its own rest before it starts and between sets. | `lib/features/exercise/dose_text.dart` |
+| [#118](https://github.com/lollwhat/posture_coach/pull/118) | Split squat uses “If comfortable, lower your back knee.” then “If comfortable, go lower.” | `assets/exercises/split_squat.json` |
+| [#119](https://github.com/lollwhat/posture_coach/pull/119) | Wall slide uses “Keep your elbows level.” then “Elbows level.” Both exercises omit “Wait”. | `assets/exercises/wall_slide.json` |
+| [#120](https://github.com/lollwhat/posture_coach/pull/120) | Use silhouettes for exercise figures and demos. Trim the split squat loop to frames 11–43. | `lib/features/exercise/demonstration_circle.dart` |
+| [#121](https://github.com/lollwhat/posture_coach/pull/121) | Add opt-in local Heart playback on iOS with system speech fallback. | `ios/Runner/HeartPlayer.swift` |
+| [#122](https://github.com/lollwhat/posture_coach/pull/122) | After a startup settings failure, reopen the persistent store for Delete all. Surface removal failures. | `lib/features/onboarding/settings_repository.dart` |
+| [#123](https://github.com/lollwhat/posture_coach/pull/123) | If starting an entry fails, the next eligible set can start one. The failed set remains unsaved. | `lib/features/coaching/coaching_run.dart` |
+| [#124](https://github.com/lollwhat/posture_coach/pull/124) | Add exercise and view announcements, a five-second reminder and final summary speech in Heart mode. | `lib/features/routines/run_screen.dart` |
+| [#125](https://github.com/lollwhat/posture_coach/pull/125) | Illustrate camera framing for both exercises while preserving setup text and live tracking. | `lib/features/coaching/setup_illustration.dart` |
+| [#126](https://github.com/lollwhat/posture_coach/pull/126) | Lock portrait for the workout, including set changes and resume. Restore normal rotation on exit. | `lib/features/routines/run_screen.dart`, `test/app/coaching_orientation_test.dart` |
+
+The comparisons use existing tracked results. They add no storage migration, clinical thresholds, scores or dose changes. The earlier visual target and speech milestones do not independently award reps.
+
+### Speech and guidance
+
+Standard builds use system speech. Voice commands control listening only. The [silhouettes and setup art](visual-design-spec.md#silhouettes-and-setup) appear in both configurations and leave the live skeleton unchanged.
+
+- **Heart playback.** Only the opt-in iOS build (`HEART_VOICE=true`) packages the private bank of 260 local audio segments. Heart uses prerecorded audio without an on-device Heart synthesis model. Default builds omit the bank. Android uses system speech. A missing bank, unknown segment or failure before playback starts sends the whole line to system speech. Once audio starts, an error releases listening suppression without replay. A 15-second timeout releases suppression if the fallback callback never arrives.
+- **Guidance.** In that same iOS mode, a later routine step announces the exercise and view once after rest, before setup. The first step keeps its usual greeting. Wall slides prompt “Next up, wall slides. Face the phone.” Split squats prompt “Next up, split squats. Turn so your left side faces the phone.” “Five seconds left.” gets one attempt per rest even after extension. Both prompts yield to busy speech. The timer continues. Manual Stop cancels the current set’s greeting or correction. Done or Skip ends the right-side explanation before summary speech.
+- **Last summary.** “Workout complete. Nicely done.” requires every planned set, each coached side reaching its prescribed dose and Done on every self-reported side. It replaces “Done.” alongside the last tracked count and any correction. Incomplete work reaching the final summary gets “Check your summary.” Ending early or skipping the last exercise gives no completion announcement. The overview never repeats it. Speech does not determine what gets saved.
+
+Keep clips and builds containing them local pending distribution review. The [iPhone preview](progress.md#december-release-verification) used Heart.
 
 ## How to hand a module to a session
 
@@ -148,7 +199,7 @@ Paste this, with the module ID:
    - **D54: visual design v2** (replaces D45's B3).
      - **Palette:** monochrome (white pages, soft grey rows, near-black ink), with one blue accent (#2B59D6) for progress, selection and today, and a pale blue tint (#EAF0FD) behind the main figure and the Home routine card. Main buttons are black.
      - **Type:** Inter for the interface; Newsreader (OFL) for exercise and routine names, notes and the safety text. Space Grotesk is dropped.
-     - **Layout:** a floating black tab bar; borderless grey rounded rows; stick figures drawn from the demonstration clips; phone-size screens where only lists scroll.
+     - **Layout:** a floating black tab bar; borderless grey rounded rows; figures drawn from the demonstration clips (silhouettes since #120); phone-size screens where only lists scroll.
      - **Kept from before:** amber still marks a rep with a form cue, by shape as well as colour; there is no red or green for form (NF-6, NF-8); the live coaching screen stays dark. NF-14 still applies (contrast at least 4.5:1, one theme).
      - Mockups approved by the developer on 7 Dec (`docs/design/v0.5-mockups/`). Style reference: the Dribbble shot "Nutrition App UI – DailyMe", style only.
 2. **Requirements** (`docs/requirements.md`):
@@ -172,7 +223,7 @@ Paste this, with the module ID:
 3. **Objectives** (section 10).
    - **O1:** the method becomes "against motion capture on REHAB24-6" (D8).
    - **O3:** add "held-out dataset subjects and held-out takes" for new exercises (D50).
-   - **O4:** the UAT task list becomes: read the disclaimer, start a single exercise, build a routine and run it, run a preset, find the run in History. *Ask:* UAT is assumed to run after the 13 Dec freeze (stage 5); confirm with the developer.
+   - **O4:** the UAT task list becomes: read the disclaimer, start a single exercise, build a routine and run it, run a preset, find the run in History. Plan UAT for 16 Dec on the frozen build (stage 5).
 4. **Plan** (section 11.1 and `docs/progress.md`): row 3a points to this spec and D50–D54.
 5. **`CLAUDE.md`.** Proposed changes; the **developer approves the exact wording** before it is committed.
    - *Project:* the flow line becomes "disclaimer with safety advice → tab bar (Home, Exercises, History) → a single exercise, a custom routine or a preset routine, each run as a routine → live on-device pose coaching → set summary → routine summary → History (routine runs and exercises)". The user picks the exercises and sets the dose; the app never chooses for them (D51, D52).
@@ -386,7 +437,7 @@ Paste this, with the module ID:
 1. **Home tab.**
    - **Title:** today's weekday, the date, and "n sessions this week" (finished runs this week). The About button sits in the top right.
    - **Week strip:** Monday to Sunday. A day with a finished run is a blue circle; today has a blue ring. It is a count only, with no streak, and nothing is lost when a week is missed.
-   - **Routine card:** the most recently run routine, with "Last done …", its exercise count and total sets, a figure of its first exercise, and Start. With no runs yet it shows the first preset.
+   - **Routine card:** the most recently run routine, with "Last run …", its exercise count and total sets, a figure of its first exercise, and Start. With no runs yet it shows the first preset.
    - **Presets:** a row of cards that scrolls sideways.
    - **My routines:** a list with a "+ New" button.
    - Everything fits above the tab bar on a 390 × 844 phone with two saved routines; with more, the list scrolls.
@@ -419,7 +470,7 @@ Paste this, with the module ID:
   - A preset card or a My routines row opens the routine in the builder; only the routine card on Home starts a run directly.
   - With no unsaved change, the builder's main button is Start, which goes to R3's first change-over. Once anything changes it is Save routine, which saves and returns to Home. A new routine shows only Save. Nothing unsaved ever runs.
   - A preset opens under its own name. A change is saved as a new routine of the user's own, named "`<preset> (copy)`" unless the name was changed; the preset never changes.
-  - Home's count and week strip use **finished** runs of any kind, single exercises included. The routine card shows the most recent run (any end state) of a routine still stored or a preset still offered. It passes over single exercises and deleted routines, and with none shows the first preset ("Preset" in place of "Last done").
+  - Home's count and week strip use **finished** runs with a saved set, single exercises included (#97). The routine card shows the most recent run (any end state) of a routine still stored or a preset still offered. It passes over single exercises and deleted routines, and with none shows the first preset ("Preset" in place of "Last run").
   - All three presets ship now: Upper body and Lower body have one step each until E1–E4 add theirs (marked in the file's `source`).
   - The exercise screen's Add to routine (U2) stays hidden: exercises are added from the builder only.
 - Session's own calls, open to the developer:
@@ -452,7 +503,7 @@ Paste this, with the module ID:
 
 **From R4 (9 Dec, PR #74).**
 - `history_providers.dart` now has `savedRoutinesProvider` and `storedRunsProvider` (R4 added them in R5's folder); the Routines view can read runs from `storedRunsProvider`. The runner invalidates it when a run starts and ends, the builder invalidates `savedRoutinesProvider`, and `delete_all_data.dart` invalidates both: keep that if delete-all moves.
-- Home counts only **finished** runs (any kind, single exercises included) for "n sessions this week" and the week strip (`WeekActivity` in `coach_core`); keep History's wording consistent with that.
+- Home counts only **finished** runs with a saved set (any kind, single exercises included, #97) for "n sessions this week" and the week strip (`WeekActivity` in `coach_core`); keep History's wording consistent with that.
 - The Exercises row's "Last time" line reads "·" aloud (`lastTimeText`'s `spoken` parameter is unused); fix it here if the Exercises view reuses it.
 - Tests: Home has no History button any more; reach History with the `tab-History` tab. Stored routines and runs for tests: `test/support/routine_data.dart` (`testStep`, `storeRoutine`, `storeRoutineRun`). A lazily built list needs `scrollUntilVisible` before a tap at large text (see `openExerciseFromLibrary`).
 - iPhone check: install with `flutter run --release`, not `flutter install`, which uninstalls first and wipes the data this check needs.
@@ -479,7 +530,7 @@ Paste this, with the module ID:
 
 **Done (9 Dec, PR #77), checked on the iPhone.** History has a Routines / Exercises toggle (`SegmentedToggle`), remembered across restarts (`SettingsRepository.loadHistoryView`/`saveHistoryView`, key `history.view`) and reset by delete-all. Routines view (`lib/features/history/routines_history.dart`): runs grouped by Monday-to-Sunday week (`groupByWeek` in `coach_core/lib/history/run_groups.dart`), "This week", "Last week", then one group per week headed by its dates; each run a tile with "n of N done[, k skipped]", "ended early, …" or "unfinished, …", expandable to its steps with dose and the compact `RepBar`, or "Skipped", "Not reached", "Ended before a set was saved". Exercises view: M10's content restyled. Legend, then "Delete all my data" at the end. Dev tools gained "Add sample history" (`sample_history.dart`, debug builds only) for the iPhone check.
 - **Developer's decisions:** the toggle survives restarts; expanded steps use the mockup's compact bar; older runs one group per week, headed by its dates; the Exercises view keeps all of M10's content.
-- **Developer's decision (9 Dec, PR #83): the Routines view lists only runs with at least one saved set** (`shownInHistory` in `routine_run_repository.dart`: over, and a step has an entry). Hidden, not deleted (developer chose this over deleting, after the trade-offs: deleting would have changed R4's Home and about 25 tests three days before the sprint ends). A run that never saved a set (every step skipped, End routine or the app closed before a set ended) stays stored; Home's week strip, session count and routine card still read every run, so a finished all-skipped run counts on Home but is not listed. A set cut off mid-set is never saved (sets are stored when they end), unchanged. `runLineText`'s one-step "skipped", "not started", "ended before a set was saved" and "0 of N done" are no longer reached from the list, kept on purpose; dev tools' sample history seeds two runs that are now hidden. Any new place that lists runs for History uses `shownInHistory`.
+- **Developer's decision (9 Dec, PR #83): the Routines view lists only runs with at least one saved set** (`shownInHistory` in `routine_run_repository.dart`: over, and a step has an entry). Hidden, not deleted (developer chose this over deleting, after the trade-offs: deleting would have changed R4's Home and about 25 tests three days before the sprint ends). A run that never saved a set (every step skipped, End routine or the app closed before a set ended) stays stored; D59 and #97 later changed Home. An all-skipped run contributes nothing to the weekly totals. A set cut off mid-set is never saved (sets are stored when they end), unchanged. `runLineText`'s one-step "skipped", "not started", "ended before a set was saved" and "0 of N done" are no longer reached from the list, kept on purpose; dev tools' sample history seeds two runs that are now hidden. Any new place that lists runs for History uses `shownInHistory`.
 - **D57 (9 Dec, PR #84), checked on the iPhone:** a single exercise started from the Exercises page is listed only in the Exercises view, not the Routines view. Runs store `single` (schema 12, `StoredRun.single`, `startRun(..., single:)`, checked by `checkSingle`); `shownInHistory` also needs `!run.single`. Runs from before schema 12 were backfilled from their shape and name (one step, no routine or preset, named after its exercise). Home still counts single exercises. A new caller of `startRun` for a single exercise passes `single: true`; the test helper `storeRunWithSteps` takes `single`.
 - **Session's calls, open to the developer:** runs in progress are hidden; runs start collapsed; "done" counts steps with a saved set, as the routine summary does; a one-step run shows its reps rather than "1 of 1 done"; the legend shows only with data; old "How it felt" ratings still show in the Exercises view (D52 dropped the question).
 - **Files outside R5's area:** `settings_repository.dart` (U3) and `shared_preferences_settings_repository.dart` (R2) for the toggle; `history_flow_test.dart` and `accessibility_test.dart` open the Exercises view first (no assertion changed); `dev_tools.dart`.
@@ -854,7 +905,7 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 6. **Developer spot-check** on dataset data: about 10 reps the cue flagged and 10 it did not, watched against the video by the developer (outside the repository). Record the agreement in the evaluation note.
 7. **Content:**
    - setup steps for a phone upright at 2–2.5 m (which side faces the phone, what must be in the picture);
-   - cue texts in the house style ("Wait, …" full form, a short repeat, "That's it.");
+   - cue texts in the house style (full cue without “Wait”, short repeat, “That’s it.”);
    - History labels;
    - a learn note: what it works (from EMG studies found via Europe PMC, added to `docs/content/exercise-evidence.md`), the mistakes the enabled cues watch for, and the stop note (D30);
    - a catalogue entry with a default dose from the literature (added to `dosage-research.md`);
@@ -956,19 +1007,23 @@ One module per exercise, one PR each, in this order. Each follows the same steps
 
 ## C1 Close-out
 
+**Freeze confirmed 15 December 2026.** App code ends at `4767851` (#126). The developer reported that all requested iPhone preview checks passed with private Heart enabled, including storage and the rotation retest with system rotation lock off. The [verification record](progress.md#december-release-verification) distinguishes this overall report from individual results. The notes and checklist below preserve the original plan. They do not document a pass for each task.
+
+### Original close-out plan
+
 **Priority.** P0. **Needs.** Everything that ships. **Lane.** all.
 
 **From R6 (9 Dec, PR #78).** *(E4 was cut, D60: no v1 exercise coaches a second side on camera, so the check below cannot run in v1; only the last sentence applies.)* iPhone check, once E4 ships a two-sided exercise (`flutter run --release`): the spoken "… Switch to your right side. Turn round …" finishes before the camera's greeting at 5 s; the camera restarts cleanly for the right side; in a side view the framing check accepts the turned person and counts the right side; leaving the app during the rest on the summary stops its countdown (was the change-over's, before D58); the set summary's two rep rows fit without scrolling. Until then, check that the split squat behaves as before (left coached, right Done/Skip), apart from the RO-4 change under R6 "Done".
 
 **From D7 (8 Dec, PR #73).** For the report: D7's split squat figures on REHAB24-6 are weak evidence about the cue itself (`docs/evaluation/o3-rehab24-6.md`: the dataset's incorrect lunges are not shallow ones, and four recordings measure the back knee), and its 23% false cues on correct reps come mostly from one subject. No threshold or rep level was changed; any change is the developer's decision after the evaluation is written (D7 "Do not"). The PM_037 video check is done (9 Dec): the app merged two real reps and missed a third there; no figure changed.
 
-**From U3 (8 Dec, PR #72).** The disclaimer and the camera-privacy note show only on first use, so an install over existing data never shows them; U3's iPhone check did not reach them. To see them on the iPhone: Delete all my data (wipes history and routines) or a fresh install (`flutter install` uninstalls first and wipes data). Plan that check last, after anything that needs the stored data.
+**From U3 (8 Dec, PR #72).** The disclaimer and the camera-privacy note show only on first use, so an install over existing data never shows them; U3's iPhone check did not reach them. Use a separate clean test environment for first use and deletion. Preserve the developer’s history.
 
 **From R4 (9 Dec, PR #74).** Open for the developer at close-out: the presets are still `provisional` (approved as drafted, 9 Dec); R4's own calls (discard dialog, Delete in the builder's top bar, no "See all", solid Add exercise outline, group header wording) passed the iPhone check but were not approved one by one. Known and not fixed: two copies of one preset can share a name; Home's date and week strip do not roll over past midnight while the app stays open; the Exercises row reads "·" aloud (unless R5 fixes it). The smoke check's "installed over the previous one with data kept" means `flutter run --release`: `flutter install` uninstalls first and wipes the data.
 
 **From R7 (9 Dec, PR #76).** iPhone check passed (developer, 9 Dec, `main` at `da06bf5`): Ready from Home's card and the builder's Start for a saved routine and a preset, one-step skip, short drag past the last row, saved order kept after a relaunch and unsaved order not kept, preset unchanged, Cancel and Back, large text, and the wording. R7's own calls listed under R7 "Done" passed the check with it. Open for the developer: "Only list pages scroll" (Rules for every module) does not cover Ready or the routine builder (R4), yet both scroll their step list for a long routine (up to 12 steps at 64 pt a row cannot fit 390 × 844; the header scrolls with it, the actions stay pinned at the default text size). Accept this as an exception or say what to change.
 
-**From H1 (11 Dec, PR #87).** Both items done 11 Dec (D58(f)): (1) voice can be turned on again before a run: a microphone button in the exercise screen's top bar and a switch at the foot of a routine's Ready screen (developer's choice of placement; the button rather than a row so the stop note still fits); (2) the first-run bug: the code stored off whenever a run could not start on-device recognition, including right after the permission prompts (the likely cause; the device log decides), and took a question dismissed without a button as "Not now". Now a yes given in that app session stays stored and voice is off only until the app restarts, a stored yes that fails again is stored off, and a dismissed question stores nothing. Left for the iPhone: a fresh install (delete the app, then `flutter install`) to check the first run, with the temporary log build if it still stores off.
+**From H1 (11 Dec, PR #87).** Both items done 11 Dec (D58(f)): (1) voice can be turned on again before a run: a microphone button in the exercise screen's top bar and a switch at the foot of a routine's Ready screen (developer's choice of placement; the button rather than a row so the stop note still fits); (2) the first-run bug: the code stored off whenever a run could not start on-device recognition, including right after the permission prompts (the likely cause; the device log decides), and took a question dismissed without a button as "Not now". Now a yes given in that app session stays stored and voice is off only until the app restarts, a stored yes that fails again is stored off, and a dismissed question stores nothing. Left for the iPhone: a separate clean test environment to check the first run, with the temporary log build if it still stores off.
 
 **From P1 (12 Dec, D62).** R4's three known issues above are fixed (a second preset copy is "(copy 2)"; Home rolls over at midnight and on return; the Exercises row reads commas). The smoke check's delete-all is on About now, and after it the first-run intro shows once more. R7's preset note now reads "To keep a new order, edit the preset on Home to save your own copy." (the builder is reached by the preset card's pencil since D62).
 
@@ -983,9 +1038,10 @@ One module per exercise, one PR each, in this order. Each follows the same steps
    - a custom routine with a view change, a skip, a pause and leaving the app;
    - a preset;
    - ending early, and closing the app mid-run;
-   - History in both views, About, delete-all, and large text.
+   - History in both views, About and large text. Check delete-all and first use only with disposable test data.
+   - Check target hits separately from counts, live set comparison, unsaved-rep warnings, rest labels after reorder and voice commands off/on. Record the speech configuration and distinguish [earlier phone checks](progress.md#december-release-verification) from checks on the selected revision.
 
    Record the result in `docs/progress.md`.
-3. **Freeze on 13 Dec.** Ask the developer whether to tag the frozen commit (for example `sprint-final`).
+3. **Build decision.** Record the selected revision, speech configuration and freeze date.
 
 **Done when.** All shipped modules are ✅ in the tracking table and the smoke check is recorded.

@@ -4,9 +4,11 @@ Guidance for Claude Code working in this repository. Read this before making cha
 
 ## Project
 
-Final Year Project (APU, solo developer: Lee). A Flutter app, Formly (D48), that coaches the form of people who already know which exercises to do, from a physiotherapist, a coach or their own plan (D51). Flow (v0.5, D51, D52, D62): disclaimer with safety advice → a three-card intro, once → tab bar (Home, Exercises, History) → a single exercise, a custom routine or a preset routine, each run as a routine → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → set summary → routine summary → History (routine runs and exercises). The user picks the exercises and sets the dose; the app never chooses for them (D51, D52). There is no intake questionnaire, generated programme, red-flag routing or age check (D41, D43, D47). The posture check was dropped after its multi-day repeatability run failed (D39) and its code is removed (D43, tag `posture-check-final`); only the head-below-hips rule moves into coaching.
+Start with [release status and device evidence](docs/progress.md#december-release-verification) and the [December PR map](docs/sprint-spec-v0.5.md#december-release-changes). The [release handoff](docs/session-handoff.md) summarises the frozen scope and evaluation limits.
 
-The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Its section 11.1 is the ordered list of remaining stages, with UAT last and no dated targets (D35; no feature freeze, D25), and section 0 lists the decisions (D1–D62). The final sprint's modules are in [`docs/sprint-spec-v0.5.md`](docs/sprint-spec-v0.5.md). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
+Final Year Project (APU, solo developer: Lee). A Flutter app, Formly (D48), that coaches the form of people who already know which exercises to do, from a physiotherapist, a coach or their own plan (D51). Flow (v0.5, D51, D52, D62): disclaimer with safety advice → a three-card intro, once → tab bar (Home, Exercises, History) → a single exercise, a custom routine or a preset routine, each run as a routine → live on-device pose coaching (skeleton overlay + voice cues, reps, holds) → set summary with adjacent set comparison when applicable → routine summary for routines and presets → History (routine runs and exercise trends). The user picks the exercises and sets the dose; the app never chooses for them (D51, D52). There is no intake questionnaire, generated programme, red-flag routing or age check (D41, D43, D47). The posture check was dropped after its multi-day repeatability run failed (D39) and its code is removed (D43, tag `posture-check-final`); only the head-below-hips rule moves into coaching.
+
+The full requirements spec (IDs like ON-1, FC-3, NF-4) lives in [`docs/requirements.md`](docs/requirements.md). Section 11.1 lists the remaining stages. The developer froze `v1.0.0` on 15 December 2026 (Malaysia time) with app code through #126. Three participants are scheduled for UAT on 16 December, also submission day (D49). Section 0 records the decisions (D1–D62). The final sprint's modules are in [`docs/sprint-spec-v0.5.md`](docs/sprint-spec-v0.5.md). Current status per week and per requirement is in [`docs/progress.md`](docs/progress.md); update it when a PR merges. Read the relevant sections before building a feature. Reference requirement IDs in commits and PRs where relevant.
 
 ## Hard rules
 
@@ -27,11 +29,11 @@ packages/coach_core/   # pure Dart: NO Flutter, NO plugin imports
   lib/history/         # exercise entries and set records
   lib/routines/        # routine model and run rules (D51)
   lib/voice/           # voice command phrase rules (D58)
-  lib/rules/           # set progression (D30), content status
+  lib/rules/           # legacy feel ratings and content status
   lib/demo/, lib/fixtures/, lib/evaluation/, lib/timing/   # demonstration clips, landmark fixtures, evaluation and timing (dev and tests)
 lib/                   # Flutter app
   app/                 # router (go_router), theme, shared widgets, root providers
-  features/            # onboarding/, home/, exercise/, routines/, coaching/, history/, about/, voice/, recording/ (dev only) (UI + Riverpod providers)
+  features/            # onboarding/, home/, exercises/, exercise/, routines/, coaching/, history/, about/, voice/, recording/ (dev only) (UI + Riverpod providers)
   platform/            # camera, ML Kit adapter, TTS, storage implementations
 ```
 
@@ -107,6 +109,7 @@ Diagnosis or root-cause features; camera-based screening as a decision input (FM
 - Dose: decided (D52). The user sets sets, reps or hold, and rest within input limits (sets 1–5, reps 1–30, hold 5–60 s, rest 0–180 s in 15 s steps); defaults come from the catalogue. D30's set offer and the "How did that feel?" question are dropped; the stop note stays. Form cues and camera results never change a dose
 - Visual design: decided (D54, amended by D55 and D56), mockups in `docs/design/v0.5-mockups/`
 - Voice commands: decided (D58). "I'm ready", "pause" and "add N seconds" during a run, recognised on the device, asked once; the rest between sets runs on the set summary. Skip and end stay buttons
+- Standard builds use `flutter_tts`. Voice commands control listening only (D58). The frozen app includes silhouettes, illustrated setup and [opt-in iOS Heart playback and guidance](docs/sprint-spec-v0.5.md#speech-and-guidance). Keep the audio bank and builds containing it private. Standard builds need no recordings.
 
 ## Test devices
 

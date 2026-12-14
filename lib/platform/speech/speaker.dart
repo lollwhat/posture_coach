@@ -91,16 +91,17 @@ class TtsSpeaker implements Speaker, SpeechStartReporter {
 
   final SpeechActivity? _activity;
 
-  bool? _sharing;
+  // Compare against the last request, even while earlier setup is pending.
+  var _sharingRequested = false;
 
   /// Switches the iOS audio setup for voice commands [on] or off.
   void shareMicrophone(bool on) {
-    if (_sharing == on) return;
+    if (_sharingRequested == on) return;
+    _sharingRequested = on;
     _ready = _ready.then((_) => _useMicrophoneSetup(on));
   }
 
   Future<void> _useMicrophoneSetup(bool on) async {
-    _sharing = on;
     if (on) {
       await _tts
           .setIosAudioCategory(IosTextToSpeechAudioCategory.playAndRecord, [
@@ -120,7 +121,7 @@ class TtsSpeaker implements Speaker, SpeechStartReporter {
   }
 
   final _tts = FlutterTts();
-  late final Future<void> _ready;
+  late Future<void> _ready;
 
   void Function(String text)? _onSpeechStart;
 

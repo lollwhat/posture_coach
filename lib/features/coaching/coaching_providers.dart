@@ -51,7 +51,11 @@ final poseSourceFactoryProvider = Provider<PoseSource Function()>(
 /// tells [speechActivityProvider] when it speaks, and follows the
 /// voice-command choice for its audio setup (D58).
 final ttsSpeakerProvider = Provider<TtsSpeaker>((ref) {
-  final speaker = TtsSpeaker(activity: ref.read(speechActivityProvider));
+  final speaker = TtsSpeaker(
+    activity: ref.read(speechActivityProvider),
+    heart: const bool.fromEnvironment('HEART_VOICE'),
+  );
+  ref.onDispose(speaker.close);
   ref.listen(
     voiceCommandsOnProvider,
     (_, on) => speaker.shareMicrophone(on),

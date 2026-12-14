@@ -128,13 +128,8 @@ void main() {
               _ => '$n',
             },
           ),
-        (
-          SpeechKind.cue,
-          7,
-          false,
-          'Wait, one elbow is lower. Keep them level.',
-        ),
-        (SpeechKind.cue, 8, true, 'Keep your elbows level. 8. Done.'),
+        (SpeechKind.cue, 7, false, 'Keep your elbows level.'),
+        (SpeechKind.cue, 8, true, 'Elbows level. 8. Done.'),
       ],
     );
     for (final s in log.speech) {

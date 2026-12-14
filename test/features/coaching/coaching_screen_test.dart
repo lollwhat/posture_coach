@@ -639,6 +639,37 @@ void main() {
     });
   });
 
+  testWidgets('elbow reminders replace milestones on four and six', (
+    tester,
+  ) async {
+    await pumpScreen(tester, targetReps: 8);
+    await tester.tap(find.text("I'm set up"));
+    await tester.pump();
+    // Start between reps 4 and 5 of take 1, then loop to the first clean
+    // rep. The recorded flags on 7–9 now land on 3–5 of this set.
+    const start = Duration(milliseconds: 7600);
+    final frames = wallSlide.frames;
+    final offset =
+        frames.last.timestamp - start + const Duration(milliseconds: 40);
+    await play(tester, [
+      ...liveTake.takeWhile((f) => f.timestamp < leadIn),
+      for (final f in frames)
+        if (f.timestamp >= start) at(f, leadIn + f.timestamp - start),
+      for (final f in frames) at(f, leadIn + offset + f.timestamp),
+    ]);
+    await tester.pumpAndSettle();
+    expect(speaker.said.skipWhile((s) => s != '1'), [
+      '1',
+      '2',
+      'Keep your elbows level.',
+      'Elbows level.',
+      'Elbows level.',
+      "That's it.",
+      '7',
+      '8. Done.',
+    ]);
+  });
+
   testWidgets('counts the recorded wall slide take live and shows the '
       'summary (FC-6, FC-7)', (tester) async {
     await pumpScreen(tester);
@@ -666,9 +697,9 @@ void main() {
           )
           .toList(),
       [
-        'Wait, one elbow is lower. Keep them level.',
-        'Wait. Keep your elbows level.',
-        'Wait. Keep your elbows level.',
+        'Keep your elbows level.',
+        'Elbows level.',
+        'Elbows level.',
         "That's it.",
       ],
     );
@@ -754,9 +785,9 @@ void main() {
           .toList(),
       [
         for (var i = 1; i <= 6; i++) cue,
-        'Wait, one elbow is lower. Keep them level.',
-        'Wait. Keep your elbows level.',
-        'Wait. Keep your elbows level.',
+        'Keep your elbows level.',
+        'Elbows level.',
+        'Elbows level.',
         for (var i = 10; i <= expected; i++) cue,
       ],
     );
@@ -800,7 +831,7 @@ void main() {
     expect(speaker.said.where((s) => s == cue).length, 2);
   });
 
-  testWidgets('a correction on the last rep drops "Wait": the set is over '
+  testWidgets('the final elbow reminder is joined to the count '
       '(D34)', (tester) async {
     // Any difference counts as uneven (test-only threshold), so every rep
     // is corrected and rep 3 gets the repeat form.
@@ -813,12 +844,8 @@ void main() {
     await tester.pump();
     await play(tester, liveTake);
     await tester.pumpAndSettle();
-    // Earlier reps keep it.
-    expect(
-      speaker.said,
-      contains('Wait, one elbow is lower. Keep them level.'),
-    );
-    expect(speaker.said.last, 'Keep your elbows level. 3. Done.');
+    expect(speaker.said, contains('Keep your elbows level.'));
+    expect(speaker.said.last, 'Elbows level. 3. Done.');
   });
 
   test('withoutAttentionWord', () {

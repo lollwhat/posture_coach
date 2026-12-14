@@ -116,7 +116,9 @@ class TtsSpeaker implements Speaker, SpeechStartReporter {
     }
     // While the recognizer shares the audio session, the end of an
     // utterance must not close it.
-    await _tts.autoStopSharedSession(!on);
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      await _tts.autoStopSharedSession(!on);
+    }
   }
 
   final _tts = FlutterTts();

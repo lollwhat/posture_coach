@@ -25,7 +25,7 @@ void main() {
       (
         'Morning plan (sample)',
         WeekKind.thisWeek,
-        'Wed 9 Dec · 3 of 4 done, 1 skipped',
+        'Wed 9 Dec · 3 of 4 exercises with saved sets, 1 skipped',
       ),
       (
         'Wall slide',
@@ -36,7 +36,7 @@ void main() {
       (
         'Evening legs (sample)',
         WeekKind.lastWeek,
-        'Thu 3 Dec · ended early, 1 of 2 done',
+        'Thu 3 Dec · ended early, 1 of 2 exercises with saved sets',
       ),
       (
         'Upper body',
@@ -46,10 +46,14 @@ void main() {
       (
         'Full routine (sample)',
         WeekKind.earlier,
-        'Fri 27 Nov · unfinished, 1 of 3 done',
+        'Fri 27 Nov · unfinished, 1 of 3 exercises with saved sets',
       ),
       ('Wall slide', WeekKind.earlier, 'Fri 20 Nov · ended early, not started'),
-      ('Morning plan (sample)', WeekKind.earlier, 'Wed 28 Oct · 2 of 2 done'),
+      (
+        'Morning plan (sample)',
+        WeekKind.earlier,
+        'Wed 28 Oct · 2 of 2 exercises with saved sets',
+      ),
     ]);
   });
 

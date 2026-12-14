@@ -295,12 +295,21 @@ void main() {
       await openHistory(tester);
       expect(_key('runs_empty'), findsNothing);
       String line(int id) => _textOf(tester, _key('run_line_$id'));
-      expect(line(ids.morning), 'Tue 8 Dec · 3 of 4 done, 1 skipped');
-      // A single exercise: its name and its reps.
+      expect(
+        line(ids.morning),
+        'Tue 8 Dec · 3 of 4 exercises with saved sets, 1 skipped',
+      );
+      // A one-step routine retains the rep detail.
       expect(line(ids.single), 'Mon 7 Dec · 2 of 2 reps without a form cue');
       expect(inRun(ids.single, find.text('Wall slide')), findsOneWidget);
-      expect(line(ids.evening), 'Thu 3 Dec · ended early, 1 of 2 done');
-      expect(line(ids.upper), 'Tue 1 Dec · unfinished, 1 of 3 done');
+      expect(
+        line(ids.evening),
+        'Thu 3 Dec · ended early, 1 of 2 exercises with saved sets',
+      );
+      expect(
+        line(ids.upper),
+        'Tue 1 Dec · unfinished, 1 of 3 exercises with saved sets',
+      );
       // A one-step routine reads as a single exercise does.
       expect(line(ids.old), 'Wed 18 Nov · 1 of 2 reps without a form cue');
       expect(_key('run_${ids.now}'), findsNothing);
@@ -436,7 +445,9 @@ void main() {
       // Lines are read with a comma, not the dot (R4's note).
       expect(
         find.bySemanticsLabel(
-          RegExp(r'^Physio plan, morning\nTue 8 Dec, 3 of 4 done, 1 skipped'),
+          RegExp(
+            r'^Physio plan, morning\nTue 8 Dec, 3 of 4 exercises with saved sets, 1 skipped',
+          ),
         ),
         findsOneWidget,
       );

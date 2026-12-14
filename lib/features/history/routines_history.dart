@@ -348,12 +348,8 @@ List<StepSummary> runStepSummaries(StoredRun run) => [
 /// before a set was saved", nor "0 of N done". They are kept on purpose:
 /// the line stays right for any run it is given.
 ///
-/// A run's line under its name (R5, `History.html`): its day, then for a
-/// routine "3 of 4 done, 1 skipped", "ended early, 2 of 3 done" or
-/// "unfinished, 1 of 3 done" ("done" counts steps with stored sets, as the
-/// routine summary does). A one-step run (a single exercise) gives its
-/// reps instead: "Mon 7 Dec · 10 of 10 reps without a form cue". Counts
-/// only (NF-6).
+/// Count exercises with stored sets, including partial work. Keep the
+/// rep or hold detail for one-step routines (D57, RO-6).
 String runLineText(StoredRun run, List<StepSummary> steps) {
   final status = switch (run.status) {
     RunStatus.endedEarly => 'ended early, ',
@@ -373,7 +369,8 @@ String runLineText(StoredRun run, List<StepSummary> steps) {
   } else {
     final tally = RunTally.of(steps);
     final skipped = tally.skipped == 0 ? '' : ', ${tally.skipped} skipped';
-    what = '${tally.withSets} of ${tally.total} done$skipped';
+    what =
+        '${tally.withSets} of ${tally.total} exercises with saved sets$skipped';
   }
   return '${dayText(run.startedAt)} · $status$what';
 }
